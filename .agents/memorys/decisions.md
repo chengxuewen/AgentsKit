@@ -26,7 +26,7 @@ Accepted architecture decisions live in `docs/adr/` (and mirrors in `docs/zh-CN/
 
 | # | Topic | Decision | ADR |
 |---|---|---|---|
-| 1 | OpenCode MCP format compatibility | Dual V1/V2 + `mcp_format: auto|v1|v2` (new default V2), JSONC read + fail-closed rewrite | ADR-0007 |
+| 1 | OpenCode MCP format compatibility | Dual V1/V2 + `mcp_format: auto\|v1\|v2` (new default V2), JSONC read + fail-closed rewrite | ADR-0007 |
 | 2 | First-sync unmanaged MCP entries | Fail-closed exit 2 + explicit `adopt --from-opencode`/`--from-mcp` import; only `sync --force` overwrites | ADR-0008 |
 | 3 | Launcher offline/no-install promise | Default offline fail-closed preflight; explicit `allow_fetch`/opt-in or explicit command | ADR-0009 |
 | 4 | Launcher/catalog ownership | Generic launcher core + generated `mcp-catalog.json` snapshot, both managed/drift-checked by `sync`/`check` | ADR-0010 |

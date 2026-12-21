@@ -98,7 +98,7 @@ AgentsKit/
 - 每个生成文件带 `policy`（`replace` / `markers` / `skip-if-exists`），由 core 统一处理后缀与原子写。
 - 根文档只替换 markers 区域；其余文件完整生成。
 - 所有路径解析相对 `--repo`，支持 `--source/--target-root/--targets` 覆盖 P-mode。
-- MCP 解析：catalog 默认 < 项目 `.agents/mcp.json` < 父仓 P-mode 覆盖。`sync` 渲染 `.mcp.json`（`mcpServers`）与 `.opencode/opencode.json` 的 `mcp`（保留非 MCP 键及 local/stdio 风格），绝不读取 `.agents/mcp.local.json`（仅 launcher 运行期读取）。禁用项不输出；guard 写入前先校验全部目标再落盘。
+- MCP 解析：catalog 默认 < 项目 `.agents/mcp.json` < 父仓 P-mode 覆盖。`sync` 渲染 `.mcp.json`（`mcpServers`）与 `.opencode/opencode.json` 的 `mcp`（保留非 MCP 键及 local/stdio 风格），绝不读取 `.agents/mcp.local.json`（launcher 运行期读取，`check` 可只读扫描泄漏且绝不回显）。禁用项不输出；guard 写入前先校验全部目标再落盘。
 - `check` 运行 `mcp` 门禁：配置合法/旧 schema 告警、内置项存在、launcher 存在、生成层漂移/禁用残留、`local-mcap` provider/command 要求与本地 secret 泄漏。
 
 ## 错误处理与退出码

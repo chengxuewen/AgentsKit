@@ -87,7 +87,7 @@ agents-kit --lang zh-CN status # 中文 CLI 输出（或 AGENTS_KIT_LANG=zh-CN�
 
 - 缺省内置项按 catalog `default_enabled`；项目覆盖字段（`command`/`args`/`version`/`env`）覆盖 catalog 默认；父仓 P-mode 覆盖优先于项目配置（如适用）。
 - 兼容读取旧 schema 1（`mcpServers`）；`status`/`adopt --check` 报告，`adopt --write` 迁移到 schema 2。
-- `.agents/mcp.local.json` 仅供 launcher 运行期读取（本地 env/密钥覆盖），绝不渲染进跟踪文件。
+- `.agents/mcp.local.json` 供 launcher 运行期读取（本地 env/密钥覆盖）；`check` 可只读扫描泄漏且绝不回显值；绝不渲染进跟踪文件。
 
 ```bash
 agents-kit mcp list --json                  # catalog + 当前选择 + 依赖可用性
@@ -226,3 +226,4 @@ python3 -m agents_kit dev install-cache dist/agents-kit-0.2.0rc1.pyz
   ```
 - Hooks：`.githooks/commit-msg` 强制执行 `scripts/commit-lint.py`；`.githooks/pre-commit` 运行 `agents-kit check`、相对 Markdown 链接检查与 commit-lint 测试。AI Agent 遵循同一规则，提交前必须运行验证。
 - 自治理：本仓库 dogfooding `.agents/` —— `.agents/targets.json`、`.agents/mcp.json`（codegraph/serena 启用、playwright/mcap 禁用）、`.agents/rules/common/*`、`.agents/skills/{self-governance,repo-audit}`、`.agents/agents/{code-reviewer,maintainer}.md`、`.agents/memorys/*`，以 `AGENTS.md` 为 Hub（markers `agents-skills`/`agents-memory`）。MCP 生成文件来自 `sync`；v0.1.0 中非 MCP marker 区域为手工维护，直到非 MCP 渲染实现。详见 [AGENTS.zh-CN.md](AGENTS.zh-CN.md) 与 [ADR-0006](docs/zh-CN/adr/0006-commit-conventions-and-self-governance.md)。
+- 2026-12-21 逐项裁决通过但尚未实现的决定记录在 [ADR-0007](docs/zh-CN/adr/0007-opencode-mcp-format-compatibility.md) 至 [ADR-0016](docs/zh-CN/adr/0016-self-governance-non-mcp-transition.md)，并跟踪于 [.agents/memorys/backlog.md](.agents/memorys/backlog.md)；实现前本手册描述当前 v0.1.0 行为。

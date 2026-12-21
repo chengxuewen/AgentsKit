@@ -36,7 +36,7 @@ python3 -m agents_kit --repo /path/to/project sync
 python3 -m agents_kit --repo /path/to/project check --json
 ```
 
-`--repo PATH` 支持绝对/相对路径，必须是已存在目录，且可放在子命令前后；不合法退出 2。它选择要操作的项目，不同于 `sync`/`check` 的 `--source/--target-root/--targets`（P-mode 源/目标/配置路径覆盖）与 `AGENTS_KIT_DEV`（选择运行哪个 AgentsKit 实现）。`-h`/`--help`（以及 `mcp --help`、`mcp enable --help`）以英文和 zh-CN 说明。`mcp enable/disable` 只改 `<repo>/.agents/mcp.json`；生成层 `.mcp.json`/opencode `mcp` 仅通过 `sync` 更新。`.agents/mcp.local.json` 保持不跟踪，只由 launcher 核心 `scripts/agents/mcp-launch.py`（经平台 `.sh`/`.cmd` 包装）运行期读取；`local-mcap` 需要项目 provider 或显式 command。支持 Linux/macOS/Windows：Windows 使用 `py -3`/`python` 与 `scripts\agents-kit.cmd`；生成的 launcher 包装与平台相关，切换系统后请重新运行 `sync`。
+`--repo PATH` 支持绝对/相对路径，必须是已存在目录，且可放在子命令前后；不合法退出 2。它选择要操作的项目，不同于 `sync`/`check` 的 `--source/--target-root/--targets`（P-mode 源/目标/配置路径覆盖）与 `AGENTS_KIT_DEV`（选择运行哪个 AgentsKit 实现）。`-h`/`--help`（以及 `mcp --help`、`mcp enable --help`）以英文和 zh-CN 说明。`mcp enable/disable` 只改 `<repo>/.agents/mcp.json`；生成层 `.mcp.json`/opencode `mcp` 仅通过 `sync` 更新。`.agents/mcp.local.json` 保持不跟踪，由 launcher 核心 `scripts/agents/mcp-launch.py`（经平台 `.sh`/`.cmd` 包装）运行期读取，`check` 可只读扫描泄漏（绝不回显）；`sync`/渲染器/`mcp list`/`status`/`doctor` 从不读取它；`local-mcap` 需要项目 provider 或显式 command。支持 Linux/macOS/Windows：Windows 使用 `py -3`/`python` 与 `scripts\agents-kit.cmd`；生成的 launcher 包装与平台相关，切换系统后请重新运行 `sync`。
 
 ## 覆盖已安装版本
 

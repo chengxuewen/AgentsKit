@@ -191,7 +191,7 @@ Kit 目录：**`packs/mcp/servers.json`** schema 2（4 个内置项、固定版�
 - 内置项可缺省（按 catalog `default_enabled`）也可显式写；自定义 `stdio`/`remote` 条目需 `command`/`url` 与 `enabled`。
 - `command`/`args`/`version`/`env` 等字段覆盖优先级：catalog 默认 < 项目 `.agents/mcp.json` < 父仓 P-mode 覆盖（`--source`/`--target-root`/`--targets`，如适用）。`env` 按 key 合并，其余字段覆盖替换。
 - 兼容读取旧 schema 1（`mcpServers` 完整命令形式），由 `status`/`adopt --check` 报告，`adopt --write` 迁移为规范 schema 2。
-- `.agents/mcp.local.json` **仅**由 launcher 在运行期读取（本地覆盖/密钥），绝不渲染进跟踪或生成文件。
+- `.agents/mcp.local.json` 由 launcher 在运行期读取（本地覆盖/密钥），也允许 `check` **只读**读取，仅用于检测生成文件是否泄漏其值（绝不回显值）；`sync`/渲染器/`mcp list`/`status`/`doctor` 从不读取它，且绝不渲染进跟踪或生成文件。
 - 禁用项不出现在 `.mcp.json` 与 `.opencode/opencode.json`；`sync` 替换 opencode `mcp` 块并保留已有非 `mcp` 键及项目现有 `local`/`stdio` 风格。
 - 启用的内置项通过生成的薄 launcher 分发。`init` 生成跨平台 Python 核心（`scripts/agents/mcp-launch.py`）以及 POSIX（`scripts/agents/mcp-launch.sh`）与 Windows（`scripts/agents/mcp-launch.cmd`）包装脚本；POSIX 渲染 `.sh <server-name>`，Windows 渲染 `cmd /c ...\mcp-launch.cmd <server-name>`（显式 command 覆盖可直接渲染）。launcher 解析 catalog/项目配置，不自动安装、不做网关；`local-mcap` 无 provider 且无显式 command 时明确报错。kit 不复制 MediaServo provider 代码。
 - 支持平台为 Linux、macOS 与 Windows（Python 3.8+）；所有 CLI 契约/JSON/退出码与平台无关。项目 shim 模板提供 POSIX（`templates/agents-kit.shim.tmpl`）与 Windows（`templates/agents-kit.shim.cmd.tmpl`）版本。
@@ -200,6 +200,8 @@ Kit 目录：**`packs/mcp/servers.json`** schema 2（4 个内置项、固定版�
 ### 2.5 仓库自治理与提交契约
 
 AgentsKit 自身 dogfooding 第 2 节的 `.agents/` 布局：`targets.json` schema 3（`opencode` + `project` 启用，其余禁用）、`mcp.json` schema 2（codegraph/serena 启用；playwright/mcap 禁用）、`rules/common/*`、`skills/*/SKILL.md`、`agents/*.md`、`memorys/*.md`，MCP 生成层来自 `sync`。`AGENTS.md` 是 Agent Hub，包含稳定 marker 区域 `<!-- BEGIN:agents-skills -->` / `<!-- BEGIN:agents-memory -->`；v0.1.0 中非 MCP marker 面为手工维护并明确标注为占位，直到非 MCP 渲染实现。
+
+2026-12-21 逐项裁决通过但尚未实现的决定记录在 ADR-0007 至 ADR-0016（索引见 `docs/zh-CN/adr/README.md`），并跟踪于 `.agents/memorys/backlog.md`；在这些批次落地前，本协议描述当前已实现行为。
 
 提交信息遵循 `docs/commit-conventions.md`（中文镜像 `docs/zh-CN/commit-conventions.md`），其中总结了 Conventional Commits 1.0.0、Angular 提交规范、commitlint、gitlint、Kubernetes 指南与 Pro Git：格式 `<type>(<scope>): <subject>`（scope 可选；type 枚举 `feat/fix/docs/refactor/test/chore/build/ci/perf/revert/style`），英文小写祈使句 subject <= 72 字符且无结尾句号，body 说明 what/why 与实际验证（默认必填，可通过 `.commitlint.json` 配置），支持 footer（`BREAKING CHANGE:`/`BREAKING-CHANGE:`、`Refs:`、`Closes:`、`Fixes:`、可选 trailer），原子提交，不强制 AI/工具署名。`scripts/commit-lint.py`（标准库 Python 3.8+，`--message-file`、`--stdin`、`--json`，退出码 0/1/2）负责校验；`.githooks/commit-msg` 调用 linter，`.githooks/pre-commit` 运行 `agents-kit check`、文档链接检查与 commit-lint 测试，`scripts/install-hooks.sh` 设置 `core.hooksPath=.githooks`。禁止 `--no-verify` 绕过 hooks；未推送提交允许在代码树不变前提下重写消息，已推送历史不得重写。
 

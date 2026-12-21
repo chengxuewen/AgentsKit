@@ -87,7 +87,7 @@ Built-ins in `packs/mcp/servers.json` (schema 2): `local-codegraph` (npm 1.6.7, 
 
 - Omitted built-ins use catalog `default_enabled`; project overrides (`command`/`args`/`version`/`env`) override catalog defaults; parent P-mode overrides win over project config when applicable.
 - Legacy schema 1 (`mcpServers`) is readable; `status`/`adopt --check` report it and `adopt --write` migrates to schema 2.
-- `.agents/mcp.local.json` is runtime-only for the launcher (local env/secrets overrides) and is never rendered into tracked files.
+- `.agents/mcp.local.json` is runtime-only for the launcher (local env/secrets overrides); `check` may read it read-only for leak scanning and never echoes values; it is never rendered into tracked files.
 
 ```bash
 agents-kit mcp list --json                  # catalog + current selection + dependency availability
@@ -228,3 +228,4 @@ Release: merge main → tag `vX.Y.Z` → CI tests and uploads `.pyz`/`.whl`/`SHA
   ```
 - Hooks: `.githooks/commit-msg` enforces `scripts/commit-lint.py`; `.githooks/pre-commit` runs `agents-kit check`, relative Markdown link check and commit-lint tests. AI agents follow the same rules and must run validation before committing.
 - Self-governance: this repository dogfoods `.agents/` — `.agents/targets.json`, `.agents/mcp.json` (codegraph/serena enabled; playwright/mcap disabled), `.agents/rules/common/*`, `.agents/skills/{self-governance,repo-audit}`, `.agents/agents/{code-reviewer,maintainer}.md`, `.agents/memorys/*`, with `AGENTS.md` as the hub (markers `agents-skills`/`agents-memory`). Generated MCP files come from `sync`; non-MCP marker regions are manually maintained in v0.1.0 until non-MCP rendering exists. See [AGENTS.md](AGENTS.md) and [ADR-0006](docs/adr/0006-commit-conventions-and-self-governance.md).
+- Accepted-but-not-yet-implemented decisions from the 2026-12-21 one-by-one adjudication are recorded in [ADR-0007](docs/adr/0007-opencode-mcp-format-compatibility.md) through [ADR-0016](docs/adr/0016-self-governance-non-mcp-transition.md) and tracked in [.agents/memorys/backlog.md](.agents/memorys/backlog.md); until implemented, this handbook describes current v0.1.0 behavior.

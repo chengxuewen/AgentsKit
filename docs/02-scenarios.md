@@ -34,7 +34,7 @@ agents-kit sync && agents-kit check --json           # render and validate the m
 agents-kit mcp enable local-mcap                     # requires provider or explicit command; check reports error until provided
 ```
 
-Rules: built-in pins live in `packs/mcp/servers.json` schema 2; project overrides in `.agents/mcp.json` (catalog defaults < project < parent P-mode override); `.agents/mcp.local.json` is read only by the launcher at runtime and never rendered; legacy schema 1 `mcpServers` is reported by `status`/`adopt --check` and migrated by `adopt --write`. `local-mcap` requires a project provider such as `scripts/agents/mcp-mcap.py` or MediaServo path (or an explicit `command`); kit does not copy MediaServo code or auto-install tools.
+Rules: built-in pins live in `packs/mcp/servers.json` schema 2; project overrides in `.agents/mcp.json` (catalog defaults < project < parent P-mode override); `.agents/mcp.local.json` is read at launcher runtime and read-only by `check` for leak scanning (never echoed), and never rendered; `sync`/renderers/`mcp list`/`status`/`doctor` never read it; legacy schema 1 `mcpServers` is reported by `status`/`adopt --check` and migrated by `adopt --write`. `local-mcap` requires a project provider such as `scripts/agents/mcp-mcap.py` or MediaServo path (or an explicit `command`); kit does not copy MediaServo code or auto-install tools.
 
 ## Scenario 2: Distributing Skill / Rule / Role Updates
 

@@ -34,7 +34,7 @@ agents-kit sync && agents-kit check --json           # 渲染并运行 mcp 门�
 agents-kit mcp enable local-mcap                     # 需 provider 或显式 command；否则 check 报错
 ```
 
-规则：内置 pin 在 `packs/mcp/servers.json` schema 2；项目覆盖在 `.agents/mcp.json`（catalog 默认 < 项目 < 父仓 P-mode 覆盖）；`.agents/mcp.local.json` 仅由 launcher 运行期读取、绝不渲染；旧 schema 1 `mcpServers` 由 `status`/`adopt --check` 报告并由 `adopt --write` 迁移。`local-mcap` 需要项目自有 provider（如 `scripts/agents/mcp-mcap.py` 或 MediaServo 路径）或显式 `command`；kit 不复制 MediaServo 代码，也不自动安装工具。
+规则：内置 pin 在 `packs/mcp/servers.json` schema 2；项目覆盖在 `.agents/mcp.json`（catalog 默认 < 项目 < 父仓 P-mode 覆盖）；`.agents/mcp.local.json` 由 launcher 运行期读取、`check` 可只读扫描泄漏（绝不回显）且绝不渲染；`sync`/渲染器/`mcp list`/`status`/`doctor` 从不读取它；旧 schema 1 `mcpServers` 由 `status`/`adopt --check` 报告并由 `adopt --write` 迁移。`local-mcap` 需要项目自有 provider（如 `scripts/agents/mcp-mcap.py` 或 MediaServo 路径）或显式 `command`；kit 不复制 MediaServo 代码，也不自动安装工具。
 
 ---
 

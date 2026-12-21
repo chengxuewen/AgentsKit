@@ -101,7 +101,7 @@ Design points:
 - Each generated file has a `policy` (`replace` / `markers` / `skip-if-exists`) handled centrally.
 - Root docs replace only marker regions; other generated files are fully generated.
 - Paths resolve relative to `--repo`; P-mode overrides via `--source/--target-root/--targets`.
-- MCP resolution: catalog defaults < project `.agents/mcp.json` < parent P-mode override. `sync` renders `.mcp.json` (`mcpServers`) and `.opencode/opencode.json` `mcp` (preserving non-MCP keys and local/stdio style), never reading `.agents/mcp.local.json` (runtime-only for the launcher). Disabled entries are omitted; guarded writes pre-validate all targets before the first write.
+- MCP resolution: catalog defaults < project `.agents/mcp.json` < parent P-mode override. `sync` renders `.mcp.json` (`mcpServers`) and `.opencode/opencode.json` `mcp` (preserving non-MCP keys and local/stdio style), never reading `.agents/mcp.local.json` (read at launcher runtime, and read-only by `check` for leak scanning; never echoed). Disabled entries are omitted; guarded writes pre-validate all targets before the first write.
 - `check` runs the `mcp` gate: config validity/legacy warning, selected built-ins, launcher existence, generated-layer drift/disabled residue, `local-mcap` provider/command requirement and local secret leakage.
 
 ## Errors and Exit Codes
