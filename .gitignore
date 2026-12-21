@@ -15,4 +15,5 @@ dist/
 # Local AgentKit / Orca artifacts
 .DS_Store
 .agents/kit.local
+.agents/mcp.local.json
 *.rej

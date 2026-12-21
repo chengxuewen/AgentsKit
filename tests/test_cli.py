@@ -2,6 +2,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -31,13 +32,14 @@ class CliTest(unittest.TestCase):
         self.assertIn("agents-kit 0.1.0", proc.stdout)
 
     def test_status_json_uninitialized(self):
-        proc = self.run_cli(["status", "--json", "--repo", ROOT])
-        self.assertEqual(proc.returncode, 0, proc.stderr)
-        data = json.loads(proc.stdout)
-        self.assertEqual(data["tool"]["name"], "agents-kit")
-        self.assertEqual(data["tool"]["version"], "0.1.0")
-        self.assertIn("initialized", data)
-        self.assertEqual(data["errors"], [])
+        with tempfile.TemporaryDirectory() as tmp:
+            proc = self.run_cli(["status", "--json", "--repo", tmp])
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            data = json.loads(proc.stdout)
+            self.assertEqual(data["tool"]["name"], "agents-kit")
+            self.assertEqual(data["tool"]["version"], "0.1.0")
+            self.assertFalse(data["initialized"])
+            self.assertEqual(data["errors"], [])
 
     def test_doctor_json_runs(self):
         proc = self.run_cli(["doctor", "--json", "--repo", ROOT])
@@ -48,9 +50,10 @@ class CliTest(unittest.TestCase):
         self.assertIn("git_repo", names)
 
     def test_unimplemented_command_exits_2(self):
-        proc = self.run_cli(["sync", "--repo", ROOT])
-        self.assertEqual(proc.returncode, 2)
-        self.assertIn("not implemented", proc.stderr)
+        with tempfile.TemporaryDirectory() as tmp:
+            proc = self.run_cli(["sync", "--repo", tmp])
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("not implemented", proc.stderr)
 
     def test_forbid_dev_blocks_override(self):
         proc = self.run_cli(
@@ -93,9 +96,10 @@ class CliTest(unittest.TestCase):
         self.assertIn("仓库内 Agent 治理单源工具包", proc.stdout)
 
     def test_chinese_error_message(self):
-        proc = self.run_cli(["--lang", "zh-CN", "sync", "--repo", ROOT])
-        self.assertEqual(proc.returncode, 2)
-        self.assertIn("尚未实现", proc.stderr)
+        with tempfile.TemporaryDirectory() as tmp:
+            proc = self.run_cli(["--lang", "zh-CN", "sync", "--repo", tmp])
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("尚未实现", proc.stderr)
 
     def test_unknown_locale_falls_back_to_english(self):
         proc = self.run_cli(["--lang", "fr", "status", "--repo", ROOT])

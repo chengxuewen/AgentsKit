@@ -1,0 +1,18 @@
+{
+  "schema": 2,
+  "launcher": "scripts/agents/mcp-launch.sh",
+  "servers": {
+    "local-codegraph": {
+      "enabled": true
+    },
+    "local-playwright": {
+      "enabled": false
+    },
+    "local-serena": {
+      "enabled": true
+    },
+    "local-mcap": {
+      "enabled": false
+    }
+  }
+}
