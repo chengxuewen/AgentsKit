@@ -32,7 +32,7 @@ English | [简体中文](CONSTRAINTS.zh-CN.md)
 - Default UI/docs language is English; user-facing changes must add/maintain `zh-CN` translations and keep JSON keys stable English.
 - Commit hygiene: follow `type(scope): subject` (English lowercase imperative, subject <= 72 chars, no trailing period), body explaining what/why and actual validation, supported footers only; one logical change per commit; no AI/tool signature trailers unless requested. Never bypass `.githooks` with `--no-verify`; install hooks with `./scripts/install-hooks.sh`.
 - Cross-platform: keep POSIX `.sh` and Windows `.cmd` wrappers over shared Python cores; tests must not hardcode `/bin/...` or unconditional POSIX behavior.
-- Self-governance dogfooding: this repository's canonical governance lives in `.agents/` (targets, mcp.json, rules, skills, agents, memorys). Generated MCP files come from `sync`; non-MCP AGENTS marker regions are manually maintained until non-MCP rendering is implemented and must be labeled as such.
+- Self-governance dogfooding: this repository's canonical governance lives in `.agents/` (targets, mcp.json, rules, skills, agents, memorys). Generated MCP files, host adapters and the `agents-skills`/`agents-memory` regions of `AGENTS.md`/`AGENTS.zh-CN.md` come from `sync`; never hand-edit those regions and use `sync --prune` to remove stale generated host outputs.
 
 ## Prohibited
 

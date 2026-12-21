@@ -4,6 +4,8 @@
   "description": "Recommended default: common rules, all core skills/roles/teams and memory templates (no language-specific rule packs).",
   "packs": [
     "rules/common",
+    "skills/memory-curation",
+    "skills/adjudication-walkthrough",
     "skills/accessibility-engineering",
     "skills/api-interface-design",
     "skills/brainstorming",

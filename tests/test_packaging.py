@@ -88,6 +88,29 @@ class PackagingTest(unittest.TestCase):
                 self.assertEqual(proc.returncode, 2)
                 self.assertIn("Python 3.8+", proc.stderr)
 
+    def test_license_file_and_metadata(self):
+        license_path = os.path.join(ROOT, "LICENSE")
+        self.assertTrue(os.path.isfile(license_path))
+        with open(license_path, encoding="utf-8") as handle:
+            license_text = handle.read()
+        self.assertIn("MIT License", license_text)
+        self.assertIn("Copyright (c) 2026 chengxuewen", license_text)
+        self.assertIn("Permission is hereby granted, free of charge", license_text)
+        with open(os.path.join(ROOT, "pyproject.toml"), encoding="utf-8") as handle:
+            pyproject = handle.read()
+        self.assertIn('license = { text = "MIT" }', pyproject)
+        self.assertIn("License :: OSI Approved :: MIT License", pyproject)
+        with open(os.path.join(ROOT, "setup.py"), encoding="utf-8") as handle:
+            setup_text = handle.read()
+        self.assertIn('license="MIT"', setup_text)
+        self.assertIn("License :: OSI Approved :: MIT License", setup_text)
+        with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as handle:
+            readme = handle.read()
+        self.assertIn("License: **MIT**", readme)
+        with open(os.path.join(ROOT, "packs", "NOTICE.md"), encoding="utf-8") as handle:
+            notice = handle.read()
+        self.assertIn("AgentsKit itself is released under the MIT License", notice)
+
     def test_resources_env_override_and_checkout_fallback(self):
         text = resources.read_text("packs/mcp/servers.json")
         self.assertIn('"schema"', text)
@@ -247,6 +270,27 @@ class PackagingTest(unittest.TestCase):
             )
             self.assertEqual(proc.returncode, 2)
             self.assertIn("agents-kit-<version>.pyz", proc.stderr)
+            # Missing SHA256SUMS is refused unless explicitly allowed for dev.
+            unsigned_dir = os.path.join(tmp, "unsigned")
+            os.makedirs(unsigned_dir)
+            unsigned = os.path.join(unsigned_dir, "agents-kit-0.2.0.pyz")
+            shutil.copyfile(artifact, unsigned)
+            unverified_cache = os.path.join(tmp, "unverified-cache")
+            proc = _run(
+                [sys.executable, "-m", "agents_kit", "--repo", tmp, "dev", "install-cache", unsigned],
+                cwd=tmp,
+                env=_clean_env({"AGENTS_KIT_CACHE": unverified_cache, "PYTHONPATH": ROOT}),
+            )
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("SHA256SUMS not found", proc.stderr)
+            self.assertFalse(os.path.exists(os.path.join(unverified_cache, "0.2.0")))
+            proc = _run(
+                [sys.executable, "-m", "agents_kit", "--repo", tmp, "dev", "install-cache", unsigned, "--allow-unverified"],
+                cwd=tmp,
+                env=_clean_env({"AGENTS_KIT_CACHE": unverified_cache, "PYTHONPATH": ROOT}),
+            )
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertTrue(os.path.isfile(os.path.join(unverified_cache, "0.2.0", "agents-kit-0.2.0.pyz")))
 
 
 if __name__ == "__main__":

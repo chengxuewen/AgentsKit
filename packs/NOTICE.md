@@ -17,4 +17,6 @@ The preset files under `packs/` are original or adapted content authored for Age
 
 ## License Note
 
+AgentsKit itself is released under the MIT License (Copyright (c) 2026 chengxuewen; see root `LICENSE`). The third-party projects listed above remain under their respective licenses; their notices are retained for provenance and attribution.
+
 Superpowers is distributed under the MIT License (Copyright (c) Jesse Vincent), and addyosmani/agent-skills, mattpocock/skills, EveryInc/compound-engineering-plugin, agency-agents and wshobson/agents are MIT-licensed. Their concepts and process structures were adapted; if you redistribute substantial portions of upstream text, retain the upstream copyright and permission notices. Anthropic skills are licensed per folder (many Apache-2.0); Trail of Bits skills use CC BY-SA 4.0. Consult each upstream repository for exact terms before adding optional packs.

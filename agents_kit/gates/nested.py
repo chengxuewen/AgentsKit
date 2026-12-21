@@ -35,6 +35,7 @@ class NestedGate(Gate):
                 d for d in dirnames
                 if d not in SKIP_DIRS and not d.startswith(".") and not d.startswith("__")
             )
+            prune = []
             for name in dirnames:
                 child = os.path.join(dirpath, name)
                 if _is_nested_project(child):
@@ -47,5 +48,7 @@ class NestedGate(Gate):
                             "nested project with its own .agents/.opencode detected; ownership is independent (read-only report)",
                         )
                     )
-                    dirnames.remove(name)
+                    prune.append(name)
+            for name in prune:
+                dirnames.remove(name)
         return findings

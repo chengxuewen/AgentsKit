@@ -15,8 +15,16 @@ def _read_text_or_empty(path: str) -> str:
     try:
         with open(path, encoding="utf-8") as handle:
             return handle.read()
-    except OSError:
+    except (OSError, UnicodeDecodeError):
         return ""
+
+
+def _read_bytes_or_none(path: str):
+    try:
+        with open(path, "rb") as handle:
+            return handle.read()
+    except OSError:
+        return None
 
 
 def plan_diff(repo: str, plan: RenderPlan) -> str:
@@ -32,9 +40,33 @@ def plan_diff(repo: str, plan: RenderPlan) -> str:
             chunks.append("-%s\n" % ("symlink -> " + current if current is not None else "missing"))
             chunks.append("+symlink -> %s\n" % item.content)
             continue
-        old = _read_text_or_empty(target)
-        if old == item.content:
+        if isinstance(item.content, bytes):
+            old_bytes = _read_bytes_or_none(target)
+            if old_bytes == item.content:
+                continue
+            chunks.append("--- a/%s\n+++ b/%s\n" % (item.path, item.path))
+            try:
+                new_text = item.content.decode("utf-8")
+                old_text = old_bytes.decode("utf-8") if old_bytes is not None else ""
+            except UnicodeDecodeError:
+                if old_bytes is None:
+                    chunks.append("+binary file (%d bytes)\n" % len(item.content))
+                else:
+                    chunks.append("Binary files a/%s and b/%s differ\n" % (item.path, item.path))
+                continue
+            chunks.extend(
+                difflib.unified_diff(
+                    old_text.splitlines(True),
+                    new_text.splitlines(True),
+                    fromfile="a/" + item.path,
+                    tofile="b/" + item.path,
+                )
+            )
             continue
+        old_bytes = _read_bytes_or_none(target)
+        if old_bytes is not None and old_bytes == item.content.encode("utf-8"):
+            continue
+        old = _read_text_or_empty(target)
         diff = difflib.unified_diff(
             old.splitlines(True),
             item.content.splitlines(True),
@@ -89,14 +121,20 @@ def apply_plan(
             continue
         fd, tmp = tempfile.mkstemp(prefix=".agents-kit-", suffix=".tmp", dir=parent or ".")
         try:
-            with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
-                handle.write(item.content)
+            if isinstance(item.content, bytes):
+                with os.fdopen(fd, "wb") as handle:
+                    handle.write(item.content)
+            else:
+                with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
+                    handle.write(item.content)
             mode = 0o644
             if os.path.exists(target):
                 try:
                     mode = os.stat(target).st_mode & 0o777
                 except OSError:
                     pass
+            if item.mode is not None:
+                mode = item.mode & 0o777
             os.chmod(tmp, mode)
             os.replace(tmp, target)
         except Exception:

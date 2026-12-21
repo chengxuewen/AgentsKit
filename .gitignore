@@ -17,3 +17,6 @@ dist/
 .agents/kit.local
 .agents/mcp.local.json
 *.rej
+
+# Memory sidecar cold/hot cache (disposable)
+.cache/agents-kit/

@@ -1,17 +1,23 @@
-"""Root marker pairing and kit.lock consistency gate."""
+"""Root marker pairing/content and kit.lock consistency gate."""
 
 from __future__ import annotations
 
 import hashlib
 import os
 import re
-from typing import List
+from typing import List, Tuple
 
-from ..adapters.render import expected_adapter_plan
+from ..adapters.render import expected_adapter_plan, stale_adapter_outputs
 from ..config import ConfigError, load_lock
-from ..frontmatter import rel_path
 from ..mcp import resolve_path_context
 from ..model import Finding
+from ..render_docs import (
+    ROOT_DOCS,
+    memory_entries_from_dir,
+    render_root_docs,
+    skill_entries_from_files,
+    skill_entries_from_source,
+)
 from .base import Gate, GateContext
 
 BEGIN_RE = re.compile(r"<!--\s*BEGIN:([A-Za-z0-9_.-]+)\s*-->")
@@ -45,31 +51,108 @@ def _check_markers(path: str, display: str, findings: List[Finding]) -> None:
         findings.append(Finding("DRIFT_MARKER_UNCLOSED", "error", display, "BEGIN marker %r at line %d has no END marker" % (name, lineno)))
 
 
+def marker_findings(
+    repo: str,
+    skills: List[Tuple[str, str]],
+    memories: List[Tuple[str, str]],
+) -> List[Finding]:
+    findings: List[Finding] = []
+    for filename in ROOT_DOCS:
+        path = os.path.join(repo, filename)
+        if os.path.isfile(path):
+            _check_markers(path, filename, findings)
+    planned = render_root_docs(repo, skills, memories)
+    for filename, (expected, _) in planned.items():
+        path = os.path.join(repo, filename)
+        try:
+            with open(path, encoding="utf-8") as handle:
+                actual = handle.read()
+        except (OSError, UnicodeDecodeError):
+            continue
+        if actual != expected:
+            findings.append(
+                Finding(
+                    "DRIFT_MARKER_CONTENT",
+                    "error",
+                    filename,
+                    "generated AGENTS marker region differs from .agents/ sources; run agents-kit sync",
+                )
+            )
+    return findings
+
+
+def lock_findings(repo: str) -> List[Finding]:
+    findings: List[Finding] = []
+    try:
+        lock = load_lock(repo)
+    except ConfigError as exc:
+        findings.append(Finding("DRIFT_LOCK_INVALID", "error", ".agents/kit.lock", str(exc)))
+        return findings
+    if lock is None:
+        return findings
+
+    def _check_hash_map(mapping, missing_code, mismatch_code, label):
+        for rel_path_value, expected in sorted(mapping.items()):
+            if isinstance(expected, dict):
+                if expected.get("overridden") is True:
+                    continue
+                expected = str(expected.get("sha256") or "")
+                if not expected:
+                    continue
+            expected = str(expected)
+            path = os.path.join(repo, *rel_path_value.replace("\\", "/").split("/"))
+            display = rel_path_value.replace("\\", "/")
+            if not os.path.isfile(path):
+                findings.append(Finding(missing_code, "error", display, "kit.lock lists a missing %s" % label))
+                continue
+            try:
+                with open(path, "rb") as handle:
+                    digest = hashlib.sha256(handle.read()).hexdigest()
+            except OSError:
+                findings.append(Finding("DRIFT_LOCK_FILE_UNREADABLE", "error", display, "cannot read kit.lock listed file"))
+                continue
+            if digest != expected:
+                findings.append(Finding(mismatch_code, "error", display, "file hash differs from kit.lock"))
+    _check_hash_map(lock.files, "DRIFT_LOCK_FILE_MISSING", "DRIFT_LOCK_MISMATCH", "file")
+    _check_hash_map(
+        (lock.packs or {}).get("files") or {},
+        "DRIFT_PACK_FILE_MISSING",
+        "DRIFT_PACK_MISMATCH",
+        "pack file",
+    )
+    return findings
+
+
+def pack_declaration_findings(repo: str, declared_packs: List[str]) -> List[Finding]:
+    """Check targets.json.packs against kit.lock selected pack ids when a pack ledger exists."""
+    if not declared_packs:
+        return []
+    try:
+        lock = load_lock(repo)
+    except ConfigError:
+        return []
+    if lock is None or not lock.packs:
+        return []
+    selected = set(str(x) for x in (lock.packs.get("selected") or []))
+    findings: List[Finding] = []
+    for pack_id in declared_packs:
+        if pack_id not in selected:
+            findings.append(
+                Finding(
+                    "PACK_DECLARATION_MISSING",
+                    "warning",
+                    ".agents/targets.json",
+                    "declared pack %r is not recorded in kit.lock packs.selected; run agents-kit packs install --adopt (or packs install) for it"
+                    % pack_id,
+                )
+            )
+    return findings
+
+
 class DriftGate(Gate):
     name = "drift"
 
     def validate(self, ctx: GateContext) -> List[Finding]:
-        findings: List[Finding] = []
-        for filename in ("AGENTS.md", "AGENTS.zh-CN.md"):
-            path = os.path.join(ctx.repo, filename)
-            if os.path.isfile(path):
-                _check_markers(path, filename, findings)
-        try:
-            lock = load_lock(ctx.repo)
-        except ConfigError as exc:
-            findings.append(Finding("DRIFT_LOCK_INVALID", "error", ".agents/kit.lock", str(exc)))
-            lock = None
-        if lock is not None:
-            for rel_path_value, expected in sorted(lock.files.items()):
-                path = os.path.join(ctx.repo, *rel_path_value.replace("\\", "/").split("/"))
-                display = rel_path_value.replace("\\", "/")
-                if not os.path.isfile(path):
-                    findings.append(Finding("DRIFT_LOCK_FILE_MISSING", "error", display, "kit.lock lists a missing file"))
-                    continue
-                with open(path, "rb") as handle:
-                    digest = hashlib.sha256(handle.read()).hexdigest()
-                if digest != expected:
-                    findings.append(Finding("DRIFT_LOCK_MISMATCH", "error", display, "file hash differs from kit.lock"))
         options = ctx.options or {}
         pathctx = resolve_path_context(
             ctx.repo,
@@ -78,15 +161,24 @@ class DriftGate(Gate):
             targets=options.get("targets"),
         )
         target_root = pathctx["target_root"]
+        source_dir = pathctx["source_dir"]
+        skills = skill_entries_from_source(source_dir)
+        memories = memory_entries_from_dir(os.path.join(source_dir, "memorys"))
+        findings: List[Finding] = marker_findings(ctx.repo, skills, memories)
+        findings.extend(lock_findings(ctx.repo))
+        findings.extend(pack_declaration_findings(ctx.repo, list(ctx.config.packs or [])))
         try:
             adapter_files, adapter_warnings = expected_adapter_plan(
-                target_root, ctx.config, pathctx["source_dir"]
+                target_root, ctx.config, source_dir
             )
+            stale_findings, _ = stale_adapter_outputs(target_root, ctx.config, adapter_files)
         except ConfigError as exc:
             findings.append(Finding("ADAPTER_CONFIG_INVALID", "error", ".agents/targets.json", str(exc)))
             adapter_files = []
             adapter_warnings = []
+            stale_findings = []
         findings.extend(adapter_warnings)
+        findings.extend(stale_findings)
         for item in adapter_files:
             full = os.path.join(target_root, *item.path.split("/"))
             if item.policy == "symlink":
@@ -105,12 +197,13 @@ class DriftGate(Gate):
                 )
                 continue
             try:
-                with open(full, encoding="utf-8") as handle:
-                    actual = handle.read()
-            except (OSError, UnicodeDecodeError):
+                with open(full, "rb") as handle:
+                    actual_bytes = handle.read()
+            except OSError:
                 findings.append(Finding("ADAPTER_DRIFT", "error", item.path, "cannot read generated host file"))
                 continue
-            if actual != item.content:
+            expected_bytes = item.content if isinstance(item.content, bytes) else item.content.encode("utf-8")
+            if actual_bytes != expected_bytes:
                 findings.append(
                     Finding("ADAPTER_DRIFT", "error", item.path, "generated host file does not match adapter plan; run agents-kit sync")
                 )

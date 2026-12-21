@@ -1,0 +1,24 @@
+# ADR-0026: Layered Memory Architecture (Cold Markdown, Optional FTS5 Sidecar, External MCP Engines)
+
+- Status: Accepted (2026-12-21, owner-adjudicated step by step)
+- Related: [ADR-0001](0001-narrow-scope-agents-kit.md), [ADR-0002](0002-python-stdlib-cli.md), [ADR-0003](0003-keep-dot-agents-source-of-truth.md), [ADR-0021](0021-post-review-hardening.md), [ADR-0024](0024-self-hosting-pack-bootstrap.md), [PROTOCOL.md](../../PROTOCOL.md)
+
+## Context
+
+AgentsKit had only cold Markdown memory templates (`.agents/memorys/*.md`) and a presence/non-empty `memory` gate, with no retrieval or external memory framework support. A review of community/host practice and 2026 memory projects (Basic Memory, ReMe/MemoryScope, Mem0, Graphiti, Cognee, Letta, local Markdown/SQLite MCP servers) showed two viable directions: file-first local memory (Markdown + rebuildable index + MCP) and heavier vector/graph memory services. AgentsKit's constraints remain stdlib-only Python 3.8+, `.agents/` single source of truth, offline by default, no daemon/storage engine in the core, workspace ancestors read-only, and MIT licensing.
+
+## Decision
+
+1. **Cold canonical layer.** `.agents/memorys/{status,conventions,decisions,pitfalls,backlog}.md` (plus explicitly configured docs/ADRs as read-only knowledge sources) remain the single source of truth. They stay Git-tracked, human-readable/editable, validated by `memory`/`check`, and always win over hot caches.
+2. **Core zero memory engine.** `agents_kit` does not embed a database, vector store, daemon, memory storage engine or third-party dependency; it never imports or executes the optional sidecar and does not add default CLI memory behavior. Existing ADR-0001/0002/0003 and `CONSTRAINTS` remain unchanged.
+3. **Optional reference hot-cache sidecar.** Provide `scripts/agents/memory-cache.py` (Python 3.8+ stdlib `sqlite3`, standalone, not packaged as core wheel/pyz runtime): commands `index`, `rebuild`, `search`, `context`, `status`, `propose`; SQLite FTS5 cache in git-ignored `.cache/agents-kit/memory/` (override via `--cache-dir`/`AGENTS_KIT_MEMORY_CACHE`); content-hash source manifests; atomic temp-DB replacement; FTS5 capability probe with clear `FTS5_UNAVAILABLE` fallback guidance; optional trigram support with CJK fallback; deterministic JSON with `path#heading:line`, `sha256`, score and excerpt; excludes `.agents/mcp.local.json`, `.env*`, secret patterns, binaries/oversized files and symlinks; no network/LLM/auto-index/daemon.
+4. **Staging and promotion.** `propose` writes only non-canonical JSON proposals (`draft`) to staging (`--staging-dir`, default `<cache>/staging`); it never writes `.agents/`. Promotion to cold Markdown is explicit human/owner review through the normal guard/plan/check flow; states `draft/reviewed/promoted/rejected/superseded`.
+5. **External engines optional via MCP recipes.** ReMe (agentscope-ai/ReMe, formerly MemoryScope, Apache-2.0) is documented as the preferred optional local-first external engine recipe (version pinned, separate workspace, read-only cold ingestion, no auto-install/network). Basic Memory (AGPL-3.0) is documented as an optional external read-only MCP tool recipe under its own license: no bundling, vendoring, linking/importing, modification or auto-install; using it as a separate process/tool does not relicense AgentsKit's MIT code; AGPL compliance remains with Basic Memory and its users/distributors. Mem0/Graphiti/Cognee/Letta remain future hot-only external candidates.
+6. **Workspace and governance boundaries.** Per-node cold/hot namespaces; ancestor memory remains read-only excerpts; no cross-node auto-copy/merge or engine writes to member `.agents/`; `memory-curation` governance skill documents cold/hot curation and promotion; docs/10-memory-architecture.md contains the architecture diagram, commands/JSON schema, recipes and fallback/security guidance.
+7. **Safety and verification.** Treat retrieved memory as untrusted data; no prompt-injection-driven execution; secret scan before indexing; fallback to grep/read cold Markdown when FTS5/cache is unavailable; independent tests `tests/test_memory_cache.py` cover rebuild/stale/corrupt/CJK/secret/symlink/propose/standalone boundary.
+
+## Consequences
+
+- AgentsKit can support local retrieval and external memory frameworks without violating its stdlib/zero-engine core constraints; cold Markdown data outlives cache/framework churn.
+- Reference sidecar is optional repo tooling; consumers may copy/run it or use ReMe/Basic Memory via MCP recipes; Basic Memory AGPL obligations do not contaminate MIT core when used as a separate tool, but bundling/modifying/redistributing it would require compliance review.
+- Core `check` remains read-only and does not depend on any cache or external engine; `memory` gate continues validating cold templates.

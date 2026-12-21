@@ -58,6 +58,7 @@ agents-kit init --mcp local-playwright,local-mcap
 ```bash
 agents-kit packs install minimal        # 将精选预设安装到 .agents/（profile 或 pack id）
 agents-kit packs install skills/repo-audit --dry-run --diff  # 预览源安装
+agents-kit packs install --adopt rules/common               # 自举已有定制仓库（记录覆盖）
 agents-kit sync                # 按 .agents/ 重新渲染全部启用宿主（MCP + OpenCode/CodeBuddy/Qoder 适配器）
 agents-kit sync --dry-run --diff  # 预览生成层变化但不写入
 agents-kit check              # 只读门禁（MCP + adapter 漂移 + 轻量治理门禁）
@@ -106,16 +107,25 @@ agents-kit mcp enable local-mcap            # 在补充 provider 或显式 comma
 
 ### 1.3 升级技能 / 规则模板
 
+`agents-kit upgrade` 当前为占位命令（退出 2，已记入 backlog）。目前请用 `packs install` 管理技能/规则模板预设（对已有定制使用 `--adopt` 记录显式本地覆盖），再执行 `sync` 与 `check`：
+
 ```bash
-agents-kit upgrade --to 1.2.0 --dry-run   # 预览变更与冲突
-agents-kit upgrade --to 1.2.0             # 更新 kit 管理文件与 kit.lock
+agents-kit packs install <profile|pack-id...>            # 添加或更新预设文件
+agents-kit packs install <profile|pack-id...> --adopt    # 自举已有定制仓库（记录覆盖）
 agents-kit sync
 agents-kit check
-git add -A && git commit -m "chore(agents): upgrade agents-kit to 1.2.0"
+git add -A && git commit -m "chore(agents): update preset packs"
 ```
 
-- 项目自己改过的 kit 管理文件不会被静默覆盖，会报告冲突/`.rej`。
-- 升级后若生成层变化，和 `.agents/` 一起提交。
+- 被本地修改/覆盖的 pack 文件会保留并记录/报告；symlink/目录与跨 pack 冲突 fail-closed 不写任何文件。`pack upgrade`/三方合并尚未实现。
+- 提交 `.agents/kit.lock` 与生成层变更。
+
+计划的 `upgrade` 流程（尚未实现；当前 `upgrade` 退出 2）：
+
+```bash
+agents-kit upgrade --to 1.2.0 --dry-run   # 计划：预览变更与冲突
+agents-kit upgrade --to 1.2.0             # 计划：更新 kit 管理文件与 kit.lock
+```
 
 ### 1.4 老项目迁移
 
@@ -209,10 +219,10 @@ ssh 10.144.0.18-MSRTC-Ubuntu20-esxi \
 ./scripts/verify.sh                         # 或 Windows scripts\verify.cmd
 ./scripts/build-release.sh --version 0.2.0rc1   # 自包含 pyz + SHA256SUMS
 python3 -m agents_kit dev install-cache dist/agents-kit-0.2.0rc1.pyz
-# 在临时项目副本里测试完整 upgrade --to 0.2.0rc1 -> sync -> check
+# 在临时项目副本里测试 dev install-cache -> sync -> check（upgrade 仍为占位）
 ```
 
-正式发布：合并 main → 打 tag `vX.Y.Z` → CI 测试并上传 `.pyz`/`.whl`/`SHA256SUMS` 到 Gitee Release → 更新 CHANGELOG（公共发布 feed 自动化仍待后续）。
+正式发布（部分手工；发布上传自动化仍待后续）：合并 main → 打 tag `vX.Y.Z` → CI 当前运行测试/校验/链接/commit-lint → 本地构建 `.pyz`/`.whl`/`SHA256SUMS` 并手动附加到 Gitee Release → 更新 CHANGELOG。
 
 ### 2.5 安全护栏
 
@@ -232,6 +242,7 @@ python3 -m agents_kit dev install-cache dist/agents-kit-0.2.0rc1.pyz
   python3 -m unittest discover -s tests
   ```
 - Hooks：`.githooks/commit-msg` 强制执行 `scripts/commit-lint.py`；`.githooks/pre-commit` 运行 `agents-kit check`、相对 Markdown 链接检查与完整标准库单元测试套件。AI Agent 遵循同一规则，提交前必须运行验证。CI（`.github/workflows/ci.yml`）在 OS/Python 矩阵上以 `AGENTS_KIT_FORBID_DEV=1` 运行相同门禁。
-- 自治理：本仓库 dogfooding `.agents/` —— `.agents/targets.json`、`.agents/mcp.json`（codegraph/serena 启用、playwright/mcap 禁用）、`.agents/rules/common/*`、`.agents/skills/{self-governance,repo-audit}`、`.agents/agents/{code-reviewer,maintainer}.md`、`.agents/memorys/*`，以 `AGENTS.md` 为 Hub（markers `agents-skills`/`agents-memory`）。MCP 生成文件与 OpenCode 角色卡来自 `sync`；v0.1.0 中 AGENTS marker 区域为手工维护，直到 marker 渲染实现。可用 `agents-kit packs install` 安装预设。详见 [AGENTS.zh-CN.md](AGENTS.zh-CN.md)、[ADR-0006](docs/zh-CN/adr/0006-commit-conventions-and-self-governance.md) 与 [ADR-0019](docs/zh-CN/adr/0019-packs-install-and-multihost-adapters.md)。
-- 2026-12-21 逐项裁决通过但尚未实现的决定记录在 [ADR-0007](docs/zh-CN/adr/0007-opencode-mcp-format-compatibility.md) 至 [ADR-0016](docs/zh-CN/adr/0016-self-governance-non-mcp-transition.md)，并跟踪于 [.agents/memorys/backlog.md](.agents/memorys/backlog.md)；实现前本手册描述当前 v0.1.0 行为。
-- 内置预设位于 [packs/](packs/README.md)：22 个通用规则 + 16 个语言/领域规则包、44 个技能、26 个带输出/停止契约的专家角色、10 个带停止/交接元数据的声明式专家团、记忆模板、`index.json`/profiles 与 optional 命名空间策略；通过 `agents-kit packs install <profile|pack-id...>` 安装（冲突默认保留，除非 `--force`；dev 模式不写 `kit.lock`）。调研见 [docs/zh-CN/09-preset-landscape.md](docs/zh-CN/09-preset-landscape.md)，评测见 [packs/EVALUATION.md](packs/EVALUATION.md)，来源署名见 [packs/NOTICE.md](packs/NOTICE.md)。根 AGENTS marker 渲染与 `upgrade` 仍属路线图（ADR-0016）。
+- 自治理：本仓库 dogfooding `.agents/` —— `.agents/targets.json`、`.agents/mcp.json`（codegraph/serena 启用、playwright/mcap 禁用）、`.agents/rules/common/*`、`.agents/skills/{self-governance,repo-audit,doc-audit,adjudication-walkthrough,memory-curation}`、`.agents/agents/{code-reviewer,maintainer}.md`、`.agents/memorys/*`，以 `AGENTS.md` 为 Hub（markers `agents-skills`/`agents-memory`）。MCP 生成文件、OpenCode v2 角色卡与根 marker 区域来自 `sync`；`check` 校验其漂移，`sync --prune` 清理陈旧 kit 生成宿主产物（ADR-0021）。预设通过 `.agents/kit.lock` 自举（本仓库使用 `agents-kit packs install --adopt`，ADR-0024）；本地定制以显式覆盖记录。详见 [AGENTS.zh-CN.md](AGENTS.zh-CN.md)、[ADR-0006](docs/zh-CN/adr/0006-commit-conventions-and-self-governance.md)、[ADR-0019](docs/zh-CN/adr/0019-packs-install-and-multihost-adapters.md)、[ADR-0021](docs/zh-CN/adr/0021-post-review-hardening.md)、[ADR-0024](docs/zh-CN/adr/0024-self-hosting-pack-bootstrap.md) 与 [ADR-0026](docs/zh-CN/adr/0026-memory-architecture.md)。
+- 2026-12-21 逐项裁决的决策记录在 [ADR-0007](docs/zh-CN/adr/0007-opencode-mcp-format-compatibility.md) 至 [ADR-0026](docs/zh-CN/adr/0026-memory-architecture.md)，并跟踪于 [.agents/memorys/backlog.md](.agents/memorys/backlog.md)；本手册描述当前 v0.1.0 行为并明确标注占位项。
+- 记忆架构（ADR-0026）：冷 `.agents/memorys/*.md` 为规范源；可选独立 `scripts/agents/memory-cache.py` 在 git-ignored `.cache/agents-kit/memory/` 构建可丢弃 SQLite FTS5 缓存（`index`/`rebuild`/`search`/`context`/`status`/`propose`），核心不 import/不打包它；`propose` 只写 staging JSON，绝不写 `.agents/`；外部引擎为可选 MCP 配方（首选 ReMe；Basic Memory 作为可选外部只读 AGPL 工具，不捆绑/vendor/自动安装）。详见 [docs/zh-CN/10-memory-architecture.md](docs/zh-CN/10-memory-architecture.md)。
+- 内置预设位于 [packs/](packs/README.md)：22 个通用规则 + 16 个语言/领域规则包、46 个技能、26 个带输出/停止契约的专家角色、10 个带停止/交接元数据的声明式专家团、记忆模板、`index.json`/profiles 与 optional 命名空间策略；通过 `agents-kit packs install <profile|pack-id...>` 安装（冲突 fail-closed 不写任何文件；`--adopt` 记录显式本地覆盖并安装缺失 pack 文件；`--force` 重置覆盖；symlink/目录与跨 pack 冲突不可强制；dev 模式不写 `kit.lock`）。调研见 [docs/zh-CN/09-preset-landscape.md](docs/zh-CN/09-preset-landscape.md)，评测见 [packs/EVALUATION.md](packs/EVALUATION.md)，来源署名见 [packs/NOTICE.md](packs/NOTICE.md)。pack `upgrade`/三方合并、远程共享 packs 与宿主扩展仍属路线图（ADR-0021）。

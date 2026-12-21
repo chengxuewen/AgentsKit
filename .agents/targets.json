@@ -6,7 +6,10 @@
   "packs": [
     "rules/common",
     "skills/repo-audit",
-    "skills/self-governance"
+    "skills/self-governance",
+    "skills/doc-audit",
+    "skills/adjudication-walkthrough",
+    "skills/memory-curation"
   ],
   "hosts": [
     {

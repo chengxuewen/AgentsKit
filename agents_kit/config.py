@@ -35,6 +35,48 @@ def load_json(path: str) -> Any:
         raise ConfigError("invalid JSON in %s: %s" % (path, exc))
 
 
+DELIVERY_SURFACES = ("rules", "skills", "agents")
+DELIVERY_MODES = ("native", "copy", "symlink")
+
+
+def _string_list(data: Dict[str, Any], key: str, default: Any = None) -> List[str]:
+    raw = data.get(key, default)
+    if raw is None:
+        return []
+    if not isinstance(raw, list):
+        raise ConfigError("targets %s must be a list of strings" % key)
+    out: List[str] = []
+    for value in raw:
+        if not isinstance(value, str):
+            raise ConfigError("targets %s entries must be strings" % key)
+        out.append(value)
+    return out
+
+
+def _validate_host_extra(label: str, extra: Dict[str, Any]) -> None:
+    if "delivery" in extra:
+        delivery = extra.get("delivery")
+        if not isinstance(delivery, dict):
+            raise ConfigError("host %s delivery must be an object" % label)
+        for surface, mode in delivery.items():
+            if surface not in DELIVERY_SURFACES:
+                raise ConfigError("host %s delivery has unknown surface %r" % (label, surface))
+            if not isinstance(mode, str) or mode.strip().lower() not in DELIVERY_MODES:
+                raise ConfigError(
+                    "host %s delivery.%s must be one of %s" % (label, surface, ", ".join(DELIVERY_MODES))
+                )
+    for key in list(extra.keys()):
+        if key.endswith("_delivery"):
+            surface = key[: -len("_delivery")]
+            if surface not in DELIVERY_SURFACES:
+                raise ConfigError("host %s has unknown delivery option %s" % (label, key))
+            mode = extra.get(key)
+            if not isinstance(mode, str) or mode.strip().lower() not in DELIVERY_MODES:
+                raise ConfigError(
+                    "host %s %s must be one of %s" % (label, key, ", ".join(DELIVERY_MODES))
+                )
+
+
 def _parse_hosts(raw_hosts: Any) -> List[TargetSpec]:
     if not isinstance(raw_hosts, list):
         raise ConfigError("targets hosts[] must be a list")
@@ -44,17 +86,29 @@ def _parse_hosts(raw_hosts: Any) -> List[TargetSpec]:
             raise ConfigError("each host entry must be an object")
         label = item.get("label")
         kind = item.get("kind") or label
-        if not label or not kind:
-            raise ConfigError("host entry requires label and kind")
+        if not isinstance(label, str) or not label.strip() or not isinstance(kind, str) or not kind.strip():
+            raise ConfigError("host entry requires string label and kind")
+        if "enabled" in item and not isinstance(item.get("enabled"), bool):
+            raise ConfigError("host %s enabled must be a boolean" % label)
+        if "file" in item and item.get("file") is not None and not isinstance(item.get("file"), str):
+            raise ConfigError("host %s file must be a string" % label)
+        surfaces_raw = item.get("surfaces")
+        if surfaces_raw is None:
+            surfaces: List[str] = []
+        elif isinstance(surfaces_raw, list) and all(isinstance(s, str) for s in surfaces_raw):
+            surfaces = list(surfaces_raw)
+        else:
+            raise ConfigError("host %s surfaces must be a list of strings" % label)
         known = {"label", "kind", "enabled", "file", "surfaces"}
         extra = {k: v for k, v in item.items() if k not in known}
+        _validate_host_extra(str(label), extra)
         hosts.append(
             TargetSpec(
                 label=str(label),
                 kind=str(kind),
                 enabled=bool(item.get("enabled", True)),
                 file=item.get("file"),
-                surfaces=list(item.get("surfaces") or []),
+                surfaces=surfaces,
                 extra=extra,
             )
         )
@@ -86,14 +140,18 @@ def load_targets_from_path(path: str) -> Tuple[ProjectConfig, str, bool]:
         raise ConfigError("targets schema must be an integer")
     if schema > PROTOCOL_SCHEMA:
         raise ConfigError("targets schema %r is newer than supported schema %r" % (schema, PROTOCOL_SCHEMA))
+    if "source" in data and not isinstance(data.get("source"), str):
+        raise ConfigError("targets source must be a string")
+    if "locale" in data and not isinstance(data.get("locale"), str):
+        raise ConfigError("targets locale must be a string")
     config = ProjectConfig(
         schema=schema,
         kit_version=str(data.get("kit_version", "")),
         source=str(data.get("source", ".agents")),
         locale=str(data.get("locale", "en")),
-        packs=list(data.get("packs") or []),
+        packs=_string_list(data, "packs"),
         hosts=_parse_hosts(raw_hosts or []),
-        forbidden_paths=list(data.get("forbidden_paths") or []),
+        forbidden_paths=_string_list(data, "forbidden_paths"),
         raw=data,
     )
     return config, path, legacy
@@ -138,10 +196,15 @@ def load_lock(repo: str) -> Optional[LockFile]:
         for path, entry in pack_files.items():
             if not isinstance(entry, dict) or not isinstance(entry.get("sha256"), str):
                 raise ConfigError("kit.lock packs.files entries require sha256")
-            packs["files"][str(path)] = {
+            if "overridden" in entry and not isinstance(entry.get("overridden"), bool):
+                raise ConfigError("kit.lock packs.files overridden must be a boolean")
+            record = {
                 "sha256": entry["sha256"],
                 "pack": str(entry.get("pack") or ""),
             }
+            if entry.get("overridden") is True:
+                record["overridden"] = True
+            packs["files"][str(path)] = record
     else:
         packs = {}
     return LockFile(

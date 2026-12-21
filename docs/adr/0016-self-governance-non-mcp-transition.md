@@ -1,6 +1,6 @@
 # ADR-0016: Self-Governance Non-MCP Surface Transition (Manual + Lightweight Validation)
 
-- Status: Accepted (2026-12-21, user-adjudicated one by one)
+- Status: Accepted (2026-12-21, user-adjudicated one by one); v0.3 marker rendering implemented via [ADR-0021](0021-post-review-hardening.md)
 - Related: [docs/adr/0006-commit-conventions-and-self-governance.md](0006-commit-conventions-and-self-governance.md), [AGENTS.md](../../AGENTS.md), [.agents/memorys/decisions.md](../../.agents/memorys/decisions.md)
 
 ## Context

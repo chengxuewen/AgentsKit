@@ -81,6 +81,7 @@ def build_parser(tr: Translator) -> argparse.ArgumentParser:
 
     p_sync = add("sync", "cmd.sync")
     p_sync.add_argument("--dry-run", action="store_true", help=tr.t("arg.dry_run"))
+    p_sync.add_argument("--prune", action="store_true", help=tr.t("arg.prune"))
     p_sync.add_argument("--diff", action="store_true", help=tr.t("arg.diff"))
     p_sync.add_argument("--worktrees", action="store_true", help=tr.t("arg.worktrees"))
     _add_pmode(p_sync, tr)
@@ -133,6 +134,7 @@ def build_parser(tr: Translator) -> argparse.ArgumentParser:
     p_packs_install.add_argument("--dry-run", action="store_true", help=tr.t("arg.dry_run"))
     p_packs_install.add_argument("--diff", action="store_true", help=tr.t("arg.diff"))
     p_packs_install.add_argument("--force", action="store_true", help=tr.t("arg.force"))
+    p_packs_install.add_argument("--adopt", action="store_true", help=tr.t("arg.adopt_packs"))
 
     p_workspace = add("workspace", "cmd.workspace")
     ws_sub = p_workspace.add_subparsers(dest="workspace_command", metavar="<action>")
@@ -157,6 +159,7 @@ def build_parser(tr: Translator) -> argparse.ArgumentParser:
     p_ws_check.add_argument("--node", default=None, help=tr.t("arg.workspace_node"))
     p_ws_sync = add_ws_action("sync", "workspace.action.sync")
     p_ws_sync.add_argument("--dry-run", action="store_true", help=tr.t("arg.dry_run"))
+    p_ws_sync.add_argument("--prune", action="store_true", help=tr.t("arg.prune"))
     p_ws_sync.add_argument("--diff", action="store_true", help=tr.t("arg.diff"))
     p_ws_sync.add_argument("--json", dest="as_json", action="store_true", help=tr.t("arg.json"))
     p_ws_sync.add_argument("--node", default=None, help=tr.t("arg.workspace_node"))
@@ -172,10 +175,12 @@ def build_parser(tr: Translator) -> argparse.ArgumentParser:
     dev_sub = p_dev.add_subparsers(dest="dev_command", metavar="<dev-command>")
     p_cache = dev_sub.add_parser(
         "install-cache",
-        help="install a local release artifact into cache",
+        help=tr.t("dev.cache_help"),
+        description=tr.t("dev.cache_help"),
         formatter_class=_formatter,
     )
     p_cache.add_argument("artifact", nargs="?", help=tr.t("arg.artifact"))
+    p_cache.add_argument("--allow-unverified", dest="allow_unverified", action="store_true", help=tr.t("arg.allow_unverified"))
 
     return parser
 
@@ -363,6 +368,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                 source=args.source,
                 target_root=args.target_root,
                 targets=args.targets,
+                prune=bool(args.prune),
             )
             if args.diff and data.get("diff"):
                 sys.stdout.write(data["diff"])
@@ -373,17 +379,27 @@ def main(argv: Optional[List[str]] = None) -> int:
                     "agents-kit: warning: %s %s: %s\n"
                     % (warning.get("code", "WARNING"), warning.get("path", "-"), warning.get("message", ""))
                 )
+            if not args.prune:
+                for stale in data.get("stale") or []:
+                    sys.stderr.write(
+                        "agents-kit: warning: %s %s: %s\n"
+                        % (stale.get("code", "ADAPTER_STALE"), stale.get("path", "-"), stale.get("message", ""))
+                    )
             for path in data.get("written") or []:
                 if data.get("dry_run"):
                     sys.stdout.write(tr.t("msg.would_write", path=path) + "\n")
                 else:
                     sys.stdout.write(tr.t("msg.wrote", path=path) + "\n")
+            for path in data.get("pruned") or []:
+                sys.stdout.write(tr.t("msg.pruned", path=path) + "\n")
+            for path in data.get("would_prune") or []:
+                sys.stdout.write(tr.t("msg.would_prune", path=path) + "\n")
             return 0
 
         if command == "workspace":
             action = getattr(args, "workspace_command", None)
             if action is None:
-                sys.stderr.write("agents-kit: workspace requires one of: list, validate, check, sync\n")
+                sys.stderr.write("agents-kit: %s\n" % tr.t("err.workspace_action_required"))
                 return 2
             if action == "list":
                 data = workspace_list(repo, tr, node_id=args.node)
@@ -439,6 +455,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                     dry_run=bool(args.dry_run),
                     show_diff=bool(args.diff),
                     node_id=args.node,
+                    prune=bool(args.prune),
                 )
                 if args.as_json:
                     _print_json(data)
@@ -452,17 +469,27 @@ def main(argv: Optional[List[str]] = None) -> int:
                             "agents-kit: warning: %s %s: %s\n"
                             % (warning.get("code", "WARNING"), warning.get("path", "-"), warning.get("message", ""))
                         )
+                    if not args.prune:
+                        for stale in data.get("stale") or []:
+                            sys.stderr.write(
+                                "agents-kit: warning: %s %s: %s\n"
+                                % (stale.get("code", "ADAPTER_STALE"), stale.get("path", "-"), stale.get("message", ""))
+                            )
                     for path in data.get("written") or []:
                         if data.get("dry_run"):
                             sys.stdout.write(tr.t("msg.would_write", path=path) + "\n")
                         else:
                             sys.stdout.write(tr.t("msg.wrote", path=path) + "\n")
+                    for path in data.get("pruned") or []:
+                        sys.stdout.write(tr.t("msg.pruned", path=path) + "\n")
+                    for path in data.get("would_prune") or []:
+                        sys.stdout.write(tr.t("msg.would_prune", path=path) + "\n")
                 return 0
 
         if command == "packs":
             action = getattr(args, "packs_command", None)
             if action is None:
-                sys.stderr.write("agents-kit: packs requires one of: install\n")
+                sys.stderr.write("agents-kit: %s\n" % tr.t("err.packs_action_required"))
                 return 2
             if action == "install":
                 data = run_packs_install(
@@ -473,6 +500,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                     dry_run=bool(args.dry_run),
                     show_diff=bool(args.diff),
                     force=bool(args.force),
+                    adopt=bool(getattr(args, "adopt", False)),
                     allow_lock=(info.source != "dev"),
                 )
                 if args.diff and data.get("diff"):
@@ -483,6 +511,10 @@ def main(argv: Optional[List[str]] = None) -> int:
                     sys.stdout.write(
                         tr.t("msg.packs_conflict", path=conflict.get("path", ""), reason=conflict.get("reason", "")) + "\n"
                     )
+                for path in data.get("overrides") or []:
+                    if not data.get("force"):
+                        key = "msg.packs_override_dry" if data.get("dry_run") else "msg.packs_override"
+                        sys.stdout.write(tr.t(key, path=path) + "\n")
                 for path in data.get("written") or []:
                     if data.get("dry_run"):
                         sys.stdout.write(tr.t("msg.would_write", path=path) + "\n")
@@ -570,7 +602,7 @@ def main(argv: Optional[List[str]] = None) -> int:
 
         if command == "dev":
             if getattr(args, "dev_command", None) == "install-cache":
-                data = install_cache(args.artifact, tr)
+                data = install_cache(args.artifact, tr, allow_unverified=bool(args.allow_unverified))
                 name = os.path.basename(data["destination"])
                 verified = tr.t("yes") if data.get("checksum_verified") else tr.t("no")
                 if data.get("changed"):
@@ -602,6 +634,16 @@ def main(argv: Optional[List[str]] = None) -> int:
                 return 2
     except (ConfigError, GuardError) as exc:
         sys.stderr.write("agents-kit: %s\n" % exc)
+        if "--json" in raw_argv:
+            _print_json(
+                {
+                    "ok": False,
+                    "error": str(exc),
+                    "errors": [str(exc)],
+                    "warnings": 0,
+                    "findings": [],
+                }
+            )
         return 2
 
     parser.print_help()

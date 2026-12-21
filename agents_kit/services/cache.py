@@ -43,7 +43,7 @@ def _load_sums(path: str) -> Dict[str, str]:
     return result
 
 
-def install_cache(artifact: str, tr: Translator) -> Dict[str, Any]:
+def install_cache(artifact: str, tr: Translator, allow_unverified: bool = False) -> Dict[str, Any]:
     if not artifact:
         raise ConfigError(tr.t("err.cache_artifact_required"))
     src = os.path.abspath(artifact)
@@ -65,6 +65,8 @@ def install_cache(artifact: str, tr: Translator) -> Dict[str, Any]:
         if expected.lower() != digest.lower():
             raise ConfigError(tr.t("err.cache_checksum_mismatch", name=filename))
         verified = True
+    elif not allow_unverified:
+        raise ConfigError(tr.t("err.cache_sums_missing", name=filename))
     root = cache_root()
     dest_dir = os.path.join(root, version)
     dest = os.path.join(dest_dir, filename)

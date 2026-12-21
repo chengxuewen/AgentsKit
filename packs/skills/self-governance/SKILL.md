@@ -9,8 +9,8 @@ Maintain the agent governance system safely in this repository or an AgentsKit-m
 
 1. Read the authoritative protocol/constraints (`PROTOCOL.md`, `CONSTRAINTS.md`, `.agents/memorys/status.md`, `decisions.md`, `pitfalls.md`) before editing.
 2. Edit canonical sources only: `.agents/` (rules/skills/agents/teams/memorys/mcp.json/targets.json), kit `packs/`/`templates/` when working on AgentsKit itself, code, scripts, tests and docs.
-3. Do not hand-edit generated files (`.mcp.json`, `.opencode/opencode.json`, launcher outputs): edit `.agents/` and run the project's sync/check commands.
-4. Keep non-MCP surfaces consistent: if rendering is not implemented, label manual AGENTS marker regions clearly and keep indexes/packs declarations matching actual files.
+3. Do not hand-edit generated files (`.mcp.json`, `.opencode/opencode.json`, launcher outputs, rendered host adapters, root AGENTS marker regions): edit `.agents/` and run the project's sync/check commands; use `sync --prune` for stale kit-generated host outputs.
+4. Keep canonical sources consistent: `targets.json.packs` and agent skill references must match actual `.agents/` files; root AGENTS marker regions are generated/drift-checked where supported. Never bypass `check`/tests.
 5. For protocol/CLI changes: update protocol + ADR first, then implementation, tests, English docs and zh-CN mirrors; add CLI strings in both locales.
 6. For hook/commit-policy changes: update the linter, tests, config, hooks and docs; run all tests, link checks and project `check --json`.
 7. Never commit secrets or local MCP overrides; never bypass hooks or rewrite published history. Record decisions/lessons in memory.

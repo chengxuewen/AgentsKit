@@ -112,6 +112,31 @@ def _check_secret_leak(
                     )
 
 
+def generated_secret_leak_findings(target_root: str, source_dir: str) -> List[Finding]:
+    """Read-only secret leakage checks on generated MCP outputs (shared by workspace check)."""
+    findings: List[Finding] = []
+    local_paths = [
+        os.path.join(target_root, MCP_LOCAL_REL),
+        os.path.join(source_dir, "mcp.local.json"),
+    ]
+    secrets = _load_local_override(local_paths)
+    for rel_path in (MCP_PROJECT_REL, OPENCODE_CONFIG_REL):
+        abs_path = os.path.join(target_root, rel_path)
+        text = ""
+        data = None
+        if os.path.isfile(abs_path):
+            try:
+                with open(abs_path, encoding="utf-8") as handle:
+                    text = handle.read()
+            except OSError:
+                text = ""
+            parsed, err = _read_json(abs_path)
+            if err is None:
+                data = parsed
+        _check_secret_leak(findings, rel_path, text, data, secrets)
+    return findings
+
+
 class McpGate(Gate):
     name = "mcp"
 
@@ -299,24 +324,5 @@ class McpGate(Gate):
                     )
 
         # Secret leakage checks on generated files.
-        local_paths = [
-            os.path.join(target_root, MCP_LOCAL_REL),
-            os.path.join(pathctx["source_dir"], "mcp.local.json"),
-        ]
-        secrets = _load_local_override(local_paths)
-        for rel_path in (MCP_PROJECT_REL, OPENCODE_CONFIG_REL):
-            abs_path = os.path.join(target_root, rel_path)
-            text = ""
-            data = None
-            if os.path.isfile(abs_path):
-                try:
-                    with open(abs_path, encoding="utf-8") as handle:
-                        text = handle.read()
-                except OSError:
-                    text = ""
-                parsed, err = _read_json(abs_path)
-                if err is None:
-                    data = parsed
-            _check_secret_leak(findings, rel_path, text, data, secrets)
-
+        findings.extend(generated_secret_leak_findings(target_root, pathctx["source_dir"]))
         return findings

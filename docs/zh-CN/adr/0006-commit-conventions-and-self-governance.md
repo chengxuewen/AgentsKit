@@ -13,7 +13,7 @@ AgentsKit 既是治理工具包，也应在自身仓库 dogfooding `.agents/` �
 2. 要求英文 ASCII 小写祈使句 subject（<= 72 字符、无结尾句号、禁止空泛词）；body 说明 what/why 并记录真实验证（默认必填、可配置）；footer 仅使用支持 token（`BREAKING CHANGE:`/`BREAKING-CHANGE:`、`Refs:`、`Closes:`、`Fixes:` 及可选 trailer）。不强制 AI/工具署名。
 3. 通过仅标准库的 `scripts/commit-lint.py`、`.commitlint.json`、`.githooks/commit-msg`、`.githooks/pre-commit` 与 `scripts/install-hooks.sh` 本地强制；在英文/中文 `docs/commit-conventions.md` 记录调研与来源。AI 自动提交遵循相同规则，绝不绕过 hooks。
 4. 初始化本仓库自身 `.agents/` 治理树：`targets.json`（schema 3，OpenCode + project 宿主，其余禁用）、`mcp.json`（schema 2：codegraph/serena 启用，playwright/mcap 禁用）、rules、skills、角色卡、真实 memory 文件，并通过 `agents-kit sync`/`check` 生成/校验 MCP 层。
-5. `.agents/` 保持唯一真源。因 v0.1.0 `sync` 仅渲染 MCP 层，AGENTS marker 区域（`agents-skills`、`agents-memory`）暂时手工维护并明确标注，待非 MCP 渲染实现并测试前不得声称占位面已完成。
+5. `.agents/` 保持唯一真源。早期 v0.1.0 `sync` 仅渲染 MCP 层，AGENTS marker 区域（`agents-skills`、`agents-memory`）曾手工维护；自 ADR-0021 起这些区域由 `sync`/`check` 生成并校验漂移。
 6. 仅按新规范重写未推送提交信息，并验证原代码树哈希不变；不得重写已推送历史。
 
 ## 后果

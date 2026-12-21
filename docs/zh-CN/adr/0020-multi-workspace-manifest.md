@@ -1,6 +1,6 @@
 # ADR-0020：显式多工作区 manifest 与根聚合渲染
 
-- 状态：Accepted（2026-12-21，用户逐项裁决）
+- 状态：Accepted（2026-12-21，用户逐项裁决）；由 [ADR-0021](0021-post-review-hardening.md) 澄清与扩展
 - 关联：[ADR-0016](0016-self-governance-non-mcp-transition.md)、[ADR-0019](0019-packs-install-and-multihost-adapters.md)、[PROTOCOL.zh-CN.md](../../../PROTOCOL.zh-CN.md)
 
 ## 背景

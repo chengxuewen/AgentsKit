@@ -1,0 +1,131 @@
+{
+  "schema": 1,
+  "kit_version": "0.1.0",
+  "artifact": null,
+  "sha256": null,
+  "files": {},
+  "packs": {
+    "selected": [
+      "rules/common",
+      "skills/repo-audit",
+      "skills/self-governance",
+      "skills/doc-audit",
+      "skills/adjudication-walkthrough",
+      "skills/memory-curation"
+    ],
+    "files": {
+      ".agents/rules/common/accessibility.md": {
+        "sha256": "6151cacca75420e0afea7aaea0057164cb813acfb33da957bc55b796f1fb0dd1",
+        "pack": "rules/common"
+      },
+      ".agents/rules/common/agents.md": {
+        "sha256": "e7eba6ed02ebccc70e59b5ee53be5f27ab9246855185992d2dc65434434e1bdf",
+        "pack": "rules/common"
+      },
+      ".agents/rules/common/code-review.md": {
+        "sha256": "0b537421c0ca80ac1c0b6131ae7f59c42a242f41c13feeab88eebf3a69d8f9ee",
+        "pack": "rules/common"
+      },
+      ".agents/rules/common/coding-style.md": {
+        "sha256": "20b06737e8e85bc1dc72574cce206c3e7c0f41df9627d2b230d2643b84195275",
+        "pack": "rules/common",
+        "overridden": true
+      },
+      ".agents/rules/common/communication.md": {
+        "sha256": "97a8d16c5f0812a76f3e4cecd3aed062b734cbdb1c50b0e075b81c75b5c0a0e3",
+        "pack": "rules/common"
+      },
+      ".agents/rules/common/constraints.md": {
+        "sha256": "dadec03ce7c8ed149bb2b7672c1cd2d943a92a608a9d1fee7aab195baefc3a5b",
+        "pack": "rules/common",
+        "overridden": true
+      },
+      ".agents/rules/common/containers.md": {
+        "sha256": "44c6de1ce213049adcc8348484d0b21f27beb2bdf15f4c186223e949b5fb52bc",
+        "pack": "rules/common"
+      },
+      ".agents/rules/common/database-migrations.md": {
+        "sha256": "a958cf62001b8328c0d5104753a7d0415b67fec25217ed43c4daa91500056ebe",
+        "pack": "rules/common"
+      },
+      ".agents/rules/common/decision-gates.md": {
+        "sha256": "5535f0537201889ad825539bffbe2d8db0990494495014f6c3c1dada262b9cd4",
+        "pack": "rules/common"
+      },
+      ".agents/rules/common/development-workflow.md": {
+        "sha256": "a22384450a83821acddc19ceeaba160319a4cd5fa92bac153812899a765dcd4d",
+        "pack": "rules/common"
+      },
+      ".agents/rules/common/edit-safety.md": {
+        "sha256": "858a8268dfe0e5fbb80d82e4e8b98c72d348d3b350dc010fd39e0388d66c35e3",
+        "pack": "rules/common"
+      },
+      ".agents/rules/common/git-workflow.md": {
+        "sha256": "7ca4049297aabc251ce2157a0f2ef96cbbe424df066dfe487b9fff5af7eba2ca",
+        "pack": "rules/common"
+      },
+      ".agents/rules/common/hooks.md": {
+        "sha256": "7bc15aa8f799acaef5c4da1c10d71d66a0780c12896188fed6427131af6eaf49",
+        "pack": "rules/common"
+      },
+      ".agents/rules/common/lesson-memory.md": {
+        "sha256": "b137200763cfe38191fbd5bd9bed75f04193271847c43a75e12131a905415d65",
+        "pack": "rules/common"
+      },
+      ".agents/rules/common/observability.md": {
+        "sha256": "5f39a9243df577e5ae9dac011ea0e83251fbb649309d82b806e2db0e2cd9b463",
+        "pack": "rules/common"
+      },
+      ".agents/rules/common/patterns.md": {
+        "sha256": "e274976c1c3bbcb52fe2389fe95b2f23f92ca8c9e7672d97a8e37243d2a502c4",
+        "pack": "rules/common"
+      },
+      ".agents/rules/common/performance.md": {
+        "sha256": "d793d169a526e578c6af6d953eec39fc738b0bbd505bdf4f338798ab454fc413",
+        "pack": "rules/common"
+      },
+      ".agents/rules/common/platform-compatibility.md": {
+        "sha256": "0a833ae355e88e55454b985811894e2479ae857afc26ec7b2bbfa82f97559f1d",
+        "pack": "rules/common"
+      },
+      ".agents/rules/common/security.md": {
+        "sha256": "25f3829dc9e740fc815fb371b809b9644eba5d66abf3df1fa863636397b5d7cb",
+        "pack": "rules/common",
+        "overridden": true
+      },
+      ".agents/rules/common/skill-guide.md": {
+        "sha256": "765fbb79d02da2da0ecfbba9a735004697abfc8259934d68697ca7c0698b7a64",
+        "pack": "rules/common"
+      },
+      ".agents/rules/common/testing.md": {
+        "sha256": "e4d40693253a5a5d8fac5e2de0649d3f7d66e2ddaaf9446ac644fcba9ddbdbc7",
+        "pack": "rules/common"
+      },
+      ".agents/rules/common/tool-routing.md": {
+        "sha256": "ec2210b106721c885331e4b5606645f965f3bc0db0f07bbbd8441d8bc479f753",
+        "pack": "rules/common"
+      },
+      ".agents/skills/repo-audit/SKILL.md": {
+        "sha256": "fc5cb2c48872f2c6f019f7ccb772ee7d4e6e94294d82d393a0bebd343ce937c2",
+        "pack": "skills/repo-audit"
+      },
+      ".agents/skills/self-governance/SKILL.md": {
+        "sha256": "5d6d1b1653c70b7c08aead8851ea9f10fef1b27192fb05e6ab5715b2382c7179",
+        "pack": "skills/self-governance",
+        "overridden": true
+      },
+      ".agents/skills/doc-audit/SKILL.md": {
+        "sha256": "239c54fcff061981306d16b800fe0f2144aa9747f985e41906a9939405548d0c",
+        "pack": "skills/doc-audit"
+      },
+      ".agents/skills/adjudication-walkthrough/SKILL.md": {
+        "sha256": "b09e2e443604d683291e70791cfa77e56b3a7e3df7c71cc4c0d1e70393be441c",
+        "pack": "skills/adjudication-walkthrough"
+      },
+      ".agents/skills/memory-curation/SKILL.md": {
+        "sha256": "ddbcb3a5ee65632c9265b66e68c203cf296adad2a1d33dc5e94d250e3fa29b12",
+        "pack": "skills/memory-curation"
+      }
+    }
+  }
+}

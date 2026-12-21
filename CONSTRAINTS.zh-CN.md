@@ -32,7 +32,7 @@
 - 默认界面/文档语言为英文；面向用户的修改必须补充/维护 `zh-CN` 翻译，JSON 键名保持稳定英文。
 - 提交卫生：遵循 `type(scope): subject`（英文小写祈使句，subject <= 72 字符，无结尾句号），body 说明 what/why 与实际验证，footer 仅使用支持 token；一个逻辑变更一个提交；除非明确要求否则不加 AI/工具署名。不得用 `--no-verify` 绕过 `.githooks`；通过 `./scripts/install-hooks.sh` 安装 hooks。
 - 跨平台：保持 POSIX `.sh` 与 Windows `.cmd` 包装共享 Python 核心；测试不得写死 `/bin/...` 或无条件假设 POSIX 行为。
-- 自治理 dogfooding：本仓库规范治理位于 `.agents/`（targets、mcp.json、rules、skills、agents、memorys）。MCP 生成文件来自 `sync`；非 MCP 的 AGENTS marker 区域在非 MCP 渲染实现前为手工维护，必须如实标注。
+- 自治理 dogfooding：本仓库规范治理位于 `.agents/`（targets、mcp.json、rules、skills、agents、memorys）。MCP 生成文件、宿主适配器与 `AGENTS.md`/`AGENTS.zh-CN.md` 的 `agents-skills`/`agents-memory` 区域均由 `sync` 生成；不要手改这些区域，使用 `sync --prune` 清理陈旧的生成宿主产物。
 
 ## 禁止项
 

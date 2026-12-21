@@ -131,7 +131,7 @@ class WorkspaceTest(unittest.TestCase):
             # Normal single-project sync stays root-only and ignores workspace children.
             proc = self.run_cli(["--repo", tmp, "sync"])
             self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
-            generated_security = self.read_text(os.path.join(tmp, ".codebuddy", "rules", "common", "security.mdc"))
+            generated_security = self.read_text(os.path.join(tmp, ".codebuddy", "rules", "common", "security.md"))
             self.assertIn("# Security (common)", generated_security)
             self.assertNotIn("Deck-specific", generated_security)
             # List/list JSON + memory read-only ancestor summaries.
@@ -170,7 +170,7 @@ class WorkspaceTest(unittest.TestCase):
             proc = self.run_cli(["--repo", tmp, "workspace", "sync"])
             self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
             self.assertIn("wrote .mcp.json", proc.stdout)
-            deck_rule = self.read_text(os.path.join(tmp, ".codebuddy", "rules", "common", "security.mdc"))
+            deck_rule = self.read_text(os.path.join(tmp, ".codebuddy", "rules", "common", "security.md"))
             self.assertIn("Deck-specific", deck_rule)
             deck_skill = self.read_text(os.path.join(tmp, ".codebuddy", "skills", "repo-audit", "SKILL.md"))
             self.assertIn("Deck Repo Audit", deck_skill)
@@ -379,6 +379,182 @@ class WorkspaceTest(unittest.TestCase):
             proc = self.run_cli(["--repo", tmp, "workspace", "sync"])
             self.assertEqual(proc.returncode, 2)
             self.assertIn("does not support symlink delivery", proc.stderr)
+
+    def test_workspace_inheritance_check_list_conflict_and_json_errors(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.init_root(tmp)
+            self.write(
+                tmp,
+                ".agents/skills/shared-skill/SKILL.md",
+                "---\nname: shared-skill\ndescription: Shared skill\n---\n\n# Shared\n",
+            )
+            child = os.path.join(tmp, "child")
+            self.write(
+                child,
+                ".agents/teams/demo-team.md",
+                "---\nname: demo-team\ndescription: Demo\nteam\nlead: tech-lead\nmembers: [tech-lead]\n"
+                "skills: [shared-skill]\n---\n\n# Demo Team\n",
+            )
+            self.manifest(
+                tmp,
+                [
+                    {"id": "root", "path": ".", "parent": None, "inherit": []},
+                    {"id": "child", "path": "child", "parent": "root", "inherit": ["skills", "teams"]},
+                ],
+            )
+            proc = self.run_cli(["--repo", tmp, "workspace", "sync"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            proc = self.run_cli(["--repo", tmp, "workspace", "check", "--json"])
+            data = json.loads(proc.stdout)
+            self.assertNotIn("TEAM_SKILL_REF_MISSING", [f["code"] for f in data["findings"]])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, ".agents"))
+            self.write(tmp, ".agents/targets.json", json.dumps({"schema": 3, "hosts": []}))
+            for name, label in (("a", "A"), ("b", "B")):
+                self.write(tmp, name + "/.agents/rules/x.md", "# %s\n" % label)
+            self.manifest(
+                tmp,
+                [
+                    {"id": "root", "path": ".", "parent": None, "inherit": []},
+                    {"id": "a", "path": "a", "parent": "root", "inherit": []},
+                    {"id": "b", "path": "b", "parent": "root", "inherit": []},
+                ],
+            )
+            proc = self.run_cli(["--repo", tmp, "workspace", "list", "--json"])
+            self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+            listing = json.loads(proc.stdout)
+            self.assertFalse(listing["valid"])
+            self.assertIn("WORKSPACE_CONFLICT", [f["code"] for f in listing["findings"]])
+            proc = self.run_cli(["--repo", tmp, "workspace", "validate", "--json"])
+            self.assertEqual(proc.returncode, 1)
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, ".agents"))
+            proc = self.run_cli(["--repo", tmp, "workspace", "validate", "--json"])
+            self.assertEqual(proc.returncode, 2)
+            data = json.loads(proc.stdout)
+            self.assertFalse(data["ok"])
+            self.assertIn("workspace manifest not found", data["error"])
+
+    def test_workspace_sync_containment_symlinks_binary_assets_and_stale_prune(self):
+        # Root host target paths cannot write into child member subtrees.
+        with tempfile.TemporaryDirectory() as tmp:
+            self.write(tmp, ".agents/agents/role.md", "---\nname: role\ndescription: r\n---\n\n# Role\n")
+            self.write(
+                tmp,
+                ".agents/targets.json",
+                json.dumps({
+                    "schema": 3,
+                    "hosts": [{
+                        "label": "opencode", "kind": "opencode", "enabled": True,
+                        "surfaces": ["agents"], "agents_source": ".agents/agents",
+                        "agents_target": "child/.agents/evil",
+                    }],
+                }),
+            )
+            self.write(tmp, ".agents/mcp.json", json.dumps({"schema": 2, "servers": {}}))
+            os.makedirs(os.path.join(tmp, "child", ".agents"))
+            self.manifest(
+                tmp,
+                [
+                    {"id": "root", "path": ".", "parent": None, "inherit": []},
+                    {"id": "child", "path": "child", "parent": "root", "inherit": []},
+                ],
+            )
+            proc = self.run_cli(["--repo", tmp, "workspace", "sync"])
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("must not write into member child", proc.stderr)
+            self.assertFalse(os.path.exists(os.path.join(tmp, "child", ".agents", "evil", "role.md")))
+        # Workspace source symlinks are rejected by validation (no read/render).
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, ".agents", "rules"))
+            outside = os.path.join(tmp, "secret.txt")
+            with open(outside, "w", encoding="utf-8") as handle:
+                handle.write("SECRET")
+            os.symlink(outside, os.path.join(tmp, ".agents", "rules", "leak.md"))
+            self.write(tmp, ".agents/targets.json", json.dumps({"schema": 3, "hosts": []}))
+            self.manifest(tmp, [{"id": "root", "path": ".", "parent": None, "inherit": []}])
+            proc = self.run_cli(["--repo", tmp, "workspace", "validate", "--json"])
+            self.assertEqual(proc.returncode, 1)
+            codes = [f["code"] for f in json.loads(proc.stdout)["findings"]]
+            self.assertIn("WORKSPACE_SYMLINK_SOURCE", codes)
+            proc = self.run_cli(["--repo", tmp, "workspace", "sync"])
+            self.assertEqual(proc.returncode, 2)
+        # Binary/executable skill assets survive workspace aggregation; stale outputs prune.
+        with tempfile.TemporaryDirectory() as tmp:
+            self.init_root(tmp, hosts="opencode,project,codebuddy")
+            skill = os.path.join(tmp, ".agents", "skills", "ws-demo")
+            os.makedirs(os.path.join(skill, "assets"))
+            self.write(skill, "SKILL.md", "---\nname: ws-demo\ndescription: WS demo\n---\n\n# WS\n")
+            with open(os.path.join(skill, "assets", "raw.bin"), "wb") as handle:
+                handle.write(b"\x00\xffworkspace")
+            script = os.path.join(skill, "run.sh")
+            self.write(skill, "run.sh", "#!/bin/sh\necho ws\n")
+            os.chmod(script, 0o755)
+            self.write(tmp, ".agents/agents/old.md", "---\nname: old\ndescription: old\n---\n\n# Old\n")
+            self.manifest(tmp, [{"id": "root", "path": ".", "parent": None, "inherit": []}])
+            proc = self.run_cli(["--repo", tmp, "workspace", "sync"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            with open(os.path.join(tmp, ".codebuddy", "skills", "ws-demo", "assets", "raw.bin"), "rb") as handle:
+                self.assertEqual(handle.read(), b"\x00\xffworkspace")
+            if os.name != "nt":
+                self.assertTrue(os.stat(os.path.join(tmp, ".codebuddy", "skills", "ws-demo", "run.sh")).st_mode & 0o100)
+            os.unlink(os.path.join(tmp, ".agents", "agents", "old.md"))
+            proc = self.run_cli(["--repo", tmp, "workspace", "check", "--json"])
+            self.assertEqual(proc.returncode, 1)
+            self.assertIn("ADAPTER_STALE", [f["code"] for f in json.loads(proc.stdout)["findings"]])
+            proc = self.run_cli(["--repo", tmp, "workspace", "sync", "--prune"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertFalse(os.path.exists(os.path.join(tmp, ".opencode", "agents", "old.md")))
+            self.assertFalse(os.path.exists(os.path.join(tmp, ".codebuddy", "agents", "old.md")))
+            proc = self.run_cli(["--repo", tmp, "workspace", "check", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
+    def test_workspace_check_root_markers_pack_lock_and_path_collisions(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.init_root(tmp, hosts="opencode,project")
+            proc = self.run_cli(["--repo", tmp, "sync"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.manifest(tmp, [{"id": "root", "path": ".", "parent": None, "inherit": []}])
+            proc = self.run_cli(["--repo", tmp, "workspace", "check", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            # Pack ledger tamper is detected by workspace check too.
+            lock = self.read_json(os.path.join(tmp, ".agents", "kit.lock"))
+            first_pack_file = sorted(lock["packs"]["files"].keys())[0]
+            with open(os.path.join(tmp, *first_pack_file.split("/")), "a", encoding="utf-8") as handle:
+                handle.write("\nworkspace tamper\n")
+            proc = self.run_cli(["--repo", tmp, "workspace", "check", "--json"])
+            self.assertEqual(proc.returncode, 1)
+            codes = [f["code"] for f in json.loads(proc.stdout)["findings"]]
+            self.assertIn("DRIFT_PACK_MISMATCH", codes)
+            # Root AGENTS marker content drift is detected/rendered by workspace sync.
+            self.write(
+                tmp,
+                "AGENTS.md",
+                "# Hub\n\n<!-- BEGIN:agents-skills -->\n### Skills Index\n\nstale\n<!-- END:agents-skills -->\n",
+            )
+            proc = self.run_cli(["--repo", tmp, "workspace", "check", "--json"])
+            self.assertEqual(proc.returncode, 1)
+            codes = [f["code"] for f in json.loads(proc.stdout)["findings"]]
+            self.assertIn("DRIFT_MARKER_CONTENT", codes)
+            proc = self.run_cli(["--repo", tmp, "workspace", "sync"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertNotIn("stale\n", self.read_text(os.path.join(tmp, "AGENTS.md")))
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, ".agents"))
+            os.makedirs(os.path.join(tmp, "a", ".agents"))
+            self.manifest(
+                tmp,
+                [
+                    {"id": "root", "path": ".", "parent": None, "inherit": []},
+                    {"id": "lower", "path": "a", "parent": "root", "inherit": []},
+                    {"id": "upper", "path": "A", "parent": "root", "inherit": []},
+                ],
+            )
+            proc = self.run_cli(["--repo", tmp, "workspace", "validate", "--json"])
+            self.assertEqual(proc.returncode, 1)
+            codes = [f["code"] for f in json.loads(proc.stdout)["findings"]]
+            self.assertIn("WORKSPACE_DUPLICATE_PATH", codes)
 
 
 if __name__ == "__main__":

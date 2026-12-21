@@ -35,6 +35,7 @@ AgentsKit/
     config.py           targets.json / kit.lock 读取与校验
     mcp.py              MCP catalog/选择/覆盖解析、渲染、launcher 模板物化
     resources.py        资产解析：AGENTS_KIT_ASSETS -> 包内 _assets -> checkout
+    render_docs.py      根 AGENTS marker 确定性渲染（技能索引 + 记忆摘要）
     workspace.py        显式工作区 manifest 校验、聚合与记忆摘要
     plan.py             RenderPlan 生成与统一写入
     guard.py            写入路径/symlink/forbidden_paths 守卫
@@ -45,7 +46,7 @@ AgentsKit/
       render.py         汇总 adapter 计划与 warning，供 sync/check 使用
       opencode.py       OpenCode adapter（原生 skills、渲染 agents）
       project_mcp.py    project MCP 能力标记
-      codebuddy.py      CodeBuddy adapter（rules .mdc、skills、agents）
+      codebuddy.py      CodeBuddy adapter（rules .md + paths、skills、agents）
       qoder.py          Qoder adapter（rules、skills、agents）
     gates/
       base.py           Finding/Gate 基类
@@ -56,7 +57,7 @@ AgentsKit/
     targets/default.json
     mcp/servers.json      schema 2 内置 MCP 目录（4 个固定版本服务器）
     rules/common/*.md + <lang>/*.md   通用基线（22）+ 16 个语言/领域规则包（105 个规则文件）
-    skills/<name>/SKILL.md            精选技能（44）
+    skills/<name>/SKILL.md            精选技能（46）
     agents/<role>.md                  带输出/停止契约的专家角色卡（26）
     teams/<team>.md                   带停止/交接元数据的声明式专家团（10）
     memorys/*.md                      status/conventions/decisions/pitfalls/backlog 模板
@@ -71,10 +72,11 @@ AgentsKit/
   .githooks/              commit-msg（commit-lint）与 pre-commit 本地门禁
   .commitlint.json        提交 lint 策略
   tests/
-    test_cli.py test_model_guard.py test_mcp.py test_commit_lint.py test_presets.py test_governance_gates.py test_packaging.py
+    test_cli.py test_model_guard.py test_mcp.py test_commit_lint.py test_presets.py test_governance_gates.py test_packaging.py test_packs_adapters.py test_workspace.py test_frontmatter.py test_memory_cache.py
   scripts/
     agents-kit(.sh)  agents-kit.cmd  verify.sh|.cmd  build-release.sh|.cmd
     build_release.py  dev.py  commit-lint.py  install-hooks.sh|.cmd  check-doc-links.py
+    agents/memory-cache.py            可选独立 FTS5 热缓存 sidecar（仅仓库工具；非核心/打包运行时）
   docs/
     ... 本目录  adr/
 ```
@@ -106,13 +108,13 @@ AgentsKit/
 - 根文档只替换 markers 区域；其余文件完整生成。
 - 所有路径解析相对 `--repo`，支持 `--source/--target-root/--targets` 覆盖 P-mode；显式多工作区命令解析 `.agents/workspace.json` 成员，聚合全部成员 rules/skills/agents/teams（更深优先、同深度冲突失败）与根 MCP 覆盖，只渲染到根生成层，并以只读方式提供祖先记忆摘要。
 - MCP 解析：catalog 默认 < 项目 `.agents/mcp.json` < 父仓 P-mode 覆盖。`sync` 渲染 `.mcp.json`（`mcpServers`）与 `.opencode/opencode.json` 的 `mcp`（保留非 MCP 键及 local/stdio 风格），绝不读取 `.agents/mcp.local.json`（launcher 运行期读取，`check` 可只读扫描泄漏且绝不回显）。禁用项不输出；guard 写入前先校验全部目标再落盘。`drift` 门禁同时校验 OpenCode/CodeBuddy/Qoder adapter 输出与软链目标；`packs install` 位于 `services/packs.py`，解析 `packs/index.json`/profiles，执行冲突安全账本并经同一 `RenderPlan`/guard 写入。
-- `check` 运行 `mcp` 门禁：配置合法/旧 schema 告警、内置项存在、launcher 存在、生成层漂移/禁用残留、`local-mcap` provider/command 要求与本地 secret 泄漏。
+- `check` 运行 `mcp` 门禁：配置合法/旧 schema 告警、内置项存在、launcher 存在、生成层漂移/禁用残留、`local-mcap` provider/command 要求与本地 secret 泄漏；`drift` 门禁同时校验根 AGENTS marker（配对+内容）、lock/pack 账本哈希、adapter 输出与陈旧生成产物。`sync`/`workspace sync` 通过 `render_docs.py` 渲染根 AGENTS marker 并支持 `--prune`；`packs install` 校验目标前缀/保留文件并执行 fail-closed 冲突安全账本；`--adopt` 将已有差异普通文件记录为显式 `overridden: true`（pack 基线哈希），存在账本时 `drift` 门禁对未入账本的 `targets.json.packs` 声明报 `PACK_DECLARATION_MISSING` warning。
 
 ## 错误处理与退出码
 
 - `Finding(severity=error)` → check 退出 1。
 - 配置无法解析、schema 不支持、写保护触发、禁用 dev 覆盖 → 退出 2。
-- 预期错误打印人类可读信息到 stderr；`--json` 模式输出结构化错误对象。
+- 预期错误打印人类可读信息到 stderr；`--json` 模式同时在 stdout 输出结构化 JSON 错误对象。
 
 ## 运行环境
 

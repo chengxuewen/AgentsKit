@@ -36,7 +36,7 @@
 | 类别 | 位置 | 内容 |
 |---|---|---|
 | 规则 | [`packs/rules/`](../../packs/rules/README.md) | 22 个通用规则 + 16 个语言/领域包（83 个语言/领域规则文件；共 105 个规则文件） |
-| 技能 | [`packs/skills/`](../../packs/skills/README.md) | 44 个精选技能，覆盖流程、质量、工程、运维、设计与治理 |
+| 技能 | [`packs/skills/`](../../packs/skills/README.md) | 46 个精选技能，覆盖流程、质量、工程、运维、设计与治理 |
 | 专家/角色 | [`packs/agents/`](../../packs/agents/README.md) | 26 张角色卡（3 lead + 23 专家/评审），带 Output format / Stop / When-not-to-use 契约；只读角色禁用 edit/write/shell |
 | 专家团 | [`packs/teams/`](../../packs/teams/README.md) | 10 个团队：功能交付、调试响应、代码评审委员会、安全审计、发布就绪、文档治理、UI 设计、架构评审、迁移、事故复盘；均暴露停止/轮次/交接/交付物元数据 |
 | 元数据/选择 | [`packs/index.json`](../../packs/index.json)、[`packs/profiles/`](../../packs/profiles/full.json)、[`packs/optional/`](../../packs/optional/README.md)、[`packs/EVALUATION.md`](../../packs/EVALUATION.md) | 机器可读目录；minimal/standard/frontend/backend-security/full profiles；optional 命名空间策略/模板；离线评测指引 |
@@ -50,13 +50,14 @@
 - **依赖外部 CLI 的工作流**：OpenSpec 技能需要 OpenSpec CLI，默认不打包；项目可本地引入或未来做成可选 pack。
 - **巨型角色/persona 目录**：agency-agents/VoltAgent/wshobson 的数百 Agent 会挤占上下文且重叠；内置提供聚焦角色集与团队，项目可自行添加本地专家角色。
 - **未审查脚本/提示词**：没有复制第三方可执行代码或提示词；`packs/` 仍为纯 Markdown/JSON，无网络或运行时依赖。
+- **记忆引擎与重型框架**：Basic Memory、ReMe/MemoryScope、Mem0、Graphiti、Cognee、Letta 等服务不打包为预设；记忆保持冷 `.agents/memorys/*.md`，可选外部 MCP 配方/sidecar 见 [10-memory-architecture.md](10-memory-architecture.md)（ADR-0026）。
 
 ## 4. 与消费方衔接
 
 - `packs/` 继续作为唯一编写源；`packs/targets/default.json` 与 `packs/mcp/servers.json` 仍是 `init` 默认。
 - 项目在 `.agents/targets.json` 选择 pack 名（`"packs": ["rules/common", "rules/rust", "skills/systematic-debugging", ...]`），并把选中内容放入 `.agents/` 对应目录（`rules/`、`skills/`、`agents/`、`teams/`、`memorys/`）。
-- **实现状态**：预设源通过 `agents-kit packs install <profile|pack-id...>` 物化（冲突安全，更新 `targets.json.packs` 与 `kit.lock` pack 账本；ADR-0019）；`sync`/`check` 渲染并校验 OpenCode/CodeBuddy/Qoder 适配器。根 AGENTS marker 渲染与 pack `upgrade` 仍属 ADR-0016 路线图。
-- **第二阶段（2026-12-21 裁决，ADR-0018）**：核心扩展至 105 个规则、44 个技能、26 个角色、10 个专家团；角色新增输出/停止/不适用契约；专家团新增停止/轮次/交接/交付物元数据；`packs/index.json` + profiles 提供机器可读选择元数据；`packs/optional/` 提供经审核的非默认命名空间；`tests/test_presets.py` 强制 description 预算、相似度、契约、index/profile 一致性与 optional 隔离；`packs/EVALUATION.md` 记录离线触发/行为评测方法。
+- **实现状态**：预设源通过 `agents-kit packs install <profile|pack-id...>` 物化（冲突安全，更新 `targets.json.packs` 与 `kit.lock` pack 账本；ADR-0019/ADR-0021）；`sync`/`check` 渲染并校验 OpenCode/CodeBuddy/Qoder 适配器与根 AGENTS marker 区域；陈旧产物需 `sync --prune`。pack `upgrade`/三方合并与远程共享 packs 仍属路线图。
+- **第二阶段（2026-12-21 裁决，ADR-0018）**：核心扩展至 105 个规则、44 个技能（ADR-0022 后为 45，ADR-0026 后为 46）、26 个角色、10 个专家团；角色新增输出/停止/不适用契约；专家团新增停止/轮次/交接/交付物元数据；`packs/index.json` + profiles 提供机器可读选择元数据；`packs/optional/` 提供经审核的非默认命名空间；`tests/test_presets.py` 强制 description 预算、相似度、契约、index/profile 一致性与 optional 隔离；`packs/EVALUATION.md` 记录离线触发/行为评测方法。
 - 技能与规则是指令，不能绕过项目约束、门禁或所有者审批。专家团是声明式元数据；adapter 支持后宿主可渲染为编排指令。
 
 ## 5. 来源与证据

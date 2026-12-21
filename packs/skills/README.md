@@ -1,6 +1,6 @@
 # Skills Packs
 
-Built-in skill presets (44 core skills). Each skill lives in `packs/skills/<name>/SKILL.md` with YAML frontmatter (`name`, `description`) and a concise Markdown workflow. Default language is English; projects can add locale-specific skills separately.
+Built-in skill presets (46 core skills). Each skill lives in `packs/skills/<name>/SKILL.md` with YAML frontmatter (`name`, `description`) and a concise Markdown workflow. Default language is English; projects can add locale-specific skills separately.
 
 ## Catalog
 
@@ -26,6 +26,8 @@ Built-in skill presets (44 core skills). Each skill lives in `packs/skills/<name
 | `doc-audit` | Governance | Audit docs/decisions/mirrors for consistency |
 | `repo-audit` | Governance | Read-only whole-repository audit |
 | `self-governance` | Governance | Maintain `.agents/` governance safely |
+| `adjudication-walkthrough` | Governance | Walk owner adjudication one decision at a time with evidence and rulings |
+| `memory-curation` | Governance | Curate cold Markdown memory, disposable hot caches and reviewed promotions |
 | `ecosystem-scan` | Governance | Audit `.agents/` and screen external skills/rules/roles |
 | `code-simplification` | Engineering | Behavior-preserving complexity reduction |
 | `incremental-implementation` | Engineering | Thin vertical slices with verification |

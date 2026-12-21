@@ -24,5 +24,11 @@ English | [简体中文](../zh-CN/adr/README.md)
 | [0018](0018-preset-expansion-phase-two.md) | Accepted | Preset phase two: 12 more skills, expanded rules/languages, role output/stop contracts, team metadata + 3 teams, index/profiles, optional namespace and quality gates |
 | [0019](0019-packs-install-and-multihost-adapters.md) | Accepted | `packs install` source materialization with lock/conflict policy; default `sync`/`check` rendering for OpenCode/CodeBuddy/Qoder adapters, delivery modes and read-only permission downgrade |
 | [0020](0020-multi-workspace-manifest.md) | Accepted | Explicit `.agents/workspace.json` central manifest; root-owned aggregated generated layer; local-wins precedence, read-only ancestor memory, fail-closed workspace commands |
+| [0021](0021-post-review-hardening.md) | Accepted (non-owner items; LICENSE resolved as MIT by ADR-0023) | Post-review hardening: stale output detection/`--prune`, host contracts (OpenCode v2/CodeBuddy `.md` paths), symlink/write containment, workspace parity, pack ledger drift, binary/executable assets, generated AGENTS markers, strict config/frontmatter, JSON errors, cache checksum |
+| [0022](0022-adjudication-walkthrough-and-repo-audit-skills.md) | Accepted (owner-directed) | Add `adjudication-walkthrough` governance skill (core 45 skills) and dogfood `doc-audit`/`repo-audit`/`adjudication-walkthrough` in this repository |
+| [0023](0023-mit-license-adoption.md) | Accepted (owner decision) | Adopt personal MIT License (`Copyright (c) 2026 chengxuewen`), update package metadata/docs/notices |
+| [0024](0024-self-hosting-pack-bootstrap.md) | Accepted (owner-directed) | Self-hosting pack bootstrap: `packs install --adopt` records explicit local overrides, installs missing pack files, and repo tracks `.agents/kit.lock` |
+| [0025](0025-repo-audit-hardening.md) | Accepted (owner-directed) | Repo-audit hardening: conservative prune, binary/executable pack materialization, init rule-pack materialization, status pack summary, dry-run wording |
+| [0026](0026-memory-architecture.md) | Accepted (owner-adjudicated) | Layered memory: cold Markdown canonical, core zero memory engine, optional standalone FTS5 sidecar with staging proposals, external MCP recipes (ReMe preferred, Basic Memory optional external only) |
 
 New ADRs use `NNNN-title.md` with: Status, Context, Decision, Consequences.

@@ -81,7 +81,10 @@ def _entry_map(index: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
     for raw in index.get("entries") or []:
         if not isinstance(raw, dict) or not raw.get("id"):
             raise ConfigError("preset index entries require id")
-        entries[str(raw["id"])] = raw
+        entry_id = str(raw["id"])
+        if entry_id in entries:
+            raise ConfigError("preset index contains duplicate id: %s" % entry_id)
+        entries[entry_id] = raw
     return entries
 
 
@@ -120,35 +123,89 @@ def resolve_selectors(
     return list(selected.values()), profiles
 
 
+KIND_PREFIX = {
+    "rules": "rules/",
+    "skill": "skills/",
+    "agent": "agents/",
+    "team": "teams/",
+    "memory": "memorys/",
+}
+RESERVED_DESTS = {
+    ".agents/targets.json",
+    ".agents/mcp.json",
+    ".agents/mcp.local.json",
+    ".agents/mcp.local.json.example",
+    ".agents/workspace.json",
+    ".agents/kit.lock",
+}
+
+
+def _validate_dest(entry_id: str, dest: str) -> None:
+    if not dest.startswith(".agents/"):
+        raise ConfigError("pack %s destination must stay under .agents/: %s" % (entry_id, dest))
+    if dest in RESERVED_DESTS:
+        raise ConfigError("pack %s destination is reserved: %s" % (entry_id, dest))
+    parts = dest.split("/")
+    if any(part in ("", ".", "..") for part in parts):
+        raise ConfigError("pack %s has invalid destination: %s" % (entry_id, dest))
+
+
 def _pack_files(entry: Dict[str, Any]) -> List[Tuple[str, str]]:
     """Return list of (source resource path, destination .agents path)."""
     entry_id = str(entry.get("id") or "")
     kind = str(entry.get("kind") or "")
-    path = str(entry.get("path") or "").replace("\\", "/").strip("/")
+    raw_path = str(entry.get("path") or "").replace("\\", "/")
+    path = raw_path.strip("/")
     if kind not in INSTALLABLE_KINDS:
         raise ConfigError("pack %s (kind=%s) is not installable into .agents/" % (entry_id, kind))
-    if not path or ".." in path.split("/"):
+    if not path or raw_path.startswith("/") or ".." in path.split("/") or any(p in ("", ".") for p in path.split("/")):
         raise ConfigError("pack %s has invalid path" % entry_id)
+    prefix = KIND_PREFIX[kind]
+    if not path.startswith(prefix):
+        raise ConfigError("pack %s kind %s path must start with %s" % (entry_id, kind, prefix))
+    pairs: List[Tuple[str, str]] = []
     if kind == "skill":
+        if not path.endswith("/SKILL.md"):
+            raise ConfigError("pack %s skill path must end with /SKILL.md" % entry_id)
         pack_root = posixpath.dirname(path)
         source_dir = "packs/" + pack_root
         if not resources.list_files(source_dir):
             raise ConfigError("skill pack %s has no files" % entry_id)
-        pairs: List[Tuple[str, str]] = []
         for rel in resources.list_files(source_dir):
-            pairs.append((source_dir + "/" + rel, ".agents/" + pack_root + "/" + rel))
+            dest = ".agents/" + pack_root + "/" + rel
+            _validate_dest(entry_id, dest)
+            pairs.append((source_dir + "/" + rel, dest))
         return pairs
     if kind == "rules":
-        pack_root = path
+        pack_root = path.rstrip("/")
         source_dir = "packs/" + pack_root
         files = resources.list_files(source_dir)
         if not files:
             raise ConfigError("rule pack %s has no files" % entry_id)
-        return [(source_dir + "/" + rel, ".agents/" + pack_root + "/" + rel) for rel in files]
+        for rel in files:
+            dest = ".agents/" + pack_root + "/" + rel
+            _validate_dest(entry_id, dest)
+            pairs.append((source_dir + "/" + rel, dest))
+        return pairs
+    if not path.endswith(".md"):
+        raise ConfigError("pack %s %s path must be a Markdown file" % (entry_id, kind))
     source_rel = "packs/" + path
     if not resources.exists(source_rel):
         raise ConfigError("pack %s source file is missing: %s" % (entry_id, source_rel))
-    return [(source_rel, ".agents/" + path)]
+    dest = ".agents/" + path
+    _validate_dest(entry_id, dest)
+    return [(source_rel, dest)]
+
+
+def pack_files(entry: Dict[str, Any]) -> List[Tuple[str, str]]:
+    """Public wrapper for resolving a pack entry to (resource path, destination path) pairs."""
+    return _pack_files(entry)
+
+
+def read_pack_file(source_rel: str) -> Tuple[bytes, Optional[int]]:
+    """Read a pack resource as bytes plus its filesystem mode when available."""
+    content = resources.read_bytes(source_rel)
+    return content, resources.file_mode(source_rel)
 
 
 def _read_targets_raw(repo_abs: str, tr: Translator) -> Tuple[str, Dict[str, Any]]:
@@ -203,6 +260,9 @@ def _build_lock(
         if pack_id not in selected:
             selected.append(pack_id)
     files_map = dict(packs.get("files") or {})
+    for path, record in list(files_map.items()):
+        if isinstance(record, dict) and record.get("pack") in installed_ids and path not in pack_records:
+            files_map.pop(path, None)
     files_map.update(pack_records)
     packs["selected"] = selected
     packs["files"] = files_map
@@ -222,6 +282,7 @@ def run_packs_install(
     dry_run: bool = False,
     show_diff: bool = False,
     force: bool = False,
+    adopt: bool = False,
     allow_lock: bool = True,
 ) -> Dict[str, Any]:
     repo_abs = os.path.abspath(repo)
@@ -244,24 +305,26 @@ def run_packs_install(
             if dest_rel in desired and desired[dest_rel]["source"] != source_rel:
                 raise ConfigError("pack file destination collision: %s" % dest_rel)
             try:
-                content = resources.read_text(source_rel)
-            except (OSError, UnicodeDecodeError) as exc:
+                content, mode = read_pack_file(source_rel)
+            except (OSError, ValueError) as exc:
                 raise ConfigError("cannot read pack file %s: %s" % (source_rel, exc))
             desired[dest_rel] = {
                 "source": source_rel,
                 "pack": entry_id,
                 "content": content,
-                "sha256": _sha256_bytes(content.encode("utf-8")),
+                "mode": mode,
+                "sha256": _sha256_bytes(content),
             }
 
     lock = load_lock(repo_abs)
     previous_pack_files = dict((lock.packs or {}).get("files") or {}) if lock else {}
     conflicts: List[Dict[str, str]] = []
-    writes: "OrderedDict[str, str]" = OrderedDict()
+    writes: "OrderedDict[str, Any]" = OrderedDict()
     pack_records: Dict[str, Dict[str, str]] = {}
     plan_items: List[PlannedFile] = []
     skipped: List[str] = []
     overwritten: List[str] = []
+    overrides: List[str] = []
 
     for dest_rel, info in desired.items():
         target_abs = os.path.join(repo_abs, *dest_rel.split("/"))
@@ -271,14 +334,14 @@ def run_packs_install(
             conflicts.append({
                 "path": dest_rel,
                 "source": info["source"],
-                "reason": "target is a symlink",
+                "reason": "target is a symlink (not overwritable)",
             })
             continue
         if os.path.isdir(target_abs):
             conflicts.append({
                 "path": dest_rel,
                 "source": info["source"],
-                "reason": "target is a directory",
+                "reason": "target is a directory (not overwritable)",
             })
             continue
         if os.path.isfile(target_abs):
@@ -287,16 +350,49 @@ def run_packs_install(
                     existing_bytes = handle.read()
             except OSError as exc:
                 raise ConfigError("cannot read existing file %s: %s" % (dest_rel, exc))
-            if existing_bytes == info["content"].encode("utf-8"):
+            if existing_bytes == info["content"]:
                 action = "skip"
             else:
                 current_hash = _sha256_bytes(existing_bytes)
                 prev = previous_pack_files.get(dest_rel) or {}
-                managed_unmodified = bool(prev.get("sha256")) and prev.get("sha256") == current_hash
+                prev_same_pack = prev.get("pack") == info["pack"]
+                if prev_same_pack and prev.get("overridden") is True and not force:
+                    overrides.append(dest_rel)
+                    pack_records[dest_rel] = {
+                        "sha256": info["sha256"],
+                        "pack": info["pack"],
+                        "overridden": True,
+                    }
+                    skipped.append(dest_rel)
+                    continue
+                managed_unmodified = (
+                    bool(prev.get("sha256"))
+                    and prev.get("sha256") == current_hash
+                    and prev_same_pack
+                    and not prev.get("overridden")
+                )
+                if prev.get("pack") and not prev_same_pack and (
+                    prev.get("sha256") == current_hash or prev.get("overridden")
+                ):
+                    conflicts.append({
+                        "path": dest_rel,
+                        "source": info["source"],
+                        "reason": "target is managed by another pack (%s)" % prev.get("pack"),
+                    })
+                    continue
                 if managed_unmodified or force:
                     action = "write"
                     if force and not managed_unmodified:
                         overwritten.append(dest_rel)
+                elif adopt:
+                    overrides.append(dest_rel)
+                    pack_records[dest_rel] = {
+                        "sha256": info["sha256"],
+                        "pack": info["pack"],
+                        "overridden": True,
+                    }
+                    skipped.append(dest_rel)
+                    continue
                 else:
                     conflicts.append({
                         "path": dest_rel,
@@ -311,11 +407,12 @@ def run_packs_install(
         writes[dest_rel] = info["content"]
         pack_records[dest_rel] = {"sha256": info["sha256"], "pack": info["pack"]}
         plan_items.append(
-            PlannedFile(dest_rel, info["content"], source="packs", policy="replace")
+            PlannedFile(dest_rel, info["content"], source="packs", policy="replace", mode=info.get("mode"))
         )
 
-    if conflicts and not force:
-        # Fail closed: do not update targets/lock or any pack file.
+    if conflicts:
+        # Fail closed: symlink/directory or cross-pack conflicts are never forceable;
+        # no pack file, targets or lock change is written when any conflict remains.
         return {
             "repo": repo_abs,
             "profiles": profiles,
@@ -326,6 +423,7 @@ def run_packs_install(
             "skipped": skipped,
             "conflicts": conflicts,
             "overwritten": overwritten,
+            "overrides": overrides,
             "targets_path": None,
             "targets_updated": False,
             "lock_written": False,
@@ -372,6 +470,7 @@ def run_packs_install(
         "skipped": skipped,
         "conflicts": conflicts,
         "overwritten": overwritten,
+        "overrides": overrides,
         "targets_path": targets_rel,
         "targets_updated": bool(targets_changed),
         "lock_written": bool(lock_planned and not dry_run),

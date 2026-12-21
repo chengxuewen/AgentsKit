@@ -6,7 +6,7 @@
 
 > 仓库 / 包名：`agents-kit`；Python 模块：`agents_kit`；CLI：`agents-kit`；展示名：**AgentsKit**。
 > 仓库地址：<https://gitee.com/chengxuewen/AgentsKit.git>
-> 当前版本：`0.1.0`（MCP 生命周期、`packs install`、OpenCode/CodeBuddy/Qoder 适配器与显式多工作区 manifest 命令已实现；根文档 markers、`upgrade` 与公共 release 上传仍在迭代中——见[实现状态](#实现状态)）。
+> 当前版本：`0.1.0`（MCP 生命周期、`packs install`、OpenCode/CodeBuddy/Qoder 适配器、根 AGENTS marker 生成、陈旧检测/`--prune` 与显式多工作区 manifest 命令已实现；`upgrade`、Claude/Cursor/Codex 契约适配器与公共 release 上传仍在进行 —— 见 [实现状态](#implementation-status)）。
 
 ## 目录
 
@@ -73,24 +73,25 @@ AgentsKit 面向已经使用 `.agents/` 存放 Agent 治理内容（规则、技
 | 领域 | v0.1.0 状态 | 说明 |
 |---|---|---|
 | CLI / 运行时 / i18n | ✅ 已实现 | Python 3.8+ 标准库，`--lang en|zh-CN`、`AGENTS_KIT_LANG`、`--repo` 校验 |
-| `init`（MCP 骨架） | ✅ 已实现 | 写入 `.agents/targets.json`、`.agents/mcp.json`、`.agents/mcp.local.json.example` 与跨平台 launcher 文件（`scripts/agents/mcp-launch.py` 核心 + 可执行 `.sh` 与 Windows `.cmd` 包装脚本）。预设文件通过 `packs install` 单独安装；`--with-hooks` 为保留参数，使用即退出 2（尚未实现） |
-| `packs install` | ✅ 已实现 | 从内嵌 `packs/` 安装 profile/pack id 到 `.agents/`，支持 `--only`/`--dry-run`/`--diff`/`--force`；更新 `targets.json.packs` 与 `.agents/kit.lock` 的 `packs` 账本；默认保留冲突并 fail-closed，`--force` 才覆盖；dev 模式永不写 `kit.lock` |
-| `workspace` 子命令 | ✅ 已实现 | 显式 `.agents/workspace.json` schema 1（`members[]` 根 + parent + `inherit`）；`workspace list/validate/check/sync`；根拥有聚合生成层（更深优先、MCP 根覆盖最高），子节点只读，记忆本地可写 + 祖先只读摘要，循环/路径/冲突/深度 fail-closed；`--node` 用于 list/check 诊断 |
+| `init`（MCP 骨架 + 初始规则包） | ✅ 已实现 | 写入 `.agents/targets.json`、`.agents/mcp.json`、`.agents/mcp.local.json.example`、跨平台 launcher 文件（`scripts/agents/mcp-launch.py` 核心 + 可执行 `.sh` 与 Windows `.cmd` 包装脚本），并物化声明的初始规则包（`rules/common` + `--languages rules/<lang>`）；其他预设通过 `packs install` 单独安装；`--with-hooks` 为保留参数，使用即退出 2（尚未实现） |
+| `packs install` | ✅ 已实现 | 从内嵌 `packs/` 安装 profile/pack id 到 `.agents/`，支持 `--only`/`--dry-run`/`--diff`/`--force`/`--adopt`；校验 kind 目标前缀/保留文件；更新 `targets.json.packs` 与 `.agents/kit.lock` 的 `packs` 账本（由 `check` 漂移校验）；冲突 fail-closed 不写任何文件（`--force` 不覆盖 symlink/目录/跨 pack 冲突）；`--adopt` 将已有差异文件记录为显式本地覆盖并安装缺失 pack 文件；dev 模式永不写 `kit.lock`。本仓库通过跟踪 `.agents/kit.lock` 实现自举（ADR-0024） |
+| `workspace` 子命令 | ✅ 已实现 | 显式 `.agents/workspace.json` schema 1（`members[]` 根 + parent + `inherit`）；`workspace list/validate/check/sync`；根拥有聚合生成层（更深优先、MCP 根覆盖最高），子成员子树（含 `.agents/`）绝不写入，记忆本地可写 + 祖先只读摘要，循环/路径/冲突/深度/源 symlink fail-closed，继承感知成员门禁与 list 有效性一致，根 marker/lock/secret/legacy/stale 检查复用，`--prune`；`--node` 用于 list/check 诊断 |
 | `adopt` | ✅ 仅 MCP/targets 迁移子集 | 检测/迁移旧 targets 路径与 schema 3、MCP schema 1 → schema 2；不做旧脚本清理 |
-| `sync`（MCP + adapters） | ✅ 已实现 | 渲染 `.mcp.json` 与 `.opencode/opencode.json` 的 `mcp`（保留非 MCP 键）以及启用宿主适配器：OpenCode agents（`.opencode/agents`，skills 原生读取）、CodeBuddy rules `.mdc`/skills/agents（`.codebuddy/*`）、Qoder rules/skills/agents（`.qoder/*`），支持可配置 `delivery`（`native|copy|symlink`，默认 copy）。幂等；支持 `--dry-run`/`--diff`、P-mode、guard。根 AGENTS markers 与 `claude`/`cursor`/`codex` 仍为占位 |
-| `check`（门禁） | ✅ 已实现（轻量） | 只读 MCP 门禁 + 轻量 `skills`/`rules`/`memory`/`drift` 门禁（drift 含 adapter 输出/软链目标）+ 可选 `--nested` 只读嵌套报告；退出码 0/1/2；支持 `--json`。`--staged`/`--worktrees` 为保留参数，使用即退出 2 |
+| `sync`（MCP + adapters + markers） | ✅ 已实现 | 渲染 `.mcp.json` 与 `.opencode/opencode.json` 的 `mcp`（保留非 MCP 键）、启用宿主适配器：OpenCode v2 agents（`.opencode/agents`，`permissions` 数组，skills 原生读取）、CodeBuddy rules `.md` + 块列表 `paths:`/skills/agents（`.codebuddy/*`）、Qoder rules/skills/agents（`.qoder/*`）以及根 AGENTS `agents-skills`/`agents-memory` markers；可配置 `delivery`（`native|copy|symlink`，默认 copy）；保留二进制/可执行技能资产；拒绝源 symlink；陈旧生成产物告警（`ADAPTER_STALE`）并通过 `--prune` 清理；幂等；支持 `--dry-run`/`--diff`、P-mode、guard。`claude`/`cursor`/`codex` 仍为占位 |
+| `check`（门禁） | ✅ 已实现（轻量） | 只读 MCP 门禁 + 轻量 `skills`/`rules`/`memory`/`drift` 门禁（drift 含根 marker 内容、lock/pack 账本、adapter 输出/软链目标、陈旧产物）+ 可选 `--nested` 只读嵌套报告；退出码 0/1/2；支持 `--json`（致命错误也输出 JSON 错误对象）。`--staged`/`--worktrees` 为保留参数，使用即退出 2 |
 | `mcp` 子命令 | ✅ 已实现 | `list`、`status`、`enable`、`disable` |
 | Launcher | ✅ 已实现 | `init` 生成跨平台 `scripts/agents/mcp-launch.py` 核心及 POSIX `.sh` / Windows `.cmd` 包装脚本；解析 catalog/项目/本地配置并 exec/spawn；不做网关 |
 | `status` / `doctor` | ✅ 已实现 | 只读项目/lock/MCP 摘要与环境/MCP 依赖检查 |
 | `upgrade` | ❌ 占位 | CLI 接受参数，但退出 2 并提示“尚未实现” |
-| `dev install-cache` | ✅ 已实现 | 校验 `agents-kit-<version>.pyz` 文件名与可选 `SHA256SUMS`，原子复制到 `AGENTS_KIT_CACHE` / `~/.cache/agents-kit/<version>/`，幂等 |
+| `dev install-cache` | ✅ 已实现 | 校验 `agents-kit-<version>.pyz` 文件名并要求同级 `SHA256SUMS`（开发可用 `--allow-unverified`），原子复制到 `AGENTS_KIT_CACHE` / `~/.cache/agents-kit/<version>/`，幂等 |
 | 独立打包 | ✅ 已实现（本地构建） | `scripts/build_release.py` / `scripts/build-release.sh|.cmd` 生成内嵌 `packs/`+`templates/`（`agents_kit/_assets`）的自包含 `.pyz`；`setup.py` 同样把资源嵌入 wheel；`agents_kit/resources.py` 按 env → 包资源 → checkout 解析；尚未发布公共 feed |
-| 宿主适配器 | ✅ 已实现（3 个宿主） | OpenCode（原生 skills、渲染 agents）、CodeBuddy（rules `.mdc`、复制 skills、渲染 agents）、Qoder（复制 rules/skills、渲染 agents）；统一执行只读权限降级。`claude`/`cursor`/`codex` 仍为默认禁用的接口骨架 |
-| 自治理与提交 lint | ✅ 已实现 | 本仓库 `.agents/` 树（targets/MCP/rules/skills/role/memorys）、`docs/commit-conventions.*`、`scripts/commit-lint.py`、`.commitlint.json`、`.githooks` 与 `scripts/install-hooks.sh`；v0.1.0 中非 MCP AGENTS marker 区域仍为手工维护 |
+| 宿主适配器 | ✅ 已实现（3 个宿主） | OpenCode（原生 skills、v2 `permissions` agents）、CodeBuddy（`.md` rules + 块列表 `paths:`、复制 skills、渲染 agents）、Qoder（复制 rules/skills、渲染 agents）；统一执行只读权限降级并拒绝源 symlink。`claude`/`cursor`/`codex` 仍为默认禁用的接口骨架 |
+| 记忆架构 | ✅ 冷存储规范 + 可选 sidecar | `.agents/memorys/*.md` 保持规范源；可选独立 `scripts/agents/memory-cache.py` 在 git-ignored `.cache/agents-kit/memory/` 构建可丢弃 SQLite FTS5 热缓存（`index`/`rebuild`/`search`/`context`/`status`/`propose`），核心不 import/不打包该 sidecar；提案在审核晋升前不写入 `.agents/`；外部引擎仅通过可选 MCP 配方接入（ADR-0026，[docs/zh-CN/10-memory-architecture.md](docs/zh-CN/10-memory-architecture.md)） |
+| 自治理与提交 lint | ✅ 已实现 | 本仓库 `.agents/` 树（targets/MCP/rules/skills/role/memorys）、`docs/commit-conventions.*`、`scripts/commit-lint.py`、`.commitlint.json`、`.githooks` 与 `scripts/install-hooks.sh`；AGENTS marker 区域由 `sync`/`check` 生成并校验漂移 |
 
-2026-12-21 逐项裁决的决策记录见 [ADR-0007](docs/adr/0007-opencode-mcp-format-compatibility.md) 至 [ADR-0019](docs/adr/0019-packs-install-and-multihost-adapters.md)，剩余工作跟踪于 [.agents/memorys/backlog.md](.agents/memorys/backlog.md)。上表仅描述当前 v0.1.0 代码行为。
+决策记录见 [ADR-0007](docs/adr/0007-opencode-mcp-format-compatibility.md) 至 [ADR-0026](docs/adr/0026-memory-architecture.md)（涵盖评审后加固、审计/裁决技能、MIT 许可、packs 自举与分层记忆架构），剩余工作跟踪于 [.agents/memorys/backlog.md](.agents/memorys/backlog.md)。上表仅描述当前 v0.1.0 代码行为。
 
-内置预设位于 [`packs/`](packs/README.md)：22 个通用规则 + 16 个语言/领域规则包（105 个规则文件）、44 个技能、26 个带输出/停止契约的专家角色、10 个带停止/交接元数据的声明式专家团、5 个记忆模板、机器可读 [`index.json`](packs/index.json)、5 个 [`profiles`](packs/profiles/full.json) 以及经审核的 [`optional/`](packs/optional/README.md) 命名空间。调研记录见 [docs/zh-CN/09-preset-landscape.md](docs/zh-CN/09-preset-landscape.md)，评测指引见 [packs/EVALUATION.md](packs/EVALUATION.md)，来源署名见 [packs/NOTICE.md](packs/NOTICE.md)。它们是规范预设源；通过 `agents-kit packs install <profile|pack-id...>` 安装进消费方 `.agents/`（profile 已对角色/团队/技能引用闭合）。
+内置预设位于 [`packs/`](packs/README.md)：22 个通用规则 + 16 个语言/领域规则包（105 个规则文件）、46 个技能、26 个带输出/停止契约的专家角色、10 个带停止/交接元数据的声明式专家团、5 个记忆模板、机器可读 [`index.json`](packs/index.json)、5 个 [`profiles`](packs/profiles/full.json) 以及经审核的 [`optional/`](packs/optional/README.md) 命名空间。调研记录见 [docs/zh-CN/09-preset-landscape.md](docs/zh-CN/09-preset-landscape.md)，评测指引见 [packs/EVALUATION.md](packs/EVALUATION.md)，来源署名见 [packs/NOTICE.md](packs/NOTICE.md)。它们是规范预设源；通过 `agents-kit packs install <profile|pack-id...>` 安装进消费方 `.agents/`（profile 已对角色/团队/技能引用闭合）。
 
 ---
 
@@ -327,7 +328,7 @@ python3 -m pip wheel --no-deps --no-build-isolation --wheel-dir dist .
 行为：
 - `.pyz` 与 wheel 把顶层 `packs/` + `templates/` 嵌入 `agents_kit/_assets/...`；`agents_kit/resources.py` 按 `AGENTS_KIT_ASSETS` 覆盖 → 包资源 → checkout 回退解析，因此脱离 checkout 后 **init/sync/check/mcp 均可工作**。
 - `AGENTS_KIT_MCP_CATALOG` 仍是单文件 catalog 路径覆盖；`AGENTS_KIT_ASSETS` 覆盖整个资产根目录。
-- `dev install-cache` 校验文件名/版本与同目录 `SHA256SUMS`（若存在），原子写入且幂等。
+- `dev install-cache` 校验文件名/版本并要求同级 `SHA256SUMS` 条目（本地开发可用 `--allow-unverified`），原子写入且幂等。
 - 尚无公共索引发布/Gitee 上传，`upgrade` 仍待实现；准备好后把本地 `.pyz`/wheel + `SHA256SUMS` 放到内部 feed/缓存即可。
 
 ### 项目内 shim、`kit.lock` 与缓存
@@ -342,7 +343,7 @@ python3 -m pip wheel --no-deps --no-build-isolation --wheel-dir dist .
   5. 明确报错并给出安装/缓存提示（退出 2，不自动下载）
 - `AGENTS_KIT_FORBID_DEV=1` 会让 shim 拒绝 `AGENTS_KIT_DEV`/`AGENTS_KIT_BIN`，退出 2。
 - **当前 `init` 尚未完成**：不会复制 shim 到 `tools/agents-kit`，也不会写 `.agents/kit.lock`；开发测试时可手动复制模板。
-- `.agents/kit.lock` 的 schema 已定义，`status`/`doctor` 会读取；`upgrade` 与 lock 写入尚未实现；dev 模式永不修改 `kit.lock`。
+- `.agents/kit.lock` 的 schema 已定义，`status`/`doctor` 会读取；`packs install`（非 dev 模式）会写入/更新其 `packs` 账本；`upgrade` 与通用模板文件 lock 写入尚未实现；dev 模式永不修改 `kit.lock`。
 
 ### 目标项目如何依赖 AgentsKit
 
@@ -353,7 +354,7 @@ python3 -m pip wheel --no-deps --no-build-isolation --wheel-dir dist .
 | 项目内 shim | ⚠️ 仅模板 | POSIX：复制 `templates/agents-kit.shim.tmpl` → `tools/agents-kit` 并 `chmod +x`；Windows：复制 `templates/agents-kit.shim.cmd.tmpl` → `tools\agents-kit.cmd`；设置 `AGENTS_KIT_DEV=/path/to/AgentsKit` |
 | 固定包依赖 | 🔜 计划 | 发布打包完成后从内部源/wheel 执行 `pip install agents-kit==<version>` |
 | 一次性 `uvx` | 🔜 计划 | 打包/发布就绪后 `uvx --from "git+https://...#vX.Y.Z" agents-kit ...` |
-| 缓存 + `kit.lock` | ⚠️ 部分 | `dev install-cache <artifact>` 安装到 `~/.cache/agents-kit/<version>/`（或 `AGENTS_KIT_CACHE`）；shim 在缓存 `.pyz` 存在时按 `kit.lock` 版本使用；`upgrade`/lock 写入仍未实现 |
+| 缓存 + `kit.lock` | ⚠️ 部分 | `dev install-cache <artifact>` 安装到 `~/.cache/agents-kit/<version>/`（或 `AGENTS_KIT_CACHE`）；shim 在缓存 `.pyz` 存在时按 `kit.lock` 版本使用；`packs install` 会写入 `kit.lock` 的 `packs` 账本；`upgrade`/模板 lock 写入仍未实现 |
 
 ---
 
@@ -413,12 +414,14 @@ python3 -m agents_kit --repo /tmp/my-project init \
 .agents/targets.json              # schema 3，包含 hosts/packs/forbidden_paths
 .agents/mcp.json                  # schema 2，显式 4 项（或 --mcp 选择）
 .agents/mcp.local.json.example    # 安全的运行期覆盖示例（未启用）
+.agents/rules/common/**           # 已声明默认规则包（已物化）
+.agents/rules/<lang>/**           # 已声明的 --languages 规则包（已物化）
 scripts/agents/mcp-launch.py      # 跨平台 MCP launcher 核心（内嵌 catalog）
 scripts/agents/mcp-launch.sh      # POSIX 包装脚本（可执行）
 scripts/agents/mcp-launch.cmd     # Windows 包装脚本
 ```
 
-`init` 尚未写入 `.mcp.json`、`.opencode/opencode.json`、`kit.lock`、规则/技能/记忆模板、根文档或 `tools/agents-kit`；MCP 生成层请运行 `sync`。对已存在 `.agents/targets.json` 或 `.agents/mcp.json` 的仓库再次执行 `init` 会退出 2。
+`init` 尚未写入 `.mcp.json`、`.opencode/opencode.json`、`kit.lock`、技能/角色/团队/记忆模板、根文档或 `tools/agents-kit`；MCP 生成层请运行 `sync`，非规则预设请用 `packs install`。对已存在 `.agents/targets.json` 或 `.agents/mcp.json` 的仓库再次执行 `init` 会退出 2。
 
 ---
 
@@ -470,7 +473,7 @@ agents-kit init [--languages LANG[,LANG...]]... [--hosts opencode,project]
 ```
 
 - 基于 `packs/targets/default.json` 创建 `.agents/targets.json` schema 3，只启用 `--hosts` 列出的标签（默认 `opencode,project`）。
-- `--languages` 可重复并拆分逗号值；每项向 `targets.json.packs` 追加 `rules/<lang>`（仅元数据；当前不复制规则文件）。
+- `--languages` 可重复并拆分逗号值；每项向 `targets.json.packs` 追加 `rules/<lang>` 并在 `.agents/rules/<lang>/` 物化对应规则文件（未知语言包在任何写入前退出 2）。
 - `--mcp`：省略或只写 `--mcp` 时按 catalog `default_enabled` 生成显式 4 项（codegraph/serena 启用，playwright/mcap 禁用）；`all` 全启用；`none` 全禁用；逗号列表仅启用指定内置项。未知名称在写入前退出 2。
 - 写入 `.agents/mcp.json` schema 2、`.agents/mcp.local.json.example`、`.agents/targets.json` 以及 launcher 文件 `scripts/agents/mcp-launch.py`（共享核心）、`scripts/agents/mcp-launch.sh`（可执行 POSIX 包装）与 `scripts/agents/mcp-launch.cmd`（Windows 包装）。所有写入目标先过 guard 再统一落盘。
 - `--with-hooks` 为保留参数（尚未实现），使用即退出 2 且不写入文件。
@@ -489,13 +492,14 @@ agents-kit adopt [--check|--write] [--repo PATH]
 ### packs install
 
 ```text
-agents-kit packs install <profile|pack-id...> [--only rules,skills,agents,teams,memorys]
+agents-kit packs install <profile|pack-id...> [--only rules,skills,agents,teams,memorys] [--adopt]
                          [--dry-run] [--diff] [--force] [--repo PATH]
 ```
 
 - 需要已初始化项目（存在 `.agents/targets.json`）；位置参数为内置 profile 名（`minimal`、`standard`、`frontend`、`backend-security`、`full`）或 `packs/index.json` id（`rules/<pack>`、`skills/<name>`、`agents/<role>`、`teams/<team>`、`memorys/<name>`）；`--only` 按类别过滤。
-- 从内嵌 `packs/` 复制所选文件到 `<repo>/.agents/`（`rules/<pack>/**`、`skills/<name>/**`、`agents/*.md`、`teams/*.md`、`memorys/*.md`），去重追加已安装 id 到 `targets.json.packs`，并记录 `.agents/kit.lock` 的 `packs`（`selected[]` 与逐文件 `{sha256, pack}`）。
-- 冲突策略：相同内容跳过；磁盘哈希等于上一版 lock 哈希的已管理文件可安全更新；不同/来源不明文件保留并报冲突（退出 1，fail-closed 且本次不写入），除非 `--force`。`--dry-run`/`--diff` 只预览不写入。dev 模式永不修改 `kit.lock`（打印警告），仍安装文件与 targets。
+- 从内嵌 `packs/` 复制所选文件到 `<repo>/.agents/`（`rules/<pack>/**`、`skills/<name>/**`、`agents/*.md`、`teams/*.md`、`memorys/*.md`），字节安全读取（文件系统资源保留二进制与可执行位），去重追加已安装 id 到 `targets.json.packs`，并记录 `.agents/kit.lock` 的 `packs`（`selected[]` 与逐文件 `{sha256, pack}`；本地覆盖额外记录 `"overridden": true` 与 pack 基线哈希）。
+- `--adopt` 用于已有定制项目自举：内容不同的普通文件记录为显式本地覆盖并保留，同时安装缺失 pack 文件；`--force` 将覆盖重置为上游 pack 内容。本仓库自举命令：`PYTHONPATH=. python3 -m agents_kit --repo . packs install --adopt rules/common skills/repo-audit skills/self-governance skills/doc-audit skills/adjudication-walkthrough skills/memory-curation`。
+- 冲突策略：相同内容跳过；磁盘哈希等于上一版 lock 哈希且归属同一 pack 的已管理文件可安全更新；不同/来源不明/跨 pack 文件以及 symlink/目录目标报冲突（退出 1，fail-closed 不写任何文件；symlink/目录与跨 pack 冲突不可用 `--force` 覆盖），除非 `--adopt` 将差异普通文件记录为显式本地覆盖。已记录覆盖在后续安装中保留且不参与 pack 哈希漂移；`--force` 可重置为上游内容。`--dry-run`/`--diff` 只预览不写入。dev 模式永不修改 `kit.lock`（打印警告），仍安装文件与 targets。
 - 未知选择器、未初始化项目、过滤后选择为空均返回本地化错误并退出 2。
 
 ### workspace
@@ -516,19 +520,20 @@ agents-kit workspace sync     [--node ID] [--dry-run] [--diff] [--json] [--repo 
 ### sync
 
 ```text
-agents-kit sync [--dry-run] [--diff] [--worktrees]
+agents-kit sync [--dry-run] [--prune] [--diff] [--worktrees]
                 [--source PATH] [--target-root PATH] [--targets PATH] [--repo PATH]
 ```
 
 - 需要已初始化仓库（`.agents/targets.json` 与有效 `.agents/mcp.json`）；否则退出 2。
 - 为所有启用宿主渲染生成层：
   - `.mcp.json` 顶层 `$comment` + `mcpServers`；`.opencode/opencode.json` 的 `mcp` 块（保留非 `mcp` 键、local/stdio 风格及宿主自有的 `instructions[]`）。
-  - OpenCode agents：`.agents/agents/*.md` → `.opencode/agents/*.md`；skills 保持 `.agents/skills` 原生读取（不复制）。
-  - CodeBuddy：`.agents/rules/**/*.md` → `.codebuddy/rules/**/*.mdc`（带 `description`/`globs`/`alwaysApply` frontmatter），skills 复制到 `.codebuddy/skills/<name>/`，agents 渲染到 `.codebuddy/agents/`。
+  - OpenCode agents：`.agents/agents/*.md` → `.opencode/agents/*.md`，输出 v2 原生 frontmatter（只读角色用 `permissions` 数组；省略 `model: inherit`；不透传 v1 `permission`/`tools`）；skills 保持 `.agents/skills` 原生读取（不复制）。
+  - CodeBuddy：`.agents/rules/**/*.md` → `.codebuddy/rules/**/*.md`（带 `description`/`alwaysApply` 与块列表 `paths:` frontmatter），skills 复制到 `.codebuddy/skills/<name>/`（带 `.agents-kit-generated` 标记），agents 渲染到 `.codebuddy/agents/`。
   - Qoder：rules 复制到 `.qoder/rules/`，skills 复制到 `.qoder/skills/<name>/`，agents 渲染到 `.qoder/agents/`。
-  - 宿主路径与 `delivery`（`native|copy|symlink`）可在 `targets.json` 配置（`agents_source`/`agents_target`、`skills_source`/`skills_target`、`rules_source`/`rules_target` 或 `constraints_target`）；默认 OpenCode skills native、其余 copy。symlink 为显式 opt-in；agents 与 CodeBuddy `.mdc` rules 拒绝 symlink。
-  - 只读角色（`read_only: true`）统一降级：从 `tools` 去除写/执行工具并添加宿主 `permission` deny 字段（`opencode`: edit/write/bash；`codebuddy`/`qoder`: edit/write/shell/bash）。生成角色卡/规则在 frontmatter 后（或顶部）携带稳定头，不写 kit 版本。
-  - 未实现的已声明 surface 产生 warning（`ADAPTER_SURFACE_UNSUPPORTED`）；未知启用宿主产生 `ADAPTER_UNKNOWN_HOST`。
+  - 根 AGENTS `agents-skills`/`agents-memory` marker 区域从 `.agents/` 确定性渲染并做漂移校验（`DRIFT_MARKER_CONTENT`）；markers 外内容保留。
+  - 宿主路径与 `delivery`（`native|copy|symlink`）可在 `targets.json` 配置（`agents_source`/`agents_target`、`skills_source`/`skills_target`、`rules_source`/`rules_target` 或 `constraints_target`）；默认 OpenCode skills native、其余 copy。配置类型严格校验；symlink 为显式 opt-in；agents 与规则 frontmatter 转换拒绝 symlink。
+  - 只读角色（`read_only: true`）统一降级：OpenCode 输出 v2 `permissions`（`edit`/`shell` deny），CodeBuddy/Qoder 去除写/执行工具并添加 `permission` deny 映射（`edit`/`write`/`shell`/`bash`）。生成角色卡/规则在 frontmatter 后（或顶部）携带稳定头，不写 kit 版本；保留二进制/可执行技能资产。
+  - 源树含 symlink 时拒绝（绝不跟随/复制）。未实现的 surface/投递产生 warning（`ADAPTER_SURFACE_UNSUPPORTED`、`ADAPTER_DELIVERY_UNSUPPORTED`）；OpenCode `instructions[]` 缺失字面路径产生 `ADAPTER_INSTRUCTIONS_MISSING`；未知启用宿主产生 `ADAPTER_UNKNOWN_HOST`；陈旧的 kit 生成宿主产物（带头部注释文件、带 marker 的复制技能目录、指向 `.agents` 的受管软链）在 `check` 报 `ADAPTER_STALE`，仅 `--prune` 清理；无标记的用户宿主技能/外部 symlink 会被保留。
 - 禁用项不输出；输出确定且幂等，连续两次 sync 字节一致。
 - 内置项默认通过当前平台 launcher 包装脚本分发；若显式配置 `command` 覆盖则直接渲染解析后的命令。POSIX 渲染 `scripts/agents/mcp-launch.sh <name>`；Windows 渲染 `cmd /c scripts\agents\mcp-launch.cmd <name>`；两者都调用共享的 `scripts/agents/mcp-launch.py` 核心。自定义 stdio/remote 条目直接渲染。
 - `--dry-run` 只计算不写入；`--diff` 打印统一 diff，可同时使用。
@@ -578,7 +583,7 @@ agents-kit status [--json] [--repo PATH]
 ```
 
 - 只读项目摘要。人类输出行：工具/版本/来源、仓库、是否已初始化、宿主启停、MCP 启用数量/名称、lock 版本。
-- `--json` 键包括 `tool`（`name/version/source/path/dirty`）、`repo`、`initialized`、`config`（`schema/kit_version/source/locale/packs/hosts/forbidden_paths`）、初始化时的 `config_path`/`legacy_targets_path`、`mcp`（`config_path`、`config_present`、`schema`、`legacy_schema`、`migration_needed`、`launcher`、`total`、`enabled`、`disabled`、`custom`、`generated`）、`lock`（摘要）与 `errors`。未初始化项目仍退出 0，`initialized: false`。
+- `--json` 键包括 `tool`（`name/version/source/path/dirty`）、`repo`、`initialized`、`config`（`schema/kit_version/source/locale/packs/hosts/forbidden_paths`）、初始化时的 `config_path`/`legacy_targets_path`、`mcp`（`config_path`、`config_present`、`schema`、`legacy_schema`、`migration_needed`、`launcher`、`total`、`enabled`、`disabled`、`custom`、`generated`）、`lock`（`schema`、`kit_version`、`artifact`、`sha256`、`file_count`、`packs_selected`、`packs_file_count`、`packs_overridden`）与 `errors`。未初始化项目仍退出 0，`initialized: false`。
 
 ### mcp
 
@@ -614,10 +619,10 @@ agents-kit upgrade [--to VERSION] [--dry-run] [--repo PATH]
 ### dev
 
 ```text
-agents-kit dev install-cache [artifact]
+agents-kit dev install-cache [artifact] [--allow-unverified]
 ```
 
-- 开发者辅助命名空间。`install-cache <artifact>` 校验 `agents-kit-<version>.pyz` 与可选同目录 `SHA256SUMS`，原子复制到 `AGENTS_KIT_CACHE`（默认 `~/.cache/agents-kit/<version>/`）且幂等。`scripts/build_release.py`/`scripts/dev.py` 仍可用；另见 `scripts/verify.sh|.cmd` 与 `scripts/build-release.sh|.cmd`。
+- 开发者辅助命名空间。`install-cache <artifact>` 校验 `agents-kit-<version>.pyz` 与必需的同目录 `SHA256SUMS`（除非 `--allow-unverified`），原子复制到 `AGENTS_KIT_CACHE`（默认 `~/.cache/agents-kit/<version>/`）且幂等。`scripts/build_release.py`/`scripts/dev.py` 仍可用；另见 `scripts/verify.sh|.cmd` 与 `scripts/build-release.sh|.cmd`。
 
 ### JSON 输出与 findings
 
@@ -830,11 +835,25 @@ OpenCode 对应条目：stdio/local 使用 `command` 数组，环境变量键名
   "sha256": "<64 hex>",
   "files": {
     ".agents/rules/common/security.md": "<sha256>"
+  },
+  "packs": {
+    "selected": ["rules/common", "skills/repo-audit"],
+    "files": {
+      ".agents/rules/common/coding-style.md": {
+        "sha256": "<pack 基线 sha256>",
+        "pack": "rules/common",
+        "overridden": true
+      },
+      ".agents/skills/repo-audit/SKILL.md": {
+        "sha256": "<64 hex>",
+        "pack": "skills/repo-audit"
+      }
+    }
   }
 }
 ```
 
-当前行为：存在时由 `status`/`doctor` 读取（`lock` 摘要/文件数、`kit_lock_present`）；`init`、`adopt`、`sync` 不写入；`upgrade` 尚未实现；dev 模式永不修改。
+当前行为：存在时由 `status`/`doctor` 读取（`lock` 摘要/文件数、`kit_lock_present`）；`packs install`（非 dev 模式）写入/更新 `packs` 账本（`selected`、逐文件 `{sha256, pack}`，本地覆盖记录 `"overridden": true`）；`init`、`adopt`、`sync` 不写入；`upgrade` 尚未实现；dev 模式永不修改。
 
 ---
 
@@ -960,7 +979,7 @@ PYTHONPATH=/path/to/AgentsKit python3 -m agents_kit --repo . check --json
 ```
 
 - 退出 1 表示存在 findings（漂移运行 `sync`，其他按配置/provider 修复）；退出 2 表示调用/配置/guard 错误。
-- `check` 运行 MCP 门禁 + 轻量 `skills`/`rules`/`memory`/`drift` 门禁（含 adapter 输出漂移），`--nested` 启用嵌套报告；`--staged` 与 `--worktrees` 为保留参数并退出 2（已记入 backlog）。根 AGENTS marker 渲染与 `upgrade` 仍属路线图。
+- `check` 运行 MCP 门禁 + 轻量 `skills`/`rules`/`memory`/`drift` 门禁（含根 marker 内容、lock/pack 账本、adapter 输出漂移/陈旧），`--nested` 启用嵌套报告；`--staged` 与 `--worktrees` 为保留参数并退出 2（已记入 backlog）。`upgrade` 与 `claude`/`cursor`/`codex` adapter 仍属路线图。
 - CI 中请固定 AgentsKit checkout/commit，通过 `PYTHONPATH`/`scripts/agents-kit` 调用（或未来固定包）；不希望允许 dev 覆盖时设置 `AGENTS_KIT_FORBID_DEV=1`。不要手改生成的 `.mcp.json`/`.opencode/opencode.json`，改 `.agents/mcp.json` 后运行 `sync`。
 
 ### P-mode：子模块父子仓布局
@@ -1035,8 +1054,9 @@ python3 -m agents_kit --lang zh-CN --help
 | `MCP_LEGACY_SCHEMA` warning | `.agents/mcp.json` 使用 schema 1 `mcpServers`；运行 `adopt --write` 后 `sync` |
 | `MCP_UNKNOWN_SERVER` | 自定义条目缺少 command/url、启用的 stdio 缺少 command，或 remote 缺少 url；检查 `.agents/mcp.json` |
 | Guard 报 forbidden path / symlink / traversal（退出 2） | 移除生成路径上的符号链接，不要让 `sync` 写 canonical `.agents/`，并检查 targets 的 `forbidden_paths` |
-| `check` 报治理 finding | 按 finding 的 code/path 修复；门禁覆盖 MCP 与轻量 skills/rules/memory/drift（含 adapter 漂移），`--nested` 仅报告嵌套项目；`upgrade` 与根 marker 渲染仍是占位 |
-| `packs install` 冲突（退出 1） | 已有文件与预设内容不同且不是 lock 记录的未修改 kit 文件；保留定制或使用 `--force` 覆盖 |
+| `check` 报治理 finding | 按 finding 的 code/path 修复；门禁覆盖 MCP 与轻量 skills/rules/memory/drift（含 adapter 漂移/陈旧、根 marker 内容与 pack 账本），`--nested` 仅报告嵌套项目；`upgrade` 仍是占位 |
+| `packs install` 冲突（退出 1） | 已有文件与预设内容不同、由其他 pack 管理，或目标是 symlink/目录；冲突 fail-closed 不写任何文件；先检查报告路径（symlink/目录与跨 pack 冲突不可强制） |
+| `ADAPTER_STALE` | kit 生成宿主产物不再有 `.agents/` 源对应；确认后运行 `sync --prune` 或 `workspace sync --prune` |
 | `WORKSPACE_*` 错误 | 修复 `.agents/workspace.json` 成员/路径/父级/循环/深度或报告的聚合冲突；`workspace validate` 给出准确 code/path；校验通过前 `workspace sync` 拒绝写入 |
 | `ADAPTER_DRIFT` / `ADAPTER_GENERATED_MISSING` | 宿主 adapter 生成物不一致或缺失；修改 `.agents/` 源（或 `targets.json` 的路径/投递方式）后运行 `sync` |
 | `sync`/`check` 在 checkout 可用，复制独立 pyz/wheel 后失败 | 使用当前 `scripts/build_release.py`/`pip wheel` 重新构建（已内嵌资产）；检查 `AGENTS_KIT_ASSETS` 是否指向了过期/不完整目录 |
@@ -1066,6 +1086,7 @@ python3 -m agents_kit --lang zh-CN --help
 | [docs/07-migration.md](docs/07-migration.md) | [docs/zh-CN/07-migration.md](docs/zh-CN/07-migration.md) | 现有仓库迁移顺序与兼容策略 |
 | [docs/08-risks-decisions.md](docs/08-risks-decisions.md) | [docs/zh-CN/08-risks-decisions.md](docs/zh-CN/08-risks-decisions.md) | 风险、开放问题、ADR 索引 |
 | [docs/09-preset-landscape.md](docs/09-preset-landscape.md) | [docs/zh-CN/09-preset-landscape.md](docs/zh-CN/09-preset-landscape.md) | 内置预设调研：本地工作区、社区项目、精选决策 |
+| [docs/10-memory-architecture.md](docs/10-memory-architecture.md) | [docs/zh-CN/10-memory-architecture.md](docs/zh-CN/10-memory-architecture.md) | 分层记忆架构：冷 Markdown、可选 FTS5 sidecar、staging/晋升、外部 MCP 配方 |
 | [docs/commit-conventions.md](docs/commit-conventions.md) | [docs/zh-CN/commit-conventions.md](docs/zh-CN/commit-conventions.md) | 提交信息规范、社区调研来源、lint/hook 用法与 AI 提交要求 |
 | [docs/adr/README.md](docs/adr/README.md) | [docs/zh-CN/adr/README.md](docs/zh-CN/adr/README.md) | 架构决策记录 |
 | [AGENTS.md](AGENTS.md) | [AGENTS.zh-CN.md](AGENTS.zh-CN.md) | 本仓库 Agent 工作约定 |
@@ -1125,7 +1146,7 @@ python3 scripts/dev.py --repo /tmp/my-project check --json
 
 本仓库自治理与提交强制约束：
 
-- 规范项目治理位于 [`.agents/`](.agents/targets.json)：`targets.json` schema 3、`mcp.json` schema 2（codegraph/serena 启用，playwright/mcap 禁用）、`rules/common/*`、`skills/{self-governance,repo-audit}`、`agents/{code-reviewer,maintainer}.md` 与真实 `memorys/*.md`。MCP 生成文件（`.mcp.json`、`.opencode/opencode.json`）与 OpenCode 角色卡（`.opencode/agents/*.md`）由 `sync` 生成；AGENTS marker 区域目前为**手工维护**并已明确标注，等待 marker 渲染落地。
+- 规范项目治理位于 [`.agents/`](.agents/targets.json)：`targets.json` schema 3、`mcp.json` schema 2（codegraph/serena 启用，playwright/mcap 禁用）、`rules/common/*`、`skills/{self-governance,repo-audit,doc-audit,adjudication-walkthrough,memory-curation}`、`agents/{code-reviewer,maintainer}.md` 与真实 `memorys/*.md`。MCP 生成文件（`.mcp.json`、`.opencode/opencode.json`）、OpenCode v2 角色卡（`.opencode/agents/*.md`）与 AGENTS marker 区域（`agents-skills`/`agents-memory`）均由 `sync` 生成并由 `check` 校验漂移（ADR-0021）。预设 packs 通过 `.agents/kit.lock` + 显式本地覆盖实现自举（`packs install --adopt`，ADR-0024）。
 - 提交必须遵循 [docs/zh-CN/commit-conventions.md](docs/zh-CN/commit-conventions.md)/[English](docs/commit-conventions.md)：`type(scope): subject`，英文小写祈使句 subject <= 72 字符、无结尾句号，body 说明 what/why 与实际验证，footer 仅用支持 token；AI 自动提交同样遵循，不得绕过 hooks 或默认添加工具署名。
 - Hooks：`.githooks/commit-msg` 调用 `scripts/commit-lint.py`；`.githooks/pre-commit` 运行 `agents-kit check`、文档链接检查和完整测试套件。每个 clone 执行一次 `./scripts/install-hooks.sh`（`git config core.hooksPath .githooks`；Windows 用 `scripts\install-hooks.cmd`，hooks 由 Git 的 sh 执行）。详见 [AGENTS.zh-CN.md](AGENTS.zh-CN.md) 与 [ADR-0006](docs/zh-CN/adr/0006-commit-conventions-and-self-governance.md)。
 
@@ -1139,5 +1160,5 @@ python3 scripts/dev.py --repo /tmp/my-project check --json
 
 ### 许可
 
-- 状态：v0.1.0 已实现 MCP 生命周期、`packs install`、OpenCode/CodeBuddy/Qoder 适配器、显式多工作区 manifest 命令、轻量治理门禁、精选预设与本地自包含打包；根 AGENTS marker 渲染、`upgrade` 与公共 release feed/上传仍在迭代中。
-- 许可：待所有者确认（当前内部使用；确认前不对外声明开源许可）。
+- 状态：v0.1.0 已实现 MCP 生命周期、`packs install`、OpenCode/CodeBuddy/Qoder 适配器、根 AGENTS marker 生成、陈旧检测/`--prune`、显式多工作区 manifest 命令、轻量治理门禁、精选预设与本地自包含打包；`upgrade`、Claude/Cursor/Codex 契约适配器与公共 release feed/上传仍在迭代中。
+- 许可：**MIT**（Copyright (c) 2026 chengxuewen）；见 [LICENSE](LICENSE)。由 [ADR-0023](docs/adr/0023-mit-license-adoption.md) 采用；第三方预设署名仍见 [packs/NOTICE.md](packs/NOTICE.md)。

@@ -1,6 +1,6 @@
 # ADR-0019：预设包安装与多宿主适配渲染
 
-- 状态：Accepted（2026-12-21，用户逐项裁决）
+- 状态：Accepted（2026-12-21，用户逐项裁决）；宿主输出格式/pack 安全由 [ADR-0021](0021-post-review-hardening.md) 更新
 - 关联：[ADR-0016](0016-self-governance-non-mcp-transition.md)、[ADR-0017](0017-built-in-preset-library.md)、[ADR-0018](0018-preset-expansion-phase-two.md)、[PROTOCOL.zh-CN.md](../../../PROTOCOL.zh-CN.md)
 
 ## 背景
@@ -27,4 +27,4 @@
 - 现有 `sync`/`check` 契约保持确定、幂等；`check` 在 `drift` 门禁中报告 `ADAPTER_*` findings，`check`/`sync` JSON 暴露未支持 surface/未知宿主警告。
 - 内置 profile 因引用闭合而扩大（minimal 43、frontend 49、backend-security 68）；`standard`/`full` 不变。
 - symlink 投递以 POSIX 为主；Windows 可使用默认 copy 模式。
-- 后续仍待做：已安装 pack 的 `upgrade`/三方合并、超出单跳 P-mode 的多工作区/子模块层级解析、根 AGENTS marker 渲染、公共 release 上传。
+- 后续仍待做：已安装 pack 的 `upgrade`/三方合并、公共 release 上传；多工作区层级已在 ADR-0020 落地，根 AGENTS marker 渲染与宿主契约更新已在 ADR-0021 落地。

@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import os
 from collections import OrderedDict
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from .. import PROTOCOL_SCHEMA, __version__
 from .. import resources
@@ -24,6 +24,7 @@ from ..mcp import (
 )
 from ..model import PlannedFile, RenderPlan
 from ..plan import apply_plan
+from .packs import load_index, pack_files, read_pack_file
 
 
 def _default_targets(languages: List[str], hosts_value: str) -> Dict[str, Any]:
@@ -64,6 +65,27 @@ def _default_targets(languages: List[str], hosts_value: str) -> Dict[str, Any]:
     return out
 
 
+def _initial_pack_plan(pack_ids: List[str]) -> "OrderedDict[str, Tuple[bytes, Optional[int]]]":
+    entries = {}
+    for entry in load_index().get("entries") or []:
+        if isinstance(entry, dict) and entry.get("id"):
+            entries[str(entry["id"])] = entry
+    files: "OrderedDict[str, Tuple[bytes, Optional[int]]]" = OrderedDict()
+    for pack_id in pack_ids or []:
+        entry = entries.get(str(pack_id))
+        if entry is None or str(entry.get("kind")) not in ("rules", "skill", "agent", "team", "memory"):
+            raise ConfigError(
+                "unknown language pack %r (expected %s in packs/index.json)" % (pack_id, pack_id)
+            )
+        try:
+            for source_rel, dest_rel in pack_files(entry):
+                content, mode = read_pack_file(source_rel)
+                files[dest_rel] = (content, mode)
+        except (OSError, ValueError) as exc:
+            raise ConfigError("cannot read initial pack %s: %s" % (pack_id, exc))
+    return files
+
+
 def _parse_mcp_selection(value: Optional[str], catalog: Dict[str, Any]) -> Dict[str, bool]:
     servers = catalog.get("servers") or {}
     names = list(servers.keys())
@@ -101,6 +123,7 @@ def run_init(
     catalog = load_catalog()
     selection = _parse_mcp_selection(mcp, catalog)
     targets = _default_targets(languages or [], hosts)
+    initial_pack_files = _initial_pack_plan(list(targets.get("packs") or []))
     launcher = DEFAULT_LAUNCHER
     mcp_data: "OrderedDict[str, Any]" = OrderedDict()
     mcp_data["schema"] = 2
@@ -132,6 +155,8 @@ def run_init(
     plan.files.append(
         PlannedFile(MCP_LOCAL_REL.replace(os.sep, "/") + ".example", dump_json(local_example), source="init")
     )
+    for dest_rel, (content, mode) in initial_pack_files.items():
+        plan.files.append(PlannedFile(dest_rel, content, source="packs", policy="replace", mode=mode))
     forbidden: List[str] = list(targets.get("forbidden_paths") or [])
     # Guard all targets before writing anything.
     for item in plan.files:

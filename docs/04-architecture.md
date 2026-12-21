@@ -37,6 +37,7 @@ AgentsKit/
     config.py            targets.json / kit.lock loading and validation
     mcp.py               MCP catalog/selection/override resolution, rendering, launcher materialization
     resources.py         asset resolution: AGENTS_KIT_ASSETS -> package _assets -> checkout
+    render_docs.py       deterministic root AGENTS marker rendering (skills index + memory digest)
     workspace.py         explicit workspace manifest validation, aggregation and memory summaries
     plan.py              RenderPlan computation and guarded writes
     guard.py             path/symlink/forbidden_paths guard
@@ -47,7 +48,7 @@ AgentsKit/
       render.py          collect adapter plans + warnings for sync/check
       opencode.py        OpenCode adapter (native skills, rendered agents)
       project_mcp.py     project MCP capability marker
-      codebuddy.py       CodeBuddy adapter (rules .mdc, skills, agents)
+      codebuddy.py       CodeBuddy adapter (rules .md + paths:, skills, agents)
       qoder.py           Qoder adapter (rules, skills, agents)
     gates/
       base.py            Finding/Gate base
@@ -58,7 +59,7 @@ AgentsKit/
     targets/default.json
     mcp/servers.json      schema 2 built-in MCP catalog (4 pinned servers)
     rules/common/*.md + <lang>/*.md   common baseline (22) + 16 language/domain packs (105 rule files)
-    skills/<name>/SKILL.md            curated skills (44)
+    skills/<name>/SKILL.md            curated skills (46)
     agents/<role>.md                  expert role cards with output/stop contracts (26)
     teams/<team>.md                   declarative teams with stop/handoff metadata (10)
     memorys/*.md                      status/conventions/decisions/pitfalls/backlog templates
@@ -73,10 +74,11 @@ AgentsKit/
   .githooks/              commit-msg (commit-lint) and pre-commit local gates
   .commitlint.json        Commit-lint policy
   tests/
-    test_cli.py test_model_guard.py test_mcp.py test_commit_lint.py test_presets.py test_governance_gates.py test_packaging.py
+    test_cli.py test_model_guard.py test_mcp.py test_commit_lint.py test_presets.py test_governance_gates.py test_packaging.py test_packs_adapters.py test_workspace.py test_frontmatter.py test_memory_cache.py
   scripts/
     agents-kit(.sh)  agents-kit.cmd  verify.sh|.cmd  build-release.sh|.cmd
     build_release.py  dev.py  commit-lint.py  install-hooks.sh|.cmd  check-doc-links.py
+    agents/memory-cache.py            optional standalone FTS5 hot-cache sidecar (repo tooling only; not core/package runtime)
   docs/
     ... English docs
     zh-CN/ Chinese mirrors
@@ -110,13 +112,13 @@ Design points:
 - Root docs replace only marker regions; other generated files are fully generated.
 - Paths resolve relative to `--repo`; P-mode overrides via `--source/--target-root/--targets`; explicit multi-workspace commands resolve `.agents/workspace.json` members, aggregate all member rules/skills/agents/teams (deeper wins, same-depth conflicts fail) and root MCP override, and render only into the root generated layer while exposing read-only ancestor memory summaries.
 - MCP resolution: catalog defaults < project `.agents/mcp.json` < parent P-mode override. `sync` renders `.mcp.json` (`mcpServers`) and `.opencode/opencode.json` `mcp` (preserving non-MCP keys and local/stdio style), never reading `.agents/mcp.local.json` (read at launcher runtime, and read-only by `check` for leak scanning; never echoed). Disabled entries are omitted; guarded writes pre-validate all targets before the first write.
-- `check` runs the `mcp` gate: config validity/legacy warning, selected built-ins, launcher existence, generated-layer drift/disabled residue, `local-mcap` provider/command requirement and local secret leakage; the `drift` gate also compares adapter outputs (OpenCode/CodeBuddy/Qoder files and symlink targets) against the same pure adapter plans used by `sync`. `packs install` lives in `services/packs.py`, resolves `packs/index.json`/profiles, enforces conflict-safe lock bookkeeping and writes through the same `RenderPlan`/guard.
+- `check` runs the `mcp` gate: config validity/legacy warning, selected built-ins, launcher existence, generated-layer drift/disabled residue, `local-mcap` provider/command requirement and local secret leakage; the `drift` gate also compares root AGENTS markers (pairing + content), lock/pack ledger hashes, adapter outputs (OpenCode/CodeBuddy/Qoder files and symlink targets) and stale kit-generated outputs against the same pure adapter plans used by `sync`. `sync`/`workspace sync` render root AGENTS markers via `render_docs.py` and support `--prune` for stale generated host outputs. `packs install` lives in `services/packs.py`, resolves `packs/index.json`/profiles, validates destinations, enforces fail-closed conflict-safe lock bookkeeping and writes through the same `RenderPlan`/guard; `--adopt` records existing differing regular files as explicit `overridden: true` entries (pack baseline hash) and the drift gate warns `PACK_DECLARATION_MISSING` when `targets.json.packs` declares ids absent from an existing `packs.selected` ledger.
 
 ## Errors and Exit Codes
 
 - `Finding(severity=error)` → `check` exit 1.
 - Unparseable config, unsupported schema, guard violation, blocked dev override → exit 2.
-- Human-readable errors to stderr; `--json` outputs structured errors.
+- Human-readable errors to stderr; `--json` fatal errors also emit a structured JSON error object on stdout.
 
 ## Runtime Environment
 

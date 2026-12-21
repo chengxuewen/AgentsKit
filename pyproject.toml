@@ -4,15 +4,16 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agents-kit"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Repo-local agent governance single-source toolkit: render and validate .agents/ configs"
 readme = "README.md"
 requires-python = ">=3.8"
-license = { text = "UNLICENSED" }
+license = { text = "MIT" }
 authors = [{ name = "chengxuewen" }]
 keywords = ["agents", "opencode", "mcp", "skills", "rules", "governance"]
 classifiers = [
   "Environment :: Console",
+  "License :: OSI Approved :: MIT License",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3.8",
   "Programming Language :: Python :: 3.12",
@@ -24,3 +25,6 @@ agents-kit = "agents_kit.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["agents_kit*"]
+
+[tool.setuptools.dynamic]
+version = {attr = "agents_kit.__version__"}

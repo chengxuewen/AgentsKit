@@ -36,7 +36,7 @@ This document records the research behind the built-in preset library in [`packs
 | Area | Location | Contents |
 |---|---|---|
 | Rules | [`packs/rules/`](../packs/rules/README.md) | 22 common rules + 16 language/domain packs (83 language/domain files; 105 rule files total) |
-| Skills | [`packs/skills/`](../packs/skills/README.md) | 44 curated skills across workflow, quality, engineering, operations, design and governance |
+| Skills | [`packs/skills/`](../packs/skills/README.md) | 46 curated skills across workflow, quality, engineering, operations, design and governance |
 | Experts / roles | [`packs/agents/`](../packs/agents/README.md) | 26 role cards (3 leads + 23 specialists/reviewers) with Output format / Stop / When-not-to-use contracts; read-only roles deny edit/write/shell |
 | Expert teams | [`packs/teams/`](../packs/teams/README.md) | 10 teams: feature delivery, debugging response, code review board, security audit, release readiness, docs/governance, UI design, architecture review, migration, incident postmortem; all expose stop/round/handoff/deliverable metadata |
 | Metadata/selection | [`packs/index.json`](../packs/index.json), [`packs/profiles/`](../packs/profiles/full.json), [`packs/optional/`](../packs/optional/README.md), [`packs/EVALUATION.md`](../packs/EVALUATION.md) | Machine-readable catalog; minimal/standard/frontend/backend-security/full profiles; optional namespace policy/template; offline evaluation guidance |
@@ -50,13 +50,14 @@ This document records the research behind the built-in preset library in [`packs
 - **External-CLI-dependent workflows**: OpenSpec skills require the OpenSpec CLI; not bundled by default. A project can adopt them locally or in a future optional pack.
 - **Large role/persona catalogs**: agency-agents/VoltAgent/wshobson catalogs (hundreds of agents) would blow context budgets and overlap; built-ins provide a focused role set and teams, while projects can add specialist roles locally.
 - **Unreviewed scripts or prompts**: no third-party executable code or prompts were copied. `packs/` remains Markdown/JSON only with no network or runtime dependencies.
+- **Memory engines and heavy frameworks**: Basic Memory, ReMe/MemoryScope, Mem0, Graphiti, Cognee, Letta and similar services are not bundled as presets. Memory remains cold `.agents/memorys/*.md` plus optional external MCP recipes/sidecar documented in [10-memory-architecture.md](10-memory-architecture.md) (ADR-0026).
 
 ## 4. Mapping to Consumers
 
 - `packs/` continues as the single authoring source; `packs/targets/default.json` and `packs/mcp/servers.json` remain the defaults for `init`.
 - Projects select pack names in `.agents/targets.json` (`"packs": ["rules/common", "rules/rust", "skills/systematic-debugging", ...]`) and place selected content under `.agents/` (`rules/`, `skills/`, `agents/`, `teams/`, `memorys/`).
-- **Implementation status**: preset sources are materialized with `agents-kit packs install <profile|pack-id...>` (conflict-safe, updates `targets.json.packs` and `kit.lock` pack ledger; ADR-0019); `sync`/`check` render and drift-check OpenCode/CodeBuddy/Qoder adapters. Root AGENTS marker rendering and pack `upgrade` remain roadmap items from ADR-0016.
-- **Phase two (2026-12-21 adjudication, ADR-0018)**: core grew to 105 rules, 44 skills, 26 roles and 10 teams; roles gained output/stop/when-not-to-use contracts; teams gained stop/round/handoff/deliverable metadata; `packs/index.json` + profiles provide machine-readable selection metadata; `packs/optional/` provides a reviewed non-default namespace; `tests/test_presets.py` now enforces description budgets, similarity, contracts, index/profile consistency and optional isolation; `packs/EVALUATION.md` documents offline trigger/behaviour evaluation.
+- **Implementation status**: preset sources are materialized with `agents-kit packs install <profile|pack-id...>` (conflict-safe, updates `targets.json.packs` and `kit.lock` pack ledger; ADR-0019/ADR-0021); `sync`/`check` render and drift-check OpenCode/CodeBuddy/Qoder adapters and root AGENTS marker regions; stale outputs require `sync --prune`. Pack `upgrade`/3-way merge and remote shared packs remain roadmap items.
+- **Phase two (2026-12-21 adjudication, ADR-0018)**: core grew to 105 rules, 44 skills (45 after ADR-0022, 46 after ADR-0026), 26 roles and 10 teams; roles gained output/stop/when-not-to-use contracts; teams gained stop/round/handoff/deliverable metadata; `packs/index.json` + profiles provide machine-readable selection metadata; `packs/optional/` provides a reviewed non-default namespace; `tests/test_presets.py` now enforces description budgets, similarity, contracts, index/profile consistency and optional isolation; `packs/EVALUATION.md` documents offline trigger/behaviour evaluation.
 - Skills and rules are instructions, never permission to bypass project constraints, gates or owner approval. Teams are declarative; hosts may render them as orchestration instructions once adapters support it.
 
 ## 5. Sources and Evidence

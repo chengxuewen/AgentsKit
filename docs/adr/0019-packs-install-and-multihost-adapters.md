@@ -27,4 +27,4 @@ Consumer projects previously received skills/rules/roles/teams/memory templates 
 - Existing `sync`/`check` contracts remain deterministic and idempotent; `check` now reports `ADAPTER_*` findings in the `drift` gate and `check`/`sync` JSON expose adapter warnings for unsupported surfaces/unknown hosts.
 - Preset profile sizes increased to be reference-closed (minimal 43, frontend 49, backend-security 68); `standard`/`full` remain unchanged.
 - Symlink delivery is POSIX-oriented; Windows can still use the default copy mode.
-- Remaining roadmap: `upgrade`/3-way merge for installed pack files, multi-workspace/submodule hierarchy resolution beyond single-hop P-mode, root AGENTS marker rendering, and public release upload.
+- Remaining roadmap: `upgrade`/3-way merge for installed pack files and public release upload; multi-workspace hierarchy landed in ADR-0020 and root AGENTS marker rendering/host contract updates landed in ADR-0021.

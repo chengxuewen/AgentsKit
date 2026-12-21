@@ -55,9 +55,10 @@ class WorkspaceModel:
 
 @dataclass
 class AggregateFiles:
-    files: Dict[str, str] = field(default_factory=dict)
+    files: Dict[str, Any] = field(default_factory=dict)
     origins: Dict[str, str] = field(default_factory=dict)
     depths: Dict[str, int] = field(default_factory=dict)
+    modes: Dict[str, int] = field(default_factory=dict)
     findings: List[Finding] = field(default_factory=list)
 
 
@@ -167,15 +168,24 @@ def validate_workspace(root: str) -> WorkspaceModel:
         model.members.append(member)
         model.by_id[member_id] = member
 
-    # Duplicate paths
+    # Duplicate paths (case-insensitive to catch cross-platform collisions)
     seen_paths: Dict[str, str] = {}
+    seen_path_labels: Dict[str, str] = {}
     for member in model.members:
-        if member.path in seen_paths:
+        key = member.path.casefold()
+        if key in seen_paths:
             findings.append(
-                Finding("WORKSPACE_DUPLICATE_PATH", "error", WORKSPACE_REL, "members %s and %s share path %s" % (seen_paths[member.path], member.id, member.path))
+                Finding(
+                    "WORKSPACE_DUPLICATE_PATH",
+                    "error",
+                    WORKSPACE_REL,
+                    "members %s (%s) and %s (%s) share path %s (case-insensitive)"
+                    % (seen_paths[key], seen_path_labels[key], member.id, member.path, member.path),
+                )
             )
         else:
-            seen_paths[member.path] = member.id
+            seen_paths[key] = member.id
+            seen_path_labels[key] = member.path
 
     roots = [m for m in model.members if m.parent is None]
     if len(roots) == 0:
@@ -249,6 +259,24 @@ def validate_workspace(root: str) -> WorkspaceModel:
             if anc is not None and member.id not in anc.children:
                 anc.children.append(member.id)
 
+    # Logical parent should normally correspond to a directory ancestor.
+    for member in model.members:
+        if member.depth < 0 or not member.parent or member.parent not in model.by_id:
+            continue
+        parent = model.by_id[member.parent]
+        if parent.path == "." or member.path == parent.path:
+            continue
+        if not member.path.startswith(parent.path.rstrip("/") + "/"):
+            findings.append(
+                Finding(
+                    "WORKSPACE_PARENT_NON_ANCESTOR",
+                    "warning",
+                    member.path,
+                    "member %s path is not a directory descendant of parent %s (%s)"
+                    % (member.id, parent.id, parent.path),
+                )
+            )
+
     # Filesystem checks
     for member in model.members:
         if not os.path.isdir(member.abs_path):
@@ -257,11 +285,30 @@ def validate_workspace(root: str) -> WorkspaceModel:
             )
             continue
         agents_dir = os.path.join(member.abs_path, ".agents")
+        if os.path.islink(agents_dir):
+            findings.append(
+                Finding(
+                    "WORKSPACE_SYMLINK_SOURCE",
+                    "error",
+                    _member_display_path(member.path, ".agents"),
+                    "member %s .agents/ must not be a symlink" % member.id,
+                )
+            )
+            continue
         if not os.path.isdir(agents_dir):
             findings.append(
                 Finding("WORKSPACE_AGENTS_MISSING", "error", _member_display_path(member.path, ".agents"), "member %s requires a .agents/ directory" % member.id)
             )
             continue
+        for symlink_rel in _find_symlink_sources(agents_dir):
+            findings.append(
+                Finding(
+                    "WORKSPACE_SYMLINK_SOURCE",
+                    "error",
+                    _member_display_path(member.path, ".agents", symlink_rel),
+                    "workspace source tree must not contain symlinks: %s" % symlink_rel,
+                )
+            )
         member.has_targets = os.path.isfile(os.path.join(agents_dir, "targets.json"))
         member.has_mcp = os.path.isfile(os.path.join(agents_dir, "mcp.json"))
 
@@ -269,34 +316,62 @@ def validate_workspace(root: str) -> WorkspaceModel:
     return model
 
 
+def _find_symlink_sources(agents_dir: str) -> List[str]:
+    found: List[str] = []
+    for surface in ("rules", "skills", "agents", "teams"):
+        base = os.path.join(agents_dir, surface)
+        if os.path.islink(base):
+            found.append(surface)
+            continue
+        if not os.path.isdir(base):
+            continue
+        for dirpath, dirnames, filenames in os.walk(base):
+            for dirname in list(dirnames):
+                full_dir = os.path.join(dirpath, dirname)
+                if os.path.islink(full_dir):
+                    found.append(os.path.relpath(full_dir, agents_dir).replace(os.sep, "/"))
+            dirnames[:] = sorted(d for d in dirnames if not os.path.islink(os.path.join(dirpath, d)))
+            for filename in sorted(filenames):
+                full = os.path.join(dirpath, filename)
+                if os.path.islink(full):
+                    found.append(os.path.relpath(full, agents_dir).replace(os.sep, "/"))
+    return sorted(found)
+
+
 def _iter_surface_files(member: WorkspaceMember, folder: str) -> List[str]:
     root = os.path.join(member.abs_path, ".agents", folder)
-    if not os.path.isdir(root):
+    if os.path.islink(root) or not os.path.isdir(root):
         return []
     found: List[str] = []
     for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = sorted(d for d in dirnames if d not in (".git", "__pycache__"))
+        dirnames[:] = sorted(
+            d for d in dirnames
+            if d not in (".git", "__pycache__") and not os.path.islink(os.path.join(dirpath, d))
+        )
         for filename in sorted(filenames):
             if filename.endswith((".pyc", ".pyo")):
                 continue
             full = os.path.join(dirpath, filename)
+            if os.path.islink(full):
+                continue
             rel = os.path.relpath(full, root).replace(os.sep, "/")
             found.append(folder + "/" + rel)
     return sorted(found)
 
 
-def _member_own_surface_files(member: WorkspaceMember) -> Dict[str, Dict[str, str]]:
-    result: Dict[str, Dict[str, str]] = {}
-    if member.depth < 0 or not os.path.isdir(os.path.join(member.abs_path, ".agents")):
+def _member_own_surface_files(member: WorkspaceMember) -> Dict[str, Dict[str, Any]]:
+    result: Dict[str, Dict[str, Any]] = {}
+    agents_dir = os.path.join(member.abs_path, ".agents")
+    if member.depth < 0 or os.path.islink(agents_dir) or not os.path.isdir(agents_dir):
         return result
     for surface in ("rules", "skills", "agents", "teams"):
-        entries: Dict[str, str] = {}
+        entries: Dict[str, Any] = {}
         for rel in _iter_surface_files(member, surface):
             full = os.path.join(member.abs_path, ".agents", *rel.split("/"))
             try:
-                with open(full, encoding="utf-8") as handle:
+                with open(full, "rb") as handle:
                     entries[rel] = handle.read()
-            except (OSError, UnicodeDecodeError):
+            except OSError:
                 continue
         result[surface] = entries
     return result
@@ -323,6 +398,11 @@ def _resolve_member_files(model: WorkspaceModel, member_id: str, memo: Dict[str,
     return resolved
 
 
+def member_resolved_files(model: WorkspaceModel, member: WorkspaceMember, memo: Optional[Dict[str, Dict[str, Dict[str, Any]]]] = None) -> Dict[str, Dict[str, Any]]:
+    memo = memo if memo is not None else {}
+    return _resolve_member_files(model, member.id, memo)
+
+
 def member_resolved_summary(model: WorkspaceModel, member: WorkspaceMember, memo: Optional[Dict[str, Dict[str, Dict[str, Any]]]] = None) -> Dict[str, Any]:
     memo = memo if memo is not None else {}
     resolved = _resolve_member_files(model, member.id, memo)
@@ -335,19 +415,26 @@ def member_resolved_summary(model: WorkspaceModel, member: WorkspaceMember, memo
             if origin not in origins:
                 origins.append(origin)
         summary[surface] = {"files": len(entries), "origins": origins}
-    mcp_origins: List[str] = []
-    chain_ids = list(member.ancestors) + [member.id]
-    for node_id in chain_ids:
-        node = model.by_id.get(node_id)
-        if node is None:
-            continue
-        is_own = node_id == member.id
-        if not is_own and "mcp" not in member.inherit:
-            continue
-        if node.has_mcp:
-            mcp_origins.append(node.id)
-    summary["mcp"] = {"origins": mcp_origins}
+    mcp_memo: Dict[str, List[str]] = {}
+    summary["mcp"] = {"origins": _resolve_member_mcp_origins(model, member.id, mcp_memo)}
     return summary
+
+
+def _resolve_member_mcp_origins(model: WorkspaceModel, member_id: str, memo: Dict[str, List[str]]) -> List[str]:
+    if member_id in memo:
+        return list(memo[member_id])
+    member = model.by_id.get(member_id)
+    if member is None or member.depth < 0:
+        return []
+    origins: List[str] = []
+    if member.parent and member.parent in model.by_id and "mcp" in member.inherit:
+        parent = model.by_id[member.parent]
+        if parent.depth >= 0:
+            origins.extend(_resolve_member_mcp_origins(model, member.parent, memo))
+    if member.has_mcp and member.id not in origins:
+        origins.append(member.id)
+    memo[member_id] = list(origins)
+    return list(origins)
 
 
 def aggregate_files(model: WorkspaceModel) -> AggregateFiles:
@@ -356,15 +443,17 @@ def aggregate_files(model: WorkspaceModel) -> AggregateFiles:
     origins = result.origins
     depths = result.depths
     for member in model.ordered_members():
-        if member.depth < 0 or not os.path.isdir(os.path.join(member.abs_path, ".agents")):
+        agents_dir = os.path.join(member.abs_path, ".agents")
+        if member.depth < 0 or os.path.islink(agents_dir) or not os.path.isdir(agents_dir):
             continue
         for surface in ("rules", "skills", "agents", "teams"):
             for rel in _iter_surface_files(member, surface):
                 full = os.path.join(member.abs_path, ".agents", *rel.split("/"))
                 try:
-                    with open(full, encoding="utf-8") as handle:
+                    with open(full, "rb") as handle:
                         content = handle.read()
-                except (OSError, UnicodeDecodeError) as exc:
+                    mode = os.stat(full).st_mode & 0o777
+                except OSError as exc:
                     result.findings.append(
                         Finding(
                             "WORKSPACE_FILE_UNREADABLE",
@@ -378,6 +467,7 @@ def aggregate_files(model: WorkspaceModel) -> AggregateFiles:
                     files[rel] = content
                     origins[rel] = member.id
                     depths[rel] = member.depth
+                    result.modes[rel] = mode
                     continue
                 if files[rel] == content:
                     continue
@@ -396,6 +486,7 @@ def aggregate_files(model: WorkspaceModel) -> AggregateFiles:
                     files[rel] = content
                     origins[rel] = member.id
                     depths[rel] = member.depth
+                    result.modes[rel] = mode
                 elif member.depth == previous_depth:
                     result.findings.append(
                         Finding(
@@ -445,6 +536,15 @@ def aggregate_mcp(model: WorkspaceModel) -> Tuple[McpConfig, List[Finding]]:
             continue
         if not cfg.found:
             continue
+        if cfg.legacy:
+            findings.append(
+                Finding(
+                    "MCP_LEGACY_SCHEMA",
+                    "warning",
+                    _member_display_path(member.path, ".agents", "mcp.json"),
+                    "legacy MCP schema 1 detected in workspace member; run agents-kit adopt --write to migrate",
+                )
+            )
         found = True
         for name, item in cfg.servers.items():
             if name in servers:

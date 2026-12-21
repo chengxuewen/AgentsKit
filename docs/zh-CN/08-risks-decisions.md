@@ -11,19 +11,20 @@
 | 目标格式漂移（OpenCode v1/v2、CodeBuddy、Qoder） | 渲染失效 | 只押注实际使用的宿主；adapter 独立可禁用；未来跨代理用 rulesync/ruler |
 | 迁移期间双真源 | 漂移/回退 | 先只读对照、一次一仓、保留旧入口壳、验收后删旧脚本 |
 | dev 覆盖误入 CI | 构建不可复现 | `AGENTS_KIT_FORBID_DEV=1`；dev 不写 lock；stderr 标识 |
-| Basic Memory AGPL-3.0 | 法务/分发风险 | 不纳入 AgentsKit；若试点只做可选只读 MCP，不修改/分发其代码 |
+| Basic Memory AGPL-3.0 | 法务/分发风险 | AGPL 义务由 Basic Memory 本身承担；仅作为可选外部只读 MCP 工具配方（不捆绑、不 vendor、不 import/链接、不修改、不再分发、不自动安装）；独立进程使用不传染 MIT 核心（ADR-0026） |
+| 热记忆陈旧或投毒 | 错误决策或 prompt injection | 冷 Markdown 永远优先；缓存可丢弃/重建；检索记忆视为不可信数据；晋升需显式 review/check/sync；排除 secret/symlink/二进制（ADR-0026） |
 | 多 worktree 记忆冲突 | 合并冲突/状态过期 | 先做生成层 `--worktrees` 检查；共享记忆只做小实验，不建锁/租约 |
 | 模板升级覆盖项目自定义 | 丢失项目规则/技能 | lock 哈希三方合并 + 冲突报告；项目自定义保留 |
 | 角色渲染跳过写工具限制 | 只读角色越权 | 迁移 ModuKit `agents-render.py` 权限 deny 能力并保留测试 |
 
 ## 开放问题
 
-1. `.agents/knowledge`/记忆是否继续随分支提交（可审计证据）还是引入共享存储？当前默认保持现状。
+1. ~~`.agents/knowledge`/记忆是否继续随分支提交（可审计证据）还是引入共享存储？~~ 已由 [ADR-0026](adr/0026-memory-architecture.md) 解决：冷 Markdown 继续作为 Git 跟踪的规范源；热缓存/外部引擎可选且可丢弃。
 2. ~~是否将 `mcp-launch.sh` 纳入 kit 生成，还是只校验配置、启动器保留各仓？~~ 已由 ADR-0009/0010/0011 解决（kit 生成 launcher 核心/包装与 catalog 快照并做漂移校验）。
 3. 是否需要个人全局技能安装（Superpowers 式）作为独立命令，还是只做项目级？
 4. Gitee Release 产物与内部镜像/缓存目录如何运维？是否需要 Gitee CI 自动发布？
 5. 首个试点仓库选 OpenDIADS 还是 PolyOrch？以哪个仓的现有输出作为 golden 基线？
-6. 许可证选择（内部使用 vs MIT 等）待所有者确认。
+6. ~~许可证选择（内部使用 vs MIT 等）待所有者确认。~~ 已解决：由 [ADR-0023](adr/0023-mit-license-adoption.md) 采用个人 MIT License。
 
 ## 决策记录索引
 
@@ -49,3 +50,9 @@
 | [ADR-0018](adr/0018-preset-expansion-phase-two.md) | 预设第二阶段：扩充核心技能/规则/角色/团队，增加元数据/profiles/可选命名空间与质量门禁 |
 | [ADR-0019](adr/0019-packs-install-and-multihost-adapters.md) | `packs install` 源物化 + OpenCode/CodeBuddy/Qoder 适配器、投递方式与只读权限降级 |
 | [ADR-0020](adr/0020-multi-workspace-manifest.md) | 显式多工作区 manifest、根聚合生成层、只读祖先记忆摘要与 fail-closed workspace 命令 |
+| [ADR-0021](adr/0021-post-review-hardening.md) | 评审后加固：陈旧输出检测/`--prune`、OpenCode v2/CodeBuddy `.md` 宿主契约、symlink/写入边界、workspace 语义一致、pack 账本漂移、二进制/可执行资产、根 marker 生成、严格配置/frontmatter、JSON 错误、强制缓存校验 |
+| [ADR-0022](adr/0022-adjudication-walkthrough-and-repo-audit-skills.md) | 新增 `adjudication-walkthrough` 治理技能（核心 45 技能）并在本仓库采用 `doc-audit`/`repo-audit`/`adjudication-walkthrough` |
+| [ADR-0023](adr/0023-mit-license-adoption.md) | 采用个人 MIT License（`Copyright (c) 2026 chengxuewen`），更新包元数据/文档/声明 |
+| [ADR-0024](adr/0024-self-hosting-pack-bootstrap.md) | 自举预设安装：`packs install --adopt` 显式本地覆盖账本 + 仓库 `.agents/kit.lock` |
+| [ADR-0025](adr/0025-repo-audit-hardening.md) | 仓库审计加固：保守 prune、二进制/可执行 pack 物化、init 规则包物化、status pack 摘要、dry-run 文案 |
+| [ADR-0026](adr/0026-memory-architecture.md) | 分层记忆架构：冷 Markdown 规范源、核心零记忆引擎、可选独立 FTS5 sidecar 与 staging 提案、外部 MCP 配方 |

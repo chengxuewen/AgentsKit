@@ -4,7 +4,7 @@ description: Review a diff for correctness, evidence, security, cross-platform r
 mode: subagent
 read_only: true
 tools: [read, grep, glob]
-skills: [repo-audit, self-governance]
+skills: [repo-audit, self-governance, doc-audit]
 model: inherit
 ---
 

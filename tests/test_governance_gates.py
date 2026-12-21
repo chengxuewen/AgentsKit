@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+import hashlib
 import json
 import os
 import subprocess
@@ -58,6 +59,37 @@ class GovernanceGateTest(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         data = self.read_json(proc)
         self.assertIn("nested", data["gates"])
+
+    def test_repo_self_hosts_packs_lock_and_declarations(self):
+        targets_path = os.path.join(ROOT, ".agents", "targets.json")
+        lock_path = os.path.join(ROOT, ".agents", "kit.lock")
+        self.assertTrue(os.path.isfile(lock_path), "repository should track its own packs ledger")
+        with open(targets_path, encoding="utf-8") as handle:
+            targets = json.load(handle)
+        with open(lock_path, encoding="utf-8") as handle:
+            lock = json.load(handle)
+        declared = set(targets.get("packs") or [])
+        selected = set(lock.get("packs", {}).get("selected") or [])
+        self.assertTrue(declared, "repository should declare preset packs")
+        self.assertTrue(declared <= selected, sorted(declared - selected))
+        for rel, record in lock.get("packs", {}).get("files", {}).items():
+            path = os.path.join(ROOT, *rel.split("/"))
+            self.assertTrue(os.path.isfile(path), rel)
+            if record.get("overridden"):
+                continue
+            with open(path, "rb") as handle:
+                digest = hashlib.sha256(handle.read()).hexdigest()
+            self.assertEqual(digest, record["sha256"], rel)
+        proc = self.run_cli(["--repo", ROOT, "status", "--json"])
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        status_data = self.read_json(proc)
+        lock_summary = status_data.get("lock") or {}
+        self.assertTrue(declared <= set(lock_summary.get("packs_selected") or []))
+        self.assertEqual(lock_summary.get("packs_file_count"), len(lock["packs"]["files"]))
+        self.assertEqual(
+            sorted(lock_summary.get("packs_overridden") or []),
+            sorted(path for path, record in lock["packs"]["files"].items() if record.get("overridden")),
+        )
 
     def test_skill_gate_detects_frontmatter_and_role_reference_errors(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -130,6 +162,42 @@ class GovernanceGateTest(unittest.TestCase):
             self.assertEqual(nested_findings[0]["severity"], "warning")
             with open(path, encoding="utf-8") as handle:
                 self.assertEqual(handle.read(), before)
+
+    def test_nested_gate_reports_adjacent_siblings(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.init_project(tmp)
+            for name in ("aa", "bb", "cc"):
+                nested = os.path.join(tmp, name)
+                os.makedirs(os.path.join(nested, ".agents"))
+                self.write(nested, ".agents/targets.json", json.dumps({"schema": 3, "hosts": []}))
+            proc = self.run_cli(["--repo", tmp, "check", "--nested", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            paths = sorted(f["path"] for f in self.read_json(proc)["gates"]["nested"])
+            self.assertEqual(paths, ["aa", "bb", "cc"])
+
+    def test_repo_uses_pack_audit_and_adjudication_skills(self):
+        skills = ("doc-audit", "repo-audit", "adjudication-walkthrough", "memory-curation")
+        for name in skills:
+            pack_file = os.path.join(ROOT, "packs", "skills", name, "SKILL.md")
+            repo_file = os.path.join(ROOT, ".agents", "skills", name, "SKILL.md")
+            self.assertTrue(os.path.isfile(pack_file), name)
+            self.assertTrue(os.path.isfile(repo_file), name)
+            with open(pack_file, "rb") as handle:
+                pack_bytes = handle.read()
+            with open(repo_file, "rb") as handle:
+                repo_bytes = handle.read()
+            self.assertEqual(pack_bytes, repo_bytes, name)
+        with open(os.path.join(ROOT, ".agents", "targets.json"), encoding="utf-8") as handle:
+            targets = json.load(handle)
+        for pack_id in ("skills/doc-audit", "skills/repo-audit", "skills/adjudication-walkthrough", "skills/memory-curation"):
+            self.assertIn(pack_id, targets["packs"])
+        with open(os.path.join(ROOT, ".agents", "agents", "code-reviewer.md"), encoding="utf-8") as handle:
+            self.assertIn("doc-audit", handle.read())
+        with open(os.path.join(ROOT, ".agents", "agents", "maintainer.md"), encoding="utf-8") as handle:
+            maintainer = handle.read()
+        self.assertIn("doc-audit", maintainer)
+        self.assertIn("adjudication-walkthrough", maintainer)
+        self.assertIn("memory-curation", maintainer)
 
 
 if __name__ == "__main__":

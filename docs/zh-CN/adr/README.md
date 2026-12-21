@@ -24,5 +24,11 @@
 | [0018](0018-preset-expansion-phase-two.md) | Accepted | 预设第二阶段：新增 12 技能、规则/语言包扩充、角色输出/停止契约、团队元数据与 3 团队、index/profiles、可选命名空间与质量门禁 |
 | [0019](0019-packs-install-and-multihost-adapters.md) | Accepted | `packs install` 源物化与 lock/冲突策略；`sync`/`check` 默认渲染 OpenCode/CodeBuddy/Qoder 适配、投递方式与只读权限降级 |
 | [0020](0020-multi-workspace-manifest.md) | Accepted | 显式 `.agents/workspace.json` 集中 manifest；根拥有聚合生成层；本地优先、祖先只读记忆摘要、fail-closed workspace 命令 |
+| [0021](0021-post-review-hardening.md) | Accepted（非 owner 项；LICENSE 已由 ADR-0023 采用 MIT） | 评审后加固：陈旧输出检测/`--prune`、宿主契约（OpenCode v2/CodeBuddy `.md` paths）、symlink/写入边界、workspace 语义一致、pack 账本漂移、二进制/可执行资产、AGENTS marker 生成、严格配置/frontmatter、JSON 错误、缓存校验 |
+| [0022](0022-adjudication-walkthrough-and-repo-audit-skills.md) | Accepted（owner 指示） | 新增 `adjudication-walkthrough` 治理技能（核心 45 技能）并在本仓库采用 `doc-audit`/`repo-audit`/`adjudication-walkthrough` |
+| [0023](0023-mit-license-adoption.md) | Accepted（所有者裁决） | 采用个人 MIT License（`Copyright (c) 2026 chengxuewen`），更新包元数据/文档/声明 |
+| [0024](0024-self-hosting-pack-bootstrap.md) | Accepted（owner 指示） | 自举预设安装：`packs install --adopt` 记录显式本地覆盖、安装缺失 pack 文件，仓库跟踪 `.agents/kit.lock` |
+| [0025](0025-repo-audit-hardening.md) | Accepted（owner 指示） | 仓库审计加固：保守 prune、二进制/可执行 pack 物化、init 规则包物化、status pack 摘要、dry-run 文案 |
+| [0026](0026-memory-architecture.md) | Accepted（owner 逐项裁决） | 分层记忆：冷 Markdown 为规范源、核心零记忆引擎、可选独立 FTS5 sidecar 与 staging 提案、外部 MCP 配方（首选 ReMe，Basic Memory 仅可选外部工具） |
 
 新增 ADR 使用 `NNNN-title.md`，包含：状态、背景、决策、后果。

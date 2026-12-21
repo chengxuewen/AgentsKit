@@ -4,7 +4,7 @@
   "description": "Machine-readable catalog of built-in presets. Optional packs under packs/optional are excluded until explicitly promoted.",
   "counts": {
     "rules": 17,
-    "skill": 44,
+    "skill": 46,
     "agent": 26,
     "team": 10,
     "memory": 5,
@@ -540,6 +540,16 @@
       "summary": "Use when building, auditing or fixing user interfaces for accessibility before release, or when a11y issues are suspected. Applies WCAG 2.2 AA checks,..."
     },
     {
+      "id": "skills/adjudication-walkthrough",
+      "kind": "skill",
+      "path": "skills/adjudication-walkthrough/SKILL.md",
+      "category": "governance",
+      "tags": [
+        "governance"
+      ],
+      "summary": "Use when multiple design, governance or process choices need explicit owner adjudication one decision at a time before implementation. Walks each decision wi..."
+    },
+    {
       "id": "skills/api-interface-design",
       "kind": "skill",
       "path": "skills/api-interface-design/SKILL.md",
@@ -758,6 +768,16 @@
         "engineering"
       ],
       "summary": "Use when latency, throughput, memory, rendering or bundle size regresses or is a stated requirement. Measures a baseline, profiles bottlenecks, change..."
+    },
+    {
+      "id": "skills/memory-curation",
+      "kind": "skill",
+      "path": "skills/memory-curation/SKILL.md",
+      "category": "governance",
+      "tags": [
+        "governance"
+      ],
+      "summary": "Use when writing, promoting, consolidating or querying project memory across cold Markdown storage and an optional hot cache or external memory backend. Pres..."
     },
     {
       "id": "skills/receiving-code-review",

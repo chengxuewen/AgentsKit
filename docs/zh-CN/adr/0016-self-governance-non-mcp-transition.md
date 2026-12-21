@@ -1,6 +1,6 @@
 # ADR-0016：自治理非 MCP 表面的过渡策略（手工 + 轻量校验）
 
-- 状态：Accepted (2026-12-21，用户逐项裁决通过)
+- 状态：Accepted (2026-12-21，用户逐项裁决通过)；v0.3 marker 渲染已由 [ADR-0021](0021-post-review-hardening.md) 实现
 - 相关：[docs/zh-CN/adr/0006-commit-conventions-and-self-governance.md](0006-commit-conventions-and-self-governance.md)、[AGENTS.zh-CN.md](../../../AGENTS.zh-CN.md)、[.agents/memorys/decisions.md](../../../.agents/memorys/decisions.md)
 
 ## 背景

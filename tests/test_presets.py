@@ -36,6 +36,8 @@ LANG_RULE_FILES = [
     "coding-style.md", "hooks.md", "patterns.md", "security.md", "testing.md",
 ]
 EXPECTED_SKILLS = [
+    "adjudication-walkthrough",
+    "memory-curation",
     "using-skills", "brainstorming", "writing-plans", "executing-plans",
     "subagent-driven-development", "dispatching-parallel-agents",
     "test-driven-development", "systematic-debugging",
@@ -204,7 +206,7 @@ class PresetPacksTest(unittest.TestCase):
 
     def test_skills_frontmatter_uniqueness_catalog_and_budget(self):
         dirs = sorted(d for d in os.listdir(SKILLS_DIR) if os.path.isdir(os.path.join(SKILLS_DIR, d)))
-        self.assertEqual(len(dirs), 44)
+        self.assertEqual(len(dirs), 46)
         names = []
         total_chars = 0
         for dirname in dirs:

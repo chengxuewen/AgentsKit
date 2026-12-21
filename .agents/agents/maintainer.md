@@ -4,7 +4,7 @@ description: Maintain AgentsKit code, .agents governance sources, tests, docs an
 mode: primary
 read_only: false
 tools: [read, edit, write, grep, glob, shell]
-skills: [self-governance, repo-audit]
+skills: [self-governance, repo-audit, doc-audit, adjudication-walkthrough, memory-curation]
 model: inherit
 ---
 

@@ -38,6 +38,7 @@ class SkillsGate(Gate):
         findings: List[Finding] = []
         skills_dir = os.path.join(source_dir, "skills")
         names: Dict[str, str] = {}
+        extra_skills = set(str(x) for x in (options.get("extra_skills") or []))
         if os.path.isdir(skills_dir):
             for entry in sorted(os.listdir(skills_dir)):
                 skill_dir = os.path.join(skills_dir, entry)
@@ -72,6 +73,49 @@ class SkillsGate(Gate):
                     findings.append(Finding("SKILL_DESCRIPTION_TOO_LONG", "error", display, "skill description exceeds 1024 chars"))
                 if not body.strip():
                     findings.append(Finding("SKILL_BODY_EMPTY", "error", display, "SKILL.md body is empty"))
+                elif len(body.splitlines()) > 500:
+                    findings.append(
+                        Finding("SKILL_BODY_TOO_LONG", "warning", display, "SKILL.md body exceeds 500 lines; consider references/")
+                    )
+                if "compatibility" in meta and meta.get("compatibility") is not None:
+                    compat = meta.get("compatibility")
+                    if not isinstance(compat, str) or not compat.strip() or len(compat) > 500:
+                        findings.append(
+                            Finding("SKILL_COMPATIBILITY_INVALID", "error", display, "compatibility must be a non-empty string <= 500 chars")
+                        )
+                if "license" in meta and meta.get("license") is not None:
+                    lic = meta.get("license")
+                    if not isinstance(lic, str) or not lic.strip():
+                        findings.append(Finding("SKILL_LICENSE_INVALID", "error", display, "license must be a non-empty string"))
+                if "metadata" in meta and meta.get("metadata") is not None:
+                    metadata = meta.get("metadata")
+                    if not isinstance(metadata, dict) or not all(
+                        isinstance(k, str) and isinstance(v, str) for k, v in metadata.items()
+                    ):
+                        findings.append(Finding("SKILL_METADATA_INVALID", "error", display, "metadata must map string keys to string values"))
+                if "allowed-tools" in meta and meta.get("allowed-tools") is not None:
+                    allowed_raw = meta.get("allowed-tools")
+                    if isinstance(allowed_raw, list):
+                        allowed_items = [str(x) for x in allowed_raw]
+                    elif isinstance(allowed_raw, str):
+                        allowed_items = allowed_raw.split()
+                    else:
+                        allowed_items = []
+                        findings.append(
+                            Finding("SKILL_ALLOWED_TOOLS_INVALID", "error", display, "allowed-tools must be a space-separated string")
+                        )
+                    risky = sorted(
+                        set(tool.lower() for tool in allowed_items if tool.lower() in ("shell", "bash", "exec", "execute", "write", "edit"))
+                    )
+                    if risky:
+                        findings.append(
+                            Finding(
+                                "SKILL_ALLOWED_TOOLS_RISKY",
+                                "warning",
+                                display,
+                                "allowed-tools pre-approves write/exec tools: %s" % ", ".join(risky),
+                            )
+                        )
         # Validate role and team skill references when those directories exist.
         for kind, folder, label in (("agent", "agents", "AGENT"), ("team", "teams", "TEAM")):
             directory = os.path.join(source_dir, folder)
@@ -87,7 +131,7 @@ class SkillsGate(Gate):
                     findings.append(Finding(label + "_FRONTMATTER_MISSING", "error", display, "%s source must have YAML frontmatter" % kind))
                     continue
                 for ref in as_list(meta.get("skills")):
-                    if ref not in names:
+                    if ref not in names and ref not in extra_skills:
                         findings.append(
                             Finding(
                                 label + "_SKILL_REF_MISSING",

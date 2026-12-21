@@ -120,10 +120,11 @@ class PlannedFile:
     """A deterministic output file computed by an adapter or hub renderer."""
 
     path: str
-    content: str
+    content: Any  # str or bytes (binary skill assets)
     policy: str = "replace"  # replace | markers | skip-if-exists
     source: Optional[str] = None
     markers: Optional[List[str]] = None
+    mode: Optional[int] = None
 
 
 @dataclass

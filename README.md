@@ -6,7 +6,7 @@ English | [简体中文](README.zh-CN.md)
 
 > Repo / package name: `agents-kit`; Python package: `agents_kit`; CLI: `agents-kit`; display name: **AgentsKit**.
 > Repository: <https://gitee.com/chengxuewen/AgentsKit.git>
-> Current version: `0.1.0` (MCP lifecycle, `packs install`, OpenCode/CodeBuddy/Qoder adapters, and explicit multi-workspace manifest commands implemented; root doc markers, `upgrade`, and public release upload are still in progress — see [Implementation Status](#implementation-status)).
+> Current version: `0.1.0` (MCP lifecycle, `packs install`, OpenCode/CodeBuddy/Qoder adapters, generated root AGENTS markers, stale detection/`--prune`, and explicit multi-workspace manifest commands implemented; `upgrade`, Claude/Cursor/Codex contract adapters, and public release upload are still in progress — see [Implementation Status](#implementation-status)).
 
 ## Table of Contents
 
@@ -73,24 +73,25 @@ Everything in this README is labeled by what exists in v0.1.0:
 | Area | Status in v0.1.0 | Notes |
 |---|---|---|
 | CLI/runtime/i18n | ✅ Implemented | Python 3.8+ stdlib, `--lang en|zh-CN`, `AGENTS_KIT_LANG`, `--repo` validation |
-| `init` (MCP skeleton) | ✅ Implemented | Writes `.agents/targets.json`, `.agents/mcp.json`, `.agents/mcp.local.json.example`, and cross-platform launcher files (`scripts/agents/mcp-launch.py` core + executable `.sh` and Windows `.cmd` wrappers). Preset files are installed separately with `packs install`; `--with-hooks` is reserved and exits 2 (not implemented) |
-| `packs install` | ✅ Implemented | Installs profiles/pack ids from embedded `packs/` into `.agents/` with `--only`/`--dry-run`/`--diff`/`--force`; updates `targets.json.packs` and `.agents/kit.lock` `packs` ledger; preserves conflicts and fails closed unless `--force`; dev mode never writes `kit.lock` |
-| `workspace` commands | ✅ Implemented | Explicit `.agents/workspace.json` schema 1 (`members[]` root + parent + `inherit`); `workspace list/validate/check/sync`; root owns aggregated generated layer (deeper wins, MCP root override highest), children read-only, memory local-writable + ancestor read-only excerpts, fail-closed cycles/paths/conflicts/depth; `--node` list/check diagnostics |
+| `init` (MCP skeleton + initial rule packs) | ✅ Implemented | Writes `.agents/targets.json`, `.agents/mcp.json`, `.agents/mcp.local.json.example`, cross-platform launcher files (`scripts/agents/mcp-launch.py` core + executable `.sh` and Windows `.cmd` wrappers), and materializes declared initial rule packs (`rules/common` + `--languages rules/<lang>`); other presets are installed with `packs install`; `--with-hooks` is reserved and exits 2 (not implemented) |
+| `packs install` | ✅ Implemented | Installs profiles/pack ids from embedded `packs/` into `.agents/` with `--only`/`--dry-run`/`--diff`/`--force`/`--adopt`; validates kind destination prefixes/reserved files; updates `targets.json.packs` and `.agents/kit.lock` `packs` ledger (drift-checked by `check`); conflicts fail closed with no writes (`--force` never overrides symlink/directory or cross-pack conflicts); `--adopt` records existing differing files as explicit local overrides while installing missing pack files; dev mode never writes `kit.lock`. This repository self-hosts with a tracked `.agents/kit.lock` (ADR-0024) |
+| `workspace` commands | ✅ Implemented | Explicit `.agents/workspace.json` schema 1 (`members[]` root + parent + `inherit`); `workspace list/validate/check/sync`; root owns aggregated generated layer (deeper wins, MCP root override highest), child member subtrees (including `.agents/`) never written, memory local-writable + ancestor read-only excerpts, fail-closed cycles/paths/conflicts/depth/symlink sources, inheritance-aware member checks and list validity, root marker/lock/secret/legacy/stale check parity, `--prune`; `--node` list/check diagnostics |
 | `adopt` | ✅ MCP/targets migration subset | Detects/migrates legacy targets paths/schema 3 and MCP schema 1 → schema 2; no legacy script cleanup |
-| `sync` (MCP + adapters) | ✅ Implemented | Renders `.mcp.json` and `.opencode/opencode.json` `mcp` (preserving non-MCP keys) plus enabled-host adapters: OpenCode agents (`.opencode/agents`, skills native), CodeBuddy rules `.mdc`/skills/agents (`.codebuddy/*`), Qoder rules/skills/agents (`.qoder/*`), with configurable `delivery` (`native|copy|symlink`, default copy). Idempotent; `--dry-run`/`--diff`; P-mode; guard. Root AGENTS markers and `claude`/`cursor`/`codex` remain placeholders |
-| `check` (gates) | ✅ Implemented (lightweight) | Read-only MCP gate plus lightweight `skills`/`rules`/`memory`/`drift` gates (drift includes adapter outputs/symlink targets) and opt-in `--nested` read-only nested report; exit 0/1/2; `--json`. `--staged`/`--worktrees` are reserved and exit 2 |
+| `sync` (MCP + adapters + markers) | ✅ Implemented | Renders `.mcp.json` and `.opencode/opencode.json` `mcp` (preserving non-MCP keys), enabled-host adapters: OpenCode v2 agents (`.opencode/agents` with `permissions` array, skills native), CodeBuddy rules `.md` + block-list `paths:`/skills/agents (`.codebuddy/*`), Qoder rules/skills/agents (`.qoder/*`), plus root AGENTS `agents-skills`/`agents-memory` markers; configurable `delivery` (`native|copy|symlink`, default copy); binary/executable skill assets preserved; source symlinks rejected; stale generated outputs flagged (`ADAPTER_STALE`) and removed via `--prune`; idempotent; `--dry-run`/`--diff`; P-mode; guard. `claude`/`cursor`/`codex` remain placeholders |
+| `check` (gates) | ✅ Implemented (lightweight) | Read-only MCP gate plus lightweight `skills`/`rules`/`memory`/`drift` gates (drift includes root marker content, lock/pack ledger, adapter outputs/symlink targets, stale outputs) and opt-in `--nested` read-only nested report; exit 0/1/2; `--json` (fatal errors also emit a JSON error object). `--staged`/`--worktrees` are reserved and exit 2 |
 | `mcp` commands | ✅ Implemented | `list`, `status`, `enable`, `disable` |
 | Launcher | ✅ Implemented | Cross-platform `scripts/agents/mcp-launch.py` core generated by `init` with POSIX `.sh` / Windows `.cmd` wrappers; resolves catalog/project/local config and execs/spawns; no gateway |
 | `status` / `doctor` | ✅ Implemented | Read-only project/lock/MCP summary and env/MCP dependency checks |
 | `upgrade` | ❌ Placeholder | Accepted by CLI but exits 2 with “not implemented” |
-| `dev install-cache` | ✅ Implemented | Verifies `agents-kit-<version>.pyz` name/optional `SHA256SUMS`, copies atomically into `AGENTS_KIT_CACHE` / `~/.cache/agents-kit/<version>/`, idempotent |
+| `dev install-cache` | ✅ Implemented | Verifies `agents-kit-<version>.pyz` name and requires sibling `SHA256SUMS` (unless `--allow-unverified` for dev), copies atomically into `AGENTS_KIT_CACHE` / `~/.cache/agents-kit/<version>/`, idempotent |
 | Standalone packaging | ✅ Implemented (local build) | `scripts/build_release.py` / `scripts/build-release.sh|.cmd` build self-contained `.pyz` embedding `packs/`+`templates/` under `agents_kit/_assets`; `setup.py` embeds the same assets into wheels; `agents_kit/resources.py` resolves env → package → checkout; no public release feed yet |
-| Host adapters | ✅ Implemented (3 hosts) | OpenCode (native skills, rendered agents), CodeBuddy (rules `.mdc`, copied skills, rendered agents), Qoder (copied rules/skills, rendered agents); all enforce read-only permission downgrade. `claude`/`cursor`/`codex` remain disabled interfaces only |
-| Self-governance and commit lint | ✅ Implemented | Repository `.agents/` tree (targets/MCP/rules/skills/roles/memorys), `docs/commit-conventions.*`, `scripts/commit-lint.py`, `.commitlint.json`, `.githooks` and `scripts/install-hooks.sh`; non-MCP AGENTS marker regions are manually maintained in v0.1.0 |
+| Host adapters | ✅ Implemented (3 hosts) | OpenCode (native skills, v2 `permissions` agents), CodeBuddy (`.md` rules with `paths:` block lists, copied skills, rendered agents), Qoder (copied rules/skills, rendered agents); all enforce read-only permission downgrade and reject symlink sources. `claude`/`cursor`/`codex` remain disabled interfaces only |
+| Memory architecture | ✅ Cold canonical + optional sidecar | `.agents/memorys/*.md` stays canonical; optional standalone `scripts/agents/memory-cache.py` builds a disposable SQLite FTS5 hot cache under git-ignored `.cache/agents-kit/memory/` (`index`/`rebuild`/`search`/`context`/`status`/`propose`), never packaged/imported by core; proposals stay outside `.agents/` until reviewed promotion; external engines are optional MCP recipes only (ADR-0026, [docs/10-memory-architecture.md](docs/10-memory-architecture.md)) |
+| Self-governance and commit lint | ✅ Implemented | Repository `.agents/` tree (targets/MCP/rules/skills/roles/memorys), `docs/commit-conventions.*`, `scripts/commit-lint.py`, `.commitlint.json`, `.githooks` and `scripts/install-hooks.sh`; AGENTS marker regions are generated/drift-checked by `sync`/`check` |
 
-Decision records from the 2026-12-21 one-by-one adjudication run from [ADR-0007](docs/adr/0007-opencode-mcp-format-compatibility.md) through [ADR-0019](docs/adr/0019-packs-install-and-multihost-adapters.md), with remaining work tracked in [.agents/memorys/backlog.md](.agents/memorys/backlog.md). The status table above describes current v0.1.0 code behavior only.
+Decision records run from [ADR-0007](docs/adr/0007-opencode-mcp-format-compatibility.md) through [ADR-0026](docs/adr/0026-memory-architecture.md) (covering post-review hardening, audit/adjudication skills, MIT license adoption, self-hosting pack bootstrap and layered memory architecture), with remaining work tracked in [.agents/memorys/backlog.md](.agents/memorys/backlog.md). The status table above describes current v0.1.0 code behavior only.
 
-Built-in presets live in [`packs/`](packs/README.md): 22 common rules + 16 language/domain rule packs (105 rule files), 44 skills, 26 expert roles with output/stop contracts, 10 declarative teams with stop/handoff metadata, 5 memory templates, a machine-readable [`index.json`](packs/index.json), 5 [`profiles`](packs/profiles/full.json), and a reviewed [`optional/`](packs/optional/README.md) namespace. Research is in [docs/09-preset-landscape.md](docs/09-preset-landscape.md), evaluation guidance in [packs/EVALUATION.md](packs/EVALUATION.md), and attribution in [packs/NOTICE.md](packs/NOTICE.md). They are canonical preset sources; install them into consumer `.agents/` with `agents-kit packs install <profile|pack-id...>` (profiles are reference-closed across roles/teams/skills).
+Built-in presets live in [`packs/`](packs/README.md): 22 common rules + 16 language/domain rule packs (105 rule files), 46 skills, 26 expert roles with output/stop contracts, 10 declarative teams with stop/handoff metadata, 5 memory templates, a machine-readable [`index.json`](packs/index.json), 5 [`profiles`](packs/profiles/full.json), and a reviewed [`optional/`](packs/optional/README.md) namespace. Research is in [docs/09-preset-landscape.md](docs/09-preset-landscape.md), evaluation guidance in [packs/EVALUATION.md](packs/EVALUATION.md), and attribution in [packs/NOTICE.md](packs/NOTICE.md). They are canonical preset sources; install them into consumer `.agents/` with `agents-kit packs install <profile|pack-id...>` (profiles are reference-closed across roles/teams/skills).
 
 ---
 
@@ -327,7 +328,7 @@ python3 -m pip wheel --no-deps --no-build-isolation --wheel-dir dist .
 Behavior:
 - The `.pyz` and wheel embed top-level `packs/` + `templates/` as `agents_kit/_assets/...`; `agents_kit/resources.py` resolves `AGENTS_KIT_ASSETS` override → package resources → checkout fallback, so **init/sync/check/mcp work outside the checkout**.
 - `AGENTS_KIT_MCP_CATALOG` remains a specific catalog path override; `AGENTS_KIT_ASSETS` overrides the whole asset root.
-- `dev install-cache` validates the filename/version and sibling `SHA256SUMS` (when present), writes atomically and is idempotent.
+- `dev install-cache` validates the filename/version and requires a sibling `SHA256SUMS` entry (use `--allow-unverified` for local dev), writes atomically and is idempotent.
 - No public index release/Gitee upload or `upgrade` yet; publish your local `.pyz`/wheel + `SHA256SUMS` to your internal feed/cache when ready.
 
 ### Project Shim, `kit.lock` and Cache
@@ -342,7 +343,7 @@ The distribution protocol is documented in [PROTOCOL.md](PROTOCOL.md) and [docs/
   5. clear error with install/cache hint (exit 2, no auto-download)
 - `AGENTS_KIT_FORBID_DEV=1` makes the shim refuse `AGENTS_KIT_DEV`/`AGENTS_KIT_BIN` overrides with exit 2.
 - **Not done by current `init`**: it does not copy the shim to `tools/agents-kit` and does not write `.agents/kit.lock`. You can copy the template manually for development testing.
-- `.agents/kit.lock` schema is defined and read by `status`/`doctor`; `upgrade` and lock writing are not implemented yet. Dev mode never modifies `kit.lock`.
+- `.agents/kit.lock` schema is defined and read by `status`/`doctor`; `packs install` (non-dev mode) writes/updates its `packs` ledger; `upgrade` and general template-file lock writing are not implemented yet. Dev mode never modifies `kit.lock`.
 
 ### How Target Projects Can Depend on AgentsKit
 
@@ -353,7 +354,7 @@ The distribution protocol is documented in [PROTOCOL.md](PROTOCOL.md) and [docs/
 | Project shim | ⚠️ Template only | POSIX: copy `templates/agents-kit.shim.tmpl` → `tools/agents-kit`, `chmod +x`; Windows: copy `templates/agents-kit.shim.cmd.tmpl` → `tools\agents-kit.cmd`; set `AGENTS_KIT_DEV=/path/to/AgentsKit` |
 | Pinned package dependency | 🔜 Planned | `pip install agents-kit==<version>` from an index/wheel after release packaging is completed |
 | One-off `uvx` | 🔜 Planned | `uvx --from "git+https://...#vX.Y.Z" agents-kit ...` after packaging/release is ready |
-| Cache + `kit.lock` | ⚠️ Partial | `dev install-cache <artifact>` installs into `~/.cache/agents-kit/<version>/` (or `AGENTS_KIT_CACHE`); shim uses `kit.lock` version when the cached `.pyz` exists; `upgrade`/lock writing are still not implemented |
+| Cache + `kit.lock` | ⚠️ Partial | `dev install-cache <artifact>` installs into `~/.cache/agents-kit/<version>/` (or `AGENTS_KIT_CACHE`); shim uses `kit.lock` version when the cached `.pyz` exists; `packs install` writes the `packs` ledger in `kit.lock`; `upgrade`/template lock writing remain unimplemented |
 
 ---
 
@@ -414,12 +415,14 @@ What `init` writes today:
 .agents/targets.json              # schema 3, hosts/packs/forbidden_paths
 .agents/mcp.json                  # schema 2, explicit 4 built-ins (or --mcp selection)
 .agents/mcp.local.json.example    # safe runtime-only override example (not active)
+.agents/rules/common/**           # declared default rule pack (materialized)
+.agents/rules/<lang>/**           # declared --languages rule packs (materialized)
 scripts/agents/mcp-launch.py      # cross-platform MCP launcher core (embedded catalog)
 scripts/agents/mcp-launch.sh      # POSIX wrapper (executable)
 scripts/agents/mcp-launch.cmd     # Windows wrapper
 ```
 
-`init` does **not** yet write `.mcp.json`, `.opencode/opencode.json`, `kit.lock`, rule/skill/memory templates, root docs, or `tools/agents-kit`; run `sync` for the MCP generated layer. Running `init` on a repo that already has `.agents/targets.json` or `.agents/mcp.json` exits 2.
+`init` does **not** yet write `.mcp.json`, `.opencode/opencode.json`, `kit.lock`, skill/agent/team/memory templates, root docs, or `tools/agents-kit`; run `sync` for the MCP generated layer and `packs install` for non-rule presets. Running `init` on a repo that already has `.agents/targets.json` or `.agents/mcp.json` exits 2.
 
 ---
 
@@ -472,7 +475,7 @@ agents-kit init [--languages LANG[,LANG...]]... [--hosts opencode,project]
 ```
 
 - Creates `.agents/targets.json` schema 3 from `packs/targets/default.json`, enabling only labels listed in `--hosts` (default `opencode,project`).
-- `--languages` is repeatable and splits comma values; each adds `rules/<lang>` to `targets.json.packs` (metadata only; rule files are not copied yet).
+- `--languages` is repeatable and splits comma values; each adds `rules/<lang>` to `targets.json.packs` and materializes the corresponding rule files under `.agents/rules/<lang>/` (unknown language pack exits 2 before any write).
 - `--mcp`: omitted or `--mcp` alone uses catalog `default_enabled` (explicit 4 entries: codegraph/serena enabled, playwright/mcap disabled); `all` enables all 4; `none` disables all 4; comma list enables exactly those built-ins. Unknown name exits 2 before writing.
 - Writes `.agents/mcp.json` schema 2, `.agents/mcp.local.json.example`, `.agents/targets.json`, and launcher files `scripts/agents/mcp-launch.py` (shared core), `scripts/agents/mcp-launch.sh` (executable POSIX wrapper), and `scripts/agents/mcp-launch.cmd` (Windows wrapper). All targets are guard-checked before any write.
 - `--with-hooks` is reserved (not implemented) and exits 2 before writing anything.
@@ -491,13 +494,14 @@ agents-kit adopt [--check|--write] [--repo PATH]
 ### packs install
 
 ```text
-agents-kit packs install <profile|pack-id...> [--only rules,skills,agents,teams,memorys]
+agents-kit packs install <profile|pack-id...> [--only rules,skills,agents,teams,memorys] [--adopt]
                          [--dry-run] [--diff] [--force] [--repo PATH]
 ```
 
 - Requires an initialized project (`.agents/targets.json` exists); selectors are built-in profile names (`minimal`, `standard`, `frontend`, `backend-security`, `full`) or `packs/index.json` ids (`rules/<pack>`, `skills/<name>`, `agents/<role>`, `teams/<team>`, `memorys/<name>`); `--only` filters by kind.
-- Copies selected files from embedded `packs/` into `<repo>/.agents/` (`rules/<pack>/**`, `skills/<name>/**`, `agents/*.md`, `teams/*.md`, `memorys/*.md`), deduplicates/appends installed ids to `targets.json.packs`, and records `.agents/kit.lock` `packs` (`selected[]` + per-file `{sha256, pack}`).
-- Conflict policy: identical files are skipped; files whose on-disk hash equals the previous lock hash are safely updated; differing/unknown files are preserved and reported as conflicts (exit 1, fail-closed with no writes) unless `--force`. `--dry-run`/`--diff` preview without writing. Dev mode never modifies `kit.lock` (prints a warning) and still installs files/targets.
+- Copies selected files from embedded `packs/` into `<repo>/.agents/` (`rules/<pack>/**`, `skills/<name>/**`, `agents/*.md`, `teams/*.md`, `memorys/*.md`) byte-safely (binary assets and executable modes preserved when backed by filesystem resources), deduplicates/appends installed ids to `targets.json.packs`, and records `.agents/kit.lock` `packs` (`selected[]` + per-file `{sha256, pack}`; local overrides add `"overridden": true` with the pack baseline hash).
+- `--adopt` bootstraps an existing customized project: differing regular files are recorded as explicit local overrides and preserved, missing pack files are installed, and `--force` resets an override to upstream pack content. Self-hosting command for this repository: `PYTHONPATH=. python3 -m agents_kit --repo . packs install --adopt rules/common skills/repo-audit skills/self-governance skills/doc-audit skills/adjudication-walkthrough skills/memory-curation`.
+- Conflict policy: identical files are skipped; files whose on-disk hash matches the previous lock hash and belongs to the same pack are safely updated; differing/unknown/cross-pack files and symlink/directory targets are reported as conflicts (exit 1, fail-closed with no writes; symlink/directory and cross-pack conflicts are not forceable) unless `--adopt` records differing regular files as explicit local overrides. Recorded overrides are preserved on later installs and checked out of pack-hash drift; `--force` resets them to upstream. `--dry-run`/`--diff` preview without writing. Dev mode never modifies `kit.lock` (prints a warning) and still installs files/targets.
 - Unknown selectors, missing initialization, and empty filtered selections exit 2 with localized errors.
 
 ### workspace
@@ -518,19 +522,20 @@ agents-kit workspace sync     [--node ID] [--dry-run] [--diff] [--json] [--repo 
 ### sync
 
 ```text
-agents-kit sync [--dry-run] [--diff] [--worktrees]
+agents-kit sync [--dry-run] [--prune] [--diff] [--worktrees]
                 [--source PATH] [--target-root PATH] [--targets PATH] [--repo PATH]
 ```
 
 - Requires an initialized repo (`.agents/targets.json` and effective `.agents/mcp.json`); otherwise exits 2.
 - Renders the Generated Layer for all enabled hosts:
   - `.mcp.json` with top-level `$comment` and `mcpServers`; `.opencode/opencode.json` `mcp` block (preserving non-`mcp` keys, local/stdio style, and host-owned `instructions[]`).
-  - OpenCode agents: `.agents/agents/*.md` → `.opencode/agents/*.md`; skills stay native under `.agents/skills` (no copy).
-  - CodeBuddy: `.agents/rules/**/*.md` → `.codebuddy/rules/**/*.mdc` (with `description`/`globs`/`alwaysApply` frontmatter), skills copied to `.codebuddy/skills/<name>/`, agents rendered to `.codebuddy/agents/`.
+  - OpenCode agents: `.agents/agents/*.md` → `.opencode/agents/*.md` in v2 native frontmatter (`permissions` array for read-only roles; `model: inherit` omitted; no v1 `permission`/`tools` passthrough); skills stay native under `.agents/skills` (no copy).
+  - CodeBuddy: `.agents/rules/**/*.md` → `.codebuddy/rules/**/*.md` (with `description`/`alwaysApply` and block-list `paths:` frontmatter), skills copied to `.codebuddy/skills/<name>/` (with `.agents-kit-generated` marker), agents rendered to `.codebuddy/agents/`.
   - Qoder: rules copied to `.qoder/rules/`, skills copied to `.qoder/skills/<name>/`, agents rendered to `.qoder/agents/`.
-  - Host paths and `delivery` (`native|copy|symlink`) are configurable in `targets.json` (`agents_source`/`agents_target`, `skills_source`/`skills_target`, `rules_source`/`rules_target` or `constraints_target`); defaults: OpenCode skills native, other assets copy. Symlink delivery is explicit opt-in and rejected for agents and CodeBuddy `.mdc` rules.
-  - Read-only roles (`read_only: true`) are downgraded: write/exec tools are stripped from `tools` and host-specific `permission` deny fields are added (`opencode`: edit/write/bash; `codebuddy`/`qoder`: edit/write/shell/bash). Generated cards/rules carry the stable header after frontmatter (or at top) and never embed the kit version.
-  - Unsupported declared surfaces produce warnings (`ADAPTER_SURFACE_UNSUPPORTED`); unknown enabled host kinds produce `ADAPTER_UNKNOWN_HOST`.
+  - Root AGENTS `agents-skills`/`agents-memory` marker regions are rendered deterministically from `.agents/` and drift-checked (`DRIFT_MARKER_CONTENT`); content outside markers is preserved.
+  - Host paths and `delivery` (`native|copy|symlink`) are configurable in `targets.json` (`agents_source`/`agents_target`, `skills_source`/`skills_target`, `rules_source`/`rules_target` or `constraints_target`); defaults: OpenCode skills native, other assets copy. Config types are strict; symlink delivery is explicit opt-in and rejected for agents and rule frontmatter conversion.
+  - Read-only roles (`read_only: true`) are downgraded: OpenCode emits v2 `permissions` (`edit`/`shell` deny), CodeBuddy/Qoder strip write/exec tools and add `permission` deny fields (`edit`/`write`/`shell`/`bash`). Generated cards/rules carry the stable header after frontmatter (or at top) and never embed the kit version; binary/executable skill assets are preserved.
+  - Source trees containing symlinks are rejected (never followed/copied). Unsupported surfaces/deliveries produce warnings (`ADAPTER_SURFACE_UNSUPPORTED`, `ADAPTER_DELIVERY_UNSUPPORTED`); missing literal OpenCode `instructions[]` entries produce `ADAPTER_INSTRUCTIONS_MISSING`; unknown enabled host kinds produce `ADAPTER_UNKNOWN_HOST`; stale kit-generated host outputs (header-marked files, marker-owned copied skill dirs, `.agents`-targeted managed links) produce `ADAPTER_STALE` in `check` and are removed only with `--prune`; unmarked host-only skills/foreign symlinks are preserved.
 - Disabled MCP entries are omitted; output is deterministic and idempotent; two consecutive syncs are byte-identical.
 - Built-ins dispatch via the platform launcher wrapper unless an explicit `command` override is configured (then the resolved command is rendered directly). POSIX renders `scripts/agents/mcp-launch.sh <name>`; Windows renders `cmd /c scripts\agents\mcp-launch.cmd <name>`; both call the shared `scripts/agents/mcp-launch.py` core. Custom stdio/remote entries render directly.
 - `--dry-run` computes the plan without writing; `--diff` prints a unified diff. Both can be combined.
@@ -580,7 +585,7 @@ agents-kit status [--json] [--repo PATH]
 ```
 
 - Read-only project summary. Human lines: tool/version/source, repo, initialized, hosts on/off, MCP enabled count/names, lock version.
-- `--json` keys include `tool` (`name/version/source/path/dirty`), `repo`, `initialized`, `config` (`schema/kit_version/source/locale/packs/hosts/forbidden_paths`), `config_path`/`legacy_targets_path` when initialized, `mcp` (`config_path`, `config_present`, `schema`, `legacy_schema`, `migration_needed`, `launcher`, `total`, `enabled`, `disabled`, `custom`, `generated`), `lock` (summary) and `errors`. Uninitialized projects still return exit 0 with `initialized: false`.
+- `--json` keys include `tool` (`name/version/source/path/dirty`), `repo`, `initialized`, `config` (`schema/kit_version/source/locale/packs/hosts/forbidden_paths`), `config_path`/`legacy_targets_path` when initialized, `mcp` (`config_path`, `config_present`, `schema`, `legacy_schema`, `migration_needed`, `launcher`, `total`, `enabled`, `disabled`, `custom`, `generated`), `lock` (`schema`, `kit_version`, `artifact`, `sha256`, `file_count`, `packs_selected`, `packs_file_count`, `packs_overridden`) and `errors`. Uninitialized projects still return exit 0 with `initialized: false`.
 
 ### mcp
 
@@ -616,10 +621,10 @@ agents-kit upgrade [--to VERSION] [--dry-run] [--repo PATH]
 ### dev
 
 ```text
-agents-kit dev install-cache [artifact]
+agents-kit dev install-cache [artifact] [--allow-unverified]
 ```
 
-- Developer-only helper namespace. `install-cache <artifact>` validates `agents-kit-<version>.pyz` + optional sibling `SHA256SUMS`, copies it atomically to `AGENTS_KIT_CACHE` (default `~/.cache/agents-kit/<version>/`) and is idempotent. `scripts/build_release.py` / `scripts/dev.py` remain usable developer scripts; see also `scripts/verify.sh|.cmd` and `scripts/build-release.sh|.cmd`.
+- Developer-only helper namespace. `install-cache <artifact>` validates `agents-kit-<version>.pyz` + required sibling `SHA256SUMS` (unless `--allow-unverified`), copies it atomically to `AGENTS_KIT_CACHE` (default `~/.cache/agents-kit/<version>/`) and is idempotent. `scripts/build_release.py` / `scripts/dev.py` remain usable developer scripts; see also `scripts/verify.sh|.cmd` and `scripts/build-release.sh|.cmd`.
 
 ### JSON Output and Findings
 
@@ -832,11 +837,25 @@ Protocol record for pinned kit version and installed file hashes (full contract 
   "sha256": "<64 hex>",
   "files": {
     ".agents/rules/common/security.md": "<sha256>"
+  },
+  "packs": {
+    "selected": ["rules/common", "skills/repo-audit"],
+    "files": {
+      ".agents/rules/common/coding-style.md": {
+        "sha256": "<pack baseline sha256>",
+        "pack": "rules/common",
+        "overridden": true
+      },
+      ".agents/skills/repo-audit/SKILL.md": {
+        "sha256": "<64 hex>",
+        "pack": "skills/repo-audit"
+      }
+    }
   }
 }
 ```
 
-Current behavior: `status`/`doctor` read it if present (`lock` summary/file count, `kit_lock_present`); `init`, `adopt` and `sync` do not write it; `upgrade` is not implemented; dev mode must never modify it.
+Current behavior: `status`/`doctor` read it if present (`lock` summary/file count, `kit_lock_present`); `packs install` (non-dev mode) writes/updates the `packs` ledger (`selected`, per-file `{sha256, pack}` and `"overridden": true` for recorded local overrides); `init`, `adopt` and `sync` do not write it; `upgrade` is not implemented; dev mode must never modify it.
 
 ---
 
@@ -962,7 +981,7 @@ PYTHONPATH=/path/to/AgentsKit python3 -m agents_kit --repo . check --json
 ```
 
 - Exit 1 means findings (run `sync` for drift, fix config/provider for errors); exit 2 means invalid invocation/config/guard problem.
-- `check` runs the MCP gate plus lightweight `skills`/`rules`/`memory`/`drift` gates (including adapter output drift), and `--nested` runs the opt-in nested report; `--staged` and `--worktrees` are reserved and exit 2 (tracked in the backlog). Root AGENTS marker rendering and `upgrade` remain roadmap items.
+- `check` runs the MCP gate plus lightweight `skills`/`rules`/`memory`/`drift` gates (including root marker content, lock/pack ledger, adapter output drift/stale), and `--nested` runs the opt-in nested report; `--staged` and `--worktrees` are reserved and exit 2 (tracked in the backlog). `upgrade` and `claude`/`cursor`/`codex` adapters remain roadmap items.
 - In CI, pin the AgentsKit checkout/commit and call it via `PYTHONPATH`/`scripts/agents-kit` (or a future pinned package); set `AGENTS_KIT_FORBID_DEV=1` if no dev overrides should be allowed. Never hand-edit generated `.mcp.json`/`.opencode/opencode.json`; change `.agents/mcp.json` and run `sync`.
 
 ### P-mode: Submodule Parent/Child Layout
@@ -1037,8 +1056,9 @@ Default is English; resolution order is `--lang` > `AGENTS_KIT_LANG` > `en`. JSO
 | `MCP_LEGACY_SCHEMA` warning | `.agents/mcp.json` uses schema 1 `mcpServers`; run `adopt --write` then `sync` |
 | `MCP_UNKNOWN_SERVER` | Custom entry has no command/url, enabled stdio missing command, or remote missing url; check `.agents/mcp.json` |
 | Guard error: forbidden path / symlink / traversal (exit 2) | Remove symlinks along generated paths, avoid writing canonical `.agents/` with `sync`, and check `forbidden_paths` in targets |
-| `check` reports governance findings | Fix per finding code/path; `check` runs MCP + lightweight skills/rules/memory/drift gates (including adapter drift) and `--nested` read-only report; `upgrade` and root marker rendering remain placeholders |
-| `packs install` conflict (exit 1) | Existing file differs from pack content and is not a lock-tracked unmodified kit file; keep the customization or rerun with `--force` to overwrite |
+| `check` reports governance findings | Fix per finding code/path; `check` runs MCP + lightweight skills/rules/memory/drift gates (including adapter drift/stale, root marker content and pack ledger) and `--nested` read-only report; `upgrade` remains a placeholder |
+| `packs install` conflict (exit 1) | Existing file differs from pack content or is managed by another pack/symlink/directory; conflicts fail closed with no writes; inspect the reported path (symlink/directory and cross-pack conflicts are not forceable) |
+| `ADAPTER_STALE` | A kit-generated host output no longer matches a `.agents/` source; review then run `sync --prune` or `workspace sync --prune` |
 | `WORKSPACE_*` errors | Fix `.agents/workspace.json` members/paths/parents/cycles/depth or the reported aggregate conflict; `workspace validate` reports the exact code/path; `workspace sync` refuses writes until validation is clean |
 | `ADAPTER_DRIFT` / `ADAPTER_GENERATED_MISSING` | Generated host adapter output differs or is missing; edit sources under `.agents/` (or host paths/delivery in `targets.json`) and run `sync` |
 | `sync`/`check` works in checkout but fails from a copied standalone pyz/wheel | Rebuild with current `scripts/build_release.py`/`pip wheel` (assets embedded); verify `AGENTS_KIT_ASSETS` is not pointing to a stale/partial directory |
@@ -1068,6 +1088,7 @@ Default is English; resolution order is `--lang` > `AGENTS_KIT_LANG` > `en`. JSO
 | [docs/07-migration.md](docs/07-migration.md) | [docs/zh-CN/07-migration.md](docs/zh-CN/07-migration.md) | Migration order and compatibility strategy for existing repos |
 | [docs/08-risks-decisions.md](docs/08-risks-decisions.md) | [docs/zh-CN/08-risks-decisions.md](docs/zh-CN/08-risks-decisions.md) | Risks, open questions, ADR index |
 | [docs/09-preset-landscape.md](docs/09-preset-landscape.md) | [docs/zh-CN/09-preset-landscape.md](docs/zh-CN/09-preset-landscape.md) | Research behind built-in presets: local workspaces, community projects, curation decisions |
+| [docs/10-memory-architecture.md](docs/10-memory-architecture.md) | [docs/zh-CN/10-memory-architecture.md](docs/zh-CN/10-memory-architecture.md) | Layered memory architecture: cold Markdown, optional FTS5 sidecar, staging/promotion, external MCP recipes |
 | [docs/commit-conventions.md](docs/commit-conventions.md) | [docs/zh-CN/commit-conventions.md](docs/zh-CN/commit-conventions.md) | Commit message rules, community research sources, lint/hook usage and AI commit requirements |
 | [docs/adr/README.md](docs/adr/README.md) | [docs/zh-CN/adr/README.md](docs/zh-CN/adr/README.md) | Architecture Decision Records |
 | [AGENTS.md](AGENTS.md) | [AGENTS.zh-CN.md](AGENTS.zh-CN.md) | Agent working guide for this repository |
@@ -1127,7 +1148,7 @@ python3 scripts/dev.py --repo /tmp/my-project check --json
 
 Repository self-governance and commit enforcement:
 
-- Canonical project governance lives in [`.agents/`](.agents/targets.json): `targets.json` schema 3, `mcp.json` schema 2 (codegraph/serena enabled; playwright/mcap disabled), `rules/common/*`, `skills/{self-governance,repo-audit}`, `agents/{code-reviewer,maintainer}.md`, and real `memorys/*.md`. Generated MCP files (`.mcp.json`, `.opencode/opencode.json`) and OpenCode role cards (`.opencode/agents/*.md`) are produced by `sync`; AGENTS marker regions are currently **manually maintained** and labeled as such until marker rendering lands.
+- Canonical project governance lives in [`.agents/`](.agents/targets.json): `targets.json` schema 3, `mcp.json` schema 2 (codegraph/serena enabled; playwright/mcap disabled), `rules/common/*`, `skills/{self-governance,repo-audit,doc-audit,adjudication-walkthrough,memory-curation}`, `agents/{code-reviewer,maintainer}.md`, and real `memorys/*.md`. Generated MCP files (`.mcp.json`, `.opencode/opencode.json`), OpenCode v2 role cards (`.opencode/agents/*.md`) and AGENTS marker regions (`agents-skills`/`agents-memory`) are produced by `sync` and drift-checked by `check` (ADR-0021). Preset packs are self-hosted through `.agents/kit.lock` with recorded local overrides (`packs install --adopt`, ADR-0024).
 - Commits must follow [docs/commit-conventions.md](docs/commit-conventions.md) / [中文](docs/zh-CN/commit-conventions.md): `type(scope): subject`, English lowercase imperative subject <= 72 chars, no trailing period, body explaining what/why and actual validation, recognized footers only; AI-generated commits follow the same rules and must not bypass hooks or add tool signatures by default.
 - Hooks: `.githooks/commit-msg` runs `scripts/commit-lint.py`; `.githooks/pre-commit` runs `agents-kit check`, link checks and the full test suite. Install once per clone with `./scripts/install-hooks.sh` (`git config core.hooksPath .githooks`; Windows: `scripts\install-hooks.cmd`, hooks run via Git's sh). See [AGENTS.md](AGENTS.md) hub and [ADR-0006](docs/adr/0006-commit-conventions-and-self-governance.md).
 
@@ -1141,5 +1162,5 @@ Guidelines (details in [AGENTS.md](AGENTS.md) and [CONSTRAINTS.md](CONSTRAINTS.m
 
 ### License
 
-- Status: v0.1.0 with MCP lifecycle, `packs install`, OpenCode/CodeBuddy/Qoder adapters, explicit multi-workspace manifest commands, lightweight governance gates, curated presets and local self-contained packaging implemented; root AGENTS marker rendering, `upgrade`, and public release feed/upload are in progress.
-- License: pending owner confirmation (internal use for now; no open-source license declared yet).
+- Status: v0.1.0 with MCP lifecycle, `packs install`, OpenCode/CodeBuddy/Qoder adapters, generated root AGENTS markers, stale detection/`--prune`, explicit multi-workspace manifest commands, lightweight governance gates, curated presets and local self-contained packaging implemented; `upgrade`, Claude/Cursor/Codex contract adapters, and public release feed/upload are in progress.
+- License: **MIT** (Copyright (c) 2026 chengxuewen); see [LICENSE](LICENSE). Adopted by [ADR-0023](docs/adr/0023-mit-license-adoption.md); third-party preset attribution remains in [packs/NOTICE.md](packs/NOTICE.md).

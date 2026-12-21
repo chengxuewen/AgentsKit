@@ -46,10 +46,11 @@
 ## 产物与升级
 
 - 发布物不可变、按版本保存；项目回滚只需把 `kit.lock` 与依赖改回旧版本。
-- `upgrade` 只更新 kit 管理且未被项目改过的文件（按 `kit.lock.files` 哈希）；冲突报告/`.rej`，不静默覆盖。
+- `upgrade`（计划能力，尚未实现——当前 CLI 退出 2）将只更新 kit 管理且未被项目改过的文件（按 `kit.lock.files` 哈希）；冲突报告/`.rej`，不静默覆盖。
 - 生成文件头不写版本号，避免 patch 升级噪音；版本只在 `kit.lock`/`status`。
 - 个人全局技能与项目级配置分层：`~/.agents/skills`（或 agent home skills）是个人层，项目 `.agents/skills` 是项目层，互不替代。
 - MCP pin 随 kit 分发（`packs/mcp/servers.json` schema 2：`local-codegraph`、`local-playwright`、`local-serena`、`local-mcap`）；`init` 生成 `.agents/mcp.json`、跨平台 launcher（`scripts/agents/mcp-launch.py` 核心及 POSIX `.sh`/Windows `.cmd` 包装）与 `.agents/mcp.local.json.example`；shim 模板提供 POSIX（`agents-kit.shim.tmpl`）与 Windows（`agents-kit.shim.cmd.tmpl`）版本。launcher 在 init 时嵌入 catalog 默认值（生成文件不含 kit 版本号），运行期读取 `.agents/mcp.local.json`（`check` 可只读扫描泄漏且不回显值），不自动安装/下载工具。`local-mcap` 归项目所有：kit 不复制 MediaServo provider 代码，仓库需提供 `scripts/agents/mcp-mcap.py` / MediaServo 路径或显式 command。
 - `--repo PATH`（全局，子命令前后均可）用于指向项目根目录，不改变已安装包/lock；它不同于 P-mode 的 `--source/--target-root/--targets` 与 `AGENTS_KIT_DEV`（选择 kit 实现）。中英文 `-h` 均有说明。
-- **预设安装与宿主适配（ADR-0019）**：`agents-kit packs install <profile|pack-id...>` 将内嵌预设复制到 `.agents/`，维护 `kit.lock` 冲突安全 `packs` 账本并更新 `targets.json`；`sync`/`check` 渲染并校验 OpenCode agents、CodeBuddy rules `.mdc`/skills/agents 与 Qoder rules/skills/agents。
-- **本地打包已实现（ADR-0012）**：`scripts/build_release.py` / `scripts/build-release.sh|.cmd` 生成内嵌顶层 `packs/` 与 `templates/`（`agents_kit/_assets`）的自包含 `.pyz`；`setup.py` 把同样资产嵌入 wheel；`agents_kit/resources.py` 按 `AGENTS_KIT_ASSETS` → 包内资源 → checkout 解析。`agents-kit dev install-cache <artifact>` 校验文件名/可选 `SHA256SUMS` 并原子填充 `~/.cache/agents-kit/<version>/`。公共发布 feed 上传、`upgrade` 与 `kit.lock` 三方合并仍为后续工作。
+- **可选记忆 sidecar（ADR-0026）**：`scripts/agents/memory-cache.py` 是独立仓库工具（Python 3.8+ stdlib `sqlite3`）；`agents_kit`、wheel 与 pyz 运行时从不 import 或打包它。可丢弃热缓存位于 git-ignored `.cache/agents-kit/memory/`（`--cache-dir`/`AGENTS_KIT_MEMORY_CACHE` 覆盖）；冷 `.agents/memorys/*.md` 保持规范源。外部引擎仅作为用户自行安装的 MCP 配方（首选 ReMe；Basic Memory 为可选外部只读工具，不捆绑/vendor/自动安装）。
+- **预设安装与宿主适配（ADR-0019/ADR-0021）**：`agents-kit packs install <profile|pack-id...>` 将内嵌预设复制到 `.agents/`，维护 `kit.lock` 冲突安全 `packs` 账本并更新 `targets.json`（目标路径校验、账本漂移检查、fail-closed 冲突、陈旧同 pack 清理）；`sync`/`check` 渲染并校验 OpenCode v2 agents、CodeBuddy `.md` rules（`paths:` frontmatter）/skills/agents、Qoder rules/skills/agents 与根 AGENTS marker 区域；陈旧生成产物需 `sync --prune`。
+- **本地打包已实现（ADR-0012）**：`scripts/build_release.py` / `scripts/build-release.sh|.cmd` 生成内嵌顶层 `packs/` 与 `templates/`（`agents_kit/_assets`）的自包含 `.pyz`；`setup.py` 把同样资产嵌入 wheel；`agents_kit/resources.py` 按 `AGENTS_KIT_ASSETS` → 包内资源 → checkout 解析。`agents-kit dev install-cache <artifact>` 校验文件名并要求同级 `SHA256SUMS` 条目（本地开发可用 `--allow-unverified`），随后原子填充 `~/.cache/agents-kit/<version>/`。公共发布 feed 上传、`upgrade` 与 `kit.lock` 三方合并仍为后续工作。

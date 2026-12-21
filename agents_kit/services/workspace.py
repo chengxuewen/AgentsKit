@@ -8,9 +8,11 @@ import tempfile
 from contextlib import contextmanager
 from typing import Any, Dict, List, Optional
 
-from ..adapters.render import expected_adapter_plan
+from ..adapters.render import expected_adapter_plan, prune_stale_entries, stale_adapter_outputs
 from ..config import ConfigError, load_targets_from_path
 from ..gates.base import GateContext
+from ..gates.drift import lock_findings, marker_findings, pack_declaration_findings
+from ..gates.mcp import generated_secret_leak_findings
 from ..gates.memory import MemoryGate
 from ..gates.rules import RulesGate
 from ..gates.skills import SkillsGate
@@ -29,11 +31,17 @@ from ..mcp import (
 )
 from ..model import Finding, PlannedFile, ProjectConfig, RenderPlan
 from ..plan import apply_plan, plan_diff
+from ..render_docs import (
+    memory_entries_from_dir,
+    render_root_docs,
+    skill_entries_from_files,
+)
 from ..workspace import (
     WORKSPACE_REL,
     aggregate_files,
     aggregate_mcp,
     member_memory_summary,
+    member_resolved_files,
     member_resolved_summary,
     validate_workspace,
 )
@@ -52,15 +60,22 @@ def _findings_counts(findings: List[Finding]):
 
 
 @contextmanager
-def _aggregate_source_dir(files: Dict[str, str]):
+def _aggregate_source_dir(files: Dict[str, Any], modes: Optional[Dict[str, int]] = None):
+    modes = modes or {}
     with tempfile.TemporaryDirectory(prefix="agents-kit-ws-") as tmp:
         source_dir = os.path.join(tmp, ".agents")
         os.makedirs(source_dir)
         for rel, content in sorted(files.items()):
             target = os.path.join(source_dir, *rel.split("/"))
             os.makedirs(os.path.dirname(target), exist_ok=True)
-            with open(target, "w", encoding="utf-8", newline="\n") as handle:
-                handle.write(content)
+            data = content if isinstance(content, bytes) else str(content).encode("utf-8")
+            with open(target, "wb") as handle:
+                handle.write(data)
+            if rel in modes:
+                try:
+                    os.chmod(target, modes[rel])
+                except OSError:
+                    pass
         yield source_dir
 
 
@@ -81,9 +96,9 @@ def _reject_symlink_delivery(config: ProjectConfig) -> None:
                 )
 
 
-def _adapter_plan(root_abs: str, config: ProjectConfig, files: Dict[str, str]):
+def _adapter_plan(root_abs: str, config: ProjectConfig, files: Dict[str, Any], modes: Optional[Dict[str, int]] = None):
     _reject_symlink_delivery(config)
-    with _aggregate_source_dir(files) as source_dir:
+    with _aggregate_source_dir(files, modes) as source_dir:
         return expected_adapter_plan(root_abs, config, source_dir)
 
 
@@ -107,12 +122,13 @@ def _check_adapter_outputs(root_abs: str, planned) -> List[Finding]:
             )
             continue
         try:
-            with open(full, encoding="utf-8") as handle:
-                actual = handle.read()
-        except (OSError, UnicodeDecodeError):
+            with open(full, "rb") as handle:
+                actual_bytes = handle.read()
+        except OSError:
             findings.append(Finding("ADAPTER_DRIFT", "error", item.path, "cannot read generated host file"))
             continue
-        if actual != item.content:
+        expected_bytes = item.content if isinstance(item.content, bytes) else item.content.encode("utf-8")
+        if actual_bytes != expected_bytes:
             findings.append(
                 Finding("ADAPTER_DRIFT", "error", item.path, "generated host file does not match adapter plan; run agents-kit workspace sync")
             )
@@ -207,13 +223,14 @@ def _check_mcp_outputs(root_abs: str, mcp_config, catalog: Dict[str, Any]) -> Li
                             "disabled MCP server %r is still present in opencode mcp block" % entry.get("name"),
                         )
                     )
+    findings.extend(generated_secret_leak_findings(root_abs, os.path.join(root_abs, ".agents")))
     return findings
 
 
-def _member_gate_findings(model, member) -> List[Finding]:
+def _member_gate_findings(model, member, resolve_memo=None) -> List[Finding]:
     findings: List[Finding] = []
     agents_dir = os.path.join(member.abs_path, ".agents")
-    if not os.path.isdir(agents_dir):
+    if os.path.islink(agents_dir) or not os.path.isdir(agents_dir):
         return findings
     config = ProjectConfig(source=".agents")
     if member.has_targets:
@@ -230,7 +247,13 @@ def _member_gate_findings(model, member) -> List[Finding]:
                 )
             )
             config = ProjectConfig(source=".agents")
-    ctx = GateContext(repo=member.abs_path, config=config, options={})
+    resolved = member_resolved_files(model, member, resolve_memo)
+    extra_skills = sorted(
+        rel.split("/")[1]
+        for rel in resolved.get("skills", {})
+        if rel.startswith("skills/") and len(rel.split("/")) >= 2
+    )
+    ctx = GateContext(repo=member.abs_path, config=config, options={"extra_skills": extra_skills})
     for gate_cls in (SkillsGate, RulesGate, MemoryGate):
         for finding in gate_cls().validate(ctx):
             findings.append(
@@ -272,7 +295,10 @@ def workspace_list(repo: str, tr: Translator, node_id: Optional[str] = None) -> 
     if node_id and node_id not in model.by_id:
         raise ConfigError(tr.t("err.workspace_unknown_node", node=node_id))
     selected = [model.by_id[node_id]] if node_id else model.members
-    errors, warnings = _findings_counts(model.findings)
+    aggregate = aggregate_files(model)
+    _, mcp_findings = aggregate_mcp(model)
+    findings = list(model.findings) + list(aggregate.findings) + list(mcp_findings)
+    errors, warnings = _findings_counts(findings)
     resolve_memo: Dict[str, Any] = {}
     return {
         "repo": root_abs,
@@ -281,7 +307,7 @@ def workspace_list(repo: str, tr: Translator, node_id: Optional[str] = None) -> 
         "valid": errors == 0,
         "errors": errors,
         "warnings": warnings,
-        "findings": [f.to_dict() for f in model.findings],
+        "findings": [f.to_dict() for f in findings],
         "members": [
             {
                 "id": member.id,
@@ -339,8 +365,9 @@ def workspace_check(
     mcp_config, mcp_findings = aggregate_mcp(model)
     findings: List[Finding] = list(model.findings) + list(aggregate.findings) + list(mcp_findings)
     selected = [model.by_id[node_id]] if node_id else model.members
+    resolve_memo: Dict[str, Any] = {}
     for member in selected:
-        findings.extend(_member_gate_findings(model, member))
+        findings.extend(_member_gate_findings(model, member, resolve_memo))
     check_root = (node_id is None) or (node_id == model.root_id)
     if check_root and model.root_id:
         root_member, root_config = _root_config(model, tr, required=False)
@@ -355,12 +382,22 @@ def workspace_check(
             )
         else:
             try:
-                planned, _ = _adapter_plan(root_abs, root_config, aggregate.files)
+                planned, _ = _adapter_plan(root_abs, root_config, aggregate.files, aggregate.modes)
             except ConfigError as exc:
                 findings.append(Finding("ADAPTER_CONFIG_INVALID", "error", ".agents/targets.json", str(exc)))
             else:
+                stale_findings, _ = stale_adapter_outputs(root_abs, root_config, planned)
+                findings.extend(stale_findings)
                 findings.extend(_check_adapter_outputs(root_abs, planned))
             findings.extend(_check_mcp_outputs(root_abs, mcp_config, load_catalog()))
+        skills = skill_entries_from_files(aggregate.files)
+        memories = memory_entries_from_dir(
+            os.path.join(root_member.abs_path, ".agents", "memorys") if root_member else os.path.join(root_abs, ".agents", "memorys")
+        )
+        findings.extend(marker_findings(root_abs, skills, memories))
+        findings.extend(lock_findings(root_abs))
+        if root_config is not None:
+            findings.extend(pack_declaration_findings(root_abs, list(root_config.packs or [])))
     errors, warnings = _findings_counts(findings)
     memory = {member.id: member_memory_summary(model, member) for member in selected}
     return {
@@ -382,6 +419,7 @@ def workspace_sync(
     dry_run: bool = False,
     show_diff: bool = False,
     node_id: Optional[str] = None,
+    prune: bool = False,
 ) -> Dict[str, Any]:
     root_abs = os.path.abspath(repo)
     if not os.path.isdir(root_abs):
@@ -416,23 +454,61 @@ def workspace_sync(
         MCP_PROJECT_REL: render_mcp_json(resolved, mcp_config.launcher),
         OPENCODE_CONFIG_REL: render_opencode_config(existing_opencode, resolved, mcp_config.launcher),
     }
-    planned_adapter, adapter_warnings = _adapter_plan(root_abs, root_config, aggregate.files)
+    planned_adapter, adapter_warnings = _adapter_plan(root_abs, root_config, aggregate.files, aggregate.modes)
+    stale_findings, stale_entries = stale_adapter_outputs(root_abs, root_config, planned_adapter)
+
+    def _ensure_root_only(normalized: str) -> None:
+        if normalized == ".agents" or normalized.startswith(".agents/"):
+            raise ConfigError("workspace sync must not write canonical .agents/ source: %s" % normalized)
+        for member in model.members:
+            if member.path == ".":
+                continue
+            prefix = member.path.rstrip("/") + "/"
+            if normalized == member.path or normalized.startswith(prefix):
+                raise ConfigError(
+                    "workspace sync must not write into member %s (%s): %s"
+                    % (member.id, member.path, normalized)
+                )
+
     plan = RenderPlan()
     planned_paths = set()
     for rel_path, content in mcp_files.items():
         normalized = rel_path.replace(os.sep, "/")
+        _ensure_root_only(normalized)
         plan.files.append(PlannedFile(normalized, content, source="mcp"))
         planned_paths.add(normalized)
     for item in planned_adapter:
         normalized = item.path.replace(os.sep, "/")
-        if normalized == ".agents" or normalized.startswith(".agents/"):
-            raise ConfigError("workspace sync must not write canonical .agents/ source: %s" % normalized)
+        _ensure_root_only(normalized)
         if normalized in planned_paths:
             raise ConfigError("adapter output path collides with MCP generated file: %s" % normalized)
-        plan.files.append(PlannedFile(normalized, item.content, policy=item.policy, source=item.source or "adapter"))
+        plan.files.append(
+            PlannedFile(
+                normalized,
+                item.content,
+                policy=item.policy,
+                source=item.source or "adapter",
+                mode=getattr(item, "mode", None),
+            )
+        )
+        planned_paths.add(normalized)
+    skills = skill_entries_from_files(aggregate.files)
+    memories = memory_entries_from_dir(
+        os.path.join(root_member.abs_path, ".agents", "memorys") if root_member else os.path.join(root_abs, ".agents", "memorys")
+    )
+    docs = render_root_docs(root_abs, skills, memories)
+    for filename, (content, _) in docs.items():
+        normalized = filename.replace(os.sep, "/")
+        _ensure_root_only(normalized)
+        if normalized in planned_paths:
+            raise ConfigError("root document collides with generated output: %s" % normalized)
+        plan.files.append(PlannedFile(normalized, content, source="docs"))
         planned_paths.add(normalized)
     diff_text = plan_diff(root_abs, plan) if show_diff else ""
     written = apply_plan(root_abs, plan, forbidden_paths=list(root_config.forbidden_paths), dry_run=bool(dry_run))
+    pruned: List[str] = []
+    if prune and not dry_run:
+        pruned = prune_stale_entries(root_abs, stale_entries)
     warnings = [f.to_dict() for f in list(model.findings) + list(aggregate.findings) + list(mcp_findings) if f.severity == "warning"]
     warnings.extend(f.to_dict() for f in adapter_warnings)
     return {
@@ -442,6 +518,9 @@ def workspace_sync(
         "dry_run": bool(dry_run),
         "written": written,
         "planned": [item.path for item in plan.files],
+        "pruned": pruned,
+        "stale": [f.to_dict() for f in stale_findings],
+        "would_prune": [rel for rel, _ in stale_entries] if prune and dry_run else [],
         "diff": diff_text,
         "warnings": warnings,
     }

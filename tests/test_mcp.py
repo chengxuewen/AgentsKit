@@ -523,6 +523,32 @@ class SyncAndCheckTest(CliMixin, unittest.TestCase):
             codes = [f["code"] for f in json.loads(proc.stdout)["findings"]]
             self.assertIn("MCP_DISABLED_RESIDUE", codes)
 
+    def test_init_languages_materializes_rule_packs_and_rejects_unknown(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            proc = self.run_cli(["--repo", tmp, "init", "--languages", "rust,cpp"])
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            for lang in ("rust", "cpp"):
+                installed = os.path.join(tmp, ".agents", "rules", lang, "coding-style.md")
+                self.assertTrue(os.path.isfile(installed), installed)
+                with open(installed, "rb") as handle:
+                    installed_bytes = handle.read()
+                with open(os.path.join(ROOT, "packs", "rules", lang, "coding-style.md"), "rb") as handle:
+                    self.assertEqual(installed_bytes, handle.read())
+            targets = self.read_json(os.path.join(tmp, ".agents", "targets.json"))
+            self.assertIn("rules/rust", targets["packs"])
+            self.assertIn("rules/cpp", targets["packs"])
+            self.assertEqual(self.run_cli(["--repo", tmp, "sync"]).returncode, 0)
+            proc = self.run_cli(["--repo", tmp, "check", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            data = json.loads(proc.stdout)
+            self.assertTrue(data["ok"])
+            self.assertEqual(data["findings"], [])
+        with tempfile.TemporaryDirectory() as tmp:
+            proc = self.run_cli(["--repo", tmp, "init", "--languages", "does-not-exist"])
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("unknown language pack", proc.stderr)
+            self.assertFalse(os.path.exists(os.path.join(tmp, ".agents")))
+
     def test_check_local_mcap_missing_provider_and_provider_fix(self):
         with tempfile.TemporaryDirectory() as tmp:
             self.init_repo(tmp, ["--mcp", "local-mcap"])

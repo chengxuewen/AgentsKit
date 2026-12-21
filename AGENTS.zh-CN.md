@@ -18,12 +18,12 @@
 ## Agent 治理导航
 
 - **规则**：[constraints.md](.agents/rules/common/constraints.md)、[security.md](.agents/rules/common/security.md)、[coding-style.md](.agents/rules/common/coding-style.md)、[commit-message.md](.agents/rules/common/commit-message.md)
-- **技能**：[self-governance](.agents/skills/self-governance/SKILL.md)、[repo-audit](.agents/skills/repo-audit/SKILL.md)
+- **技能**：[self-governance](.agents/skills/self-governance/SKILL.md)、[repo-audit](.agents/skills/repo-audit/SKILL.md)、[doc-audit](.agents/skills/doc-audit/SKILL.md)、[adjudication-walkthrough](.agents/skills/adjudication-walkthrough/SKILL.md)
 - **角色**：[code-reviewer.md](.agents/agents/code-reviewer.md)（`read_only: true`）、[maintainer.md](.agents/agents/maintainer.md)
 - **记忆**：[status.md](.agents/memorys/status.md)、[conventions.md](.agents/memorys/conventions.md)、[decisions.md](.agents/memorys/decisions.md)、[pitfalls.md](.agents/memorys/pitfalls.md)、[backlog.md](.agents/memorys/backlog.md)
 - **配置**：[.agents/targets.json](.agents/targets.json)（schema 3）、[.agents/mcp.json](.agents/mcp.json)（schema 2）
 - **MCP 生成层**：[`.mcp.json`](.mcp.json)、[`.opencode/opencode.json`](.opencode/opencode.json)、launcher 文件 `scripts/agents/mcp-launch.{py,sh,cmd}`
-- **内置预设**：[`packs/`](packs/README.md) —— 22 个通用规则 + 16 个语言/领域规则包（105 个规则文件）、44 个技能、26 个带输出/停止契约的专家角色、10 个带停止/交接元数据的声明式专家团、5 个记忆模板、[`index.json`](packs/index.json)、5 个引用闭合的 profiles、optional 命名空间策略与 [`EVALUATION.md`](packs/EVALUATION.md)；来源署名见 [packs/NOTICE.md](packs/NOTICE.md)，决策见 [ADR-0017](docs/zh-CN/adr/0017-built-in-preset-library.md)、[ADR-0018](docs/zh-CN/adr/0018-preset-expansion-phase-two.md) 与 [ADR-0019](docs/zh-CN/adr/0019-packs-install-and-multihost-adapters.md)。通过 `agents-kit packs install <profile|pack-id...>` 安装。
+- **内置预设**：[`packs/`](packs/README.md) —— 22 个通用规则 + 16 个语言/领域规则包（105 个规则文件）、45 个技能、26 个带输出/停止契约的专家角色、10 个带停止/交接元数据的声明式专家团、5 个记忆模板、[`index.json`](packs/index.json)、5 个引用闭合的 profiles、optional 命名空间策略与 [`EVALUATION.md`](packs/EVALUATION.md)；来源署名见 [packs/NOTICE.md](packs/NOTICE.md)，决策见 [ADR-0017](docs/zh-CN/adr/0017-built-in-preset-library.md)、[ADR-0018](docs/zh-CN/adr/0018-preset-expansion-phase-two.md) 与 [ADR-0019](docs/zh-CN/adr/0019-packs-install-and-multihost-adapters.md)。通过 `agents-kit packs install <profile|pack-id...>` 安装。
 - **本地限定**：`.agents/mcp.local.json` 仅运行期使用、被 git 忽略，绝不能提交或渲染。
 
 <!-- BEGIN:agents-skills -->
@@ -31,18 +31,21 @@
 
 | 技能 | 用途 |
 |---|---|
-| [`self-governance`](.agents/skills/self-governance/SKILL.md) | 安全维护 `.agents/` 源、MCP 生成层、提交规范、hooks 与文档 |
-| [`repo-audit`](.agents/skills/repo-audit/SKILL.md) | 只读整仓审计并产出带证据的结论 |
+| [`adjudication-walkthrough`](.agents/skills/adjudication-walkthrough/SKILL.md) | Use when multiple design, governance or process choices need explicit owner adjudication one decision at a time before implementation. Walks each decision with evidence, options, trade-offs, recommendation and a recorded ruling, separating owner-only approvals from delegated defaults. |
+| [`doc-audit`](.agents/skills/doc-audit/SKILL.md) | Use when asked to audit documentation, decisions or project memory for consistency, stale claims, gaps or phase accuracy, or before a major phase transition. Produces evidence-backed findings across decisions, architecture docs, contracts and agent governance files. |
+| [`memory-curation`](.agents/skills/memory-curation/SKILL.md) | Use when writing, promoting, consolidating or querying project memory across cold Markdown storage and an optional hot cache or external memory backend. Preserves cold Markdown as the single source of truth, requires evidence-backed proposals, prevents secret or unverified memory promotion and keeps caches disposable. |
+| [`repo-audit`](.agents/skills/repo-audit/SKILL.md) | Use for a read-only whole-repository audit of structure, tests, configs, generated layers, documentation and agent governance. Produces concise evidence-backed findings with severity and impact. |
+| [`self-governance`](.agents/skills/self-governance/SKILL.md) | Maintain AgentsKit's own .agents governance tree, generated MCP layer, commit conventions and hooks safely. |
 <!-- END:agents-skills -->
 
 <!-- BEGIN:agents-memory -->
 ### 记忆摘要
 
-- **状态**：v0.1.0；MCP 生命周期、`packs install` 源物化、OpenCode/CodeBuddy/Qoder 适配器、显式多工作区 manifest（`workspace list/validate/check/sync`）、跨平台 launcher、提交 lint/hooks、自治理门禁、CI 工作流/完整 pre-commit 套件、精选预设、`.python-version`/`AGENTS_KIT_PYTHON` 包装、便捷脚本（`verify`/`build-release`/`install-hooks.cmd`）、自包含 pyz/wheel 打包（`resources.py` + 内嵌 `_assets`）与 `dev install-cache` 已实现；根 AGENTS marker 渲染、staged/worktrees 参数、`upgrade` 与公共 release feed 上传仍为占位。
-- **决策**：ADR-0001 窄范围（不做完整 AgentOutrigger）、ADR-0002 Python 3.8+ 标准库 CLI、ADR-0003 `.agents/` 唯一真源、ADR-0004 不可变产物/dev 覆盖/FORBID_DEV、ADR-0005 英文默认+zh-CN、ADR-0006 提交规范+自治理、ADR-0007 OpenCode V1/V2 双 MCP 格式 + JSONC fail-closed、ADR-0008 首次 sync 未登记 MCP 条目 fail-closed + 显式导入、ADR-0009 默认离线 fail-closed launcher preflight + 显式联网 opt-in、ADR-0010 通用 launcher 核心 + 生成 catalog 快照分离、ADR-0011 跨平台 launcher 包装语义等价 + 平台 warning、ADR-0012 顶层 pack/template 编写源 + 构建时嵌入包资源 + 资源层/一致性测试、ADR-0013 未实现 CLI 参数显式退出 2 并在帮助中标注、ADR-0014 `.agents/mcp.local.json` launcher 运行期 + `check` 只读泄漏扫描边界、ADR-0015 CI 最终质量权威 + 可选轻量本地 hooks、ADR-0016 v0.2 手工 AGENTS markers + 轻量自治理校验与 v0.3 完整非 MCP RenderPlan 渲染（已裁决，实现/文档待落地）、ADR-0017 精选内置预设库（分层规则/技能/专家/专家团/记忆模板、来源署名与校验，已实现）、ADR-0018 预设第二阶段（扩充技能/规则/角色/团队、角色/团队契约、index/profiles、optional 命名空间与质量门禁，已实现）、ADR-0019 `packs install` 与 OpenCode/CodeBuddy/Qoder adapter 渲染（可配置投递方式与只读权限降级，已实现）、ADR-0020 显式 `.agents/workspace.json` 多工作区 manifest（聚合根生成层、子节点只读/祖先记忆只读摘要与 fail-closed workspace 命令，已实现）。
-- **已知坑**：写入前先预校验全部目标；改 MCP 选择后运行 `sync`/`check`；`local-mcap` 需项目 provider 或显式 command；绝不渲染 `.agents/mcp.local.json`；launcher 包装与平台相关；源码运行/构建需完整 checkout（`packs/`+`templates/`，打包产物已内嵌 `_assets`）；不绕过 hooks、不重写已推送历史。
-- **待办**：根 AGENTS marker 渲染、staged/worktrees 参数实现、`upgrade`/pack 文件三方合并、共享记忆 promote/工作区级 upgrade/lock、公共 release feed/CI 上传、提交范围 lint 扩展。
-> 注意：以上 `agents-skills`/`agents-memory` 区域在 v0.1.0 **为手工维护**，因为 `sync` 渲染 MCP 与宿主适配器但不渲染根 marker 区域；在 marker 渲染实现并测试前，请保持与 `.agents/` 一致。
+- **状态** ([status.md](.agents/memorys/status.md)): Project: **AgentsKit** v0.1.0 (`agents-kit` / Python package `agents_kit`), Python 3.8+ standard-library CLI and governance toolkit. / Current branch/state: local `main` (no pushed remote history confirmed via `git ls-remote origin`); initial repository commit imported the skeleton, MCP lifecycle, cross-platform launchers and bilingual docs; commit message rewritten to the new convention without changing its tree. / Implemented:
+- **约定** ([conventions.md](.agents/memorys/conventions.md)): **Language**: English is the default for docs/UI; maintain `zh-CN` mirrors (`*.zh-CN.md`, `docs/zh-CN/`) with language switchers and valid relative links. JSON keys/identifiers stay stable English. Add CLI strings to `agents_kit/i18n.py` in both `en` and `zh-CN`. / **Runtime**: Python 3.8+ only, standard library only; no third-party runtime dependencies; Python 3.8 syntax rules (no `match`, no runtime `X | Y` unions, no runtime `list[str]` annotations). / **Scope boundaries**: no TUI/WebUI, SQLite/daemon/MCP gateway/LSP bridge/memory storage engine in `agents_kit` or full AgentOutrigger con...
+- **决策** ([decisions.md](.agents/memorys/decisions.md)): Accepted architecture decisions live in `docs/adr/` (and mirrors in `docs/zh-CN/adr/`). Summary: / **ADR-0001 — Narrow scope**: do not build the full AgentOutrigger control plane; converge existing `.agents/` toolchains into AgentsKit CLI (rendering/scaffolding/validation first; no memory storage, locks or leases). / **ADR-0002 — Python 3.8+ stdlib CLI**: no Rust rewrite, no third-party runtime deps, no TUI/WebUI; offline-capable.
+- **已知坑** ([pitfalls.md](.agents/memorys/pitfalls.md)): **Partial writes**: `apply_plan` must pre-validate every target before the first write. Earlier per-item validation could write `.mcp.json` before failing on a later symlinked/forbidden target; keep prevalidation and add tests when touching `plan.py`. / **Generated launcher is platform-specific**: `.mcp.json`/opencode use `.sh` on POSIX and `cmd /c ...mcp-launch.cmd` on Windows. Switching OS on a shared checkout causes `MCP_DRIFT`/`MCP_LAUNCHER_MISSING` until `sync` is rerun on that OS; init writes all three launcher files (`py`/`sh`/`cmd`). / **MCP enable/disable only edits `.agents/mcp.js...
+- **待办** ([backlog.md](.agents/memorys/backlog.md)): Priority candidates after v0.1.0 self-governance setup: / 0. **OpenCode MCP V1/V2 + JSONC (ADR-0007, adjudicated A)**: implement dual render/parse with host `mcp_format: auto|v1|v2` (new default V2), JSONC read and fail-closed rewrite for commented `.jsonc`, fixtures/tests/docs. Unlock condition: P0 decision batch implementation. / 0b. **Safe first-sync migration (ADR-0008, adjudicated A)**: detect unmanaged `.opencode/opencode.json`/`.mcp.json` entries, fail closed exit 2 with names, add explicit `adopt --from-opencode`/`--from-mcp` import, `sync --force` only override, tests/docs. Unlock...
 <!-- END:agents-memory -->
 
 ## 提交规范（强制）
@@ -70,7 +73,7 @@
 - 不提交、不推送、不发布 Release，除非所有者明确要求。
 - 不修改消费业务仓库；需要验证时用 `--repo` 只读 `check/status`，写入先在临时副本/worktree 进行。
 - 不在仓库中保存真实密钥、内网令牌或 `.agents/mcp.local.json`。
-- 绝不弱化或绕过 gate/测试/hook；根 AGENTS marker 渲染目前是手工占位，不要声称已完成。
+- 绝不弱化或绕过 gate/测试/hook；根 AGENTS marker 区域（`agents-skills`/`agents-memory`）由 `sync` 生成，陈旧生成宿主产物需用 `sync --prune` 清理。
 
 ## 验证清单
 

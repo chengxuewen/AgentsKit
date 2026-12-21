@@ -70,11 +70,20 @@ def collect_status(repo: str, info: KitInfo) -> Dict[str, Any]:
         result["errors"].append(str(exc))
     else:
         if lock is not None:
+            packs_data = lock.packs or {}
+            pack_files_map = packs_data.get("files") or {}
+            overridden = sorted(
+                path for path, record in pack_files_map.items()
+                if isinstance(record, dict) and record.get("overridden") is True
+            )
             result["lock"] = {
                 "schema": lock.schema,
                 "kit_version": lock.kit_version,
                 "artifact": lock.artifact,
                 "sha256": lock.sha256,
                 "file_count": len(lock.files),
+                "packs_selected": list(packs_data.get("selected") or []),
+                "packs_file_count": len(pack_files_map),
+                "packs_overridden": overridden,
             }
     return result

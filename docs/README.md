@@ -13,6 +13,7 @@ English | [简体中文](zh-CN/README.md)
 | [07-migration.md](07-migration.md) | Migration order and compatibility for existing 6+ repos |
 | [08-risks-decisions.md](08-risks-decisions.md) | Risks, open questions, ADR index |
 | [09-preset-landscape.md](09-preset-landscape.md) | Research behind built-in presets: local workspace survey, community projects, curation decisions |
+| [10-memory-architecture.md](10-memory-architecture.md) | Layered memory: cold Markdown, optional FTS5 sidecar, staging/promotion and external MCP recipes |
 | [commit-conventions.md](commit-conventions.md) | Commit message format, research sources, lint/hook usage, AI commit rules |
 | [adr/](adr/) | Architecture Decision Records |
 

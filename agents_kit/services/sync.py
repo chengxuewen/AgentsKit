@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import os
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
-from ..adapters.render import expected_adapter_plan
+from ..adapters.render import expected_adapter_plan, prune_stale_entries, stale_adapter_outputs
 from ..config import ConfigError, find_targets_path, load_targets_from_path
 from ..guard import GuardError
 from ..i18n import Translator
@@ -21,6 +21,7 @@ from ..mcp import (
 )
 from ..model import PlannedFile, RenderPlan
 from ..plan import apply_plan, plan_diff
+from ..render_docs import memory_entries_from_dir, render_root_docs, skill_entries_from_source
 
 
 def _load_targets_for_sync(repo_abs: str, targets_path: Optional[str], tr: Translator):
@@ -40,6 +41,7 @@ def run_sync(
     source: Optional[str] = None,
     target_root: Optional[str] = None,
     targets: Optional[str] = None,
+    prune: bool = False,
 ) -> Dict[str, Any]:
     pathctx = resolve_path_context(repo, source=source, target_root=target_root, targets=targets)
     repo_abs = pathctx["repo_abs"]
@@ -69,6 +71,7 @@ def run_sync(
     adapter_files, adapter_warnings = expected_adapter_plan(
         target_root_abs, targets_cfg, pathctx["source_dir"]
     )
+    stale_findings, stale_entries = stale_adapter_outputs(target_root_abs, targets_cfg, adapter_files)
     for item in adapter_files:
         normalized = item.path.replace(os.sep, "/")
         if normalized == ".agents" or normalized.startswith(".agents/"):
@@ -76,8 +79,25 @@ def run_sync(
         if normalized in planned_paths:
             raise ConfigError("adapter output path collides with MCP generated file: %s" % normalized)
         plan.files.append(
-            PlannedFile(normalized, item.content, policy=item.policy, source=item.source or "adapter")
+            PlannedFile(
+                normalized,
+                item.content,
+                policy=item.policy,
+                source=item.source or "adapter",
+                mode=getattr(item, "mode", None),
+            )
         )
+        planned_paths.add(normalized)
+    skills = skill_entries_from_source(pathctx["source_dir"])
+    memories = memory_entries_from_dir(os.path.join(pathctx["source_dir"], "memorys"))
+    docs = render_root_docs(target_root_abs, skills, memories)
+    for filename, (content, _) in docs.items():
+        normalized = filename.replace(os.sep, "/")
+        if normalized == ".agents" or normalized.startswith(".agents/"):
+            raise GuardError("sync must not write canonical source: %s" % normalized)
+        if normalized in planned_paths:
+            raise ConfigError("root document collides with generated output: %s" % normalized)
+        plan.files.append(PlannedFile(normalized, content, source="docs"))
         planned_paths.add(normalized)
     diff_text = plan_diff(target_root_abs, plan) if show_diff else ""
     written = apply_plan(
@@ -86,11 +106,17 @@ def run_sync(
         forbidden_paths=list(targets_cfg.forbidden_paths),
         dry_run=dry_run,
     )
+    pruned: List[str] = []
+    if prune and not dry_run:
+        pruned = prune_stale_entries(target_root_abs, stale_entries)
     return {
         "repo": repo_abs,
         "target_root": target_root_abs,
         "dry_run": bool(dry_run),
         "written": written,
+        "pruned": pruned,
+        "would_prune": [rel for rel, _ in stale_entries] if prune and dry_run else [],
+        "stale": [f.to_dict() for f in stale_findings],
         "diff": diff_text,
         "legacy_targets": bool(legacy_targets),
         "targets_path": targets_file,

@@ -22,6 +22,8 @@ description: "Use when user intent is ambiguous, multiple skills might apply or 
    - Security -> `security-hardening`; Performance -> `performance-optimization`
    - UI -> `frontend-design` + `browser-testing`
    - Docs -> `doc-audit` / `repo-audit`; Agent system -> `ecosystem-scan` / `self-governance`
+   - Multi-option design/governance rulings -> `adjudication-walkthrough`
+   - Memory curation/cold-hot memory queries -> `memory-curation`
 4. **Output a short recommendation**: skill name(s), why each applies, expected order and any skill explicitly not needed. Ask the user to choose when directions are genuinely ambiguous.
 
 ## Rules

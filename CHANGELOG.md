@@ -5,12 +5,44 @@
 ## [Unreleased]
 
 ### Changed
+- 文档审计修复（/doc-audit）：修正 MANUAL 中 `upgrade`/CI release 上传的未实现描述为占位/部分手工流程；统一 README `dev install-cache` 必须提供 `SHA256SUMS`（或 `--allow-unverified`）；更新 README `kit.lock` 当前行为与 `packs`/`overridden` schema 示例；补齐 `packs install --adopt` 能力清单（packs README/MANUAL/docs 03）；README 决策范围更新至 ADR-0024 并补 MANUAL ADR-0024 链接；docs/05 标记 `upgrade` 为计划能力；docs/04 补充 `--adopt`/override 与 `PACK_DECLARATION_MISSING`；packs README 贡献规则补充 override；commit-conventions 示例测试数改为 `<N>`。
 - 按新提交规范重写未推送初始提交信息（仅修改消息，验证原 tree hash 不变）；新增变更以符合规范的原子提交记录，不推送远端。
 - `tests/test_cli.py` 的未初始化/未实现相关用例改用临时目录 fixture，避免本仓库初始化 `.agents/` 后影响测试语义。
 - 澄清 `README.md` / `README.zh-CN.md` 的“从仓库运行”说明：补充 `git clone` 后代码定位原理（`python3 -m agents_kit` vs 自定位 `scripts/agents-kit` / `scripts/dev.py` 与 `--repo` 的区别）、推荐 clone 位置对比（共享外部 checkout 默认推荐 / 目标仓 Git submodule / vendored 快照 / editable 安装 / 未来发布包，及应避免的嵌套普通 clone 与 `.agents/` 放置）、共享 checkout 与 submodule 从零到 `init/sync/check` 的完整步骤和 CI 更新流程。
 - 全面完善英文 `README.md` 与中文镜像 `README.zh-CN.md`：补充定位/非目标与当前实现状态表、环境要求与当前/未来安装获取方式（含 pyz/wheel 打包限制与 shim/kit.lock/缓存现状）、快速开始、按实际实现逐条列出的完整 CLI 参考（全局参数、子命令、退出码、`--json`/findings）、配置参考（catalog 4 项、`.agents/mcp.json` schema 2 示例、生成层示例、`mcp.local.json`、targets/kit.lock）、工作流（init/adopt/MCP 启停与 local-mcap provider/自定义 MCP/pre-commit/CI/P-mode/dev 覆盖/语言切换）、故障排查与文档地图/开发入口。
 
 ### Added
+- 分层记忆架构（ADR-0026，2026-12-21 owner 逐项裁决）：
+  - 契约：冷 `.agents/memorys/*.md` 为规范单源；`agents_kit` 核心零记忆引擎（不内嵌 DB/向量/daemon/第三方依赖，不 import/不打包 sidecar，`check` 保持只读独立）；`memory` 门禁继续只校验冷模板。
+  - 可选参考热缓存 sidecar `scripts/agents/memory-cache.py`（Python 3.8+ stdlib `sqlite3`，独立运行）：`index`/`rebuild`/`search`/`context`/`status`/`propose`；缓存 `.cache/agents-kit/memory/`（`--cache-dir`/`AGENTS_KIT_MEMORY_CACHE` 覆盖，git-ignored）；内容哈希清单/stale 检测、临时 DB 原子替换、FTS5 探测与可选 trigram/CJK fallback、`path#heading:line`/`sha256`/score/excerpt JSON、结构化错误码；排除 `.agents/mcp.local.json`/`.env*`/secret-like/二进制/超大文件/symlink；`propose` 仅写 staging 草稿 JSON 绝不写 `.agents/`，晋升需显式审核。
+  - 新增 `packs/skills/memory-curation` 治理技能（核心技能 46，加入 `standard`/`full` profiles 与 `skill-router` 路由；本仓库 dogfood 到 `.agents/skills/` 并加入 targets/ledger/maintainer）。
+  - 外部引擎仅通过可选 MCP 配方：首选 ReMe（Apache-2.0），Basic Memory 仅作可选外部只读 MCP 工具（AGPL-3.0 义务由其自身承担，不捆绑/vendor/import/修改/再分发/自动安装）。
+  - 新增 `docs/10-memory-architecture.md` 及中文镜像、ADR-0026 中英文；更新 ADR 索引/docs/08/PROTOCOL/README/MANUAL/docs 03-05/09/memory；新增 `tests/test_memory_cache.py`（3 项，覆盖索引/查询/上下文/stale/重建/损坏恢复/CJK/secret/symlink/propose/核心独立性边界）；总计 115 tests。
+- 仓库审计加固（ADR-0025，2026-12-21 owner 指示）：
+  - `sync --prune` 保守清理：移除“无标记 SKILL.md 目录一律 stale”的旧回退；仅清理带 header 文件、带 marker 复制目录与指向 `.agents` 的受管软链，保留无标记宿主技能与外部 symlink；新增回归测试。
+  - `packs install` 改为 bytes + mode 物化（`resources.file_mode`），支持二进制/可执行 pack 资源并保持文本 diff；新增自定义资产 pack 测试。
+  - `init` 物化 `targets.packs` 声明的初始规则包（默认 `rules/common` + `--languages` 语言规则），未知语言包写入前退出 2；相关测试与文档同步（语言规则 `../common/*` 链接可直接通过 `check`）。
+  - `status --json` lock 摘要新增 `packs_selected`、`packs_file_count`、`packs_overridden`；`packs install --adopt --dry-run` 输出改为 `would keep local override (not recorded)`。
+  - 新增 ADR-0025（中英文）、索引/docs/08/README/PROTOCOL/packs README/memory 更新；总计 112 tests。
+- 自举 packs 安装与显式本地覆盖（ADR-0024，2026-12-21 owner 指示）：
+  - 新增 `packs install --adopt`：将已存在但内容不同的普通文件记录为显式本地覆盖（`kit.lock.packs.files` 增加 `"overridden": true` 与 pack 基线 sha256），同时安装缺失 pack 文件并跳过相同文件；symlink/目录与跨 pack 冲突仍 fail-closed；`--force` 重置覆盖为上游内容；后续安装保留覆盖且漂移检查跳过覆盖文件。
+  - `check` 增加 `PACK_DECLARATION_MISSING` warning：存在 pack 账本时校验 `targets.json.packs` 声明均在 `kit.lock.packs.selected` 中；workspace check 同步复用。
+  - 本仓库使用自身 CLI 自举：跟踪 `.agents/kit.lock`，安装 `rules/common`（22 个文件，其中 3 个 AgentsKit 定制规则为显式覆盖）与 4 个技能包（`self-governance` 为本地覆盖；`commit-message.md` 保持项目本地额外文件）；新增 adopt/override/force 与仓库自举回归测试（共 109 tests）；更新 ADR-0024、PROTOCOL/README/MANUAL/docs/06、packs README、memory 与 CHANGELOG。
+- 采用个人 MIT 许可证（ADR-0023，2026-12-21 owner 裁决）：
+  - 新增根 `LICENSE`（MIT License，`Copyright (c) 2026 chengxuewen`）；`pyproject.toml`/`setup.py` 更新为 `MIT` 并加入 OSI MIT classifier 与 `license_files`；README/README.zh-CN 许可章节改为 MIT；`packs/NOTICE.md` 补充 AgentsKit MIT 声明并保留第三方来源/署名。
+  - ADR-0023（中英文）、ADR 索引、ADR-0021 状态、docs/08 未决问题、memory/status/backlog/decisions 同步关闭 root LICENSE 待决项；新增许可证/元数据测试（共 107 tests）。
+- 审计与裁决技能（ADR-0022，2026-12-21 owner 指示）：
+  - 新增 `packs/skills/adjudication-walkthrough/SKILL.md`（治理类，逐项 owner 裁决流程：证据、选项/权衡、建议、owner-only 与委托边界、裁决记录、协议/ADR 传播与验证）；`packs/index.json` skill 计数 45，加入 `standard`/`full` profiles，`skill-router` 增加多选项设计/治理裁决路由；更新 `packs/skills/README.md`、`packs/README.md` 与文档技能计数。
+  - 本仓库采用 pack 版 `doc-audit`、`repo-audit` 与 `adjudication-walkthrough` 到 `.agents/skills/`；`.agents/targets.json.packs` 增加 `skills/doc-audit`、`skills/adjudication-walkthrough`；`code-reviewer` 引用 `doc-audit`，`maintainer` 引用 `doc-audit`/`adjudication-walkthrough`；`sync` 重新生成 AGENTS 技能索引。
+  - 更新 ADR-0022（中英文）、ADR 索引、docs/08/09、memory 与 `packs/skills/self-governance`/仓库 `self-governance` 的过期手工 marker 描述；新增仓库技能采用校验测试（共 106 tests）。
+- 评审后加固（ADR-0021，2026-12-21，非 owner 项委托裁决；根 LICENSE 待 owner）：
+  - 生成层收敛：`check`/`workspace check` 报 `ADAPTER_STALE`；`sync`/`workspace sync` 新增 `--prune` 仅清理 kit 拥有的陈旧宿主产物；复制技能目录带 `.agents-kit-generated` 标记；`PlannedFile` 支持 bytes/mode，workspace 聚合保留二进制与可执行位。
+  - 宿主契约：OpenCode 角色卡输出 v2 原生 `permissions` 数组（edit/shell deny，去除 v1 `permission`/`tools` 与 `model: inherit`）；CodeBuddy 规则输出 `.codebuddy/rules/**/*.md` + 块列表 `paths:`（不再 `.mdc`/`globs`）；OpenCode `instructions[]` 字面路径与不支持 surface/native 投递给 warning；源树 symlink 拒绝。
+  - 工作区：workspace sync 禁止写入非 root 成员子树；成员 `skills` 门禁使用 edge-local 继承技能；`workspace list` 纳入聚合冲突 findings；`workspace check` 复用根 marker/lock/pack/MCP secret/legacy/stale 检查；重复路径大小写不敏感检测；非祖先 parent warning；`workspace sync --prune`。
+  - Packs：`check` 校验 `kit.lock.packs.files`（`DRIFT_PACK_*`）；index 重复 id/目标前缀/保留文件校验；跨 pack 覆盖拒绝；`--force` 遇 symlink/目录冲突 fail-closed 无写入；重装同 pack 清理陈旧账本；冲突提示更新。
+  - 根文档：`sync`/`workspace sync` 确定性渲染已存在 `AGENTS.md`/`AGENTS.zh-CN.md` 的 `agents-skills`/`agents-memory` 区域，`drift` 报 `DRIFT_MARKER_CONTENT`。
+  - 工具与配置：`targets.json` 严格类型/`delivery` 校验；frontmatter 支持块标量与嵌套 map；skills 可选规范字段与风险/预算 warning；`--json` 致命错误结构化 JSON；`dev install-cache` 必须同级 `SHA256SUMS`（`--allow-unverified` opt-out）；pre-commit 尊重 `AGENTS_KIT_PYTHON` 与 Python>=3.8；`pyproject.toml` 动态版本；修复 `check --nested` 跳过相邻目录；新增 `tests/test_frontmatter.py` 与多组防回归测试（共 105 tests）。
+  - 文档/决策：新增 ADR-0021（中英文）与索引/汇总条目，更新 PROTOCOL/README/MANUAL/AGENTS/CONSTRAINTS/docs 03-06/08/09/packs README/memory；`upgrade`、远程 packs、`workspace init/adopt`、`packs list/info`、Claude/Cursor/Codex 扩展、文档 parity 检查、提交范围 lint、公共 release 与根 LICENSE 选择保留 backlog。
 - 显式多工作区 manifest（ADR-0020，2026-12-21 逐项裁决）：
   - 新增 `.agents/workspace.json` schema 1：`members[]` 显式包含根条目与各级子/孙成员（`id/path/parent/inherit`），成员至少 `.agents/`（`targets.json`/`mcp.json` 可选）；校验重复 id/路径、缺成员/缺 `.agents`、父链、循环、路径逃逸与深度 > 16。
   - 新增 `agents-kit workspace list|validate|check|sync`：`list` 展示成员/继承/解析来源与只读祖先记忆摘要（`--node` 过滤）；`validate`/`check` 输出 `WORKSPACE_*` findings（`check` 还运行成员 skills/rules/memory 门禁与根生成层 adapter/MCP 漂移）；`sync` 将全部成员 rules/skills/agents/teams 聚合到根生成层（更深成员优先、同深度冲突失败），MCP 按深度合并非根成员并由根 `.agents/mcp.json` 最高覆盖；子成员 `.agents/` 与宿主生成层只读；验证/同步全局 fail-closed；聚合源拒绝 symlink 投递。

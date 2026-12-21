@@ -58,6 +58,7 @@ Add `agents-kit check` to pre-commit/CI and pin the same version.
 ```bash
 agents-kit packs install minimal        # install curated presets into .agents/ (profile or pack ids)
 agents-kit packs install skills/repo-audit --dry-run --diff  # preview source install
+agents-kit packs install --adopt rules/common               # bootstrap existing customized repo (record overrides)
 agents-kit sync                # re-render all enabled hosts from .agents/ (MCP + OpenCode/CodeBuddy/Qoder adapters)
 agents-kit sync --dry-run --diff  # preview generated-layer changes without writing
 agents-kit check              # read-only gates (MCP + adapter drift + lightweight governance gates)
@@ -106,16 +107,25 @@ agents-kit mcp enable local-mcap            # next check reports error until pro
 
 ### 1.3 Upgrading skills / rule templates
 
+`agents-kit upgrade` is currently a placeholder (exits 2; tracked in the backlog). Manage skills/rule-template presets today with `packs install` (use `--adopt` to record existing customizations as explicit local overrides), then `sync` and `check`:
+
 ```bash
-agents-kit upgrade --to 1.2.0 --dry-run   # preview changes and conflicts
-agents-kit upgrade --to 1.2.0             # update kit-managed files and kit.lock
+agents-kit packs install <profile|pack-id...>            # add or update preset files
+agents-kit packs install <profile|pack-id...> --adopt    # bootstrap existing customized repo (record overrides)
 agents-kit sync
 agents-kit check
-git add -A && git commit -m "chore(agents): upgrade agents-kit to 1.2.0"
+git add -A && git commit -m "chore(agents): update preset packs"
 ```
 
-- Locally modified kit files are preserved and reported as conflicts/`.rej`, never silently overwritten.
-- Commit `kit.lock` and generated changes together.
+- Locally modified/overridden pack files are preserved and reported/recorded; symlink/directory and cross-pack conflicts fail closed with no writes. `pack upgrade`/3-way merge is not implemented yet.
+- Commit `.agents/kit.lock` and generated changes together.
+
+Planned `upgrade` flow (not yet implemented; current `upgrade` exits 2):
+
+```bash
+agents-kit upgrade --to 1.2.0 --dry-run   # planned: preview changes and conflicts
+agents-kit upgrade --to 1.2.0             # planned: update kit-managed files and kit.lock
+```
 
 ### 1.4 Migrating existing repos
 
@@ -210,10 +220,10 @@ ssh 10.144.0.18-MSRTC-Ubuntu20-esxi \
 ./scripts/verify.sh                         # or scripts\verify.cmd on Windows
 ./scripts/build-release.sh --version 0.2.0rc1   # self-contained pyz + SHA256SUMS
 python3 -m agents_kit dev install-cache dist/agents-kit-0.2.0rc1.pyz
-# test full upgrade --to 0.2.0rc1 -> sync -> check on a project copy
+# test dev install-cache -> sync -> check on a project copy (upgrade is still a placeholder)
 ```
 
-Release: merge main → tag `vX.Y.Z` → CI tests and uploads `.pyz`/`.whl`/`SHA256SUMS` to Gitee Release → update CHANGELOG (public release feed automation is still future work).
+Release (partially manual; release upload automation is future work): merge main → tag `vX.Y.Z` → CI currently runs tests/checks/links/commit-lint → build `.pyz`/`.whl`/`SHA256SUMS` locally and attach them to Gitee Release manually → update CHANGELOG.
 
 ### 2.5 Guardrails
 
@@ -234,6 +244,7 @@ Release: merge main → tag `vX.Y.Z` → CI tests and uploads `.pyz`/`.whl`/`SHA
   python3 -m unittest discover -s tests
   ```
 - Hooks: `.githooks/commit-msg` enforces `scripts/commit-lint.py`; `.githooks/pre-commit` runs `agents-kit check`, relative Markdown link check and the full stdlib unit test suite. AI agents follow the same rules and must run validation before committing. CI (`.github/workflows/ci.yml`) runs the same gates on the OS/Python matrix with `AGENTS_KIT_FORBID_DEV=1`.
-- Self-governance: this repository dogfoods `.agents/` — `.agents/targets.json`, `.agents/mcp.json` (codegraph/serena enabled; playwright/mcap disabled), `.agents/rules/common/*`, `.agents/skills/{self-governance,repo-audit}`, `.agents/agents/{code-reviewer,maintainer}.md`, `.agents/memorys/*`, with `AGENTS.md` as the hub (markers `agents-skills`/`agents-memory`). Generated MCP files and OpenCode role cards come from `sync`; AGENTS marker regions are manually maintained in v0.1.0 until marker rendering exists. Presets can be installed with `agents-kit packs install`. See [AGENTS.md](AGENTS.md), [ADR-0006](docs/adr/0006-commit-conventions-and-self-governance.md) and [ADR-0019](docs/adr/0019-packs-install-and-multihost-adapters.md).
-- Accepted-but-not-yet-implemented decisions from the 2026-12-21 one-by-one adjudication are recorded in [ADR-0007](docs/adr/0007-opencode-mcp-format-compatibility.md) through [ADR-0016](docs/adr/0016-self-governance-non-mcp-transition.md) and tracked in [.agents/memorys/backlog.md](.agents/memorys/backlog.md); until implemented, this handbook describes current v0.1.0 behavior.
-- Built-in presets live in [packs/](packs/README.md): 22 common rules + 16 language/domain rule packs, 44 skills, 26 expert roles with output/stop contracts, 10 declarative teams with stop/handoff metadata, memory templates, `index.json`/profiles and an optional namespace policy; install them with `agents-kit packs install <profile|pack-id...>` (conflicts are preserved unless `--force`; dev mode does not write `kit.lock`). See [docs/09-preset-landscape.md](docs/09-preset-landscape.md), [packs/EVALUATION.md](packs/EVALUATION.md) and [packs/NOTICE.md](packs/NOTICE.md). Root AGENTS marker rendering and `upgrade` remain roadmap work (ADR-0016).
+- Self-governance: this repository dogfoods `.agents/` — `.agents/targets.json`, `.agents/mcp.json` (codegraph/serena enabled; playwright/mcap disabled), `.agents/rules/common/*`, `.agents/skills/{self-governance,repo-audit,doc-audit,adjudication-walkthrough,memory-curation}`, `.agents/agents/{code-reviewer,maintainer}.md`, `.agents/memorys/*`, with `AGENTS.md` as the hub (markers `agents-skills`/`agents-memory`). Generated MCP files, OpenCode v2 role cards and root marker regions come from `sync`; `check` drift-checks them, and `sync --prune` removes stale kit-generated host outputs (ADR-0021). Presets are self-hosted with `.agents/kit.lock` (`agents-kit packs install --adopt` for this repo, ADR-0024); local customizations are recorded overrides. See [AGENTS.md](AGENTS.md), [ADR-0006](docs/adr/0006-commit-conventions-and-self-governance.md), [ADR-0019](docs/adr/0019-packs-install-and-multihost-adapters.md), [ADR-0021](docs/adr/0021-post-review-hardening.md), [ADR-0024](docs/adr/0024-self-hosting-pack-bootstrap.md) and [ADR-0026](docs/adr/0026-memory-architecture.md).
+- Decisions from the 2026-12-21 one-by-one adjudication are recorded in [ADR-0007](docs/adr/0007-opencode-mcp-format-compatibility.md) through [ADR-0026](docs/adr/0026-memory-architecture.md) and tracked in [.agents/memorys/backlog.md](.agents/memorys/backlog.md); this handbook describes current v0.1.0 behavior and labels placeholders explicitly.
+- Memory architecture (ADR-0026): cold `.agents/memorys/*.md` is canonical; optional standalone `scripts/agents/memory-cache.py` builds a disposable SQLite FTS5 cache in git-ignored `.cache/agents-kit/memory/` (`index`/`rebuild`/`search`/`context`/`status`/`propose`) and is never imported/packaged by core; `propose` writes staging JSON only and never `.agents/`; external engines are optional MCP recipes (ReMe preferred; Basic Memory optional external read-only AGPL tool, no bundling/vendoring/auto-install). See [docs/10-memory-architecture.md](docs/10-memory-architecture.md).
+- Built-in presets live in [packs/](packs/README.md): 22 common rules + 16 language/domain rule packs, 46 skills, 26 expert roles with output/stop contracts, 10 declarative teams with stop/handoff metadata, memory templates, `index.json`/profiles and an optional namespace policy; install them with `agents-kit packs install <profile|pack-id...>` (conflicts fail closed with no writes; `--adopt` records explicit local overrides and installs missing pack files; `--force` resets overrides; symlink/directory and cross-pack conflicts are not forceable; dev mode does not write `kit.lock`). See [docs/09-preset-landscape.md](docs/09-preset-landscape.md), [packs/EVALUATION.md](packs/EVALUATION.md) and [packs/NOTICE.md](packs/NOTICE.md). Pack `upgrade`/3-way merge, remote shared packs and host expansion remain roadmap work (ADR-0021).

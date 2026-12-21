@@ -13,7 +13,7 @@ import os
 import pkgutil
 import sys
 import zipfile
-from typing import Any, List
+from typing import Any, List, Optional
 
 PACKAGE_NAME = "agents_kit"
 ASSETS_DIR = "_assets"
@@ -58,6 +58,24 @@ def read_text(rel_path: str, encoding: str = "utf-8") -> str:
 
 def read_json(rel_path: str) -> Any:
     return json.loads(read_text(rel_path))
+
+
+def file_mode(rel_path: str) -> Optional[int]:
+    """Return Unix permission bits for a filesystem-backed resource, else None."""
+    try:
+        rel = _normalize(rel_path)
+    except ValueError:
+        return None
+    override = _env_path(rel)
+    if override and os.path.isfile(override):
+        return os.stat(override).st_mode & 0o777
+    installed = os.path.join(os.path.dirname(os.path.abspath(__file__)), ASSETS_DIR, *rel.split("/"))
+    if os.path.isfile(installed):
+        return os.stat(installed).st_mode & 0o777
+    checkout = os.path.join(CHECKOUT_ROOT, *rel.split("/"))
+    if os.path.isfile(checkout):
+        return os.stat(checkout).st_mode & 0o777
+    return None
 
 
 def exists(rel_path: str) -> bool:
