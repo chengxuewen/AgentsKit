@@ -45,7 +45,12 @@ class RulesGate(Gate):
         if not os.path.isdir(source_dir):
             return findings
         for dirpath, dirnames, filenames in os.walk(source_dir):
-            dirnames[:] = sorted(d for d in dirnames if d not in (".git", "__pycache__"))
+            dirnames[:] = sorted(
+                d for d in dirnames
+                if not d.startswith(".")
+                and d not in ("node_modules", "__pycache__")
+                and not os.path.exists(os.path.join(dirpath, d, ".git"))
+            )
             for filename in sorted(filenames):
                 if not filename.endswith(".md"):
                     continue

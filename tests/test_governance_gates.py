@@ -291,6 +291,20 @@ class GovernanceGateTest(unittest.TestCase):
             proc = self.run_cli(["--repo", tmp, "check", "--json"])
             self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
 
+    def test_rules_gate_skips_hidden_vendor_and_nested_dirs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.init_project(tmp)
+            self.write(tmp, ".agents/.pixi/dep/README.md", "# Hidden\n\nSee [missing](gone.md).\n")
+            self.write(tmp, ".agents/node_modules/pkg/README.md", "# Vendor\n\nSee [missing](gone.md).\n")
+            self.write(tmp, ".agents/vendor/.git/HEAD", "ref: refs/heads/main\n")
+            self.write(tmp, ".agents/vendor/README.md", "# Nested\n\nSee [missing](gone.md).\n")
+            self.write(tmp, ".agents/rules/common/broken.md", "# Broken\n\nSee [missing](missing-file.md).\n")
+            proc = self.run_cli(["--repo", tmp, "check", "--json"])
+            self.assertEqual(proc.returncode, 1)
+            data = self.read_json(proc)
+            findings = [f for f in data["findings"] if f["code"] == "RULE_LINK_BROKEN"]
+            self.assertEqual([f["path"] for f in findings], [".agents/rules/common/broken.md"])
+
     def test_memory_gate_reports_dangling_symlink(self):
         with tempfile.TemporaryDirectory() as tmp:
             self.init_project(tmp)
