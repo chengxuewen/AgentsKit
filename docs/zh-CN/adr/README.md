@@ -10,5 +10,15 @@
 | [0004](0004-distribution-and-dev-override.md) | Accepted | 发布不可变产物 + dev 显式覆盖 + 禁止 CI dev |
 | [0005](0005-localization-default-english.md) | Accepted | 本地化：默认英文，可切换简体中文 |
 | [0006](0006-commit-conventions-and-self-governance.md) | Accepted | 提交规范由 hooks 强制 + 仓库自治理 `.agents/` |
+| [0007](0007-opencode-mcp-format-compatibility.md) | Accepted | 同时支持 OpenCode MCP V1/V2 + `auto`/显式 profile + JSONC fail-closed |
+| [0008](0008-safe-mcp-migration-on-sync.md) | Accepted | 首次 sync 遇未登记 MCP 条目 fail-closed + 显式导入；仅 `sync --force` 覆盖 |
+| [0009](0009-offline-fail-closed-mcp-launcher.md) | Accepted | 默认离线 fail-closed launcher preflight；联网/安装行为需显式 opt-in |
+| [0010](0010-launcher-catalog-snapshot-separation.md) | Accepted | 通用 launcher 核心 + 生成 catalog 快照，由 `sync`/`check` 管理与漂移校验 |
+| [0011](0011-cross-platform-launcher-semantic-consistency.md) | Accepted | `check` 将 POSIX/Windows launcher 包装视为语义等价，异平台形态给非失败 warning 提示 `sync` |
+| [0012](0012-packaging-resource-embedding.md) | Accepted | 保留顶层 `packs/`/`templates/` 编写源，构建时嵌入包资源，统一资源层 + 一致性测试 |
+| [0013](0013-explicit-cli-error-for-unimplemented-flags.md) | Accepted | 未实现 CLI 参数（`--staged`/`--worktrees`/`--nested`/`--with-hooks`/`-v` 等）显式报错退出 2 |
+| [0014](0014-mcp-local-read-boundary-and-leak-scan.md) | Accepted | `.agents/mcp.local.json` 仅 launcher 运行期读取 + `check` 只读泄漏扫描；其他命令不读取 |
+| [0015](0015-ci-authoritative-quality-gates.md) | Accepted | CI 多 OS/Python 矩阵 + 提交范围 lint 为最终权威；轻量标准库本地 hooks 可选；staged 校验待实现 |
+| [0016](0016-self-governance-non-mcp-transition.md) | Accepted | v0.2 手工 AGENTS markers + 轻量自治理校验；v0.3 完整非 MCP RenderPlan 渲染/drift |
 
 新增 ADR 使用 `NNNN-title.md`，包含：状态、背景、决策、后果。

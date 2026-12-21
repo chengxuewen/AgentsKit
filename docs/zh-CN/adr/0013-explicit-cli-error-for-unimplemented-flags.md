@@ -1,0 +1,25 @@
+# ADR-0013：未实现 CLI 参数显式报错退出 2
+
+- 状态：Accepted (2026-12-21，用户逐项裁决通过)
+- 相关：[docs/zh-CN/adr/0006-commit-conventions-and-self-governance.md](0006-commit-conventions-and-self-governance.md)、[CONSTRAINTS.zh-CN.md](../../../CONSTRAINTS.zh-CN.md)、[.agents/memorys/decisions.md](../../../.agents/memorys/decisions.md)
+
+## 背景
+
+CLI 会解析 `check --staged/--worktrees/--nested`、`sync --worktrees`、`init --with-hooks` 与 `-v/--verbose`（`agents_kit/cli.py:32,72,82,86-88`），但目前对这些参数没有任何行为。静默 no-op 会让用户和 CI 误以为校验/渲染已经执行，违反仓库“不得冒充占位能力可用”的约束。
+
+## 决策
+
+采用 **实现前显式拒绝并返回退出码 2**：
+
+1. 保留参数名解析/占位以维持前向兼容，但传入任何未实现参数时，在执行命令前打印本地化的明确“尚未实现”错误并返回退出码 2。
+2. `--help`/文档将未实现参数标注为尚未实现；不把相关流程描述成当前已可用。
+3. `-v/--verbose` 在同一批次获得最小真实实现，否则遵循同样显式拒绝规则；禁止静默 no-op。
+4. 只有对应功能具备真实行为与测试后，才移除拒绝保护。
+
+实现与测试纳入已接受的 v0.2 加固批次；落地前当前静默行为保持不变。
+
+## 后果
+
+- 脚本/CI 得到确定失败与可操作错误，而不是假成功。
+- 依赖 no-op 的既有调用会失败一次；这是故意暴露问题，保证诚实与安全。
+- 帮助输出暂时包含标注未实现的保留参数；测试逐个断言退出码/错误消息。

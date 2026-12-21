@@ -37,3 +37,13 @@ English | [简体中文](zh-CN/08-risks-decisions.md)
 | [ADR-0004](adr/0004-distribution-and-dev-override.md) | Immutable artifacts + explicit dev override + forbid dev in CI |
 | [ADR-0005](adr/0005-localization-default-english.md) | Localization: English default, Simplified Chinese switchable |
 | [ADR-0006](adr/0006-commit-conventions-and-self-governance.md) | Commit conventions enforced by hooks + repository self-governance `.agents/` |
+| [ADR-0007](adr/0007-opencode-mcp-format-compatibility.md) | Dual OpenCode MCP V1/V2 support with `auto`/explicit profile and fail-closed JSONC handling |
+| [ADR-0008](adr/0008-safe-mcp-migration-on-sync.md) | Fail-closed sync on unmanaged MCP entries + explicit import; `sync --force` only override |
+| [ADR-0009](adr/0009-offline-fail-closed-mcp-launcher.md) | Offline fail-closed launcher preflight by default; explicit opt-in for fetch/install behavior |
+| [ADR-0010](adr/0010-launcher-catalog-snapshot-separation.md) | Generic launcher core + generated catalog snapshot, both managed and drift-checked by `sync`/`check` |
+| [ADR-0011](adr/0011-cross-platform-launcher-semantic-consistency.md) | POSIX/Windows launcher wrapper semantic equivalence in check + non-failing platform warning to run `sync` |
+| [ADR-0012](adr/0012-packaging-resource-embedding.md) | Keep top-level `packs/`/`templates/` authoring source; embed at build time; unified resource loader + parity test |
+| [ADR-0013](adr/0013-explicit-cli-error-for-unimplemented-flags.md) | Unimplemented CLI flags (`--staged`/`--worktrees`/`--nested`/`--with-hooks`/`-v` until implemented) fail explicitly with exit 2 |
+| [ADR-0014](adr/0014-mcp-local-read-boundary-and-leak-scan.md) | `.agents/mcp.local.json` read at launcher runtime + read-only leak scan in `check`; other commands never read it |
+| [ADR-0015](adr/0015-ci-authoritative-quality-gates.md) | CI multi-OS/Python matrix + commit-range lint is final authority; lightweight stdlib local hooks stay optional; staged check once available |
+| [ADR-0016](adr/0016-self-governance-non-mcp-transition.md) | v0.2 manual AGENTS markers + lightweight self-governance validation; v0.3 full non-MCP RenderPlan rendering/drift |
