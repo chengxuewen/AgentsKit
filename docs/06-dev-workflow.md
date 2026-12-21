@@ -81,6 +81,12 @@ python3 -m agents_kit --repo /tmp/project-rc sync
 python3 -m agents_kit --repo /tmp/project-rc check
 ```
 
+## Commit Checks and Self-Governance
+
+- Install local hooks once per clone: `./scripts/install-hooks.sh` (sets `core.hooksPath=.githooks`). `.githooks/commit-msg` validates via `python3 scripts/commit-lint.py --message-file "$1"`; `.githooks/pre-commit` runs `agents-kit check`, relative Markdown link checks and commit-lint tests.
+- Rules and sources: [docs/commit-conventions.md](commit-conventions.md) / [zh-CN](zh-CN/commit-conventions.md). Format `<type>(<scope>): <subject>`; allowed types `feat/fix/docs/refactor/test/chore/build/ci/perf/revert/style`; English lowercase imperative subject <= 72 chars, no trailing period; body explains what/why and actual validation (required by default per `.commitlint.json`); footers `BREAKING CHANGE:`/`Refs:`/`Closes:` etc.; one logical change per commit; never bypass hooks with `--no-verify`.
+- This repository dogfoods `.agents/` (targets, MCP config, rules, skills, roles, memorys) with `AGENTS.md` as hub; generated MCP files come from `sync`, while non-MCP marker regions are explicitly manual placeholders in v0.1.0. See [AGENTS.md](../AGENTS.md) and [ADR-0006](adr/0006-commit-conventions-and-self-governance.md).
+
 ## Guardrails
 
 1. Dev never writes `.agents/kit.lock`; only released `upgrade` may update it.

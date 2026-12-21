@@ -213,3 +213,16 @@ python3 -m agents_kit dev install-cache dist/agents-kit-0.2.0rc1.pyz
 - dev 模式禁止写 `kit.lock`；禁止写 canonical tree 与符号链接目标。
 - `check`/`status`/`doctor` 永远只读；`sync` 不执行项目脚本、不联网。
 - 不把 `.agents/mcp.local.json` 等本地配置或 secret 渲染到跟踪文件。
+- 提交信息遵循 [docs/zh-CN/commit-conventions.md](docs/zh-CN/commit-conventions.md)；不得用 `--no-verify` 绕过 `.githooks`。
+
+### 2.6 提交规范、Hooks 与仓库自治理
+
+- 规范：[docs/zh-CN/commit-conventions.md](docs/zh-CN/commit-conventions.md) / [English](docs/commit-conventions.md)，调研来源包括 Conventional Commits 1.0.0、Angular 规范、commitlint、gitlint、Kubernetes 指南与 Pro Git。格式 `<type>(<scope>): <subject>`；type 枚举 `feat/fix/docs/refactor/test/chore/build/ci/perf/revert/style`；英文小写祈使句 subject <= 72 字符、无结尾句号；body 说明 what/why 与实际验证（默认必填，可通过 `.commitlint.json` 配置）；footer 支持 `BREAKING CHANGE:`/`Refs:`/`Closes:` 等；一个逻辑变更一个提交；默认不加 AI/工具署名。
+- 命令：
+  ```bash
+  ./scripts/install-hooks.sh                              # 设置 core.hooksPath=.githooks（每 clone 一次）
+  python3 scripts/commit-lint.py --message-file .git/COMMIT_EDITMSG
+  python3 -m unittest tests.test_commit_lint -v
+  ```
+- Hooks：`.githooks/commit-msg` 强制执行 `scripts/commit-lint.py`；`.githooks/pre-commit` 运行 `agents-kit check`、相对 Markdown 链接检查与 commit-lint 测试。AI Agent 遵循同一规则，提交前必须运行验证。
+- 自治理：本仓库 dogfooding `.agents/` —— `.agents/targets.json`、`.agents/mcp.json`（codegraph/serena 启用、playwright/mcap 禁用）、`.agents/rules/common/*`、`.agents/skills/{self-governance,repo-audit}`、`.agents/agents/{code-reviewer,maintainer}.md`、`.agents/memorys/*`，以 `AGENTS.md` 为 Hub（markers `agents-skills`/`agents-memory`）。MCP 生成文件来自 `sync`；v0.1.0 中非 MCP marker 区域为手工维护，直到非 MCP 渲染实现。详见 [AGENTS.zh-CN.md](AGENTS.zh-CN.md) 与 [ADR-0006](docs/zh-CN/adr/0006-commit-conventions-and-self-governance.md)。

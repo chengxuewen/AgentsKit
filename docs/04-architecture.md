@@ -61,10 +61,14 @@ AgentsKit/
     agents-kit.shim.tmpl  agents-kit.shim.cmd.tmpl   POSIX / Windows shim templates
     mcp-launch.py.tmpl    cross-platform MCP launcher core (catalog embedded at init)
     mcp-launch.sh.tmpl  mcp-launch.cmd.tmpl   POSIX / Windows launcher wrappers
+  .agents/                Repository self-governance tree (targets, mcp, rules, skills, agents, memorys)
+  .githooks/              commit-msg (commit-lint) and pre-commit local gates
+  .commitlint.json        Commit-lint policy
   tests/
-    test_cli.py test_model_guard.py test_mcp.py
+    test_cli.py test_model_guard.py test_mcp.py test_commit_lint.py
   scripts/
-    agents-kit  build_release.py  dev.py
+    agents-kit  agents-kit.cmd  build_release.py  dev.py
+    commit-lint.py  install-hooks.sh  check-doc-links.py
   docs/
     ... English docs
     zh-CN/ Chinese mirrors

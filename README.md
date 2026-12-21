@@ -84,6 +84,7 @@ Everything in this README is labeled by what exists in v0.1.0:
 | `dev install-cache` | ❌ Placeholder | Accepted by CLI but exits 2 with “not implemented” |
 | Standalone packaging | ⚠️ Partial | `pyproject.toml` and `scripts/build_release.py` exist; `build_release.py` currently bundles only `agents_kit/`, not `packs/` or `templates/`, and no public release/cache is published |
 | Other adapters | ❌ Skeleton | `codebuddy`, `qoder`, `claude`, `cursor`, `codex` are disabled interfaces only |
+| Self-governance and commit lint | ✅ Implemented | Repository `.agents/` tree (targets/MCP/rules/skills/roles/memorys), `docs/commit-conventions.*`, `scripts/commit-lint.py`, `.commitlint.json`, `.githooks` and `scripts/install-hooks.sh`; non-MCP AGENTS marker regions are manually maintained in v0.1.0 |
 
 ---
 
@@ -1020,6 +1021,7 @@ Default is English; resolution order is `--lang` > `AGENTS_KIT_LANG` > `en`. JSO
 | [docs/06-dev-workflow.md](docs/06-dev-workflow.md) | [docs/zh-CN/06-dev-workflow.md](docs/zh-CN/06-dev-workflow.md) | Dev loop, installed-version overrides, remote testing, release RC |
 | [docs/07-migration.md](docs/07-migration.md) | [docs/zh-CN/07-migration.md](docs/zh-CN/07-migration.md) | Migration order and compatibility strategy for existing repos |
 | [docs/08-risks-decisions.md](docs/08-risks-decisions.md) | [docs/zh-CN/08-risks-decisions.md](docs/zh-CN/08-risks-decisions.md) | Risks, open questions, ADR index |
+| [docs/commit-conventions.md](docs/commit-conventions.md) | [docs/zh-CN/commit-conventions.md](docs/zh-CN/commit-conventions.md) | Commit message rules, community research sources, lint/hook usage and AI commit requirements |
 | [docs/adr/README.md](docs/adr/README.md) | [docs/zh-CN/adr/README.md](docs/zh-CN/adr/README.md) | Architecture Decision Records |
 | [AGENTS.md](AGENTS.md) | [AGENTS.zh-CN.md](AGENTS.zh-CN.md) | Agent working guide for this repository |
 | [CONSTRAINTS.md](CONSTRAINTS.md) | [CONSTRAINTS.zh-CN.md](CONSTRAINTS.zh-CN.md) | Hard repository constraints |
@@ -1036,13 +1038,17 @@ agents_kit/             CLI and core Python package (stdlib only)
   plan.py / guard.py    deterministic RenderPlan writes and filesystem guard
   gates/mcp.py          read-only MCP gate
   services/             init/adopt/sync/check/status/doctor/mcp implementations
+.agents/                This repo's canonical governance tree (targets/MCP/rules/skills/agents/memorys)
+.mcp.json / .opencode/  Generated MCP layer (from .agents/mcp.json via sync)
+.githooks/              commit-msg (commit-lint) and pre-commit (MCP check + doc links + lint tests)
+.commitlint.json        Commit-lint policy configuration
 packs/                  Built-in targets, MCP catalog (schema 2), rules/skills/agents/memory templates
 templates/              Templates materialized into target repos (mcp launcher py/sh/cmd, POSIX/Windows shim, docs)
-docs/                   English docs; docs/zh-CN/ Chinese mirrors; docs/adr/
+docs/                   English docs; docs/zh-CN/ Chinese mirrors; docs/adr/; docs/commit-conventions.md
 PROTOCOL.md             External protocol and data contracts (authoritative)
 MANUAL.md               User and developer handbook
-tests/                  stdlib unittest suites (CLI, model/guard, MCP)
-scripts/                agents-kit dev launcher, dev.py, build_release.py
+tests/                  stdlib unittest suites (CLI, model/guard, MCP, commit-lint)
+scripts/                agents-kit dev launcher, dev.py, build_release.py, commit-lint.py, install-hooks.sh, check-doc-links.py
 ```
 
 ### Development and Contribution
@@ -1056,6 +1062,14 @@ python3 -m agents_kit --version
 # Run tests (Python 3.8+; standard library only)
 python3 -m unittest discover -s tests
 
+# Self-governance checks and docs links
+PYTHONPATH=. python3 -m agents_kit --repo . check --json
+python3 scripts/check-doc-links.py
+
+# Validate a commit message and install local Git hooks (once per clone)
+python3 scripts/commit-lint.py --message-file .git/COMMIT_EDITMSG
+./scripts/install-hooks.sh
+
 # Build a local minimal pyz + SHA256SUMS (scaffold; see packaging caveat above)
 python3 scripts/build_release.py --version 0.1.0 --out dist
 
@@ -1063,13 +1077,19 @@ python3 scripts/build_release.py --version 0.1.0 --out dist
 python3 scripts/dev.py --repo /tmp/my-project check --json
 ```
 
+Repository self-governance and commit enforcement:
+
+- Canonical project governance lives in [`.agents/`](.agents/targets.json): `targets.json` schema 3, `mcp.json` schema 2 (codegraph/serena enabled; playwright/mcap disabled), `rules/common/*`, `skills/{self-governance,repo-audit}`, `agents/{code-reviewer,maintainer}.md`, and real `memorys/*.md`. Generated MCP files (`.mcp.json`, `.opencode/opencode.json`) are produced by `sync`; non-MCP AGENTS marker regions are currently **manually maintained** and labeled as such until non-MCP rendering lands.
+- Commits must follow [docs/commit-conventions.md](docs/commit-conventions.md) / [中文](docs/zh-CN/commit-conventions.md): `type(scope): subject`, English lowercase imperative subject <= 72 chars, no trailing period, body explaining what/why and actual validation, recognized footers only; AI-generated commits follow the same rules and must not bypass hooks or add tool signatures by default.
+- Hooks: `.githooks/commit-msg` runs `scripts/commit-lint.py`; `.githooks/pre-commit` runs `agents-kit check`, link checks and commit-lint tests. Install once per clone with `./scripts/install-hooks.sh` (`git config core.hooksPath .githooks`). See [AGENTS.md](AGENTS.md) hub and [ADR-0006](docs/adr/0006-commit-conventions-and-self-governance.md).
+
 Guidelines (details in [AGENTS.md](AGENTS.md) and [CONSTRAINTS.md](CONSTRAINTS.md)):
 
 - Python 3.8+ compatible (`from __future__ import annotations`, no runtime `X | Y`, no `list[str]` annotations, no `match`); standard library only; keep paths/scripts cross-platform (POSIX `.sh` + Windows `.cmd` wrappers over Python; use `sys.executable`/`os.pathsep` in tests, never `/bin/...`).
 - Change protocol/docs first for contract changes; keep English primary docs and `zh-CN` mirrors in sync; add new CLI strings to `agents_kit/i18n.py` in both locales.
 - Generated files must not embed the kit version, must be deterministic/idempotent, and never include local secrets or `.agents/mcp.local.json`.
 - `check`/`status`/`doctor` stay read-only; `sync` never executes project scripts or accesses the network; all writes go through the guard.
-- Do not commit build artifacts (`dist/`, `*.pyz`), do not commit/push without owner approval, and verify with `python3 -m unittest discover -s tests` plus relative Markdown link checks before reporting.
+- Do not commit build artifacts (`dist/`, `*.pyz`), do not commit/push without owner approval, do not bypass hooks with `--no-verify`, and verify with `python3 -m unittest discover -s tests`, `python3 scripts/check-doc-links.py` and `scripts/commit-lint.py` before reporting.
 
 ### License
 

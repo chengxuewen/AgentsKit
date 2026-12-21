@@ -81,6 +81,12 @@ python3 -m agents_kit --repo /tmp/project-rc sync
 python3 -m agents_kit --repo /tmp/project-rc check
 ```
 
+## 提交检查与自治理
+
+- 每个 clone 安装一次本地 hooks：`./scripts/install-hooks.sh`（设置 `core.hooksPath=.githooks`）。`.githooks/commit-msg` 通过 `python3 scripts/commit-lint.py --message-file "$1"` 校验；`.githooks/pre-commit` 运行 `agents-kit check`、相对 Markdown 链接检查与 commit-lint 测试。
+- 规则与来源：[docs/zh-CN/commit-conventions.md](commit-conventions.md) / [English](../commit-conventions.md)。格式 `<type>(<scope>): <subject>`；type 枚举 `feat/fix/docs/refactor/test/chore/build/ci/perf/revert/style`；英文小写祈使句 subject <= 72 字符、无结尾句号；body 说明 what/why 与实际验证（按 `.commitlint.json` 默认必填）；footer 支持 `BREAKING CHANGE:`/`Refs:`/`Closes:` 等；一个逻辑变更一个提交；禁止 `--no-verify` 绕过 hooks。
+- 本仓库 dogfooding `.agents/`（targets、MCP 配置、rules、skills、roles、memorys），以 `AGENTS.md` 为 Hub；MCP 生成文件来自 `sync`，v0.1.0 中非 MCP marker 区域明确为手工占位。详见 [AGENTS.zh-CN.md](../../AGENTS.zh-CN.md) 与 [ADR-0006](adr/0006-commit-conventions-and-self-governance.md)。
+
 ## 护栏
 
 1. Dev 永不写 `.agents/kit.lock`；只有已发布版本 `upgrade` 可以更新。

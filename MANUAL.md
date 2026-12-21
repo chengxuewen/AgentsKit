@@ -215,3 +215,16 @@ Release: merge main → tag `vX.Y.Z` → CI tests and uploads `.pyz`/`.whl`/`SHA
 - `check`/`status`/`doctor` are strictly read-only; `sync` executes no project scripts and performs no network access.
 - Never render `.agents/mcp.local.json` or secrets into tracked files.
 - Localization: all new CLI strings go through the message catalog (`en` + `zh-CN`); docs changes require both English and Chinese mirrors.
+- Commit messages follow [docs/commit-conventions.md](docs/commit-conventions.md); never bypass `.githooks` with `--no-verify`.
+
+### 2.6 Commit Conventions, Hooks and Repository Self-Governance
+
+- Spec: [docs/commit-conventions.md](docs/commit-conventions.md) / [中文](docs/zh-CN/commit-conventions.md), grounded in Conventional Commits 1.0.0, Angular guidelines, commitlint, gitlint, Kubernetes guidelines and Pro Git. Format `<type>(<scope>): <subject>`; allowed types `feat/fix/docs/refactor/test/chore/build/ci/perf/revert/style`; English lowercase imperative subject <= 72 chars, no trailing period; body explains what/why and actual validation (required by default, configurable via `.commitlint.json`); footers `BREAKING CHANGE:`/`Refs:`/`Closes:` etc.; one logical change per commit; no AI/tool signature by default.
+- Commands:
+  ```bash
+  ./scripts/install-hooks.sh                              # sets core.hooksPath=.githooks (once per clone)
+  python3 scripts/commit-lint.py --message-file .git/COMMIT_EDITMSG
+  python3 -m unittest tests.test_commit_lint -v
+  ```
+- Hooks: `.githooks/commit-msg` enforces `scripts/commit-lint.py`; `.githooks/pre-commit` runs `agents-kit check`, relative Markdown link check and commit-lint tests. AI agents follow the same rules and must run validation before committing.
+- Self-governance: this repository dogfoods `.agents/` — `.agents/targets.json`, `.agents/mcp.json` (codegraph/serena enabled; playwright/mcap disabled), `.agents/rules/common/*`, `.agents/skills/{self-governance,repo-audit}`, `.agents/agents/{code-reviewer,maintainer}.md`, `.agents/memorys/*`, with `AGENTS.md` as the hub (markers `agents-skills`/`agents-memory`). Generated MCP files come from `sync`; non-MCP marker regions are manually maintained in v0.1.0 until non-MCP rendering exists. See [AGENTS.md](AGENTS.md) and [ADR-0006](docs/adr/0006-commit-conventions-and-self-governance.md).

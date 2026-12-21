@@ -1,37 +1,81 @@
-# AgentsKit — Agent Working Guide
+# AgentsKit — Agent Hub and Working Guide
 
 English | [简体中文](AGENTS.zh-CN.md)
 
-This repository is **AgentsKit** itself: a Python 3.8+ stdlib CLI that renders and validates `.agents/` governance configs for consumer repositories.
+This repository is **AgentsKit** itself: a Python 3.8+ stdlib CLI that renders and validates `.agents/` governance configs for consumer repositories. This file is the agent entry hub; the canonical governance source is [`.agents/`](.agents/targets.json).
 
 ## Read First
 
 - [PROTOCOL.md](PROTOCOL.md): protocol and data contracts (authoritative)
+- [CONSTRAINTS.md](CONSTRAINTS.md): hard constraints (mirrors [.agents/rules/common/constraints.md](.agents/rules/common/constraints.md))
+- [docs/commit-conventions.md](docs/commit-conventions.md): mandatory commit message rules and research sources
 - [docs/04-architecture.md](docs/04-architecture.md): module boundaries
 - [docs/06-dev-workflow.md](docs/06-dev-workflow.md): development, installed-version override, release
-- [CONSTRAINTS.md](CONSTRAINTS.md): hard constraints
+- [.agents/rules/common/](.agents/rules/common/commit-message.md): project rules (constraints, security, coding style, commit messages)
+- [.agents/memorys/status.md](.agents/memorys/status.md): current state and known placeholders
 
-## Conventions
+## Agent Governance Navigation
 
-- Edit only `agents_kit/`, `packs/`, `templates/`, `scripts/`, `tests/`, docs; never commit build artifacts (`dist/`, `*.pyz`).
-- Run: `python3 -m agents_kit ...`; tests: `python3 -m unittest discover -s tests`.
+- **Rules**: [constraints.md](.agents/rules/common/constraints.md), [security.md](.agents/rules/common/security.md), [coding-style.md](.agents/rules/common/coding-style.md), [commit-message.md](.agents/rules/common/commit-message.md)
+- **Skills**: [self-governance](.agents/skills/self-governance/SKILL.md), [repo-audit](.agents/skills/repo-audit/SKILL.md)
+- **Roles**: [code-reviewer.md](.agents/agents/code-reviewer.md) (`read_only: true`), [maintainer.md](.agents/agents/maintainer.md)
+- **Memory**: [status.md](.agents/memorys/status.md), [conventions.md](.agents/memorys/conventions.md), [decisions.md](.agents/memorys/decisions.md), [pitfalls.md](.agents/memorys/pitfalls.md), [backlog.md](.agents/memorys/backlog.md)
+- **Config**: [.agents/targets.json](.agents/targets.json) (schema 3), [.agents/mcp.json](.agents/mcp.json) (schema 2)
+- **Generated MCP layer**: [`.mcp.json`](.mcp.json), [`.opencode/opencode.json`](.opencode/opencode.json), launcher files `scripts/agents/mcp-launch.{py,sh,cmd}`
+- **Local-only**: `.agents/mcp.local.json` is runtime-only, ignored by git, and must never be committed or rendered.
+
+<!-- BEGIN:agents-skills -->
+### Skills Index
+
+| Skill | Purpose |
+|---|---|
+| [`self-governance`](.agents/skills/self-governance/SKILL.md) | Maintain `.agents/` sources, MCP generated layer, commit policy, hooks and docs safely |
+| [`repo-audit`](.agents/skills/repo-audit/SKILL.md) | Read-only whole-repository audit producing evidence-backed findings |
+<!-- END:agents-skills -->
+
+<!-- BEGIN:agents-memory -->
+### Memory Digest
+
+- **Status**: v0.1.0; MCP lifecycle, cross-platform launchers, commit lint/hooks and self-governance `.agents/` are in place; non-MCP sync surfaces, extra gates, `upgrade`, `dev install-cache` and full release packaging remain placeholders.
+- **Decisions**: ADR-0001 narrow scope (no full AgentOutrigger), ADR-0002 Python 3.8+ stdlib CLI, ADR-0003 `.agents/` single source, ADR-0004 immutable artifacts/dev override/FORBID_DEV, ADR-0005 English default + zh-CN, ADR-0006 commit conventions + self-governance.
+- **Pitfalls**: pre-validate all writes before writing; run `sync`/`check` after changing MCP selection; `local-mcap` needs a project provider or explicit command; never render `.agents/mcp.local.json`; platform-specific launcher wrappers; keep checkout complete (`packs/` + `templates/`); never bypass hooks or rewrite published history.
+- **Backlog**: non-MCP sync surfaces (AGENTS markers/rules/skills/memory), drift/skills/rules/memory/nested gates, staged/worktrees/nested, release packaging + upgrade + kit.lock, CI example.
+> Note: `agents-skills`/`agents-memory` regions above are **manually maintained** in v0.1.0 because `sync` currently renders only the MCP layer; keep them consistent with `.agents/` until non-MCP rendering is implemented and tested.
+<!-- END:agents-memory -->
+
+## Commit Rules (Mandatory)
+
+- Follow [docs/commit-conventions.md](docs/commit-conventions.md): `<type>(<scope>): <subject>` (scope optional), allowed types `feat/fix/docs/refactor/test/chore/build/ci/perf/revert/style`; English lowercase imperative subject, concrete, no trailing period, subject <= 72 chars (header <= 100).
+- Body explains what/why and records actual validation commands/results (required by default per `.commitlint.json`; lines <= 100 chars); footers only as supported (`BREAKING CHANGE:`/`Refs:`/`Closes:` etc.); no AI/tool signature trailer unless explicitly requested.
+- One logical change per commit; no build artifacts, caches, secrets or `.agents/mcp.local.json`. AI agents must follow the same rules, run related checks, and never use `--no-verify`.
+- Install hooks once per clone: `./scripts/install-hooks.sh` (sets `core.hooksPath=.githooks`). Validate messages with `python3 scripts/commit-lint.py --message-file .git/COMMIT_EDITMSG` or `--stdin`.
+
+## Development Conventions
+
+- Edit only `agents_kit/`, `packs/`, `templates/`, `scripts/`, `tests/`, `.agents/`, and docs; never commit build artifacts (`dist/`, `*.pyz`) or generated caches.
+- Run: `PYTHONPATH=. python3 -m agents_kit --repo . ...` or `./scripts/agents-kit --repo . ...`; tests: `python3 -m unittest discover -s tests`; MCP generated layer: `PYTHONPATH=. python3 -m agents_kit --repo . sync` then `check --json`.
 - Stay Python 3.8 compatible: no `match`, no runtime `X | Y` unions, no runtime `list[str]` annotations; use `typing` or `from __future__ import annotations` where needed.
 - Standard library only; new third-party dependencies require owner approval.
 - Do not introduce TUI/WebUI, SQLite, daemon, MCP gateway, LSP bridge or memory storage engine.
 - Do not introduce `.outrigger/` or a second config system into consumer repos; `.agents/` is the single source of truth.
 - Change protocol first (`PROTOCOL.md` + ADR), then implementation and tests.
 - Documentation default language is English; update both English and `zh-CN` mirrors for user-facing docs. Keep CLI strings in the `agents_kit/i18n.py` catalog with `en` and `zh-CN`.
+- Cross-platform: keep POSIX `.sh` and Windows `.cmd` wrappers over Python cores; use `sys.executable`/`os.pathsep` in tests; do not hardcode `/bin/...` or unconditional POSIX assumptions.
+- `--repo PATH` selects the target project (default cwd, must exist); it differs from P-mode `--source/--target-root/--targets` and `AGENTS_KIT_DEV` (implementation selection). `AGENTS_KIT_FORBID_DEV=1` refuses `AGENTS_KIT_DEV`/`AGENTS_KIT_BIN`/`--kit-bin`; dev mode never writes `.agents/kit.lock`.
 
 ## Boundaries
 
 - Do not commit, push or publish releases unless the owner explicitly asks.
 - Do not modify consumer repositories; verify with read-only `--repo check/status`, perform write tests in temporary copies/worktrees first.
 - Never store real secrets, intranet tokens or `.agents/mcp.local.json` in this repo.
+- Never weaken or bypass a gate/test/hook; non-MCP sync surfaces are currently manual placeholders, do not claim otherwise.
 
 ## Verification Checklist
 
+- `./scripts/agents-kit --repo . check --json` (or `PYTHONPATH=. python3 -m agents_kit --repo . check --json`)
 - `python3 -m agents_kit --version`
-- `python3 -m agents_kit status --json`
-- `python3 -m agents_kit --lang zh-CN status --json`
+- `PYTHONPATH=. python3 -m agents_kit status --json`
+- `PYTHONPATH=. python3 -m agents_kit --lang zh-CN status --json`
 - `python3 -m unittest discover -s tests`
-- Relative Markdown links valid (script/grep check).
+- `python3 scripts/check-doc-links.py`
+- `python3 scripts/commit-lint.py --message-file <message-file>` for every commit

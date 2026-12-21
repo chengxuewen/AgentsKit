@@ -197,6 +197,12 @@ Kit 目录：**`packs/mcp/servers.json`** schema 2（4 个内置项、固定版�
 - 支持平台为 Linux、macOS 与 Windows（Python 3.8+）；所有 CLI 契约/JSON/退出码与平台无关。项目 shim 模板提供 POSIX（`templates/agents-kit.shim.tmpl`）与 Windows（`templates/agents-kit.shim.cmd.tmpl`）版本。
 - `check` 的 `mcp` 门禁校验配置合法、内置项与 launcher 存在、生成层 `.mcp.json`/opencode 与选择一致、禁用项无残留、`local-mcap` provider 可用，以及生成层无本地 secret。`mcp enable/disable` 只修改 `<repo>/.agents/mcp.json`。
 
+### 2.5 仓库自治理与提交契约
+
+AgentsKit 自身 dogfooding 第 2 节的 `.agents/` 布局：`targets.json` schema 3（`opencode` + `project` 启用，其余禁用）、`mcp.json` schema 2（codegraph/serena 启用；playwright/mcap 禁用）、`rules/common/*`、`skills/*/SKILL.md`、`agents/*.md`、`memorys/*.md`，MCP 生成层来自 `sync`。`AGENTS.md` 是 Agent Hub，包含稳定 marker 区域 `<!-- BEGIN:agents-skills -->` / `<!-- BEGIN:agents-memory -->`；v0.1.0 中非 MCP marker 面为手工维护并明确标注为占位，直到非 MCP 渲染实现。
+
+提交信息遵循 `docs/commit-conventions.md`（中文镜像 `docs/zh-CN/commit-conventions.md`），其中总结了 Conventional Commits 1.0.0、Angular 提交规范、commitlint、gitlint、Kubernetes 指南与 Pro Git：格式 `<type>(<scope>): <subject>`（scope 可选；type 枚举 `feat/fix/docs/refactor/test/chore/build/ci/perf/revert/style`），英文小写祈使句 subject <= 72 字符且无结尾句号，body 说明 what/why 与实际验证（默认必填，可通过 `.commitlint.json` 配置），支持 footer（`BREAKING CHANGE:`/`BREAKING-CHANGE:`、`Refs:`、`Closes:`、`Fixes:`、可选 trailer），原子提交，不强制 AI/工具署名。`scripts/commit-lint.py`（标准库 Python 3.8+，`--message-file`、`--stdin`、`--json`，退出码 0/1/2）负责校验；`.githooks/commit-msg` 调用 linter，`.githooks/pre-commit` 运行 `agents-kit check`、文档链接检查与 commit-lint 测试，`scripts/install-hooks.sh` 设置 `core.hooksPath=.githooks`。禁止 `--no-verify` 绕过 hooks；未推送提交允许在代码树不变前提下重写消息，已推送历史不得重写。
+
 ---
 
 ## 3. CLI 契约

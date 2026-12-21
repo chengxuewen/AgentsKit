@@ -60,10 +60,14 @@ AgentsKit/
     agents-kit.shim.tmpl  agents-kit.shim.cmd.tmpl   POSIX / Windows shim 模板
     mcp-launch.py.tmpl    跨平台 MCP launcher 核心（init 时嵌入 catalog）
     mcp-launch.sh.tmpl  mcp-launch.cmd.tmpl   POSIX / Windows launcher 包装
+  .agents/                仓库自治理树（targets、mcp、rules、skills、agents、memorys）
+  .githooks/              commit-msg（commit-lint）与 pre-commit 本地门禁
+  .commitlint.json        提交 lint 策略
   tests/
-    test_cli.py test_model_guard.py test_mcp.py
+    test_cli.py test_model_guard.py test_mcp.py test_commit_lint.py
   scripts/
-    build_release.py  dev.py
+    agents-kit  agents-kit.cmd  build_release.py  dev.py
+    commit-lint.py  install-hooks.sh  check-doc-links.py
   docs/
     ... 本目录  adr/
 ```

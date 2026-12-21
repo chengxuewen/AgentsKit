@@ -3,6 +3,8 @@
 English | [简体中文](CONSTRAINTS.zh-CN.md)
 
 > Hard constraints for the AgentsKit repository. Read before changing; changes violating these must not be merged.
+>
+> Canonical project rules live under [`.agents/rules/common/`](.agents/rules/common/constraints.md) and are summarized here. Commit messages are governed by [docs/commit-conventions.md](docs/commit-conventions.md) and enforced by [scripts/commit-lint.py](scripts/commit-lint.py) + `.githooks/commit-msg`.
 
 ## Always-On Core
 
@@ -28,6 +30,9 @@ English | [简体中文](CONSTRAINTS.zh-CN.md)
 - Rendering must be idempotent and deterministic; generated files must not embed a specific kit version.
 - Never output/commit real secrets, tokens or `.agents/mcp.local.json`.
 - Default UI/docs language is English; user-facing changes must add/maintain `zh-CN` translations and keep JSON keys stable English.
+- Commit hygiene: follow `type(scope): subject` (English lowercase imperative, subject <= 72 chars, no trailing period), body explaining what/why and actual validation, supported footers only; one logical change per commit; no AI/tool signature trailers unless requested. Never bypass `.githooks` with `--no-verify`; install hooks with `./scripts/install-hooks.sh`.
+- Cross-platform: keep POSIX `.sh` and Windows `.cmd` wrappers over shared Python cores; tests must not hardcode `/bin/...` or unconditional POSIX behavior.
+- Self-governance dogfooding: this repository's canonical governance lives in `.agents/` (targets, mcp.json, rules, skills, agents, memorys). Generated MCP files come from `sync`; non-MCP AGENTS marker regions are manually maintained until non-MCP rendering is implemented and must be labeled as such.
 
 ## Prohibited
 

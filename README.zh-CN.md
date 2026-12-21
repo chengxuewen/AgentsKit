@@ -84,6 +84,7 @@ AgentsKit 面向已经使用 `.agents/` 存放 Agent 治理内容（规则、技
 | `dev install-cache` | ❌ 占位 | CLI 接受参数，但退出 2 并提示“尚未实现” |
 | 独立打包 | ⚠️ 部分 | 存在 `pyproject.toml` 与 `scripts/build_release.py`；`build_release.py` 目前只打包 `agents_kit/`，不含 `packs/` 或 `templates/`，也尚未发布公共 release/缓存 |
 | 其他适配器 | ❌ 骨架 | `codebuddy`、`qoder`、`claude`、`cursor`、`codex` 仅为默认禁用的接口骨架 |
+| 自治理与提交 lint | ✅ 已实现 | 本仓库 `.agents/` 树（targets/MCP/rules/skills/role/memorys）、`docs/commit-conventions.*`、`scripts/commit-lint.py`、`.commitlint.json`、`.githooks` 与 `scripts/install-hooks.sh`；v0.1.0 中非 MCP AGENTS marker 区域仍为手工维护 |
 
 ---
 
@@ -1018,6 +1019,7 @@ python3 -m agents_kit --lang zh-CN --help
 | [docs/06-dev-workflow.md](docs/06-dev-workflow.md) | [docs/zh-CN/06-dev-workflow.md](docs/zh-CN/06-dev-workflow.md) | 开发循环、覆盖已安装版本、远端测试、发布前 RC |
 | [docs/07-migration.md](docs/07-migration.md) | [docs/zh-CN/07-migration.md](docs/zh-CN/07-migration.md) | 现有仓库迁移顺序与兼容策略 |
 | [docs/08-risks-decisions.md](docs/08-risks-decisions.md) | [docs/zh-CN/08-risks-decisions.md](docs/zh-CN/08-risks-decisions.md) | 风险、开放问题、ADR 索引 |
+| [docs/commit-conventions.md](docs/commit-conventions.md) | [docs/zh-CN/commit-conventions.md](docs/zh-CN/commit-conventions.md) | 提交信息规范、社区调研来源、lint/hook 用法与 AI 提交要求 |
 | [docs/adr/README.md](docs/adr/README.md) | [docs/zh-CN/adr/README.md](docs/zh-CN/adr/README.md) | 架构决策记录 |
 | [AGENTS.md](AGENTS.md) | [AGENTS.zh-CN.md](AGENTS.zh-CN.md) | 本仓库 Agent 工作约定 |
 | [CONSTRAINTS.md](CONSTRAINTS.md) | [CONSTRAINTS.zh-CN.md](CONSTRAINTS.zh-CN.md) | 本仓库硬约束 |
@@ -1034,13 +1036,17 @@ agents_kit/             CLI 与核心 Python 包（标准库）
   plan.py / guard.py    确定性 RenderPlan 写入与文件系统 guard
   gates/mcp.py          只读 MCP 门禁
   services/             init/adopt/sync/check/status/doctor/mcp 实现
+.agents/                本仓库规范治理树（targets/MCP/rules/skills/agents/memorys）
+.mcp.json / .opencode/  由 sync 从 .agents/mcp.json 生成的 MCP 层
+.githooks/              commit-msg（commit-lint）与 pre-commit（MCP check + 文档链接 + lint 测试）
+.commitlint.json        提交 lint 策略配置
 packs/                  内置 targets、MCP catalog（schema 2）、规则/技能/角色/记忆模板
 templates/              生成到目标仓库的模板（mcp launcher py/sh/cmd、POSIX/Windows shim、文档）
-docs/                   英文文档；docs/zh-CN/ 中文镜像；docs/adr/
+docs/                   英文文档；docs/zh-CN/ 中文镜像；docs/adr/；docs/commit-conventions.md
 PROTOCOL.md             对外协议与数据契约（权威）
 MANUAL.md               使用与开发速查手册
-tests/                  标准库 unittest 测试（CLI、model/guard、MCP）
-scripts/                agents-kit 开发启动器、dev.py、build_release.py
+tests/                  标准库 unittest 测试（CLI、model/guard、MCP、commit-lint）
+scripts/                agents-kit 开发启动器、dev.py、build_release.py、commit-lint.py、install-hooks.sh、check-doc-links.py
 ```
 
 ### 贡献与开发入口
@@ -1054,6 +1060,14 @@ python3 -m agents_kit --version
 # 运行测试（Python 3.8+；仅标准库）
 python3 -m unittest discover -s tests
 
+# 自治理检查与文档链接检查
+PYTHONPATH=. python3 -m agents_kit --repo . check --json
+python3 scripts/check-doc-links.py
+
+# 校验提交信息并安装本地 Git hooks（每个 clone 一次）
+python3 scripts/commit-lint.py --message-file .git/COMMIT_EDITMSG
+./scripts/install-hooks.sh
+
 # 构建本地最小 pyz + SHA256SUMS（脚手架；注意上文打包限制）
 python3 scripts/build_release.py --version 0.1.0 --out dist
 
@@ -1061,13 +1075,19 @@ python3 scripts/build_release.py --version 0.1.0 --out dist
 python3 scripts/dev.py --repo /tmp/my-project check --json
 ```
 
+本仓库自治理与提交强制约束：
+
+- 规范项目治理位于 [`.agents/`](.agents/targets.json)：`targets.json` schema 3、`mcp.json` schema 2（codegraph/serena 启用，playwright/mcap 禁用）、`rules/common/*`、`skills/{self-governance,repo-audit}`、`agents/{code-reviewer,maintainer}.md` 与真实 `memorys/*.md`。MCP 生成文件（`.mcp.json`、`.opencode/opencode.json`）由 `sync` 生成；非 MCP 的 AGENTS marker 区域目前为**手工维护**并已明确标注，等待非 MCP 渲染落地。
+- 提交必须遵循 [docs/zh-CN/commit-conventions.md](docs/zh-CN/commit-conventions.md)/[English](docs/commit-conventions.md)：`type(scope): subject`，英文小写祈使句 subject <= 72 字符、无结尾句号，body 说明 what/why 与实际验证，footer 仅用支持 token；AI 自动提交同样遵循，不得绕过 hooks 或默认添加工具署名。
+- Hooks：`.githooks/commit-msg` 调用 `scripts/commit-lint.py`；`.githooks/pre-commit` 运行 `agents-kit check`、文档链接检查和 commit-lint 测试。每个 clone 执行一次 `./scripts/install-hooks.sh`（`git config core.hooksPath .githooks`）。详见 [AGENTS.zh-CN.md](AGENTS.zh-CN.md) 与 [ADR-0006](docs/zh-CN/adr/0006-commit-conventions-and-self-governance.md)。
+
 约定（详见 [AGENTS.zh-CN.md](AGENTS.zh-CN.md) 与 [CONSTRAINTS.zh-CN.md](CONSTRAINTS.zh-CN.md)）：
 
 - 兼容 Python 3.8+（使用 `from __future__ import annotations`，运行时不用 `X | Y`、`list[str]` 注解、不用 `match`）；仅标准库；保持跨平台（POSIX `.sh` + Windows `.cmd` 包装共享 Python 核心；测试用 `sys.executable`/`os.pathsep`，不要写死 `/bin/...`）。
 - 修改契约时先改协议/文档；英文主文档与 `zh-CN` 镜像同步；新增 CLI 字符串同时加入 `agents_kit/i18n.py` 的 `en`/`zh-CN` 目录。
 - 生成文件不得嵌入 kit 版本号，必须确定性/幂等，且绝不能包含本地密钥或 `.agents/mcp.local.json`。
 - `check`/`status`/`doctor` 永远只读；`sync` 不执行项目脚本、不联网；所有写入走 guard。
-- 不要提交构建产物（`dist/`、`*.pyz`）；未经所有者确认不要 commit/push；汇报前运行 `python3 -m unittest discover -s tests` 并检查相对 Markdown 链接。
+- 不要提交构建产物（`dist/`、`*.pyz`）；未经所有者确认不要 commit/push；不得用 `--no-verify` 绕过 hooks；汇报前运行 `python3 -m unittest discover -s tests`、`python3 scripts/check-doc-links.py` 与 `scripts/commit-lint.py`。
 
 ### 许可
 

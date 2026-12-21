@@ -199,6 +199,12 @@ Rules:
 - Supported platforms are Linux, macOS and Windows on Python 3.8+; all CLI contracts/JSON/exit codes are platform-independent. The project shim template ships in POSIX (`templates/agents-kit.shim.tmpl`) and Windows (`templates/agents-kit.shim.cmd.tmpl`) variants.
 - `check`'s `mcp` gate validates config validity, selected built-ins/launcher existence, generated `.mcp.json`/opencode consistency, disabled residue, `local-mcap` provider availability and absence of local secrets in generated files. `mcp enable/disable` edits only `<repo>/.agents/mcp.json`.
 
+### 2.5 Repository Self-Governance and Commit Contract
+
+AgentsKit itself dogfoods the `.agents/` layout described in §2: `targets.json` schema 3 (`opencode` + `project` enabled, others disabled), `mcp.json` schema 2 (codegraph/serena enabled; playwright/mcap disabled), `rules/common/*`, `skills/*/SKILL.md`, `agents/*.md`, `memorys/*.md` and generated MCP layer from `sync`. `AGENTS.md` is the agent hub and contains stable marker regions `<!-- BEGIN:agents-skills -->` / `<!-- BEGIN:agents-memory -->`; in v0.1.0 non-MCP marker surfaces are maintained manually and explicitly labeled as placeholders until non-MCP rendering is implemented.
+
+Commit messages are governed by `docs/commit-conventions.md` (zh-CN mirror `docs/zh-CN/commit-conventions.md`), which summarizes Conventional Commits 1.0.0, Angular commit guidelines, commitlint, gitlint, Kubernetes guidelines and Pro Git: format `<type>(<scope>): <subject>` (optional scope; types `feat/fix/docs/refactor/test/chore/build/ci/perf/revert/style`), English lowercase imperative subject <= 72 chars with no trailing period, a body explaining what/why and actual validation (required by default, configurable via `.commitlint.json`), recognized footers (`BREAKING CHANGE:`/`BREAKING-CHANGE:`, `Refs:`, `Closes:`, `Fixes:`, optional trailers), atomic commits, and no mandatory AI/tool trailers. `scripts/commit-lint.py` (stdlib Python 3.8+, `--message-file`, `--stdin`, `--json`, exit 0/1/2) enforces it; `.githooks/commit-msg` invokes the linter, `.githooks/pre-commit` runs `agents-kit check`, doc-link checks and commit-lint tests, and `scripts/install-hooks.sh` sets `core.hooksPath=.githooks`. Hooks are never bypassed with `--no-verify`; unpublished commit messages may be rewritten only if their trees remain unchanged, and published history is never rewritten.
+
 ---
 
 ## 3. CLI Contract
