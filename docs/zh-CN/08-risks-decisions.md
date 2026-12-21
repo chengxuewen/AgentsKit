@@ -19,7 +19,7 @@
 ## 开放问题
 
 1. `.agents/knowledge`/记忆是否继续随分支提交（可审计证据）还是引入共享存储？当前默认保持现状。
-2. 是否将 `mcp-launch.sh` 纳入 kit 生成，还是只校验配置、启动器保留各仓？
+2. ~~是否将 `mcp-launch.sh` 纳入 kit 生成，还是只校验配置、启动器保留各仓？~~ 已由 ADR-0009/0010/0011 解决（kit 生成 launcher 核心/包装与 catalog 快照并做漂移校验）。
 3. 是否需要个人全局技能安装（Superpowers 式）作为独立命令，还是只做项目级？
 4. Gitee Release 产物与内部镜像/缓存目录如何运维？是否需要 Gitee CI 自动发布？
 5. 首个试点仓库选 OpenDIADS 还是 PolyOrch？以哪个仓的现有输出作为 golden 基线？
@@ -45,3 +45,4 @@
 | [ADR-0014](adr/0014-mcp-local-read-boundary-and-leak-scan.md) | `.agents/mcp.local.json` launcher 运行期读取 + `check` 只读泄漏扫描；其他命令不读取 |
 | [ADR-0015](adr/0015-ci-authoritative-quality-gates.md) | CI 多 OS/Python 矩阵 + 提交范围 lint 为最终权威；轻量标准库本地 hooks 可选；staged 校验待实现 |
 | [ADR-0016](adr/0016-self-governance-non-mcp-transition.md) | v0.2 手工 AGENTS markers + 轻量自治理校验；v0.3 完整非 MCP RenderPlan 渲染/drift |
+| [ADR-0017](adr/0017-built-in-preset-library.md) | 精选内置预设库（规则/技能/专家/专家团/记忆模板），含来源署名与校验 |

@@ -34,7 +34,8 @@
     kit.lock              # 安装/升级记录（由 kit 写入，不手改）
     rules/                # common/ 与语言包，Markdown
     skills/<name>/SKILL.md
-    agents/<role>.md      # 角色卡（frontmatter: name/description/mode/tools/skills/read_only/model）
+    agents/<role>.md      # 角色卡（frontmatter: name/description/mode/read_only/tools/skills/model）
+    teams/<team>.md       # 可选专家团编排（name/description/mode/lead/members/skills/model）
     memorys/              # status/conventions/decisions/pitfalls/backlog 等 Markdown
     mcp.json              # canonical MCP server 集合（可含 local override 模板）
     mcp.local.json.example
@@ -43,6 +44,8 @@
   SKILL.md / CONSTRAINTS.md
   .mcp.json / .opencode/opencode.json / .opencode/agents/ ...
 ```
+
+可选的 `.agents/teams/<team>.md` 声明把角色卡组合成编排工作流。团队 frontmatter 使用 `name`、`description`、`mode: primary`、`lead`、`members`（角色名）与 `skills`（既有技能名）。专家团是声明式编排元数据：adapter 支持后宿主可渲染，kit 本身绝不把它们作为服务或 Agent 启动。
 
 ### 2.1 `targets.json`（schema 3）
 
@@ -293,6 +296,8 @@ Gate 是纯只读函数，返回 `Finding(code, severity, path, message)` 列表
 | `rules` | 规则/技能引用的 memory 编号存在、无空引用、无禁止生成路径 |
 | `memory` | 编号高水位/重复、归档与预算、所有权；仅校验，不提供存储 |
 | `mcp` | `.agents/mcp.json` schema 2 合法（旧 schema 1 告警）、选中内置项存在、`.mcp.json`/opencode `mcp` 与选择一致、禁用项无残留、启用项 launcher 存在、`local-mcap` 有 provider 或显式 command、生成层无 `.agents/mcp.local.json`/本地 secret 泄漏 |
+
+内置预设源位于 `packs/`：`rules/`（common + 语言/领域包）、`skills/<name>/SKILL.md`、`agents/<role>.md`、`teams/<team>.md`、`memorys/`、`targets/default.json` 与 `mcp/servers.json`。目录、选择说明与署名见 `packs/README.md` 与 `packs/NOTICE.md`。
 | `nested` | 嵌套子项目的 `.agents/`、`.opencode/opencode.json` 只读健康报告（独立治理，不合并） |
 
 严重级别：`error` 导致退出 1；`warning` 打印但不失败（`--strict` 可后续加入）。

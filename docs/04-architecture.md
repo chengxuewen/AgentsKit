@@ -53,9 +53,12 @@ AgentsKit/
   packs/
     targets/default.json
     mcp/servers.json      schema 2 built-in MCP catalog (4 pinned servers)
-    rules/common/*.md
-    skills/repo-audit/SKILL.md
-    agents/  memorys/
+    rules/common/*.md + <lang>/*.md   common baseline + 13 language/domain packs
+    skills/<name>/SKILL.md            curated workflow/engineering/governance skills
+    agents/<role>.md                  expert role cards (read-only/write permissions)
+    teams/<team>.md                   declarative expert team orchestration
+    memorys/*.md                      status/conventions/decisions/pitfalls/backlog templates
+    README.md NOTICE.md               catalog/selection rules and provenance
   templates/
     AGENTS.md.tmpl  SKILL.md.tmpl  CONSTRAINTS.md.tmpl
     agents-kit.shim.tmpl  agents-kit.shim.cmd.tmpl   POSIX / Windows shim templates
@@ -65,7 +68,7 @@ AgentsKit/
   .githooks/              commit-msg (commit-lint) and pre-commit local gates
   .commitlint.json        Commit-lint policy
   tests/
-    test_cli.py test_model_guard.py test_mcp.py test_commit_lint.py
+    test_cli.py test_model_guard.py test_mcp.py test_commit_lint.py test_presets.py
   scripts/
     agents-kit  agents-kit.cmd  build_release.py  dev.py
     commit-lint.py  install-hooks.sh  check-doc-links.py

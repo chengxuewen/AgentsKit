@@ -1,0 +1,64 @@
+# 09 · 预设全景：本地工作区与社区项目调研
+
+[English](../09-preset-landscape.md) | 简体中文
+
+本文记录 [`packs/`](../../packs/README.md) 内置预设库背后的调研（见 [ADR-0017](adr/0017-built-in-preset-library.md)）。目标是从已有工作区与社区 Agent 项目中提炼经验，再精选并校验一套可移植预设，而不是把找到的全部文件照搬进来。
+
+## 1. 调研范围
+
+### 1.1 本地工作区（机器调研，2026-12-21）
+
+- 工作区/WorkBuddy 目录下 **约 20 个 `.agents/` 树**（含嵌套子项目与 WorkBuddy 副本），如 MediaServo、PolyOrch、VisiaEngine、AUDESYS、weftik、CxxKit、HWUV3D、DouChuan3DDocs、3DPProject、MSRCS-HUB、ms_rtc；其中 16 个包含 `.agents/skills/`（287 个技能目录，去重后 118 个技能名）。
+- 这些树中的 **118 个唯一技能名**包含可复用流程/工程/治理技能（`think-before-act`、`skill-router`、`lesson-review`、`doc-audit`、`ecosystem-scan`、`test-harness`、`security-hardening`、`browser-testing`、`ci-cd-automation`、`incremental-implementation`、`api-interface-design`、`source-driven-development`、`performance-optimization` 等），以及大型工具专属族（Xmake 60+、Qt 10+、OpenSpec、工业/领域参考）。
+- **14 个规则语言/领域包**：`common`、`cpp`、`csharp`、`dart`、`golang`、`java`、`kotlin`、`perl`、`php`、`python`、`rust`、`swift`、`typescript`、`web`（部分仓另有 `zh` 译文）。跨仓通用规则名包括 `agents`、`code-review`、`coding-style`、`constraints`、`decision-gates`、`development-workflow`、`edit-safety`、`git-workflow`、`hooks`、`lesson-memory`、`patterns`、`performance`、`security`、`skill-guide`、`testing`（含项目专属 Docker/platform/communication 共 21 个文件名）。
+- **角色与专家团**：其他 `.agents/` 树在规则里引用共享角色名（`planner`、`architect`、`tdd-guide`、`code-reviewer`、`security-reviewer`、`build-error-resolver`、`e2e-runner`、`refactor-cleaner`、`doc-updater`、语言 reviewer 等），但没有角色卡目录。WorkBuddy/CodeBuddy 缓存了 **16 个专家插件**：13 个单 Agent 专家 + 3 个团队型插件（`ui-design-fullstack-team` 4 角色、`mn-team-lunwen` 6 角色、`fbsir-eight-seat-board` 9 角色），带明确 lead/members/交接协议。
+- **全机 Agent 资产**：`~/.agents/skills`（32 个目录，多为 NocoBase 领域技能 + `orca-cli`）、`~/.codebuddy/skills-marketplace/skills`（295 个市场技能目录）、`~/.workbuddy/skills`（16）、`~/.qoder-cn/skills`（10）、`~/.junie/skills`（30）、`~/.qwen/skills`（30）、`~/.cache/opencode/skills`（4），以及 `~/.trae-cn/builtin_skills`（4）。体现了消费/领域技能的广度，也暴露出重叠多、依赖厂商/账号的问题。
+
+### 1.2 社区项目
+
+- **[Superpowers](https://github.com/obra/superpowers)**（MIT，v7.1.0，15 个技能）：完整软件开发流程——`using-superpowers`、`brainstorming`、`writing-plans`、`executing-plans`、`subagent-driven-development`、`dispatching-parallel-agents`、`test-driven-development`、`systematic-debugging`、`verification-before-completion`、`requesting-code-review`、`receiving-code-review`、`using-git-worktrees`、`finishing-a-development-branch`、`writing-skills`、`diagnosing-superpowers`。关键模式：技能优先触发规则、先设计/审批再编码、TDD 铁律、先证据后声明、按 severity 的评审闭环、渐进披露与会话启动 hook。
+- **[Anthropic Agent Skills](https://github.com/anthropics/skills)**（19 个技能，逐目录许可证；Agent Skills 规范/最佳实践）：带触发词的 `name`/`description`、`SKILL.md` 控制在约 500 行内、按需加载 references、技能编写/评估，以及 `skill-creator`、`frontend-design`、`mcp-builder`、文档技能等样例。核心原则是只补充模型原本不知道的内容，并用真实提示词测试技能。
+- **角色/Agent 集合**：[agency-agents](https://github.com/msitarzewski/agency-agents)（MIT，230+ persona/16 部门）、[wshobson/agents](https://github.com/wshobson/agents)（MIT，约 199 agents + 186 skills + commands，可按插件安装）、[VoltAgent/awesome-claude-code-subagents](https://github.com/VoltAgent/awesome-claude-code-subagents)（MIT，10 类 160+ subagents）。经验：角色权限/只读边界、按类别/插件选择性安装（避免一次加载几百条描述）、编排/元角色、模型分层路由。
+- **其他生态工具**：rulesync/ruler/pre-commit/spec-kit 的项目级版本化生成与锁模式；技能目录（如 VoltAgent/claude-code-skills、awesome-claude-code、ComposioHQ/awesome-claude-skills）用于发现；OpenSpec 工作流技能依赖外部 CLI，因此保留为可选。
+
+## 2. 关键发现
+
+1. **规则天然分层**：精简 `common/` 基线（安全、编码风格、测试、安全审查、评审、工作流、编辑安全、Git、hooks、经验、模式、性能、编排、决策门、技能路由）+ 带 `paths:` 元数据的语言包，遵循“具体覆盖通用”的优先级，扩展性最好。
+2. **少数流程技能价值最高**：设计/规划/执行/TDD/调试/验证/评审/写技能覆盖跨项目的高杠杆纪律；Superpowers 证明强制的技能触发与明确停止门禁比堆更多清单更能改变 Agent 行为。
+3. **技能需要强触发描述与渐进披露**：描述是加载前唯一可见的元数据；正文聚焦（<约 500 行），深度细节放入按需加载的引用文件。避免重复模型默认常识。
+4. **专家需要权限边界**：只读 reviewer/planner/architect 应禁用 edit/write/shell；可写角色需要明确范围与确认门禁。语言专属 reviewer 与专用视角（安全/性能/文档/无障碍）比一个巨型 reviewer 更可复用。
+5. **专家团是编排元数据**：有效模式是 `lead` + `members` + 共享 `skills` + 阶段 + 退出标准 + 交接规则（见 WorkBuddy 团队与各类插件编排器）。不要模拟缺席专家，也不要把专家团做成 daemon/gateway。
+6. **精选与署名**：社区目录大且重叠，上下文预算有限；内置只保留通用、可移植的技能/规则/角色/团队，工具/厂商专属包（Xmake、Qt、NocoBase、工业参考）和外部 CLI 工作流保留为可选/未来 pack，并在 [`packs/NOTICE.md`](../../packs/NOTICE.md) 记录来源/许可证。
+7. **本地工作区包含真实踩坑经验**：规则中体现出反复出现的实践教训（编辑后立即验证、避免宽泛 `pkill -f`、检查管道退出码、保留平台/版本约束、区分工具怪癖与根因）。这些被抽象进通用规则和技能，而不是复制项目事故记录。
+
+## 3. 新增到 AgentsKit 预设的内容
+
+| 类别 | 位置 | 内容 |
+|---|---|---|
+| 规则 | [`packs/rules/`](../../packs/rules/README.md) | 15 个通用规则 + 13 个语言/领域包（67 个语言规则文件；共 82 个规则文件） |
+| 技能 | [`packs/skills/`](../../packs/skills/README.md) | 32 个精选技能，覆盖流程、质量、工程、运维、设计与治理 |
+| 专家/角色 | [`packs/agents/`](../../packs/agents/README.md) | 24 张角色卡：3 个 lead + 21 个专家/评审；只读角色禁用 edit/write/shell |
+| 专家团 | [`packs/teams/`](../../packs/teams/README.md) | 7 个团队：功能交付、调试响应、代码评审委员会、安全审计、发布就绪、文档治理、UI 设计 |
+| 记忆模板 | [`packs/memorys/`](../../packs/memorys/README.md) | status、conventions、decisions、pitfalls、backlog 模板 |
+| 校验 | [`tests/test_presets.py`](../../tests/test_presets.py) | frontmatter/唯一性/引用/只读/记忆/目录校验（纯标准库 unittest） |
+| 协议 | [`PROTOCOL.zh-CN.md`](../../PROTOCOL.zh-CN.md) | 可选 `.agents/teams/<team>.md` 与 packs/teams 说明 |
+
+### 默认内置刻意排除
+
+- **工具/厂商专属技能族**：Xmake（60+）、Qt/QML（ms_rtc）、NocoBase（15）、工业参考包（Beckhoff/CODESYS/ignition 等）、`archify`、`ui-ux-pro-max`、市场/消费类技能。它们在各自领域有价值，但对通用 kit 默认过专/过重；项目或未来可选 pack 可按需加入。
+- **依赖外部 CLI 的工作流**：OpenSpec 技能需要 OpenSpec CLI，默认不打包；项目可本地引入或未来做成可选 pack。
+- **巨型角色/persona 目录**：agency-agents/VoltAgent/wshobson 的数百 Agent 会挤占上下文且重叠；内置提供聚焦角色集与团队，项目可自行添加本地专家角色。
+- **未审查脚本/提示词**：没有复制第三方可执行代码或提示词；`packs/` 仍为纯 Markdown/JSON，无网络或运行时依赖。
+
+## 4. 与消费方衔接
+
+- `packs/` 继续作为唯一编写源；`packs/targets/default.json` 与 `packs/mcp/servers.json` 仍是 `init` 默认。
+- 项目在 `.agents/targets.json` 选择 pack 名（`"packs": ["rules/common", "rules/rust", "skills/systematic-debugging", ...]`），并把选中内容放入 `.agents/` 对应目录（`rules/`、`skills/`、`agents/`、`teams/`、`memorys/`）。
+- **实现状态**：v0.1.0 `init` 仍只写 MCP 完整骨架；非 MCP pack 的物化/渲染/drift 仍属于 ADR-0016 路线图。本次预设扩展不声称非 MCP sync 已完成，只是把规范预设源补实并加上校验。
+- 技能与规则是指令，不能绕过项目约束、门禁或所有者审批。专家团是声明式元数据；adapter 支持后宿主可渲染为编排指令。
+
+## 5. 来源与证据
+
+- 本地调研命令：2026-12-21 对 `~/.agents`、`~/.codebuddy`、`~/.workbuddy`、`~/.qoder-cn`、`~/.cache/opencode` 及各工作区 `.agents/` 树做文件系统盘点。
+- 社区参考：Superpowers（`https://github.com/obra/superpowers`）、Anthropic Agent Skills（`https://github.com/anthropics/skills`）、agency-agents（`https://github.com/msitarzewski/agency-agents`）、wshobson/agents（`https://github.com/wshobson/agents`）、VoltAgent/awesome-claude-code-subagents（`https://github.com/VoltAgent/awesome-claude-code-subagents`）。
+- 预设清单/署名：[`packs/README.md`](../../packs/README.md)、[`packs/NOTICE.md`](../../packs/NOTICE.md)。

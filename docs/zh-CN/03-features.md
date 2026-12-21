@@ -6,7 +6,7 @@
 
 | 模块 | 职责 | MVP | 后续 |
 |---|---|---|---|
-| 模板包（packs） | 内置规则、技能、角色卡、记忆模板、MCP pin 目录、默认 targets | ✅ | packs 独立版本/按需安装 |
+| 模板包（packs） | 精选内置预设：15 个通用规则 + 13 个语言/领域规则包、32 个流程/工程/治理技能、24 个专家角色、7 个声明式专家团、5 个记忆模板、MCP pin 目录与默认 targets（见 [packs/README.md](../../packs/README.md)） | ✅ | packs 独立版本/按需安装/非 MCP 物化 |
 | 脚手架 | `init` 生成项目 `.agents/`、根文档、宿主基础配置、hooks 建议 | ✅ | 更多语言包 |
 | 迁移 | `adopt --check/--write` 识别旧 targets 路径与 schema | ✅ | 旧脚本清理建议 |
 | 渲染引擎 | `.agents/` → 各宿主 Generated Layer，幂等确定性 | ✅ | 更多 adapter |

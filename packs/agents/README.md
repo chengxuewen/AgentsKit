@@ -1,17 +1,48 @@
-# packs/agents
+# Agent Role Packs
 
-Role card templates (`.agents/agents/<role>.md`). Suggested frontmatter:
+Role card presets (`.agents/agents/<role>.md`). Teams under `packs/teams/` compose these roles via `lead` and `members`.
+
+## Frontmatter
 
 ```yaml
 ---
 name: code-reviewer
-description: Review a diff for correctness, evidence, and regression risk.
-mode: subagent
-read_only: true
-tools: [read, grep, glob, shell]
-skills: [code-review-and-quality]
+description: What the role does and when to use it.
+mode: subagent          # primary | subagent
+read_only: true         # true roles must deny edit/write/execution tools
+tools: [read, grep, glob]
+skills: [requesting-code-review, code-simplification]
 model: inherit
 ---
 ```
 
-AgentsKit maps tools/permissions per host during rendering; read-only roles must deny edit/write/shell and execution MCP tools that could bypass restrictions.
+AgentsKit maps tools/permissions per host during rendering. Read-only roles must never receive edit/write/shell or execution MCP tools that could bypass restrictions. Every skill referenced by a role must exist under `packs/skills/` or the project's `.agents/skills/`.
+
+## Catalog
+
+| Role | Mode | Access | Purpose |
+|---|---|---|---|
+| `tech-lead` | primary | write | Orchestrate feature delivery from plan to verification |
+| `review-lead` | primary | read-only | Consolidate multi-perspective review verdicts |
+| `design-lead` | primary | write | Orchestrate UI direction, UX and frontend delivery |
+| `planner` | subagent | read-only | Produce bite-sized implementation plans |
+| `architect` | subagent | read-only | Architecture/system design and trade-offs |
+| `researcher` | subagent | read-only | Evidence gathering and source comparison |
+| `api-designer` | subagent | read-only | Contract-first API/protocol design |
+| `tdd-guide` | subagent | write | Test-first implementation guidance |
+| `code-reviewer` | subagent | read-only | General correctness/quality review |
+| `security-reviewer` | subagent | read-only | Security and trust-boundary review |
+| `performance-reviewer` | subagent | read-only | Performance evidence and risk review |
+| `doc-reviewer` | subagent | read-only | Documentation/decision consistency review |
+| `doc-updater` | subagent | write | Apply confirmed docs/memory updates |
+| `build-error-resolver` | subagent | write | Fix build/toolchain failures at root cause |
+| `e2e-runner` | subagent | write | Real-flow/browser E2E verification |
+| `refactor-cleaner` | subagent | write | Behavior-preserving simplification |
+| `frontend-engineer` | subagent | write | Accessible performant UI implementation |
+| `accessibility-reviewer` | subagent | read-only | Accessibility/a11y review |
+| `release-reviewer` | subagent | read-only | Release readiness and rollback review |
+| `python-reviewer` | subagent | read-only | Python-specific code review |
+| `rust-reviewer` | subagent | read-only | Rust-specific code review |
+| `typescript-reviewer` | subagent | read-only | TypeScript/JavaScript review |
+| `cpp-reviewer` | subagent | read-only | C/C++-specific review |
+| `go-reviewer` | subagent | read-only | Go-specific review |

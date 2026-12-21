@@ -51,10 +51,12 @@ AgentsKit/
   packs/
     targets/default.json
     mcp/servers.json      schema 2 内置 MCP 目录（4 个固定版本服务器）
-    rules/common/*.md
-    skills/repo-audit/SKILL.md  （示例/种子）
-    agents/                     （角色卡模板目录，后续填充）
-    memorys/                    （记忆模板目录，后续填充）
+    rules/common/*.md + <lang>/*.md   通用基线 + 13 个语言/领域规则包
+    skills/<name>/SKILL.md            精选流程/工程/治理技能
+    agents/<role>.md                  专家角色卡（只读/可写权限边界）
+    teams/<team>.md                   声明式专家团编排
+    memorys/*.md                      status/conventions/decisions/pitfalls/backlog 模板
+    README.md NOTICE.md               目录/选择规则与来源署名
   templates/
     AGENTS.md.tmpl  SKILL.md.tmpl  CONSTRAINTS.md.tmpl
     agents-kit.shim.tmpl  agents-kit.shim.cmd.tmpl   POSIX / Windows shim 模板
@@ -64,7 +66,7 @@ AgentsKit/
   .githooks/              commit-msg（commit-lint）与 pre-commit 本地门禁
   .commitlint.json        提交 lint 策略
   tests/
-    test_cli.py test_model_guard.py test_mcp.py test_commit_lint.py
+    test_cli.py test_model_guard.py test_mcp.py test_commit_lint.py test_presets.py
   scripts/
     agents-kit  agents-kit.cmd  build_release.py  dev.py
     commit-lint.py  install-hooks.sh  check-doc-links.py

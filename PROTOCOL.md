@@ -34,7 +34,8 @@ This file defines the stable contract between AgentsKit, consumer repositories, 
     kit.lock              # install/upgrade record (written by kit, never hand-edited)
     rules/                # common/ and language packs, Markdown
     skills/<name>/SKILL.md
-    agents/<role>.md      # role cards (frontmatter: name/description/mode/tools/skills/read_only/model)
+    agents/<role>.md      # role cards (frontmatter: name/description/mode/read_only/tools/skills/model)
+    teams/<team>.md       # optional expert team orchestration (name/description/mode/lead/members/skills/model)
     memorys/              # status/conventions/decisions/pitfalls/backlog templates
     mcp.json              # canonical MCP server set (local override template)
     mcp.local.json.example
@@ -43,6 +44,8 @@ This file defines the stable contract between AgentsKit, consumer repositories, 
   SKILL.md / CONSTRAINTS.md
   .mcp.json / .opencode/opencode.json / .opencode/agents/ ...
 ```
+
+Optional `.agents/teams/<team>.md` declarations compose role cards into orchestrated workflows. Team frontmatter uses `name`, `description`, `mode: primary`, `lead`, `members` (role names) and `skills` (existing skill names). Teams are declarative orchestration metadata: hosts may render them once adapters support it, and the kit never launches them as services or agents.
 
 ### 2.1 `targets.json` (schema 3)
 
@@ -296,6 +299,8 @@ Gates are pure read-only functions returning `Finding(code, severity, path, mess
 | `rules` | Rule/skill references resolve to memory ids, no dead references, no forbidden generated paths |
 | `memory` | Numbering high-water mark/duplicates, archive/quota, ownership; validation only, no storage |
 | `mcp` | `.agents/mcp.json` schema 2 valid (legacy schema 1 warned), selected built-ins exist, `.mcp.json`/opencode `mcp` match selection, disabled items absent, enabled launcher exists, `local-mcap` provider or explicit command present, no `.agents/mcp.local.json`/secret leakage in generated files |
+
+Built-in preset sources live under `packs/`: `rules/` (common + language/domain packs), `skills/<name>/SKILL.md`, `agents/<role>.md`, `teams/<team>.md`, `memorys/`, `targets/default.json` and `mcp/servers.json`. Their catalog, selection guidance and attribution are documented in `packs/README.md` and `packs/NOTICE.md`.
 | `nested` | Read-only health report for nested subproject `.agents/` and `.opencode/opencode.json` (independent ownership, no merge) |
 
 Severity: `error` → exit 1; `warning` printed but not failing (`--strict` may follow).

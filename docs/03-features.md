@@ -6,7 +6,7 @@ English | [简体中文](zh-CN/03-features.md)
 
 | Module | Responsibility | MVP | Later |
 |---|---|---|---|
-| Packs | Built-in rules, skills, role cards, memory templates, MCP pin catalog, default targets | ✅ | Independent pack versions / selective install |
+| Packs | Curated built-in presets: 15 common rules + 13 language/domain rule packs, 32 workflow/engineering/governance skills, 24 expert roles, 7 declarative teams, 5 memory templates, MCP pin catalog and default targets (see [packs/README.md](../packs/README.md)) | ✅ | Independent pack versions / selective install / non-MCP materialization |
 | Scaffolding | `init` creates `.agents/`, root docs, host base configs, hook hints | ✅ | More language packs |
 | Migration | `adopt --check/--write` detects legacy target paths/schemas | ✅ | Legacy script cleanup guidance |
 | Renderer | `.agents/` → Generated Layer per host, idempotent deterministic | ✅ | More adapters |

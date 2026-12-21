@@ -20,5 +20,6 @@ English | [简体中文](../zh-CN/adr/README.md)
 | [0014](0014-mcp-local-read-boundary-and-leak-scan.md) | Accepted | `.agents/mcp.local.json` read at launcher runtime + read-only leak scan in `check`; other commands never read it |
 | [0015](0015-ci-authoritative-quality-gates.md) | Accepted | CI multi-OS/Python matrix + commit-range lint is final authority; lightweight stdlib local hooks stay optional; staged check once available |
 | [0016](0016-self-governance-non-mcp-transition.md) | Accepted | v0.2 manual AGENTS markers + lightweight self-governance validation; v0.3 full non-MCP RenderPlan rendering/drift |
+| [0017](0017-built-in-preset-library.md) | Accepted | Curated built-in preset library: layered rules, workflow/engineering/governance skills, expert roles, declarative teams, memory templates, provenance and validation |
 
 New ADRs use `NNNN-title.md` with: Status, Context, Decision, Consequences.

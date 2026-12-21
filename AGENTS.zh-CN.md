@@ -13,6 +13,7 @@
 - [docs/zh-CN/06-dev-workflow.md](docs/zh-CN/06-dev-workflow.md)：开发、覆盖已安装项目与发布流程
 - [.agents/rules/common/](.agents/rules/common/commit-message.md)：项目规则（约束、安全、编码风格、提交信息）
 - [.agents/memorys/status.md](.agents/memorys/status.md)：当前状态与已知占位
+- [packs/README.md](packs/README.md) 与 [docs/zh-CN/09-preset-landscape.md](docs/zh-CN/09-preset-landscape.md)：内置预设目录与调研记录
 
 ## Agent 治理导航
 
@@ -22,6 +23,7 @@
 - **记忆**：[status.md](.agents/memorys/status.md)、[conventions.md](.agents/memorys/conventions.md)、[decisions.md](.agents/memorys/decisions.md)、[pitfalls.md](.agents/memorys/pitfalls.md)、[backlog.md](.agents/memorys/backlog.md)
 - **配置**：[.agents/targets.json](.agents/targets.json)（schema 3）、[.agents/mcp.json](.agents/mcp.json)（schema 2）
 - **MCP 生成层**：[`.mcp.json`](.mcp.json)、[`.opencode/opencode.json`](.opencode/opencode.json)、launcher 文件 `scripts/agents/mcp-launch.{py,sh,cmd}`
+- **内置预设**：[`packs/`](packs/README.md) —— 15 个通用规则 + 13 个语言/领域规则包、32 个技能、24 个专家角色、7 个声明式专家团与记忆模板；来源署名见 [packs/NOTICE.md](packs/NOTICE.md)，决策见 [ADR-0017](docs/zh-CN/adr/0017-built-in-preset-library.md)。这些是规范预设源；非 MCP 物化/渲染仍属路线图。
 - **本地限定**：`.agents/mcp.local.json` 仅运行期使用、被 git 忽略，绝不能提交或渲染。
 
 <!-- BEGIN:agents-skills -->
@@ -36,8 +38,8 @@
 <!-- BEGIN:agents-memory -->
 ### 记忆摘要
 
-- **状态**：v0.1.0；MCP 生命周期、跨平台 launcher、提交 lint/hooks 与自治理 `.agents/` 已就位；非 MCP sync 面、其余门禁、`upgrade`、`dev install-cache` 与完整发布打包仍为占位。
-- **决策**：ADR-0001 窄范围（不做完整 AgentOutrigger）、ADR-0002 Python 3.8+ 标准库 CLI、ADR-0003 `.agents/` 唯一真源、ADR-0004 不可变产物/dev 覆盖/FORBID_DEV、ADR-0005 英文默认+zh-CN、ADR-0006 提交规范+自治理、ADR-0007 OpenCode V1/V2 双 MCP 格式 + JSONC fail-closed、ADR-0008 首次 sync 未登记 MCP 条目 fail-closed + 显式导入、ADR-0009 默认离线 fail-closed launcher preflight + 显式联网 opt-in、ADR-0010 通用 launcher 核心 + 生成 catalog 快照分离、ADR-0011 跨平台 launcher 包装语义等价 + 平台 warning、ADR-0012 顶层 pack/template 编写源 + 构建时嵌入包资源 + 资源层/一致性测试、ADR-0013 未实现 CLI 参数显式退出 2 并在帮助中标注、ADR-0014 `.agents/mcp.local.json` launcher 运行期 + `check` 只读泄漏扫描边界、ADR-0015 CI 最终质量权威 + 可选轻量本地 hooks、ADR-0016 v0.2 手工 AGENTS markers + 轻量自治理校验与 v0.3 完整非 MCP RenderPlan 渲染（已裁决，实现/文档待落地）。
+- **状态**：v0.1.0；MCP 生命周期、跨平台 launcher、提交 lint/hooks、自治理 `.agents/` 与精选内置预设（`packs/`：82 个规则、32 个技能、24 个角色、7 个专家团、记忆模板及 `tests/test_presets.py` 校验）已就位；非 MCP 物化/sync 面、其余门禁、`upgrade`、`dev install-cache` 与完整发布打包仍为占位。
+- **决策**：ADR-0001 窄范围（不做完整 AgentOutrigger）、ADR-0002 Python 3.8+ 标准库 CLI、ADR-0003 `.agents/` 唯一真源、ADR-0004 不可变产物/dev 覆盖/FORBID_DEV、ADR-0005 英文默认+zh-CN、ADR-0006 提交规范+自治理、ADR-0007 OpenCode V1/V2 双 MCP 格式 + JSONC fail-closed、ADR-0008 首次 sync 未登记 MCP 条目 fail-closed + 显式导入、ADR-0009 默认离线 fail-closed launcher preflight + 显式联网 opt-in、ADR-0010 通用 launcher 核心 + 生成 catalog 快照分离、ADR-0011 跨平台 launcher 包装语义等价 + 平台 warning、ADR-0012 顶层 pack/template 编写源 + 构建时嵌入包资源 + 资源层/一致性测试、ADR-0013 未实现 CLI 参数显式退出 2 并在帮助中标注、ADR-0014 `.agents/mcp.local.json` launcher 运行期 + `check` 只读泄漏扫描边界、ADR-0015 CI 最终质量权威 + 可选轻量本地 hooks、ADR-0016 v0.2 手工 AGENTS markers + 轻量自治理校验与 v0.3 完整非 MCP RenderPlan 渲染（已裁决，实现/文档待落地）、ADR-0017 精选内置预设库（分层规则/技能/专家/专家团/记忆模板、来源署名与校验，已实现）。
 - **已知坑**：写入前先预校验全部目标；改 MCP 选择后运行 `sync`/`check`；`local-mcap` 需项目 provider 或显式 command；绝不渲染 `.agents/mcp.local.json`；launcher 包装与平台相关；checkout 需保持完整（`packs/`+`templates/`）；不绕过 hooks、不重写已推送历史。
 - **待办**：非 MCP sync 面（AGENTS markers/rules/skills/memory）、drift/skills/rules/memory/nested 门禁、staged/worktrees/nested、发布打包+upgrade+kit.lock、CI 示例。
 > 注意：以上 `agents-skills`/`agents-memory` 区域在 v0.1.0 **为手工维护**，因为 `sync` 当前仅渲染 MCP 层；在非 MCP 渲染实现并测试前，请保持与 `.agents/` 一致。

@@ -88,6 +88,8 @@ Everything in this README is labeled by what exists in v0.1.0:
 
 Accepted-but-not-yet-implemented decisions from the 2026-12-21 one-by-one adjudication are recorded in [ADR-0007](docs/adr/0007-opencode-mcp-format-compatibility.md) through [ADR-0016](docs/adr/0016-self-governance-non-mcp-transition.md) and tracked in [.agents/memorys/backlog.md](.agents/memorys/backlog.md). The status table above describes current v0.1.0 code behavior only.
 
+Built-in presets live in [`packs/`](packs/README.md): curated rules (common + 13 language/domain packs), 32 skills, 24 expert roles, 7 declarative expert teams and memory templates, with research notes in [docs/09-preset-landscape.md](docs/09-preset-landscape.md) and attribution in [packs/NOTICE.md](packs/NOTICE.md). They are canonical preset sources; materializing them into consumer `.agents/` remains part of the non-MCP sync roadmap.
+
 ---
 
 ## 2. Requirements and Installation / Acquisition
@@ -1023,12 +1025,13 @@ Default is English; resolution order is `--lang` > `AGENTS_KIT_LANG` > `en`. JSO
 | [docs/06-dev-workflow.md](docs/06-dev-workflow.md) | [docs/zh-CN/06-dev-workflow.md](docs/zh-CN/06-dev-workflow.md) | Dev loop, installed-version overrides, remote testing, release RC |
 | [docs/07-migration.md](docs/07-migration.md) | [docs/zh-CN/07-migration.md](docs/zh-CN/07-migration.md) | Migration order and compatibility strategy for existing repos |
 | [docs/08-risks-decisions.md](docs/08-risks-decisions.md) | [docs/zh-CN/08-risks-decisions.md](docs/zh-CN/08-risks-decisions.md) | Risks, open questions, ADR index |
+| [docs/09-preset-landscape.md](docs/09-preset-landscape.md) | [docs/zh-CN/09-preset-landscape.md](docs/zh-CN/09-preset-landscape.md) | Research behind built-in presets: local workspaces, community projects, curation decisions |
 | [docs/commit-conventions.md](docs/commit-conventions.md) | [docs/zh-CN/commit-conventions.md](docs/zh-CN/commit-conventions.md) | Commit message rules, community research sources, lint/hook usage and AI commit requirements |
 | [docs/adr/README.md](docs/adr/README.md) | [docs/zh-CN/adr/README.md](docs/zh-CN/adr/README.md) | Architecture Decision Records |
 | [AGENTS.md](AGENTS.md) | [AGENTS.zh-CN.md](AGENTS.zh-CN.md) | Agent working guide for this repository |
 | [CONSTRAINTS.md](CONSTRAINTS.md) | [CONSTRAINTS.zh-CN.md](CONSTRAINTS.zh-CN.md) | Hard repository constraints |
 | [CHANGELOG.md](CHANGELOG.md) | — | Change history (Keep a Changelog style) |
-| [packs/README.md](packs/README.md) | — | Built-in pack layout and rules |
+| [packs/README.md](packs/README.md) | — | Built-in preset catalog: rules, skills, expert roles, teams, memory templates and provenance |
 
 ### Repository Layout
 
@@ -1044,7 +1047,7 @@ agents_kit/             CLI and core Python package (stdlib only)
 .mcp.json / .opencode/  Generated MCP layer (from .agents/mcp.json via sync)
 .githooks/              commit-msg (commit-lint) and pre-commit (MCP check + doc links + lint tests)
 .commitlint.json        Commit-lint policy configuration
-packs/                  Built-in targets, MCP catalog (schema 2), rules/skills/agents/memory templates
+packs/                  Built-in presets: targets, MCP catalog (schema 2), rules (common + languages), skills, expert roles/teams, memory templates, NOTICE
 templates/              Templates materialized into target repos (mcp launcher py/sh/cmd, POSIX/Windows shim, docs)
 docs/                   English docs; docs/zh-CN/ Chinese mirrors; docs/adr/; docs/commit-conventions.md
 PROTOCOL.md             External protocol and data contracts (authoritative)

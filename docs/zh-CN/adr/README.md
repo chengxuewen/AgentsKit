@@ -20,5 +20,6 @@
 | [0014](0014-mcp-local-read-boundary-and-leak-scan.md) | Accepted | `.agents/mcp.local.json` launcher 运行期读取 + `check` 只读泄漏扫描；其他命令不读取 |
 | [0015](0015-ci-authoritative-quality-gates.md) | Accepted | CI 多 OS/Python 矩阵 + 提交范围 lint 为最终权威；轻量标准库本地 hooks 可选；staged 校验待实现 |
 | [0016](0016-self-governance-non-mcp-transition.md) | Accepted | v0.2 手工 AGENTS markers + 轻量自治理校验；v0.3 完整非 MCP RenderPlan 渲染/drift |
+| [0017](0017-built-in-preset-library.md) | Accepted | 精选内置预设库：分层规则、流程/工程/治理技能、专家角色、声明式专家团、记忆模板、来源署名与校验 |
 
 新增 ADR 使用 `NNNN-title.md`，包含：状态、背景、决策、后果。

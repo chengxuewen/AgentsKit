@@ -88,6 +88,8 @@ AgentsKit 面向已经使用 `.agents/` 存放 Agent 治理内容（规则、技
 
 2026-12-21 逐项裁决通过但尚未实现的决定记录在 [ADR-0007](docs/adr/0007-opencode-mcp-format-compatibility.md) 至 [ADR-0016](docs/adr/0016-self-governance-non-mcp-transition.md)，并跟踪于 [.agents/memorys/backlog.md](.agents/memorys/backlog.md)。上表仅描述当前 v0.1.0 代码行为。
 
+内置预设位于 [`packs/`](packs/README.md)：精选规则（通用 + 13 个语言/领域包）、32 个技能、24 个专家角色、7 个声明式专家团与记忆模板；调研记录见 [docs/zh-CN/09-preset-landscape.md](docs/zh-CN/09-preset-landscape.md)，来源署名见 [packs/NOTICE.md](packs/NOTICE.md)。它们是规范预设源；物化进消费方 `.agents/` 仍属于非 MCP sync 路线图。
+
 ---
 
 ## 2. 环境要求与安装 / 获取方式
@@ -1021,12 +1023,13 @@ python3 -m agents_kit --lang zh-CN --help
 | [docs/06-dev-workflow.md](docs/06-dev-workflow.md) | [docs/zh-CN/06-dev-workflow.md](docs/zh-CN/06-dev-workflow.md) | 开发循环、覆盖已安装版本、远端测试、发布前 RC |
 | [docs/07-migration.md](docs/07-migration.md) | [docs/zh-CN/07-migration.md](docs/zh-CN/07-migration.md) | 现有仓库迁移顺序与兼容策略 |
 | [docs/08-risks-decisions.md](docs/08-risks-decisions.md) | [docs/zh-CN/08-risks-decisions.md](docs/zh-CN/08-risks-decisions.md) | 风险、开放问题、ADR 索引 |
+| [docs/09-preset-landscape.md](docs/09-preset-landscape.md) | [docs/zh-CN/09-preset-landscape.md](docs/zh-CN/09-preset-landscape.md) | 内置预设调研：本地工作区、社区项目、精选决策 |
 | [docs/commit-conventions.md](docs/commit-conventions.md) | [docs/zh-CN/commit-conventions.md](docs/zh-CN/commit-conventions.md) | 提交信息规范、社区调研来源、lint/hook 用法与 AI 提交要求 |
 | [docs/adr/README.md](docs/adr/README.md) | [docs/zh-CN/adr/README.md](docs/zh-CN/adr/README.md) | 架构决策记录 |
 | [AGENTS.md](AGENTS.md) | [AGENTS.zh-CN.md](AGENTS.zh-CN.md) | 本仓库 Agent 工作约定 |
 | [CONSTRAINTS.md](CONSTRAINTS.md) | [CONSTRAINTS.zh-CN.md](CONSTRAINTS.zh-CN.md) | 本仓库硬约束 |
 | [CHANGELOG.md](CHANGELOG.md) | — | 变更记录（Keep a Changelog 风格） |
-| [packs/README.md](packs/README.md) | — | 内置 pack 布局与规则 |
+| [packs/README.md](packs/README.md) | — | 内置预设目录：规则、技能、专家角色、专家团、记忆模板与来源署名 |
 
 ### 仓库结构
 
@@ -1042,7 +1045,7 @@ agents_kit/             CLI 与核心 Python 包（标准库）
 .mcp.json / .opencode/  由 sync 从 .agents/mcp.json 生成的 MCP 层
 .githooks/              commit-msg（commit-lint）与 pre-commit（MCP check + 文档链接 + lint 测试）
 .commitlint.json        提交 lint 策略配置
-packs/                  内置 targets、MCP catalog（schema 2）、规则/技能/角色/记忆模板
+packs/                  内置预设：targets、MCP catalog（schema 2）、规则（通用+语言）、技能、专家角色/专家团、记忆模板、NOTICE
 templates/              生成到目标仓库的模板（mcp launcher py/sh/cmd、POSIX/Windows shim、文档）
 docs/                   英文文档；docs/zh-CN/ 中文镜像；docs/adr/；docs/commit-conventions.md
 PROTOCOL.md             对外协议与数据契约（权威）

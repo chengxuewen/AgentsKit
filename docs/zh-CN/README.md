@@ -12,6 +12,7 @@
 | [06-dev-workflow.md](06-dev-workflow.md) | 开发循环、dev 覆盖已安装项目、远端测试、RC |
 | [07-migration.md](07-migration.md) | 现有 6+ 仓库迁移顺序与兼容策略 |
 | [08-risks-decisions.md](08-risks-decisions.md) | 风险、开放问题、ADR 索引 |
+| [09-preset-landscape.md](09-preset-landscape.md) | 内置预设调研：本地工作区盘点、社区项目、精选决策 |
 | [commit-conventions.md](commit-conventions.md) | 提交信息格式、调研来源、lint/hook 用法、AI 提交规则 |
 | [adr/](adr/) | 架构决策记录 |
 
