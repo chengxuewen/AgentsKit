@@ -35,13 +35,14 @@ This document records the research behind the built-in preset library in [`packs
 
 | Area | Location | Contents |
 |---|---|---|
-| Rules | [`packs/rules/`](../packs/rules/README.md) | 15 common rules + 13 language/domain packs (67 language files; 82 rule files total) |
-| Skills | [`packs/skills/`](../packs/skills/README.md) | 32 curated skills across workflow, quality, engineering, operations, design and governance |
-| Experts / roles | [`packs/agents/`](../packs/agents/README.md) | 24 role cards: 3 leads + 21 specialists/reviewers; read-only roles deny edit/write/shell |
-| Expert teams | [`packs/teams/`](../packs/teams/README.md) | 7 teams: feature delivery, debugging response, code review board, security audit, release readiness, docs/governance, UI design |
+| Rules | [`packs/rules/`](../packs/rules/README.md) | 22 common rules + 16 language/domain packs (83 language/domain files; 105 rule files total) |
+| Skills | [`packs/skills/`](../packs/skills/README.md) | 44 curated skills across workflow, quality, engineering, operations, design and governance |
+| Experts / roles | [`packs/agents/`](../packs/agents/README.md) | 26 role cards (3 leads + 23 specialists/reviewers) with Output format / Stop / When-not-to-use contracts; read-only roles deny edit/write/shell |
+| Expert teams | [`packs/teams/`](../packs/teams/README.md) | 10 teams: feature delivery, debugging response, code review board, security audit, release readiness, docs/governance, UI design, architecture review, migration, incident postmortem; all expose stop/round/handoff/deliverable metadata |
+| Metadata/selection | [`packs/index.json`](../packs/index.json), [`packs/profiles/`](../packs/profiles/full.json), [`packs/optional/`](../packs/optional/README.md), [`packs/EVALUATION.md`](../packs/EVALUATION.md) | Machine-readable catalog; minimal/standard/frontend/backend-security/full profiles; optional namespace policy/template; offline evaluation guidance |
 | Memory templates | [`packs/memorys/`](../packs/memorys/README.md) | status, conventions, decisions, pitfalls, backlog templates |
-| Validation | [`tests/test_presets.py`](../tests/test_presets.py) | Frontmatter/uniqueness/reference/read-only/memory/catalog checks (stdlib unittest) |
-| Protocol | [`PROTOCOL.md`](../PROTOCOL.md) | Optional `.agents/teams/<team>.md` and packs/teams documentation |
+| Validation | [`tests/test_presets.py`](../tests/test_presets.py) | Frontmatter/uniqueness/reference/read-only/output-stop contracts/team metadata/budgets/similarity/index-profiles/optional isolation checks (stdlib unittest) |
+| Protocol | [`PROTOCOL.md`](../PROTOCOL.md) | Optional `.agents/teams/<team>.md` and packs/teams/index/profile/optional documentation |
 
 ### Deliberately Excluded From Default Built-ins
 
@@ -54,11 +55,12 @@ This document records the research behind the built-in preset library in [`packs
 
 - `packs/` continues as the single authoring source; `packs/targets/default.json` and `packs/mcp/servers.json` remain the defaults for `init`.
 - Projects select pack names in `.agents/targets.json` (`"packs": ["rules/common", "rules/rust", "skills/systematic-debugging", ...]`) and place selected content under `.agents/` (`rules/`, `skills/`, `agents/`, `teams/`, `memorys/`).
-- **Implementation status**: v0.1.0 `init` still writes only the MCP-complete skeleton; materializing/rendering/drift-checking non-MCP packs remains the roadmap item from ADR-0016. This preset expansion does not claim non-MCP sync is complete; it makes the canonical preset source substantive and validated now.
+- **Implementation status**: preset sources are materialized with `agents-kit packs install <profile|pack-id...>` (conflict-safe, updates `targets.json.packs` and `kit.lock` pack ledger; ADR-0019); `sync`/`check` render and drift-check OpenCode/CodeBuddy/Qoder adapters. Root AGENTS marker rendering and pack `upgrade` remain roadmap items from ADR-0016.
+- **Phase two (2026-12-21 adjudication, ADR-0018)**: core grew to 105 rules, 44 skills, 26 roles and 10 teams; roles gained output/stop/when-not-to-use contracts; teams gained stop/round/handoff/deliverable metadata; `packs/index.json` + profiles provide machine-readable selection metadata; `packs/optional/` provides a reviewed non-default namespace; `tests/test_presets.py` now enforces description budgets, similarity, contracts, index/profile consistency and optional isolation; `packs/EVALUATION.md` documents offline trigger/behaviour evaluation.
 - Skills and rules are instructions, never permission to bypass project constraints, gates or owner approval. Teams are declarative; hosts may render them as orchestration instructions once adapters support it.
 
 ## 5. Sources and Evidence
 
 - Local survey commands: filesystem inventory of `~/.agents`, `~/.codebuddy`, `~/.workbuddy`, `~/.qoder-cn`, `~/.cache/opencode` and workspace `.agents/` trees on 2026-12-21.
-- Community references: Superpowers (`https://github.com/obra/superpowers`), Anthropic Agent Skills (`https://github.com/anthropics/skills`), agency-agents (`https://github.com/msitarzewski/agency-agents`), wshobson/agents (`https://github.com/wshobson/agents`), VoltAgent/awesome-claude-code-subagents (`https://github.com/VoltAgent/awesome-claude-code-subagents`).
+- Community references: Superpowers (`https://github.com/obra/superpowers`), Anthropic Agent Skills (`https://github.com/anthropics/skills`), addyosmani/agent-skills (`https://github.com/addyosmani/agent-skills`), mattpocock/skills (`https://github.com/mattpocock/skills`), EveryInc/compound-engineering-plugin (`https://github.com/EveryInc/compound-engineering-plugin`), agency-agents (`https://github.com/msitarzewski/agency-agents`), wshobson/agents (`https://github.com/wshobson/agents`), VoltAgent/awesome-claude-code-subagents (`https://github.com/VoltAgent/awesome-claude-code-subagents`), Trail of Bits skills (`https://github.com/trailofbits/skills`).
 - Preset inventory/attribution: [`packs/README.md`](../packs/README.md), [`packs/NOTICE.md`](../packs/NOTICE.md).

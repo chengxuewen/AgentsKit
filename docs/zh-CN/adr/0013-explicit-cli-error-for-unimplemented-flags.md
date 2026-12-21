@@ -23,3 +23,7 @@ CLI 会解析 `check --staged/--worktrees/--nested`、`sync --worktrees`、`init
 - 脚本/CI 得到确定失败与可操作错误，而不是假成功。
 - 依赖 no-op 的既有调用会失败一次；这是故意暴露问题，保证诚实与安全。
 - 帮助输出暂时包含标注未实现的保留参数；测试逐个断言退出码/错误消息。
+
+## 实现更新（2026-12-21）
+
+上述保留参数现均在产生副作用前显式失败并退出 2（本地化消息）。`--nested` 已不再是保留参数：它运行只读嵌套项目报告门禁。`--staged`/`--worktrees`/`sync --worktrees`/`init --with-hooks`/`-v/--verbose` 在实现前仍显式拒绝。

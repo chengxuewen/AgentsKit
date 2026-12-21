@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 from typing import Any, Dict, Optional
 
+from ..adapters.render import expected_adapter_plan
 from ..config import ConfigError, find_targets_path, load_targets_from_path
 from ..guard import GuardError
 from ..i18n import Translator
@@ -58,11 +59,26 @@ def run_sync(
     existing_opencode = read_json_file(os.path.join(target_root_abs, OPENCODE_CONFIG_REL))
     files = expected_generated_files(target_root_abs, mcp_config, resolved, existing_opencode=existing_opencode)
     plan = RenderPlan()
+    planned_paths = set()
     for rel_path, content in files.items():
         normalized = rel_path.replace(os.sep, "/")
         if normalized == ".agents" or normalized.startswith(".agents/"):
             raise GuardError("sync must not write canonical source: %s" % normalized)
         plan.files.append(PlannedFile(normalized, content, source="mcp"))
+        planned_paths.add(normalized)
+    adapter_files, adapter_warnings = expected_adapter_plan(
+        target_root_abs, targets_cfg, pathctx["source_dir"]
+    )
+    for item in adapter_files:
+        normalized = item.path.replace(os.sep, "/")
+        if normalized == ".agents" or normalized.startswith(".agents/"):
+            raise GuardError("sync must not write canonical source: %s" % normalized)
+        if normalized in planned_paths:
+            raise ConfigError("adapter output path collides with MCP generated file: %s" % normalized)
+        plan.files.append(
+            PlannedFile(normalized, item.content, policy=item.policy, source=item.source or "adapter")
+        )
+        planned_paths.add(normalized)
     diff_text = plan_diff(target_root_abs, plan) if show_diff else ""
     written = apply_plan(
         target_root_abs,
@@ -79,4 +95,5 @@ def run_sync(
         "legacy_targets": bool(legacy_targets),
         "targets_path": targets_file,
         "planned": [item.path for item in plan.files],
+        "warnings": [f.to_dict() for f in adapter_warnings],
     }

@@ -21,5 +21,8 @@ English | [简体中文](../zh-CN/adr/README.md)
 | [0015](0015-ci-authoritative-quality-gates.md) | Accepted | CI multi-OS/Python matrix + commit-range lint is final authority; lightweight stdlib local hooks stay optional; staged check once available |
 | [0016](0016-self-governance-non-mcp-transition.md) | Accepted | v0.2 manual AGENTS markers + lightweight self-governance validation; v0.3 full non-MCP RenderPlan rendering/drift |
 | [0017](0017-built-in-preset-library.md) | Accepted | Curated built-in preset library: layered rules, workflow/engineering/governance skills, expert roles, declarative teams, memory templates, provenance and validation |
+| [0018](0018-preset-expansion-phase-two.md) | Accepted | Preset phase two: 12 more skills, expanded rules/languages, role output/stop contracts, team metadata + 3 teams, index/profiles, optional namespace and quality gates |
+| [0019](0019-packs-install-and-multihost-adapters.md) | Accepted | `packs install` source materialization with lock/conflict policy; default `sync`/`check` rendering for OpenCode/CodeBuddy/Qoder adapters, delivery modes and read-only permission downgrade |
+| [0020](0020-multi-workspace-manifest.md) | Accepted | Explicit `.agents/workspace.json` central manifest; root-owned aggregated generated layer; local-wins precedence, read-only ancestor memory, fail-closed workspace commands |
 
 New ADRs use `NNNN-title.md` with: Status, Context, Decision, Consequences.

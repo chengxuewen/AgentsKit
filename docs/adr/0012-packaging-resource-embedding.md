@@ -23,3 +23,7 @@ Implementation and tests are tracked in the accepted v0.2 hardening batch; curre
 - No repository layout churn; checkout/submodule workflows keep working; installed/resolvable distributions become viable.
 - Build logic and an asset parity/drift test are mandatory to prevent package copies from diverging from top-level sources.
 - Python 3.8 resource API limitations must be handled (e.g. `pkgutil.get_data`/`importlib.resources` compatibility wrapper) and tested on 3.8/3.12.
+
+## Implementation update (2026-12-21)
+
+Implemented: `agents_kit/resources.py` (env `AGENTS_KIT_ASSETS` → package `_assets` → checkout fallback); `mcp.py`/`init.py` use it for catalog/templates/default targets; `scripts/build_release.py` and `setup.py` embed `packs/` + `templates/` as `agents_kit/_assets`; `tests/test_packaging.py` verifies byte parity, self-contained `.pyz`/wheel behavior outside checkout, `.python-version`/wrapper checks and `dev install-cache`. `AGENTS_KIT_PYTHON`/`.python-version` anchor dev interpretation. Public release feed upload and `upgrade` remain future work.

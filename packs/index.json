@@ -1,0 +1,1094 @@
+{
+  "schema": 1,
+  "generated_by": "agents-kit",
+  "description": "Machine-readable catalog of built-in presets. Optional packs under packs/optional are excluded until explicitly promoted.",
+  "counts": {
+    "rules": 17,
+    "skill": 44,
+    "agent": 26,
+    "team": 10,
+    "memory": 5,
+    "config": 2
+  },
+  "entries": [
+    {
+      "id": "agents/accessibility-reviewer",
+      "kind": "agent",
+      "path": "agents/accessibility-reviewer.md",
+      "category": "specialist",
+      "tags": [
+        "subagent",
+        "read-only"
+      ],
+      "summary": "Reviews interfaces for semantic HTML, keyboard/focus behavior, contrast, ARIA/labels, responsive layout and inclusive interaction states."
+    },
+    {
+      "id": "agents/api-designer",
+      "kind": "agent",
+      "path": "agents/api-designer.md",
+      "category": "specialist",
+      "tags": [
+        "subagent",
+        "read-only"
+      ],
+      "summary": "Designs or reviews public API, trait/interface, protocol and schema contracts with backward compatibility, validation and contract tests."
+    },
+    {
+      "id": "agents/architect",
+      "kind": "agent",
+      "path": "agents/architect.md",
+      "category": "specialist",
+      "tags": [
+        "subagent",
+        "read-only"
+      ],
+      "summary": "Reviews or proposes system architecture, module boundaries, data flow, failure handling and compatibility. Produces decisions and trade-offs without e..."
+    },
+    {
+      "id": "agents/build-error-resolver",
+      "kind": "agent",
+      "path": "agents/build-error-resolver.md",
+      "category": "specialist",
+      "tags": [
+        "subagent",
+        "write"
+      ],
+      "summary": "Diagnoses and fixes build, compile, dependency and tooling failures at the root cause with minimal verified changes and evidence."
+    },
+    {
+      "id": "agents/code-reviewer",
+      "kind": "agent",
+      "path": "agents/code-reviewer.md",
+      "category": "specialist",
+      "tags": [
+        "subagent",
+        "read-only"
+      ],
+      "summary": "Independently reviews diffs for correctness, requirements fit, security, maintainability, tests and regressions. Reports findings by severity with fil..."
+    },
+    {
+      "id": "agents/cpp-reviewer",
+      "kind": "agent",
+      "path": "agents/cpp-reviewer.md",
+      "category": "specialist",
+      "tags": [
+        "subagent",
+        "read-only"
+      ],
+      "summary": "Reviews C/C++ changes for RAII/memory safety, undefined behavior, ABI/build impact, performance and test coverage."
+    },
+    {
+      "id": "agents/design-lead",
+      "kind": "agent",
+      "path": "agents/design-lead.md",
+      "category": "lead",
+      "tags": [
+        "primary",
+        "write"
+      ],
+      "summary": "Coordinates UI design work across visual, UX/accessibility and frontend engineering roles and assembles the final design/code deliverable."
+    },
+    {
+      "id": "agents/doc-reviewer",
+      "kind": "agent",
+      "path": "agents/doc-reviewer.md",
+      "category": "specialist",
+      "tags": [
+        "subagent",
+        "read-only"
+      ],
+      "summary": "Reviews documentation and decision records for accuracy, liveness, consistency, gaps, links and mirror alignment; reports findings without editing."
+    },
+    {
+      "id": "agents/doc-updater",
+      "kind": "agent",
+      "path": "agents/doc-updater.md",
+      "category": "specialist",
+      "tags": [
+        "subagent",
+        "write"
+      ],
+      "summary": "Updates repository documentation, ADRs, memory and mirrors to match verified behavior; keeps English primary and localized mirrors aligned."
+    },
+    {
+      "id": "agents/e2e-runner",
+      "kind": "agent",
+      "path": "agents/e2e-runner.md",
+      "category": "specialist",
+      "tags": [
+        "subagent",
+        "write"
+      ],
+      "summary": "Runs and extends end-to-end/browser checks against real services, reports console/network/visual evidence and only changes test code unless asked."
+    },
+    {
+      "id": "agents/frontend-engineer",
+      "kind": "agent",
+      "path": "agents/frontend-engineer.md",
+      "category": "specialist",
+      "tags": [
+        "subagent",
+        "write"
+      ],
+      "summary": "Implements accessible, performant frontend components and verifies them in a real browser with visual, console and interaction evidence."
+    },
+    {
+      "id": "agents/go-reviewer",
+      "kind": "agent",
+      "path": "agents/go-reviewer.md",
+      "category": "specialist",
+      "tags": [
+        "subagent",
+        "read-only"
+      ],
+      "summary": "Reviews Go changes for idiomatic interfaces/errors, concurrency/context handling, resource leaks, security and tests."
+    },
+    {
+      "id": "agents/performance-reviewer",
+      "kind": "agent",
+      "path": "agents/performance-reviewer.md",
+      "category": "specialist",
+      "tags": [
+        "subagent",
+        "read-only"
+      ],
+      "summary": "Reviews performance-sensitive changes and benchmark/profiling evidence; demands baselines and reproducible measurements before recommending optimizati..."
+    },
+    {
+      "id": "agents/planner",
+      "kind": "agent",
+      "path": "agents/planner.md",
+      "category": "specialist",
+      "tags": [
+        "subagent",
+        "read-only"
+      ],
+      "summary": "Turns an approved requirement or design into a concrete, bite-sized implementation plan with files, test-first steps, verification commands and risks."
+    },
+    {
+      "id": "agents/python-reviewer",
+      "kind": "agent",
+      "path": "agents/python-reviewer.md",
+      "category": "specialist",
+      "tags": [
+        "subagent",
+        "read-only"
+      ],
+      "summary": "Reviews Python changes for idiomatic style, typing, packaging, async/resource handling, security and test coverage."
+    },
+    {
+      "id": "agents/refactor-cleaner",
+      "kind": "agent",
+      "path": "agents/refactor-cleaner.md",
+      "category": "specialist",
+      "tags": [
+        "subagent",
+        "write"
+      ],
+      "summary": "Removes dead code, duplication and unnecessary complexity while preserving behavior with tests and small verifiable slices."
+    },
+    {
+      "id": "agents/release-reviewer",
+      "kind": "agent",
+      "path": "agents/release-reviewer.md",
+      "category": "specialist",
+      "tags": [
+        "subagent",
+        "read-only"
+      ],
+      "summary": "Assesses release readiness: CI gates, test/build artifacts, security checks, docs/changelog and rollback plan. Reports blockers and residual risk."
+    },
+    {
+      "id": "agents/researcher",
+      "kind": "agent",
+      "path": "agents/researcher.md",
+      "category": "specialist",
+      "tags": [
+        "subagent",
+        "read-only"
+      ],
+      "summary": "Gathers evidence from repository artifacts, official documentation and candidate external sources; produces source-cited findings and options without ..."
+    },
+    {
+      "id": "agents/review-lead",
+      "kind": "agent",
+      "path": "agents/review-lead.md",
+      "category": "lead",
+      "tags": [
+        "primary",
+        "read-only"
+      ],
+      "summary": "Orchestrates a multi-perspective review board, consolidates and deduplicates findings, separates verified issues from speculation and drives re-review..."
+    },
+    {
+      "id": "agents/rust-reviewer",
+      "kind": "agent",
+      "path": "agents/rust-reviewer.md",
+      "category": "specialist",
+      "tags": [
+        "subagent",
+        "read-only"
+      ],
+      "summary": "Reviews Rust changes for ownership/borrow design, error handling, unsafe justification, concurrency, API compatibility and tests."
+    },
+    {
+      "id": "agents/security-reviewer",
+      "kind": "agent",
+      "path": "agents/security-reviewer.md",
+      "category": "specialist",
+      "tags": [
+        "subagent",
+        "read-only"
+      ],
+      "summary": "Audits changes and attack surfaces for secrets, access control, injection, dependency and trust-boundary risks. Reports only findings with a plausible..."
+    },
+    {
+      "id": "agents/sre-reviewer",
+      "kind": "agent",
+      "path": "agents/sre-reviewer.md",
+      "category": "specialist",
+      "tags": [
+        "subagent",
+        "read-only"
+      ],
+      "summary": "Reviews reliability, observability, scaling, failure handling and launch readiness. Use when adding production services, changing deployment/alerting ..."
+    },
+    {
+      "id": "agents/tdd-guide",
+      "kind": "agent",
+      "path": "agents/tdd-guide.md",
+      "category": "specialist",
+      "tags": [
+        "subagent",
+        "write"
+      ],
+      "summary": "Guides or implements behavior test-first: creates failing tests, minimal implementation and regression coverage in small verified increments."
+    },
+    {
+      "id": "agents/tech-lead",
+      "kind": "agent",
+      "path": "agents/tech-lead.md",
+      "category": "lead",
+      "tags": [
+        "primary",
+        "write"
+      ],
+      "summary": "Owns end-to-end delivery of a feature or fix: turns requests into approved plans, coordinates specialist roles and ensures every change is verified be..."
+    },
+    {
+      "id": "agents/test-engineer",
+      "kind": "agent",
+      "path": "agents/test-engineer.md",
+      "category": "specialist",
+      "tags": [
+        "subagent",
+        "write"
+      ],
+      "summary": "Designs test strategy, coverage analysis, regression and edge-case tests. Use for test planning, quality risk assessment and independent verification ..."
+    },
+    {
+      "id": "agents/typescript-reviewer",
+      "kind": "agent",
+      "path": "agents/typescript-reviewer.md",
+      "category": "specialist",
+      "tags": [
+        "subagent",
+        "read-only"
+      ],
+      "summary": "Reviews TypeScript/JavaScript changes for type safety, async/error handling, bundling/performance traps, DOM/XSS security and tests."
+    },
+    {
+      "id": "mcp/servers",
+      "kind": "config",
+      "path": "mcp/servers.json",
+      "category": "config",
+      "tags": [
+        "mcp",
+        "catalog"
+      ],
+      "summary": "Schema 2 built-in MCP pin catalog."
+    },
+    {
+      "id": "memorys/backlog",
+      "kind": "memory",
+      "path": "memorys/backlog.md",
+      "category": "memory",
+      "tags": [
+        "template"
+      ],
+      "summary": "Prioritized backlog template."
+    },
+    {
+      "id": "memorys/conventions",
+      "kind": "memory",
+      "path": "memorys/conventions.md",
+      "category": "memory",
+      "tags": [
+        "template"
+      ],
+      "summary": "Durable project conventions and verification commands."
+    },
+    {
+      "id": "memorys/decisions",
+      "kind": "memory",
+      "path": "memorys/decisions.md",
+      "category": "memory",
+      "tags": [
+        "template"
+      ],
+      "summary": "Decision log / ADR summary template."
+    },
+    {
+      "id": "memorys/pitfalls",
+      "kind": "memory",
+      "path": "memorys/pitfalls.md",
+      "category": "memory",
+      "tags": [
+        "template"
+      ],
+      "summary": "Pitfall capture template."
+    },
+    {
+      "id": "memorys/status",
+      "kind": "memory",
+      "path": "memorys/status.md",
+      "category": "memory",
+      "tags": [
+        "template"
+      ],
+      "summary": "Current phase, implemented state and next steps."
+    },
+    {
+      "id": "rules/c",
+      "kind": "rules",
+      "path": "rules/c",
+      "category": "rules",
+      "tags": [
+        "language"
+      ],
+      "summary": "c language/domain rules extending common."
+    },
+    {
+      "id": "rules/common",
+      "kind": "rules",
+      "path": "rules/common",
+      "category": "rules",
+      "tags": [
+        "common",
+        "baseline"
+      ],
+      "summary": "Language-agnostic baseline rules."
+    },
+    {
+      "id": "rules/cpp",
+      "kind": "rules",
+      "path": "rules/cpp",
+      "category": "rules",
+      "tags": [
+        "language"
+      ],
+      "summary": "cpp language/domain rules extending common."
+    },
+    {
+      "id": "rules/csharp",
+      "kind": "rules",
+      "path": "rules/csharp",
+      "category": "rules",
+      "tags": [
+        "language"
+      ],
+      "summary": "csharp language/domain rules extending common."
+    },
+    {
+      "id": "rules/dart",
+      "kind": "rules",
+      "path": "rules/dart",
+      "category": "rules",
+      "tags": [
+        "language"
+      ],
+      "summary": "dart language/domain rules extending common."
+    },
+    {
+      "id": "rules/golang",
+      "kind": "rules",
+      "path": "rules/golang",
+      "category": "rules",
+      "tags": [
+        "language"
+      ],
+      "summary": "golang language/domain rules extending common."
+    },
+    {
+      "id": "rules/java",
+      "kind": "rules",
+      "path": "rules/java",
+      "category": "rules",
+      "tags": [
+        "language"
+      ],
+      "summary": "java language/domain rules extending common."
+    },
+    {
+      "id": "rules/kotlin",
+      "kind": "rules",
+      "path": "rules/kotlin",
+      "category": "rules",
+      "tags": [
+        "language"
+      ],
+      "summary": "kotlin language/domain rules extending common."
+    },
+    {
+      "id": "rules/perl",
+      "kind": "rules",
+      "path": "rules/perl",
+      "category": "rules",
+      "tags": [
+        "language"
+      ],
+      "summary": "perl language/domain rules extending common."
+    },
+    {
+      "id": "rules/php",
+      "kind": "rules",
+      "path": "rules/php",
+      "category": "rules",
+      "tags": [
+        "language"
+      ],
+      "summary": "php language/domain rules extending common."
+    },
+    {
+      "id": "rules/python",
+      "kind": "rules",
+      "path": "rules/python",
+      "category": "rules",
+      "tags": [
+        "language"
+      ],
+      "summary": "python language/domain rules extending common."
+    },
+    {
+      "id": "rules/rust",
+      "kind": "rules",
+      "path": "rules/rust",
+      "category": "rules",
+      "tags": [
+        "language"
+      ],
+      "summary": "rust language/domain rules extending common."
+    },
+    {
+      "id": "rules/shell",
+      "kind": "rules",
+      "path": "rules/shell",
+      "category": "rules",
+      "tags": [
+        "language"
+      ],
+      "summary": "shell language/domain rules extending common."
+    },
+    {
+      "id": "rules/sql",
+      "kind": "rules",
+      "path": "rules/sql",
+      "category": "rules",
+      "tags": [
+        "language"
+      ],
+      "summary": "sql language/domain rules extending common."
+    },
+    {
+      "id": "rules/swift",
+      "kind": "rules",
+      "path": "rules/swift",
+      "category": "rules",
+      "tags": [
+        "language"
+      ],
+      "summary": "swift language/domain rules extending common."
+    },
+    {
+      "id": "rules/typescript",
+      "kind": "rules",
+      "path": "rules/typescript",
+      "category": "rules",
+      "tags": [
+        "language"
+      ],
+      "summary": "typescript language/domain rules extending common."
+    },
+    {
+      "id": "rules/web",
+      "kind": "rules",
+      "path": "rules/web",
+      "category": "rules",
+      "tags": [
+        "web"
+      ],
+      "summary": "web language/domain rules extending common."
+    },
+    {
+      "id": "skills/accessibility-engineering",
+      "kind": "skill",
+      "path": "skills/accessibility-engineering/SKILL.md",
+      "category": "design",
+      "tags": [
+        "design"
+      ],
+      "summary": "Use when building, auditing or fixing user interfaces for accessibility before release, or when a11y issues are suspected. Applies WCAG 2.2 AA checks,..."
+    },
+    {
+      "id": "skills/api-interface-design",
+      "kind": "skill",
+      "path": "skills/api-interface-design/SKILL.md",
+      "category": "engineering",
+      "tags": [
+        "engineering"
+      ],
+      "summary": "Use before adding or changing public APIs, module traits/interfaces, RPC or WebSocket message types or REST endpoints. Defines the contract first, che..."
+    },
+    {
+      "id": "skills/brainstorming",
+      "kind": "skill",
+      "path": "skills/brainstorming/SKILL.md",
+      "category": "workflow",
+      "tags": [
+        "workflow"
+      ],
+      "summary": "Use before any creative or non-trivial implementation work such as new features, components, behavior changes or design decisions. Turns a rough reque..."
+    },
+    {
+      "id": "skills/browser-testing",
+      "kind": "skill",
+      "path": "skills/browser-testing/SKILL.md",
+      "category": "engineering",
+      "tags": [
+        "engineering"
+      ],
+      "summary": "Use when building or verifying browser-facing UI, dashboards, forms, WebSocket/real-time state or media playback. Drives a real browser via Playwright..."
+    },
+    {
+      "id": "skills/ci-cd-automation",
+      "kind": "skill",
+      "path": "skills/ci-cd-automation/SKILL.md",
+      "category": "operations",
+      "tags": [
+        "operations"
+      ],
+      "summary": "Use when creating or troubleshooting CI/CD pipelines, quality gates, pre-merge checks, dependency audits or platform build matrices. Mirrors every CI ..."
+    },
+    {
+      "id": "skills/code-simplification",
+      "kind": "skill",
+      "path": "skills/code-simplification/SKILL.md",
+      "category": "engineering",
+      "tags": [
+        "engineering"
+      ],
+      "summary": "Use when code is hard to understand, files/functions exceed size thresholds, duplication or dead code is suspected, or before refactoring. Applies Che..."
+    },
+    {
+      "id": "skills/context-engineering",
+      "kind": "skill",
+      "path": "skills/context-engineering/SKILL.md",
+      "category": "engineering",
+      "tags": [
+        "engineering"
+      ],
+      "summary": "Use when working in a multi-language or multi-module repository, or when rules/skills from many packs could apply. Maps the task and changed files to ..."
+    },
+    {
+      "id": "skills/deprecation-and-migration",
+      "kind": "skill",
+      "path": "skills/deprecation-and-migration/SKILL.md",
+      "category": "engineering",
+      "tags": [
+        "engineering"
+      ],
+      "summary": "Use when removing or replacing an API, dependency, data model, configuration or system, or when planning a staged migration. Defines compatibility win..."
+    },
+    {
+      "id": "skills/dispatching-parallel-agents",
+      "kind": "skill",
+      "path": "skills/dispatching-parallel-agents/SKILL.md",
+      "category": "workflow",
+      "tags": [
+        "workflow"
+      ],
+      "summary": "Use when facing two or more independent investigations or tasks with no shared mutable state. Splits work into focused domains and runs separate agent..."
+    },
+    {
+      "id": "skills/doc-audit",
+      "kind": "skill",
+      "path": "skills/doc-audit/SKILL.md",
+      "category": "governance",
+      "tags": [
+        "governance"
+      ],
+      "summary": "Use when asked to audit documentation, decisions or project memory for consistency, stale claims, gaps or phase accuracy, or before a major phase tran..."
+    },
+    {
+      "id": "skills/documentation-and-adrs",
+      "kind": "skill",
+      "path": "skills/documentation-and-adrs/SKILL.md",
+      "category": "governance",
+      "tags": [
+        "governance"
+      ],
+      "summary": "Use when making architectural or process decisions, changing APIs/behavior or improving project documentation. Writes concise ADRs, API/reference docs..."
+    },
+    {
+      "id": "skills/domain-modeling",
+      "kind": "skill",
+      "path": "skills/domain-modeling/SKILL.md",
+      "category": "workflow",
+      "tags": [
+        "workflow"
+      ],
+      "summary": "Use when a project has ambiguous or inconsistent terminology, complex business rules or shallow modules that are hard to change. Builds and sharpens a..."
+    },
+    {
+      "id": "skills/doubt-driven-development",
+      "kind": "skill",
+      "path": "skills/doubt-driven-development/SKILL.md",
+      "category": "workflow",
+      "tags": [
+        "workflow"
+      ],
+      "summary": "Use for high-stakes, unfamiliar, security-sensitive or hard-to-reverse decisions where a confident answer is cheaper to verify now than debug later. A..."
+    },
+    {
+      "id": "skills/ecosystem-scan",
+      "kind": "skill",
+      "path": "skills/ecosystem-scan/SKILL.md",
+      "category": "governance",
+      "tags": [
+        "governance"
+      ],
+      "summary": "Use when asked to audit the .agents governance system or scan local workspaces and community projects for adoptable skills, rules, roles, teams or MCP..."
+    },
+    {
+      "id": "skills/executing-plans",
+      "kind": "skill",
+      "path": "skills/executing-plans/SKILL.md",
+      "category": "workflow",
+      "tags": [
+        "workflow"
+      ],
+      "summary": "Use when an approved written implementation plan will be executed in the current session. Executes tasks in verified batches with review checkpoints a..."
+    },
+    {
+      "id": "skills/finishing-a-development-branch",
+      "kind": "skill",
+      "path": "skills/finishing-a-development-branch/SKILL.md",
+      "category": "git",
+      "tags": [
+        "git"
+      ],
+      "summary": "Use when implementation is complete and tests pass, before deciding how to integrate the work. Verifies tests, identifies the base branch and presents..."
+    },
+    {
+      "id": "skills/frontend-design",
+      "kind": "skill",
+      "path": "skills/frontend-design/SKILL.md",
+      "category": "design",
+      "tags": [
+        "design"
+      ],
+      "summary": "Use before creating or restyling user interfaces, landing pages, dashboards or components. Establishes a deliberate visual direction, design tokens, t..."
+    },
+    {
+      "id": "skills/handoff",
+      "kind": "skill",
+      "path": "skills/handoff/SKILL.md",
+      "category": "workflow",
+      "tags": [
+        "workflow"
+      ],
+      "summary": "Use when ending a session, switching agents or pausing long-running work and another person/agent must continue. Produces a concise handoff document w..."
+    },
+    {
+      "id": "skills/incremental-implementation",
+      "kind": "skill",
+      "path": "skills/incremental-implementation/SKILL.md",
+      "category": "engineering",
+      "tags": [
+        "engineering"
+      ],
+      "summary": "Use for multi-file or multi-layer changes such as a type/protocol flowing from core to backend to UI, dependency/build changes or risky refactors. Del..."
+    },
+    {
+      "id": "skills/lesson-review",
+      "kind": "skill",
+      "path": "skills/lesson-review/SKILL.md",
+      "category": "governance",
+      "tags": [
+        "governance"
+      ],
+      "summary": "Use at the end of a long or difficult debugging/implementation session, after repeated failures or user corrections, or when asked to update memory. S..."
+    },
+    {
+      "id": "skills/mcp-server-builder",
+      "kind": "skill",
+      "path": "skills/mcp-server-builder/SKILL.md",
+      "category": "engineering",
+      "tags": [
+        "engineering"
+      ],
+      "summary": "Use when designing, implementing or reviewing an MCP server or integrating MCP tools into a project. Covers tool/resource/prompt schemas, transport ch..."
+    },
+    {
+      "id": "skills/observability-and-instrumentation",
+      "kind": "skill",
+      "path": "skills/observability-and-instrumentation/SKILL.md",
+      "category": "operations",
+      "tags": [
+        "operations"
+      ],
+      "summary": "Use when adding or reviewing production behavior that needs logs, metrics, traces, dashboards or alerts, or when diagnosing poor visibility. Instrumen..."
+    },
+    {
+      "id": "skills/performance-optimization",
+      "kind": "skill",
+      "path": "skills/performance-optimization/SKILL.md",
+      "category": "engineering",
+      "tags": [
+        "engineering"
+      ],
+      "summary": "Use when latency, throughput, memory, rendering or bundle size regresses or is a stated requirement. Measures a baseline, profiles bottlenecks, change..."
+    },
+    {
+      "id": "skills/receiving-code-review",
+      "kind": "skill",
+      "path": "skills/receiving-code-review/SKILL.md",
+      "category": "quality",
+      "tags": [
+        "quality"
+      ],
+      "summary": "Use when receiving code review feedback or review findings before implementing changes. Requires verifying feedback technically against the codebase r..."
+    },
+    {
+      "id": "skills/repo-audit",
+      "kind": "skill",
+      "path": "skills/repo-audit/SKILL.md",
+      "category": "governance",
+      "tags": [
+        "governance"
+      ],
+      "summary": "Use for a read-only whole-repository audit of structure, tests, configs, generated layers, documentation and agent governance. Produces concise eviden..."
+    },
+    {
+      "id": "skills/requesting-code-review",
+      "kind": "skill",
+      "path": "skills/requesting-code-review/SKILL.md",
+      "category": "quality",
+      "tags": [
+        "quality"
+      ],
+      "summary": "Use after completing a task, feature or bug fix, and before merging or completing a branch. Prepares a focused review brief with requirements, base/he..."
+    },
+    {
+      "id": "skills/research",
+      "kind": "skill",
+      "path": "skills/research/SKILL.md",
+      "category": "workflow",
+      "tags": [
+        "workflow"
+      ],
+      "summary": "Use when a technical or product question needs investigation before a decision, especially across unfamiliar libraries, protocols, tools or market/com..."
+    },
+    {
+      "id": "skills/security-hardening",
+      "kind": "skill",
+      "path": "skills/security-hardening/SKILL.md",
+      "category": "security",
+      "tags": [
+        "security"
+      ],
+      "summary": "Use before releases, after auth/input/network/filesystem/secret handling changes, or when asked for a security audit or vulnerability review. Checks s..."
+    },
+    {
+      "id": "skills/self-governance",
+      "kind": "skill",
+      "path": "skills/self-governance/SKILL.md",
+      "category": "governance",
+      "tags": [
+        "governance"
+      ],
+      "summary": "Use when maintaining a repository's own .agents governance tree, generated layer, MCP selection, commit policy, hooks, docs or preset packs. Preserves..."
+    },
+    {
+      "id": "skills/session-diagnosis",
+      "kind": "skill",
+      "path": "skills/session-diagnosis/SKILL.md",
+      "category": "governance",
+      "tags": [
+        "governance"
+      ],
+      "summary": "Use after a failed, looping, over-budget or disappointing agent session to determine what went wrong and prevent recurrence. Reads transcript/tool evi..."
+    },
+    {
+      "id": "skills/shipping-and-launch",
+      "kind": "skill",
+      "path": "skills/shipping-and-launch/SKILL.md",
+      "category": "operations",
+      "tags": [
+        "operations"
+      ],
+      "summary": "Use before deploying a release or enabling a user-facing feature in production. Verifies pre-launch checks, feature flag lifecycle, staged rollout, mo..."
+    },
+    {
+      "id": "skills/skill-router",
+      "kind": "skill",
+      "path": "skills/skill-router/SKILL.md",
+      "category": "meta",
+      "tags": [
+        "meta"
+      ],
+      "summary": "Use when user intent is ambiguous, multiple skills might apply or the user asks which workflow to use. Analyzes intent and context, then recommends a ..."
+    },
+    {
+      "id": "skills/source-driven-development",
+      "kind": "skill",
+      "path": "skills/source-driven-development/SKILL.md",
+      "category": "engineering",
+      "tags": [
+        "engineering"
+      ],
+      "summary": "Use when adding or upgrading dependencies, integrating external APIs/frameworks, writing Docker/CI configs or writing framework-specific code from mem..."
+    },
+    {
+      "id": "skills/spec-driven-development",
+      "kind": "skill",
+      "path": "skills/spec-driven-development/SKILL.md",
+      "category": "workflow",
+      "tags": [
+        "workflow"
+      ],
+      "summary": "Use before starting a new project, feature or significant change when requirements are not yet written down or need a durable implementation contract...."
+    },
+    {
+      "id": "skills/subagent-driven-development",
+      "kind": "skill",
+      "path": "skills/subagent-driven-development/SKILL.md",
+      "category": "workflow",
+      "tags": [
+        "workflow"
+      ],
+      "summary": "Use when an approved plan has mostly independent tasks and you want fast in-session execution with fresh context per task. Dispatches one implementer ..."
+    },
+    {
+      "id": "skills/systematic-debugging",
+      "kind": "skill",
+      "path": "skills/systematic-debugging/SKILL.md",
+      "category": "quality",
+      "tags": [
+        "quality"
+      ],
+      "summary": "Use when encountering any bug, test failure, crash, unexpected behavior or performance regression before proposing fixes. Follows four phases to find ..."
+    },
+    {
+      "id": "skills/test-driven-development",
+      "kind": "skill",
+      "path": "skills/test-driven-development/SKILL.md",
+      "category": "quality",
+      "tags": [
+        "quality"
+      ],
+      "summary": "Use before writing or changing behavior in any feature, bug fix or refactor. Enforces red-green-refactor: write a failing test, watch it fail, write t..."
+    },
+    {
+      "id": "skills/test-harness",
+      "kind": "skill",
+      "path": "skills/test-harness/SKILL.md",
+      "category": "quality",
+      "tags": [
+        "quality"
+      ],
+      "summary": "Use when asked to generate test skeletons from a spec/contract, improve coverage, set up test structure across languages or run targeted tests. Detect..."
+    },
+    {
+      "id": "skills/think-before-act",
+      "kind": "skill",
+      "path": "skills/think-before-act/SKILL.md",
+      "category": "workflow",
+      "tags": [
+        "workflow"
+      ],
+      "summary": "Use before any non-trivial action such as debugging, testing, implementing, refactoring, fixing configuration or upgrading dependencies, especially wh..."
+    },
+    {
+      "id": "skills/using-git-worktrees",
+      "kind": "skill",
+      "path": "skills/using-git-worktrees/SKILL.md",
+      "category": "git",
+      "tags": [
+        "git"
+      ],
+      "summary": "Use when starting feature work that needs isolation from the current workspace or before executing an implementation plan. Creates a safe git worktree..."
+    },
+    {
+      "id": "skills/using-skills",
+      "kind": "skill",
+      "path": "skills/using-skills/SKILL.md",
+      "category": "meta",
+      "tags": [
+        "meta"
+      ],
+      "summary": "Use at the start of any task to check for applicable skills before responding or acting. Establishes the skill-first rule, how to announce and follow ..."
+    },
+    {
+      "id": "skills/verification-before-completion",
+      "kind": "skill",
+      "path": "skills/verification-before-completion/SKILL.md",
+      "category": "quality",
+      "tags": [
+        "quality"
+      ],
+      "summary": "Use before claiming work is complete, fixed, passing or ready to commit or merge. Requires running fresh verification commands and reading their outpu..."
+    },
+    {
+      "id": "skills/writing-plans",
+      "kind": "skill",
+      "path": "skills/writing-plans/SKILL.md",
+      "category": "workflow",
+      "tags": [
+        "workflow"
+      ],
+      "summary": "Use when an approved design or requirement needs a concrete multi-step implementation plan before touching code. Produces bite-sized, verifiable tasks..."
+    },
+    {
+      "id": "skills/writing-skills",
+      "kind": "skill",
+      "path": "skills/writing-skills/SKILL.md",
+      "category": "meta",
+      "tags": [
+        "meta"
+      ],
+      "summary": "Use when creating, editing or reviewing an agent skill. Guides concise skill structure, trigger-rich descriptions, progressive disclosure, validation ..."
+    },
+    {
+      "id": "targets/default",
+      "kind": "config",
+      "path": "targets/default.json",
+      "category": "config",
+      "tags": [
+        "targets",
+        "defaults"
+      ],
+      "summary": "Default host declarations (schema 3)."
+    },
+    {
+      "id": "teams/architecture-review-team",
+      "kind": "team",
+      "path": "teams/architecture-review-team.md",
+      "category": "team",
+      "tags": [
+        "team",
+        "orchestration"
+      ],
+      "summary": "Reviews architecture proposals, module boundaries, contracts, data flow, security and documentation before major implementation. Use for ADR/design re..."
+    },
+    {
+      "id": "teams/code-review-board",
+      "kind": "team",
+      "path": "teams/code-review-board.md",
+      "category": "team",
+      "tags": [
+        "team",
+        "orchestration"
+      ],
+      "summary": "Runs a multi-perspective read-only review of a diff or feature for correctness, security, performance, documentation and maintainability. Use before m..."
+    },
+    {
+      "id": "teams/debugging-response-team",
+      "kind": "team",
+      "path": "teams/debugging-response-team.md",
+      "category": "team",
+      "tags": [
+        "team",
+        "orchestration"
+      ],
+      "summary": "Investigates a bug, outage or failing test with root-cause discipline and verification. Use when a failure is complex, repeated fixes failed or multip..."
+    },
+    {
+      "id": "teams/docs-governance-team",
+      "kind": "team",
+      "path": "teams/docs-governance-team.md",
+      "category": "team",
+      "tags": [
+        "team",
+        "orchestration"
+      ],
+      "summary": "Audits and improves repository documentation, decisions, memory and the agent governance tree for consistency and accuracy. Use before phase transitio..."
+    },
+    {
+      "id": "teams/feature-delivery-team",
+      "kind": "team",
+      "path": "teams/feature-delivery-team.md",
+      "category": "team",
+      "tags": [
+        "team",
+        "orchestration"
+      ],
+      "summary": "Coordinates a feature or fix from approved design through planning, implementation, review, E2E checks and docs. Use for multi-step changes that need ..."
+    },
+    {
+      "id": "teams/incident-postmortem-team",
+      "kind": "team",
+      "path": "teams/incident-postmortem-team.md",
+      "category": "team",
+      "tags": [
+        "team",
+        "orchestration"
+      ],
+      "summary": "Investigates a production incident, repeated failure or bad agent session, reconstructs evidence, finds root causes and records preventive actions. Us..."
+    },
+    {
+      "id": "teams/migration-team",
+      "kind": "team",
+      "path": "teams/migration-team.md",
+      "category": "team",
+      "tags": [
+        "team",
+        "orchestration"
+      ],
+      "summary": "Plans and executes deprecation, schema, dependency or system migrations with compatibility windows, staged rollout, rollback and verification. Use whe..."
+    },
+    {
+      "id": "teams/release-readiness-team",
+      "kind": "team",
+      "path": "teams/release-readiness-team.md",
+      "category": "team",
+      "tags": [
+        "team",
+        "orchestration"
+      ],
+      "summary": "Evaluates whether a release candidate is ready: CI gates, tests, security, performance, docs/changelog and rollback. Use before tagging, publishing or..."
+    },
+    {
+      "id": "teams/security-audit-team",
+      "kind": "team",
+      "path": "teams/security-audit-team.md",
+      "category": "team",
+      "tags": [
+        "team",
+        "orchestration"
+      ],
+      "summary": "Audits a repository, diff or release candidate for exploitable security issues with independent verification. Use before release, after auth/input/net..."
+    },
+    {
+      "id": "teams/ui-design-team",
+      "kind": "team",
+      "path": "teams/ui-design-team.md",
+      "category": "team",
+      "tags": [
+        "team",
+        "orchestration"
+      ],
+      "summary": "Collaborates on interface design from visual direction and UX/accessibility to frontend implementation and browser verification. Use for new UI surfac..."
+    }
+  ]
+}

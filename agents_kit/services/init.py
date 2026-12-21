@@ -8,6 +8,7 @@ from collections import OrderedDict
 from typing import Any, Dict, List, Optional
 
 from .. import PROTOCOL_SCHEMA, __version__
+from .. import resources
 from ..config import ConfigError, LOCK_REL, TARGETS_REL, load_json
 from ..guard import check_write_target
 from ..i18n import Translator
@@ -18,7 +19,6 @@ from ..mcp import (
     MCP_CONFIG_REL,
     MCP_LOCAL_REL,
     dump_json,
-    kit_root,
     load_catalog,
     render_launchers,
 )
@@ -27,8 +27,10 @@ from ..plan import apply_plan
 
 
 def _default_targets(languages: List[str], hosts_value: str) -> Dict[str, Any]:
-    default_path = os.path.join(kit_root(), "packs", "targets", "default.json")
-    data = load_json(default_path)
+    try:
+        data = resources.read_json("packs/targets/default.json")
+    except (OSError, ValueError) as exc:
+        raise ConfigError("cannot read default targets pack: %s" % exc)
     if not isinstance(data, dict):
         raise ConfigError("default targets pack must contain a JSON object")
     out = OrderedDict()

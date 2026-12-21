@@ -21,5 +21,8 @@
 | [0015](0015-ci-authoritative-quality-gates.md) | Accepted | CI 多 OS/Python 矩阵 + 提交范围 lint 为最终权威；轻量标准库本地 hooks 可选；staged 校验待实现 |
 | [0016](0016-self-governance-non-mcp-transition.md) | Accepted | v0.2 手工 AGENTS markers + 轻量自治理校验；v0.3 完整非 MCP RenderPlan 渲染/drift |
 | [0017](0017-built-in-preset-library.md) | Accepted | 精选内置预设库：分层规则、流程/工程/治理技能、专家角色、声明式专家团、记忆模板、来源署名与校验 |
+| [0018](0018-preset-expansion-phase-two.md) | Accepted | 预设第二阶段：新增 12 技能、规则/语言包扩充、角色输出/停止契约、团队元数据与 3 团队、index/profiles、可选命名空间与质量门禁 |
+| [0019](0019-packs-install-and-multihost-adapters.md) | Accepted | `packs install` 源物化与 lock/冲突策略；`sync`/`check` 默认渲染 OpenCode/CodeBuddy/Qoder 适配、投递方式与只读权限降级 |
+| [0020](0020-multi-workspace-manifest.md) | Accepted | 显式 `.agents/workspace.json` 集中 manifest；根拥有聚合生成层；本地优先、祖先只读记忆摘要、fail-closed workspace 命令 |
 
 新增 ADR 使用 `NNNN-title.md`，包含：状态、背景、决策、后果。

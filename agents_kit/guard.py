@@ -57,3 +57,23 @@ def check_write_target(root: str, rel_path: str, forbidden: Iterable[str]) -> st
     if has_symlink_component(root, rel):
         raise GuardError("refusing to write through symlink: %s" % rel)
     return os.path.join(root, rel)
+
+
+def check_link_target(root: str, rel_path: str, forbidden: Iterable[str]) -> str:
+    """Validate a planned symlink target (final component may be an existing symlink)."""
+    if os.path.isabs(rel_path):
+        raise GuardError("planned link path must be relative: %s" % rel_path)
+    rel = _norm_rel(rel_path)
+    if not rel or rel == "." or ".." in rel.split("/"):
+        raise GuardError("invalid planned link path: %s" % rel_path)
+    if is_forbidden(rel, forbidden):
+        raise GuardError("path is forbidden by targets.forbidden_paths: %s" % rel)
+    parts = [p for p in rel.split("/") if p]
+    current = root
+    for idx, part in enumerate(parts[:-1]):
+        current = os.path.join(current, part)
+        if os.path.islink(current):
+            raise GuardError("refusing to create link through symlink: %s" % rel)
+        if os.path.exists(current) and not os.path.isdir(current):
+            raise GuardError("refusing to create link under file: %s" % rel)
+    return os.path.join(root, rel)

@@ -17,6 +17,7 @@ from collections import OrderedDict
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 
+from . import resources
 from .config import ConfigError
 
 MCP_CONFIG_REL = ".agents/mcp.json"
@@ -50,16 +51,11 @@ def catalog_path() -> str:
     return os.path.join(kit_root(), CATALOG_REL)
 
 
-def load_catalog(path: Optional[str] = None) -> Dict[str, Any]:
-    """Load the built-in MCP catalog (schema 2)."""
-    target = path or catalog_path()
+def _parse_catalog(raw: str, label: str) -> Dict[str, Any]:
     try:
-        with open(target, encoding="utf-8") as handle:
-            data = json.load(handle)
-    except OSError as exc:
-        raise ConfigError("cannot read MCP catalog %s: %s" % (target, exc))
+        data = json.loads(raw)
     except ValueError as exc:
-        raise ConfigError("invalid JSON in MCP catalog %s: %s" % (target, exc))
+        raise ConfigError("invalid JSON in MCP catalog %s: %s" % (label, exc))
     if not isinstance(data, dict):
         raise ConfigError("MCP catalog must contain a JSON object")
     schema = data.get("schema")
@@ -72,6 +68,28 @@ def load_catalog(path: Optional[str] = None) -> Dict[str, Any]:
         if not isinstance(item, dict):
             raise ConfigError("MCP catalog server %r must be an object" % (name,))
     return data
+
+
+def load_catalog(path: Optional[str] = None) -> Dict[str, Any]:
+    """Load the built-in MCP catalog (schema 2)."""
+    if path:
+        try:
+            with open(path, encoding="utf-8") as handle:
+                return _parse_catalog(handle.read(), path)
+        except OSError as exc:
+            raise ConfigError("cannot read MCP catalog %s: %s" % (path, exc))
+    override = os.environ.get("AGENTS_KIT_MCP_CATALOG")
+    if override:
+        try:
+            with open(override, encoding="utf-8") as handle:
+                return _parse_catalog(handle.read(), override)
+        except OSError as exc:
+            raise ConfigError("cannot read MCP catalog %s: %s" % (override, exc))
+    try:
+        raw = resources.read_text(CATALOG_REL)
+    except OSError as exc:
+        raise ConfigError("cannot read MCP catalog %s: %s" % (CATALOG_REL, exc))
+    return _parse_catalog(raw, CATALOG_REL)
 
 
 def resolve_path_context(
@@ -773,12 +791,10 @@ def has_sensitive_env(env: Any) -> bool:
 
 
 def _read_template(rel_path: str) -> str:
-    template_path = os.path.join(kit_root(), os.path.join(*rel_path.split("/")))
     try:
-        with open(template_path, encoding="utf-8", newline="") as handle:
-            return handle.read()
-    except OSError as exc:
-        raise ConfigError("cannot read MCP launcher template %s: %s" % (template_path, exc))
+        return resources.read_text(rel_path)
+    except (OSError, ValueError) as exc:
+        raise ConfigError("cannot read MCP launcher template %s: %s" % (rel_path, exc))
 
 
 def render_launchers(catalog: Dict[str, Any]) -> "OrderedDict[str, str]":

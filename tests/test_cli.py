@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -100,6 +101,53 @@ class CliTest(unittest.TestCase):
             proc = self.run_cli(["--lang", "zh-CN", "sync", "--repo", tmp])
             self.assertEqual(proc.returncode, 2)
             self.assertIn("尚未实现", proc.stderr)
+
+    def test_unimplemented_flags_exit_2_without_side_effects(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cases = [
+                (["--repo", tmp, "init", "--with-hooks"], "--with-hooks"),
+                (["--repo", tmp, "sync", "--worktrees"], "--worktrees"),
+                (["--repo", tmp, "check", "--staged"], "--staged"),
+                (["--repo", tmp, "check", "--worktrees"], "--worktrees"),
+                (["--repo", tmp, "status", "-v"], "--verbose"),
+                (["-v", "--repo", tmp, "status"], "--verbose"),
+            ]
+            for args, flag in cases:
+                proc = self.run_cli(args)
+                self.assertEqual(proc.returncode, 2, (args, proc.stdout, proc.stderr))
+                self.assertIn("not implemented", proc.stderr.lower(), args)
+                self.assertIn(flag, proc.stderr, args)
+            self.assertFalse(os.path.exists(os.path.join(tmp, ".agents")))
+            proc = self.run_cli(["--lang", "zh-CN", "--repo", tmp, "check", "--staged"])
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("尚未实现", proc.stderr)
+
+    def test_adopt_conflict_and_placeholder_commands_exit_2(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            proc = self.run_cli(["--repo", tmp, "adopt", "--check", "--write"])
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("mutually exclusive", proc.stderr)
+            for args in (["--repo", tmp, "upgrade"], ["--repo", tmp, "dev"]):
+                proc = self.run_cli(args)
+                self.assertEqual(proc.returncode, 2, args)
+                self.assertIn("not implemented", proc.stderr.lower())
+            proc = self.run_cli(["--repo", tmp, "dev", "install-cache"])
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("artifact path is required", proc.stderr.lower())
+            proc = self.run_cli(["--lang", "zh-CN", "--repo", tmp, "upgrade"])
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("尚未实现", proc.stderr)
+
+    def test_i18n_catalog_keys_and_placeholders_are_aligned(self):
+        if SRC not in sys.path:
+            sys.path.insert(0, SRC)
+        from agents_kit.i18n import CATALOG
+        en = CATALOG["en"]
+        zh = CATALOG["zh-CN"]
+        self.assertEqual(set(en.keys()), set(zh.keys()), "i18n catalog keys differ")
+        placeholder = re.compile(r"\{([a-zA-Z0-9_]+)\}")
+        for key in sorted(en):
+            self.assertEqual(set(placeholder.findall(en[key])), set(placeholder.findall(zh[key])), key)
 
     def test_unknown_locale_falls_back_to_english(self):
         proc = self.run_cli(["--lang", "fr", "status", "--repo", ROOT])

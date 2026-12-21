@@ -56,10 +56,15 @@ Add `agents-kit check` to pre-commit/CI and pin the same version.
 ### 1.2 Daily commands
 
 ```bash
-agents-kit sync                # re-render all enabled hosts from .agents/ (MCP -> .mcp.json + opencode mcp)
-agents-kit sync --dry-run --diff  # preview MCP generated-layer changes without writing
-agents-kit check --staged      # pre-commit (read-only check on staged snapshot)
+agents-kit packs install minimal        # install curated presets into .agents/ (profile or pack ids)
+agents-kit packs install skills/repo-audit --dry-run --diff  # preview source install
+agents-kit sync                # re-render all enabled hosts from .agents/ (MCP + OpenCode/CodeBuddy/Qoder adapters)
+agents-kit sync --dry-run --diff  # preview generated-layer changes without writing
+agents-kit check              # read-only gates (MCP + adapter drift + lightweight governance gates)
 agents-kit check --json        # CI / full local check; findings as JSON
+agents-kit workspace list      # explicit multi-workspace members/inheritance/memory summaries
+agents-kit workspace check --json  # workspace member gates + root generated-layer drift
+agents-kit workspace sync      # render root generated layer from aggregated workspace sources
 agents-kit status --json       # read-only status incl. MCP summary for humans or Orca panels
 agents-kit doctor              # env, Python, git, lock, node/pixi/provider diagnostics (read-only)
 agents-kit --lang zh-CN status # Chinese CLI output (or AGENTS_KIT_LANG=zh-CN)
@@ -129,7 +134,7 @@ agents-kit sync --source 3rdparty/MediaServo/.agents \
   --target-root . --targets .agents/targets.json
 
 # Generated-layer consistency across Git worktrees
-agents-kit check --worktrees
+agents-kit check --nested      # opt-in read-only nested-project report
 ```
 
 ### 1.6 FAQ
@@ -163,7 +168,7 @@ Zero third-party dependencies; code must stay compatible with Python 3.8+.
 
 ### 2.2 Overriding installed versions (no lock change, no reinstall)
 
-`--repo PATH` selects the target project root (default cwd; absolute/relative, must be a directory; accepted before or after subcommands). It is not a P-mode path override (`--source`/`--target-root`/`--targets` are used by `sync`/`check` for submodule parent/child layouts) and does not replace `AGENTS_KIT_DEV` (which chooses which AgentsKit implementation runs). `-h`/`--help` explains this in English and zh-CN.
+`--repo PATH` selects the target project/workspace root (default cwd; absolute/relative, must be a directory; accepted before or after subcommands). It is not a P-mode path override (`--source`/`--target-root`/`--targets` are used by `sync`/`check` for single-hop submodule layouts) and does not replace `AGENTS_KIT_DEV` (which chooses which AgentsKit implementation runs). Multi-level submodule/nested workspaces use `<root>/.agents/workspace.json` with `agents-kit workspace list/validate/check/sync`: children stay read-only, the root owns the aggregated generated layer, and ancestor memory is exposed only as read-only excerpts. `-h`/`--help` explains this in English and zh-CN.
 
 ```bash
 # Operate on any onboarded project directly from source (global --repo)
@@ -175,7 +180,7 @@ python3 -m agents_kit mcp status --json --repo /path/to/project
 
 # End-to-end test the project shim / hooks
 cd /path/to/project
-AGENTS_KIT_DEV=/path/to/AgentsKit tools/agents-kit check --staged
+AGENTS_KIT_DEV=/path/to/AgentsKit tools/agents-kit check --nested
 AGENTS_KIT_DEV=/path/to/AgentsKit tools/agents-kit sync --dry-run --diff
 ```
 
@@ -201,12 +206,14 @@ ssh 10.144.0.18-MSRTC-Ubuntu20-esxi \
 ### 2.4 Pre-release RC and release
 
 ```bash
-python3 scripts/build_release.py --version 0.2.0rc1
+# .python-version pins 3.8.19 for pyenv/pyenv-win; wrappers honor AGENTS_KIT_PYTHON and require >=3.8
+./scripts/verify.sh                         # or scripts\verify.cmd on Windows
+./scripts/build-release.sh --version 0.2.0rc1   # self-contained pyz + SHA256SUMS
 python3 -m agents_kit dev install-cache dist/agents-kit-0.2.0rc1.pyz
 # test full upgrade --to 0.2.0rc1 -> sync -> check on a project copy
 ```
 
-Release: merge main → tag `vX.Y.Z` → CI tests and uploads `.pyz`/`.whl`/`SHA256SUMS` to Gitee Release → update CHANGELOG.
+Release: merge main → tag `vX.Y.Z` → CI tests and uploads `.pyz`/`.whl`/`SHA256SUMS` to Gitee Release → update CHANGELOG (public release feed automation is still future work).
 
 ### 2.5 Guardrails
 
@@ -224,9 +231,9 @@ Release: merge main → tag `vX.Y.Z` → CI tests and uploads `.pyz`/`.whl`/`SHA
   ```bash
   ./scripts/install-hooks.sh                              # sets core.hooksPath=.githooks (once per clone)
   python3 scripts/commit-lint.py --message-file .git/COMMIT_EDITMSG
-  python3 -m unittest tests.test_commit_lint -v
+  python3 -m unittest discover -s tests
   ```
-- Hooks: `.githooks/commit-msg` enforces `scripts/commit-lint.py`; `.githooks/pre-commit` runs `agents-kit check`, relative Markdown link check and commit-lint tests. AI agents follow the same rules and must run validation before committing.
-- Self-governance: this repository dogfoods `.agents/` — `.agents/targets.json`, `.agents/mcp.json` (codegraph/serena enabled; playwright/mcap disabled), `.agents/rules/common/*`, `.agents/skills/{self-governance,repo-audit}`, `.agents/agents/{code-reviewer,maintainer}.md`, `.agents/memorys/*`, with `AGENTS.md` as the hub (markers `agents-skills`/`agents-memory`). Generated MCP files come from `sync`; non-MCP marker regions are manually maintained in v0.1.0 until non-MCP rendering exists. See [AGENTS.md](AGENTS.md) and [ADR-0006](docs/adr/0006-commit-conventions-and-self-governance.md).
+- Hooks: `.githooks/commit-msg` enforces `scripts/commit-lint.py`; `.githooks/pre-commit` runs `agents-kit check`, relative Markdown link check and the full stdlib unit test suite. AI agents follow the same rules and must run validation before committing. CI (`.github/workflows/ci.yml`) runs the same gates on the OS/Python matrix with `AGENTS_KIT_FORBID_DEV=1`.
+- Self-governance: this repository dogfoods `.agents/` — `.agents/targets.json`, `.agents/mcp.json` (codegraph/serena enabled; playwright/mcap disabled), `.agents/rules/common/*`, `.agents/skills/{self-governance,repo-audit}`, `.agents/agents/{code-reviewer,maintainer}.md`, `.agents/memorys/*`, with `AGENTS.md` as the hub (markers `agents-skills`/`agents-memory`). Generated MCP files and OpenCode role cards come from `sync`; AGENTS marker regions are manually maintained in v0.1.0 until marker rendering exists. Presets can be installed with `agents-kit packs install`. See [AGENTS.md](AGENTS.md), [ADR-0006](docs/adr/0006-commit-conventions-and-self-governance.md) and [ADR-0019](docs/adr/0019-packs-install-and-multihost-adapters.md).
 - Accepted-but-not-yet-implemented decisions from the 2026-12-21 one-by-one adjudication are recorded in [ADR-0007](docs/adr/0007-opencode-mcp-format-compatibility.md) through [ADR-0016](docs/adr/0016-self-governance-non-mcp-transition.md) and tracked in [.agents/memorys/backlog.md](.agents/memorys/backlog.md); until implemented, this handbook describes current v0.1.0 behavior.
-- Built-in presets live in [packs/](packs/README.md): common + 13 language/domain rule packs, 32 skills, 24 expert roles, 7 declarative expert teams and memory templates; see [docs/09-preset-landscape.md](docs/09-preset-landscape.md) for the research and [packs/NOTICE.md](packs/NOTICE.md) for attribution. Non-MCP pack materialization remains roadmap work (ADR-0016).
+- Built-in presets live in [packs/](packs/README.md): 22 common rules + 16 language/domain rule packs, 44 skills, 26 expert roles with output/stop contracts, 10 declarative teams with stop/handoff metadata, memory templates, `index.json`/profiles and an optional namespace policy; install them with `agents-kit packs install <profile|pack-id...>` (conflicts are preserved unless `--force`; dev mode does not write `kit.lock`). See [docs/09-preset-landscape.md](docs/09-preset-landscape.md), [packs/EVALUATION.md](packs/EVALUATION.md) and [packs/NOTICE.md](packs/NOTICE.md). Root AGENTS marker rendering and `upgrade` remain roadmap work (ADR-0016).

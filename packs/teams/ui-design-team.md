@@ -4,8 +4,13 @@ description: "Collaborates on interface design from visual direction and UX/acce
 mode: primary
 lead: design-lead
 members: [architect, frontend-engineer, accessibility-reviewer, performance-reviewer, code-reviewer]
-skills: [brainstorming, frontend-design, writing-plans, browser-testing, performance-optimization, verification-before-completion]
+skills: [brainstorming, frontend-design, writing-plans, browser-testing, performance-optimization, verification-before-completion, accessibility-engineering]
 model: inherit
+when_not_to_use: "Backend-only changes, minor CSS tweaks with an established design system or no user-facing interface."
+max_rounds: 3
+stop_conditions: [unresolved brand/visual defaults, conflicting accessibility constraints, missing audience/tasks, unverifiable UI runtime]
+handoff: "lead-mediated: design-lead sets direction; accessibility/performance reviewers report before release; frontend-engineer implements."
+deliverables: [design brief/tokens/states, implemented components, browser and accessibility evidence, review and residual gaps]
 ---
 
 # UI Design Team
@@ -39,3 +44,13 @@ Deliver a coherent visual/UX direction and accessible, performant implementation
 - [ ] Real browser evidence (responsive, keyboard, console) recorded
 - [ ] Accessibility/performance findings addressed or tracked
 - [ ] Tests/checks pass and no unresolved CRITICAL/HIGH review issues
+
+## Deliverables and handoff
+
+Deliverables: design brief/tokens/states; implemented components; browser and accessibility evidence; review and residual gaps.
+
+Handoff: lead-mediated: design-lead sets direction; accessibility/performance reviewers report before release; frontend-engineer implements.
+
+## When not to use
+
+Backend-only changes, minor CSS tweaks with an established design system or no user-facing interface.

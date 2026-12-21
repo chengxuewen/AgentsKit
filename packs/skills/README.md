@@ -1,6 +1,6 @@
 # Skills Packs
 
-Built-in skill presets. Each skill lives in `packs/skills/<name>/SKILL.md` with YAML frontmatter (`name`, `description`) and a concise Markdown workflow. Default language is English; projects can add locale-specific skills separately.
+Built-in skill presets (44 core skills). Each skill lives in `packs/skills/<name>/SKILL.md` with YAML frontmatter (`name`, `description`) and a concise Markdown workflow. Default language is English; projects can add locale-specific skills separately.
 
 ## Catalog
 
@@ -38,10 +38,23 @@ Built-in skill presets. Each skill lives in `packs/skills/<name>/SKILL.md` with 
 | `security-hardening` | Security | Audit secrets, access control, injection, dependencies |
 | `source-driven-development` | Engineering | Verify external APIs against official docs |
 | `test-harness` | Quality | Generate/run tests across stacks with AAA conventions |
+| `spec-driven-development` | Workflow | Write PRD/spec and acceptance criteria before code |
+| `domain-modeling` | Workflow | Shared glossary, invariants and deep module boundaries |
+| `doubt-driven-development` | Quality | Adversarial fresh-context review for high-stakes decisions |
+| `accessibility-engineering` | Design | WCAG 2.2 AA audit and remediation with browser checks |
+| `observability-and-instrumentation` | Operations | Structured logs, metrics, traces and actionable alerts |
+| `documentation-and-adrs` | Governance | Write ADRs, API/reference docs and keep mirrors consistent |
+| `deprecation-and-migration` | Engineering | Compatibility windows, expand-contract, rollback and cleanup |
+| `shipping-and-launch` | Operations | Pre-launch checks, staged rollout, monitoring and rollback |
+| `mcp-server-builder` | Engineering | Design, secure and test MCP servers/tool integrations |
+| `handoff` | Workflow | Concise session/agent handoff with evidence and next steps |
+| `session-diagnosis` | Governance | Blameless postmortem of failed or looping sessions |
+| `research` | Workflow | Cited primary-source research with facts/inference separated |
 
 ## Rules
 
 - Descriptions state what the skill does and when to use it; names match directory names.
 - Keep `SKILL.md` focused (under ~500 lines); put deep references in the skill folder and load them on demand.
 - Skills are instructions, not permission to bypass constraints/gates/approval. Never include secrets or machine-specific paths.
-- `packs/NOTICE.md` records community and workspace inspiration/attribution.
+- `packs/NOTICE.md` records community and workspace inspiration/attribution; see `packs/EVALUATION.md` for offline trigger/quality evaluation guidance.
+- Domain/heavy third-party skills belong in `packs/optional/` with provenance/license/security review, not in the default core.

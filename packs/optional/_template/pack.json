@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "name": "<optional-pack-name>",
+  "description": "What it provides and when to use it.",
+  "version": "0.1.0",
+  "source": {
+    "type": "original",
+    "url": "",
+    "revision": "",
+    "license": "MIT",
+    "notes": ""
+  },
+  "requires": ["rules/common"],
+  "reviewed": {
+    "status": "draft",
+    "security": false,
+    "license": false,
+    "date": ""
+  }
+}

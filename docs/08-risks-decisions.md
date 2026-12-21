@@ -48,3 +48,6 @@ English | [简体中文](zh-CN/08-risks-decisions.md)
 | [ADR-0015](adr/0015-ci-authoritative-quality-gates.md) | CI multi-OS/Python matrix + commit-range lint is final authority; lightweight stdlib local hooks stay optional; staged check once available |
 | [ADR-0016](adr/0016-self-governance-non-mcp-transition.md) | v0.2 manual AGENTS markers + lightweight self-governance validation; v0.3 full non-MCP RenderPlan rendering/drift |
 | [ADR-0017](adr/0017-built-in-preset-library.md) | Curated built-in preset library (rules/skills/experts/teams/memory templates) with provenance and validation |
+| [ADR-0018](adr/0018-preset-expansion-phase-two.md) | Preset phase two: expanded core skills/rules/roles/teams, metadata/profiles/optional namespace and quality gates |
+| [ADR-0019](adr/0019-packs-install-and-multihost-adapters.md) | `packs install` source materialization + OpenCode/CodeBuddy/Qoder adapters with delivery modes and read-only permission downgrade |
+| [ADR-0020](adr/0020-multi-workspace-manifest.md) | Explicit multi-workspace manifest, aggregated root-owned layer, read-only ancestor memory summary and fail-closed workspace commands |

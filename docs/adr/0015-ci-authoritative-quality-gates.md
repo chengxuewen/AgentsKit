@@ -23,3 +23,7 @@ Implementation and tests/CI config are tracked in the accepted v0.2/v0.3 hardeni
 - Quality gates cannot be silently skipped by missing local hooks or `--no-verify`; cross-platform/package behavior gets exercised in CI.
 - Maintaining CI config and matrix costs, and CI runners may be unavailable in purely offline workflows (document local equivalent commands).
 - No third-party runtime/development framework dependency is added; local feedback remains fast and offline-capable.
+
+## Implementation update (2026-12-21)
+
+`.github/workflows/ci.yml` now provides a Ubuntu/macOS/Windows × Python 3.8/3.12 matrix running full tests, `agents-kit check --json`, doc links and commit-message lint with `AGENTS_KIT_FORBID_DEV=1`; `.githooks/pre-commit` now runs the full unittest suite. Staged-snapshot pre-commit and packaged-artifact CI smoke remain pending (`check --staged`, ADR-0012 packaging).

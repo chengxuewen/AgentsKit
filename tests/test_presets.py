@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import itertools
 import json
 import os
 import re
@@ -17,15 +18,19 @@ RULES_DIR = os.path.join(PACKS, "rules")
 MEMORYS_DIR = os.path.join(PACKS, "memorys")
 
 SKILL_NAME_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+SECRET_FILE_RE = re.compile(r"(^\.env$|private[-_]?key|id_rsa)", re.I)
 LANG_PACKS = [
-    "cpp", "csharp", "dart", "golang", "java", "kotlin", "perl", "php",
-    "python", "rust", "swift", "typescript", "web",
+    "c", "cpp", "csharp", "dart", "golang", "java", "kotlin", "perl", "php",
+    "python", "rust", "shell", "sql", "swift", "typescript", "web",
 ]
 COMMON_RULES = [
     "agents.md", "code-review.md", "coding-style.md", "constraints.md",
     "decision-gates.md", "development-workflow.md", "edit-safety.md",
     "git-workflow.md", "hooks.md", "lesson-memory.md", "patterns.md",
     "performance.md", "security.md", "skill-guide.md", "testing.md",
+    "communication.md", "tool-routing.md", "platform-compatibility.md",
+    "containers.md", "observability.md", "accessibility.md",
+    "database-migrations.md",
 ]
 LANG_RULE_FILES = [
     "coding-style.md", "hooks.md", "patterns.md", "security.md", "testing.md",
@@ -36,13 +41,18 @@ EXPECTED_SKILLS = [
     "test-driven-development", "systematic-debugging",
     "verification-before-completion", "requesting-code-review",
     "receiving-code-review", "using-git-worktrees",
-    "finishing-a-development-branch", "writing-skills",
-    "think-before-act", "skill-router", "lesson-review", "doc-audit",
-    "repo-audit", "self-governance", "ecosystem-scan",
-    "code-simplification", "incremental-implementation",
-    "api-interface-design", "browser-testing", "frontend-design",
-    "ci-cd-automation", "context-engineering", "performance-optimization",
-    "security-hardening", "source-driven-development", "test-harness",
+    "finishing-a-development-branch", "writing-skills", "think-before-act",
+    "skill-router", "lesson-review", "doc-audit", "repo-audit",
+    "self-governance", "ecosystem-scan", "code-simplification",
+    "incremental-implementation", "api-interface-design", "browser-testing",
+    "frontend-design", "ci-cd-automation", "context-engineering",
+    "performance-optimization", "security-hardening",
+    "source-driven-development", "test-harness",
+    "spec-driven-development", "domain-modeling", "doubt-driven-development",
+    "accessibility-engineering", "observability-and-instrumentation",
+    "documentation-and-adrs", "deprecation-and-migration",
+    "shipping-and-launch", "mcp-server-builder", "handoff",
+    "session-diagnosis", "research",
 ]
 EXPECTED_ROLES = [
     "tech-lead", "planner", "architect", "tdd-guide", "code-reviewer",
@@ -51,14 +61,24 @@ EXPECTED_ROLES = [
     "api-designer", "frontend-engineer", "accessibility-reviewer", "researcher",
     "release-reviewer", "review-lead", "design-lead", "python-reviewer",
     "rust-reviewer", "typescript-reviewer", "cpp-reviewer", "go-reviewer",
+    "test-engineer", "sre-reviewer",
 ]
 EXPECTED_TEAMS = [
     "feature-delivery-team", "debugging-response-team", "code-review-board",
     "security-audit-team", "release-readiness-team", "docs-governance-team",
-    "ui-design-team",
+    "ui-design-team", "architecture-review-team", "migration-team",
+    "incident-postmortem-team",
 ]
 MEMORY_FILES = ["status.md", "conventions.md", "decisions.md", "pitfalls.md", "backlog.md"]
+EXPECTED_PROFILES = ["minimal", "standard", "frontend", "backend-security", "full"]
 READ_ONLY_TOOLS = {"read", "grep", "glob"}
+FORBIDDEN_DEFAULT_EXTENSIONS = {".py", ".sh", ".bash", ".cmd", ".bat", ".js", ".ts", ".ps1", ".rb", ".pl"}
+
+# Description budgets keep the always-loaded metadata affordable for model routing.
+SKILLS_DESC_BUDGET = 16000
+AGENTS_DESC_BUDGET = 7000
+TEAMS_DESC_BUDGET = 4000
+MAX_SKILL_LINES = 300
 
 
 def _split_frontmatter(text):
@@ -71,9 +91,7 @@ def _split_frontmatter(text):
         end = lines.index("---", 1)
     except ValueError:
         return None, text
-    meta_lines = lines[1:end]
-    body = "\n".join(lines[end + 1:])
-    return meta_lines, body
+    return lines[1:end], "\n".join(lines[end + 1:])
 
 
 def _parse_scalar(raw):
@@ -126,6 +144,31 @@ def _read(path):
         return handle.read()
 
 
+def _skill_meta():
+    result = {}
+    for dirname in sorted(os.listdir(SKILLS_DIR)):
+        path = os.path.join(SKILLS_DIR, dirname, "SKILL.md")
+        if os.path.isfile(path):
+            meta, _ = parse_frontmatter(_read(path))
+            if meta:
+                result[meta.get("name")] = meta
+    return result
+
+
+def _role_meta():
+    result = {}
+    for filename in sorted(os.listdir(AGENTS_DIR)):
+        if filename.endswith(".md") and filename != "README.md":
+            meta, _ = parse_frontmatter(_read(os.path.join(AGENTS_DIR, filename)))
+            if meta:
+                result[meta.get("name")] = meta
+    return result
+
+
+def _tokens(text):
+    return set(re.findall(r"[a-z0-9]+", str(text).lower()))
+
+
 class PresetPacksTest(unittest.TestCase):
     def test_rule_packs_layout_and_frontmatter(self):
         common_dir = os.path.join(RULES_DIR, "common")
@@ -141,7 +184,7 @@ class PresetPacksTest(unittest.TestCase):
             self.assertTrue(os.path.isdir(pack_dir), lang)
             expected = list(LANG_RULE_FILES)
             if lang == "web":
-                expected += ["design-quality.md", "performance.md"]
+                expected += ["design-quality.md", "performance.md", "accessibility.md"]
             actual = sorted(f for f in os.listdir(pack_dir) if f.endswith(".md"))
             self.assertEqual(actual, sorted(expected), lang)
             for name in expected:
@@ -153,15 +196,22 @@ class PresetPacksTest(unittest.TestCase):
                 self.assertTrue(meta["paths"], "%s/%s empty paths" % (lang, name))
                 self.assertIn("../common/", body, "%s/%s should reference common rule" % (lang, name))
         self.assertTrue(os.path.isfile(os.path.join(RULES_DIR, "README.md")))
+        rule_files = sum(
+            len([f for f in fn if f.endswith(".md")])
+            for _, _, fn in os.walk(RULES_DIR)
+        ) - 1  # exclude rules/README.md
+        self.assertEqual(rule_files, 105)
 
-    def test_skills_frontmatter_uniqueness_and_catalog(self):
+    def test_skills_frontmatter_uniqueness_catalog_and_budget(self):
         dirs = sorted(d for d in os.listdir(SKILLS_DIR) if os.path.isdir(os.path.join(SKILLS_DIR, d)))
-        self.assertGreaterEqual(len(dirs), 30)
+        self.assertEqual(len(dirs), 44)
         names = []
+        total_chars = 0
         for dirname in dirs:
             path = os.path.join(SKILLS_DIR, dirname, "SKILL.md")
             self.assertTrue(os.path.isfile(path), dirname)
-            meta, body = parse_frontmatter(_read(path))
+            text = _read(path)
+            meta, body = parse_frontmatter(text)
             self.assertIsNotNone(meta, "%s missing frontmatter" % dirname)
             name = meta.get("name")
             self.assertEqual(name, dirname, "%s name mismatch" % dirname)
@@ -170,26 +220,26 @@ class PresetPacksTest(unittest.TestCase):
             description = str(meta.get("description", "")).strip()
             self.assertTrue(description, "%s missing description" % dirname)
             self.assertLessEqual(len(description), 1024, "%s description too long" % dirname)
+            total_chars += len(description)
             self.assertTrue(body.strip(), "%s empty body" % dirname)
+            self.assertLessEqual(len(text.splitlines()), MAX_SKILL_LINES, "%s body too long" % dirname)
             names.append(name)
         self.assertEqual(len(names), len(set(names)), "duplicate skill names")
-        for expected in EXPECTED_SKILLS:
-            self.assertIn(expected, names)
+        self.assertEqual(set(names), set(EXPECTED_SKILLS))
+        self.assertLessEqual(total_chars, SKILLS_DESC_BUDGET, "skill descriptions exceed budget")
+        # no duplicate descriptions inside a kind
+        descs = [str(_skill_meta()[n].get("description", "")).strip() for n in names]
+        self.assertEqual(len(descs), len(set(descs)), "duplicate skill descriptions")
         catalog = _read(os.path.join(SKILLS_DIR, "README.md"))
         for name in names:
             self.assertIn("`%s`" % name, catalog, name)
 
-    def test_agents_frontmatter_references_and_read_only_boundary(self):
-        skill_names = set()
-        for dirname in os.listdir(SKILLS_DIR):
-            path = os.path.join(SKILLS_DIR, dirname, "SKILL.md")
-            if os.path.isfile(path):
-                meta, _ = parse_frontmatter(_read(path))
-                if meta:
-                    skill_names.add(meta.get("name"))
+    def test_agents_frontmatter_references_contracts_and_budget(self):
+        skill_names = set(_skill_meta().keys())
         files = sorted(f for f in os.listdir(AGENTS_DIR) if f.endswith(".md") and f != "README.md")
-        self.assertGreaterEqual(len(files), 20)
+        self.assertEqual(len(files), 26)
         roles = []
+        total_chars = 0
         for filename in files:
             path = os.path.join(AGENTS_DIR, filename)
             meta, body = parse_frontmatter(_read(path))
@@ -211,35 +261,31 @@ class PresetPacksTest(unittest.TestCase):
                     self.assertIn(tool, READ_ONLY_TOOLS, "%s read_only role has tool %s" % (filename, tool))
             else:
                 self.assertTrue(set(tools) & {"edit", "write", "shell"}, "%s write role lacks write/exec tool" % filename)
-            self.assertTrue(str(meta.get("description", "")).strip(), filename)
+            description = str(meta.get("description", "")).strip()
+            self.assertTrue(description, filename)
+            self.assertLessEqual(len(description), 1024, filename)
+            total_chars += len(description)
             self.assertTrue(body.strip(), filename)
+            for section in ("## Output format", "## Stop conditions and obstacles", "## When not to use"):
+                self.assertIn(section, body, "%s missing %s" % (filename, section))
             roles.append(name)
         self.assertEqual(len(roles), len(set(roles)), "duplicate role names")
-        for expected in EXPECTED_ROLES:
-            self.assertIn(expected, roles)
+        self.assertEqual(set(roles), set(EXPECTED_ROLES))
+        self.assertLessEqual(total_chars, AGENTS_DESC_BUDGET, "agent descriptions exceed budget")
         catalog = _read(os.path.join(AGENTS_DIR, "README.md"))
         for name in roles:
             self.assertIn("`%s`" % name, catalog, name)
 
-    def test_teams_frontmatter_references_and_catalog(self):
-        role_names = set()
-        for filename in os.listdir(AGENTS_DIR):
-            if filename.endswith(".md") and filename != "README.md":
-                meta, _ = parse_frontmatter(_read(os.path.join(AGENTS_DIR, filename)))
-                if meta:
-                    role_names.add(meta.get("name"))
-        skill_names = set()
-        for dirname in os.listdir(SKILLS_DIR):
-            path = os.path.join(SKILLS_DIR, dirname, "SKILL.md")
-            if os.path.isfile(path):
-                meta, _ = parse_frontmatter(_read(path))
-                if meta:
-                    skill_names.add(meta.get("name"))
+    def test_teams_frontmatter_references_metadata_and_catalog(self):
+        role_names = set(_role_meta().keys())
+        skill_names = set(_skill_meta().keys())
         files = sorted(f for f in os.listdir(TEAMS_DIR) if f.endswith(".md") and f != "README.md")
         self.assertEqual(files, ["%s.md" % name for name in sorted(EXPECTED_TEAMS)])
         teams = []
+        total_chars = 0
         for filename in files:
-            meta, body = parse_frontmatter(_read(os.path.join(TEAMS_DIR, filename)))
+            path = os.path.join(TEAMS_DIR, filename)
+            meta, body = parse_frontmatter(_read(path))
             self.assertIsNotNone(meta, "%s missing frontmatter" % filename)
             name = meta.get("name")
             self.assertEqual(name, filename[:-3], "%s name mismatch" % filename)
@@ -256,12 +302,159 @@ class PresetPacksTest(unittest.TestCase):
             self.assertTrue(skills, filename)
             for skill in skills:
                 self.assertIn(skill, skill_names, "%s unknown skill %s" % (filename, skill))
-            self.assertTrue(str(meta.get("description", "")).strip(), filename)
+            description = str(meta.get("description", "")).strip()
+            self.assertTrue(description, filename)
+            self.assertLessEqual(len(description), 1024, filename)
+            total_chars += len(description)
+            self.assertTrue(str(meta.get("when_not_to_use", "")).strip(), filename)
+            max_rounds = int(str(meta.get("max_rounds", "0")))
+            self.assertGreaterEqual(max_rounds, 1, filename)
+            self.assertLessEqual(max_rounds, 10, filename)
+            for field in ("stop_conditions", "deliverables"):
+                value = meta.get(field)
+                self.assertIsInstance(value, list, "%s %s must be list" % (filename, field))
+                self.assertTrue(value, "%s %s empty" % (filename, field))
+            self.assertTrue(str(meta.get("handoff", "")).strip(), filename)
             self.assertTrue(body.strip(), filename)
+            self.assertIn("## Deliverables and handoff", body, filename)
+            self.assertTrue(("## When not to use" in body or "## When Not to Use" in body), filename)
             teams.append(name)
+        self.assertEqual(len(teams), len(set(teams)), "duplicate team names")
+        self.assertEqual(set(teams), set(EXPECTED_TEAMS))
+        self.assertLessEqual(total_chars, TEAMS_DESC_BUDGET, "team descriptions exceed budget")
         catalog = _read(os.path.join(TEAMS_DIR, "README.md"))
         for name in teams:
             self.assertIn("`%s`" % name, catalog, name)
+
+    def test_description_similarity_guard(self):
+        groups = [
+            [str(m.get("description", "")) for m in _skill_meta().values()],
+            [str(m.get("description", "")) for m in _role_meta().values()],
+            [str(parse_frontmatter(_read(os.path.join(TEAMS_DIR, f)))[0].get("description", ""))
+             for f in os.listdir(TEAMS_DIR) if f.endswith(".md") and f != "README.md"],
+        ]
+        for descriptions in groups:
+            for d1, d2 in itertools.combinations(descriptions, 2):
+                a, b = _tokens(d1), _tokens(d2)
+                if not a or not b:
+                    continue
+                similarity = len(a & b) / float(len(a | b))
+                self.assertLessEqual(similarity, 0.8, "descriptions too similar: %r vs %r" % (d1[:60], d2[:60]))
+
+    def test_profiles_are_reference_closed(self):
+        index = json.loads(_read(os.path.join(PACKS, "index.json")))
+        entries = {e["id"]: e for e in index["entries"]}
+        for name in EXPECTED_PROFILES:
+            data = json.loads(_read(os.path.join(PACKS, "profiles", name + ".json")))
+            selected = set(data["packs"])
+            for pack_id in sorted(selected):
+                entry = entries[pack_id]
+                if entry["kind"] not in ("agent", "team"):
+                    continue
+                meta, _ = parse_frontmatter(_read(os.path.join(PACKS, entry["path"])))
+                self.assertIsNotNone(meta, pack_id)
+                for skill in meta.get("skills") or []:
+                    self.assertIn("skills/" + skill, selected, "%s: %s references missing skill %s" % (name, pack_id, skill))
+                if entry["kind"] == "team":
+                    roles = [meta.get("lead")] + list(meta.get("members") or [])
+                    for role in roles:
+                        if role:
+                            self.assertIn("agents/" + str(role), selected, "%s: %s references missing role %s" % (name, pack_id, role))
+
+    def test_default_presets_contain_no_scripts_or_secret_files(self):
+        for base in (SKILLS_DIR, AGENTS_DIR, TEAMS_DIR, RULES_DIR, MEMORYS_DIR):
+            for dirpath, _, filenames in os.walk(base):
+                for filename in filenames:
+                    ext = os.path.splitext(filename)[1].lower()
+                    self.assertNotIn(ext, FORBIDDEN_DEFAULT_EXTENSIONS, os.path.join(dirpath, filename))
+                    self.assertIsNone(SECRET_FILE_RE.search(filename), os.path.join(dirpath, filename))
+        # optional namespace assets are not part of default index/profiles
+        optional_dir = os.path.join(PACKS, "optional")
+        self.assertTrue(os.path.isfile(os.path.join(optional_dir, "README.md")))
+
+    def test_index_json_consistency(self):
+        index = json.loads(_read(os.path.join(PACKS, "index.json")))
+        self.assertEqual(index["schema"], 1)
+        entries = index["entries"]
+        ids = [e["id"] for e in entries]
+        self.assertEqual(len(ids), len(set(ids)), "duplicate index ids")
+        for entry in entries:
+            self.assertTrue(entry.get("summary"), entry.get("id"))
+            self.assertIn(entry.get("kind"), ("rules", "skill", "agent", "team", "memory", "config"), entry.get("id"))
+            self.assertTrue(os.path.exists(os.path.join(PACKS, entry["path"])), entry.get("path"))
+            self.assertFalse(str(entry.get("id", "")).startswith("optional/"), entry.get("id"))
+        actual = {
+            "rules": len([d for d in os.listdir(RULES_DIR) if os.path.isdir(os.path.join(RULES_DIR, d))]),
+            "skill": len(_skill_meta()),
+            "agent": len(_role_meta()),
+            "team": len(EXPECTED_TEAMS),
+            "memory": len(MEMORY_FILES),
+            "config": 2,
+        }
+        self.assertEqual(index["counts"], actual)
+        for name in EXPECTED_SKILLS:
+            self.assertIn("skills/" + name, ids)
+        for name in EXPECTED_ROLES:
+            self.assertIn("agents/" + name, ids)
+        for name in EXPECTED_TEAMS:
+            self.assertIn("teams/" + name, ids)
+        for name in MEMORY_FILES:
+            self.assertIn("memorys/" + name[:-3], ids)
+        self.assertIn("rules/common", ids)
+        self.assertIn("targets/default", ids)
+        self.assertIn("mcp/servers", ids)
+
+    def test_profiles_consistency(self):
+        index = json.loads(_read(os.path.join(PACKS, "index.json")))
+        index_ids = {e["id"] for e in index["entries"]}
+        profile_dir = os.path.join(PACKS, "profiles")
+        self.assertEqual(sorted(f for f in os.listdir(profile_dir) if f.endswith(".json")),
+                         sorted("%s.json" % p for p in EXPECTED_PROFILES))
+        profiles = {}
+        for name in EXPECTED_PROFILES:
+            data = json.loads(_read(os.path.join(profile_dir, name + ".json")))
+            self.assertEqual(data["schema"], 1)
+            self.assertEqual(data["name"], name)
+            self.assertTrue(data.get("description"), name)
+            packs = data["packs"]
+            self.assertIsInstance(packs, list, name)
+            self.assertTrue(packs, name)
+            self.assertEqual(len(packs), len(set(packs)), "%s duplicate ids" % name)
+            for pack_id in packs:
+                self.assertIn(pack_id, index_ids, "%s unknown id %s" % (name, pack_id))
+                self.assertFalse(pack_id.startswith("optional/"), name)
+            profiles[name] = set(packs)
+        all_rules = {e["id"] for e in index["entries"] if e["kind"] == "rules"}
+        all_skills = {e["id"] for e in index["entries"] if e["kind"] == "skill"}
+        all_agents = {e["id"] for e in index["entries"] if e["kind"] == "agent"}
+        all_teams = {e["id"] for e in index["entries"] if e["kind"] == "team"}
+        all_memory = {e["id"] for e in index["entries"] if e["kind"] == "memory"}
+        self.assertTrue(profiles["minimal"] <= profiles["standard"])
+        self.assertTrue(all_skills <= profiles["standard"])
+        self.assertTrue(all_agents <= profiles["standard"])
+        self.assertTrue(all_teams <= profiles["standard"])
+        self.assertTrue(all_memory <= profiles["standard"])
+        self.assertIn("rules/common", profiles["standard"])
+        self.assertEqual(profiles["full"], all_rules | all_skills | all_agents | all_teams | all_memory)
+        self.assertIn("rules/web", profiles["frontend"])
+        self.assertIn("skills/frontend-design", profiles["frontend"])
+        self.assertIn("teams/ui-design-team", profiles["frontend"])
+        self.assertIn("rules/sql", profiles["backend-security"])
+        self.assertIn("skills/security-hardening", profiles["backend-security"])
+        self.assertIn("teams/security-audit-team", profiles["backend-security"])
+
+    def test_optional_namespace_and_evaluation_docs(self):
+        optional_readme = _read(os.path.join(PACKS, "optional", "README.md"))
+        for needle in ("not part of the default core", "License", "Security", "optional/"):
+            self.assertIn(needle, optional_readme)
+        template_json = os.path.join(PACKS, "optional", "_template", "pack.json")
+        self.assertTrue(os.path.isfile(template_json))
+        data = json.loads(_read(template_json))
+        for field in ("schema", "name", "description", "source", "requires", "reviewed"):
+            self.assertIn(field, data)
+        evaluation = _read(os.path.join(PACKS, "EVALUATION.md"))
+        for needle in ("trigger", "eval", "budget", "offline"):
+            self.assertIn(needle.lower(), evaluation.lower())
 
     def test_memory_templates_and_provenance_docs(self):
         for filename in MEMORY_FILES:
@@ -270,7 +463,8 @@ class PresetPacksTest(unittest.TestCase):
             self.assertTrue(_read(path).strip(), filename)
         self.assertTrue(os.path.isfile(os.path.join(MEMORYS_DIR, "README.md")))
         notice = _read(os.path.join(PACKS, "NOTICE.md"))
-        for needle in ("Superpowers", "Anthropic", "agency-agents", "wshobson", "VoltAgent"):
+        for needle in ("Superpowers", "Anthropic", "agency-agents", "wshobson", "VoltAgent",
+                       "addyosmani", "mattpocock", "compound-engineering"):
             self.assertIn(needle, notice)
         docs_en = os.path.join(ROOT, "docs", "09-preset-landscape.md")
         docs_zh = os.path.join(ROOT, "docs", "zh-CN", "09-preset-landscape.md")

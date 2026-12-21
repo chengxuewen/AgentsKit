@@ -23,3 +23,7 @@ Implementation and tests are tracked in the accepted v0.2 hardening batch; curre
 - Scripts/CI get deterministic failure plus actionable message instead of false success.
 - Existing callers that relied on no-op behavior will fail once; this is intentional and required for honesty/safety.
 - Help output temporarily shows reserved flags labeled not implemented; tests assert exit code/message for each placeholder flag.
+
+## Implementation update (2026-12-21)
+
+All reserved flags listed above now fail explicitly with localized exit 2 before side effects. `--nested` is no longer reserved: it runs the read-only nested-project report gate. `--staged`/`--worktrees`/`sync --worktrees`/`init --with-hooks`/`-v/--verbose` remain rejected until implemented.

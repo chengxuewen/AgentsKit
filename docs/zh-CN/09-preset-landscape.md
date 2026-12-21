@@ -35,13 +35,14 @@
 
 | 类别 | 位置 | 内容 |
 |---|---|---|
-| 规则 | [`packs/rules/`](../../packs/rules/README.md) | 15 个通用规则 + 13 个语言/领域包（67 个语言规则文件；共 82 个规则文件） |
-| 技能 | [`packs/skills/`](../../packs/skills/README.md) | 32 个精选技能，覆盖流程、质量、工程、运维、设计与治理 |
-| 专家/角色 | [`packs/agents/`](../../packs/agents/README.md) | 24 张角色卡：3 个 lead + 21 个专家/评审；只读角色禁用 edit/write/shell |
-| 专家团 | [`packs/teams/`](../../packs/teams/README.md) | 7 个团队：功能交付、调试响应、代码评审委员会、安全审计、发布就绪、文档治理、UI 设计 |
+| 规则 | [`packs/rules/`](../../packs/rules/README.md) | 22 个通用规则 + 16 个语言/领域包（83 个语言/领域规则文件；共 105 个规则文件） |
+| 技能 | [`packs/skills/`](../../packs/skills/README.md) | 44 个精选技能，覆盖流程、质量、工程、运维、设计与治理 |
+| 专家/角色 | [`packs/agents/`](../../packs/agents/README.md) | 26 张角色卡（3 lead + 23 专家/评审），带 Output format / Stop / When-not-to-use 契约；只读角色禁用 edit/write/shell |
+| 专家团 | [`packs/teams/`](../../packs/teams/README.md) | 10 个团队：功能交付、调试响应、代码评审委员会、安全审计、发布就绪、文档治理、UI 设计、架构评审、迁移、事故复盘；均暴露停止/轮次/交接/交付物元数据 |
+| 元数据/选择 | [`packs/index.json`](../../packs/index.json)、[`packs/profiles/`](../../packs/profiles/full.json)、[`packs/optional/`](../../packs/optional/README.md)、[`packs/EVALUATION.md`](../../packs/EVALUATION.md) | 机器可读目录；minimal/standard/frontend/backend-security/full profiles；optional 命名空间策略/模板；离线评测指引 |
 | 记忆模板 | [`packs/memorys/`](../../packs/memorys/README.md) | status、conventions、decisions、pitfalls、backlog 模板 |
-| 校验 | [`tests/test_presets.py`](../../tests/test_presets.py) | frontmatter/唯一性/引用/只读/记忆/目录校验（纯标准库 unittest） |
-| 协议 | [`PROTOCOL.zh-CN.md`](../../PROTOCOL.zh-CN.md) | 可选 `.agents/teams/<team>.md` 与 packs/teams 说明 |
+| 校验 | [`tests/test_presets.py`](../../tests/test_presets.py) | frontmatter/唯一性/引用/只读/输出与停止契约/团队元数据/预算/相似度/index-profile/optional 隔离校验（纯标准库 unittest） |
+| 协议 | [`PROTOCOL.zh-CN.md`](../../PROTOCOL.zh-CN.md) | 可选 `.agents/teams/<team>.md` 与 packs/teams/index/profile/optional 说明 |
 
 ### 默认内置刻意排除
 
@@ -54,11 +55,12 @@
 
 - `packs/` 继续作为唯一编写源；`packs/targets/default.json` 与 `packs/mcp/servers.json` 仍是 `init` 默认。
 - 项目在 `.agents/targets.json` 选择 pack 名（`"packs": ["rules/common", "rules/rust", "skills/systematic-debugging", ...]`），并把选中内容放入 `.agents/` 对应目录（`rules/`、`skills/`、`agents/`、`teams/`、`memorys/`）。
-- **实现状态**：v0.1.0 `init` 仍只写 MCP 完整骨架；非 MCP pack 的物化/渲染/drift 仍属于 ADR-0016 路线图。本次预设扩展不声称非 MCP sync 已完成，只是把规范预设源补实并加上校验。
+- **实现状态**：预设源通过 `agents-kit packs install <profile|pack-id...>` 物化（冲突安全，更新 `targets.json.packs` 与 `kit.lock` pack 账本；ADR-0019）；`sync`/`check` 渲染并校验 OpenCode/CodeBuddy/Qoder 适配器。根 AGENTS marker 渲染与 pack `upgrade` 仍属 ADR-0016 路线图。
+- **第二阶段（2026-12-21 裁决，ADR-0018）**：核心扩展至 105 个规则、44 个技能、26 个角色、10 个专家团；角色新增输出/停止/不适用契约；专家团新增停止/轮次/交接/交付物元数据；`packs/index.json` + profiles 提供机器可读选择元数据；`packs/optional/` 提供经审核的非默认命名空间；`tests/test_presets.py` 强制 description 预算、相似度、契约、index/profile 一致性与 optional 隔离；`packs/EVALUATION.md` 记录离线触发/行为评测方法。
 - 技能与规则是指令，不能绕过项目约束、门禁或所有者审批。专家团是声明式元数据；adapter 支持后宿主可渲染为编排指令。
 
 ## 5. 来源与证据
 
 - 本地调研命令：2026-12-21 对 `~/.agents`、`~/.codebuddy`、`~/.workbuddy`、`~/.qoder-cn`、`~/.cache/opencode` 及各工作区 `.agents/` 树做文件系统盘点。
-- 社区参考：Superpowers（`https://github.com/obra/superpowers`）、Anthropic Agent Skills（`https://github.com/anthropics/skills`）、agency-agents（`https://github.com/msitarzewski/agency-agents`）、wshobson/agents（`https://github.com/wshobson/agents`）、VoltAgent/awesome-claude-code-subagents（`https://github.com/VoltAgent/awesome-claude-code-subagents`）。
+- 社区参考：Superpowers（`https://github.com/obra/superpowers`）、Anthropic Agent Skills（`https://github.com/anthropics/skills`）、addyosmani/agent-skills（`https://github.com/addyosmani/agent-skills`）、mattpocock/skills（`https://github.com/mattpocock/skills`）、EveryInc/compound-engineering-plugin（`https://github.com/EveryInc/compound-engineering-plugin`）、agency-agents（`https://github.com/msitarzewski/agency-agents`）、wshobson/agents（`https://github.com/wshobson/agents`）、VoltAgent/awesome-claude-code-subagents（`https://github.com/VoltAgent/awesome-claude-code-subagents`）、Trail of Bits skills（`https://github.com/trailofbits/skills`）。
 - 预设清单/署名：[`packs/README.md`](../../packs/README.md)、[`packs/NOTICE.md`](../../packs/NOTICE.md)。

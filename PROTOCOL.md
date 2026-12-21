@@ -45,7 +45,7 @@ This file defines the stable contract between AgentsKit, consumer repositories, 
   .mcp.json / .opencode/opencode.json / .opencode/agents/ ...
 ```
 
-Optional `.agents/teams/<team>.md` declarations compose role cards into orchestrated workflows. Team frontmatter uses `name`, `description`, `mode: primary`, `lead`, `members` (role names) and `skills` (existing skill names). Teams are declarative orchestration metadata: hosts may render them once adapters support it, and the kit never launches them as services or agents.
+Optional `.agents/teams/<team>.md` declarations compose role cards into orchestrated workflows. Team frontmatter uses `name`, `description`, `mode: primary`, `lead`, `members` (role names) and `skills` (existing skill names), plus optional orchestration metadata `when_not_to_use`, `max_rounds`, `stop_conditions`, `handoff` and `deliverables`. Teams are declarative orchestration metadata: hosts may render them once adapters support it, and the kit never launches them as services or agents.
 
 ### 2.1 `targets.json` (schema 3)
 
@@ -116,6 +116,7 @@ Rules:
 
 - `schema` must be an integer; kit rejects unsupported higher versions with exit code 2.
 - `hosts[]` is the authoritative host declaration; unknown `kind` produces a finding in `check` and is skipped with a warning in `sync` (never silently written).
+- Host entries may declare adaptation paths (`agents_source`/`agents_target`, `skills_source`/`skills_target`, `rules_source`/`rules_target` or legacy `constraints_target`, and `skills` for native OpenCode paths) plus `delivery: {"skills": "native|copy|symlink", "agents": "...", "rules": "..."}`. Defaults are per host kind: OpenCode skills=native and other agent/rules outputs=copy; CodeBuddy/Qoder default copy. `rules` symlink is rejected for CodeBuddy `.mdc` conversion and `agents` symlink is rejected because permission downgrade requires rendered files.
 - Adapters must never write into `forbidden_paths`.
 - Rendering must not modify non-managed fields in `targets.json`; `upgrade` updates `kit_version` only during explicit upgrade.
 - `locale` is optional (`en` default; `zh-CN` supported). CLI locale resolution is documented in §9.
@@ -150,17 +151,26 @@ Rules:
   "artifact": "agents-kit-0.1.0.pyz",
   "sha256": "<64 hex>",
   "files": {
-    ".agents/rules/common/security.md": "<sha256>",
-    ".agents/skills/repo-audit/SKILL.md": "<sha256>"
+    ".agents/rules/common/security.md": "<sha256>"
+  },
+  "packs": {
+    "selected": ["skills/repo-audit"],
+    "files": {
+      ".agents/skills/repo-audit/SKILL.md": {
+        "sha256": "<64 hex>",
+        "pack": "skills/repo-audit"
+      }
+    }
   }
 }
 ```
 
 Rules:
 
-- Only a released `init/adopt/upgrade` may write `kit.lock`.
-- Dev mode never modifies `kit.lock`.
-- `files` records installed hashes for 3-way upgrades: if current hash == old lock hash, replace safely; if different, keep the project's modification and report a conflict.
+- Only a released `init/adopt/upgrade/packs install` may write `kit.lock`.
+- Dev mode never modifies `kit.lock` (including `packs install`; pack files and `targets.json` may still be installed, with a warning).
+- `files` records kit-managed generated/template hashes checked by the `drift` gate and used for 3-way upgrades: if current hash == old lock hash, replace safely; if different, keep the project's modification and report a conflict.
+- `packs` records preset source installation bookkeeping: `selected` is the ordered, deduplicated list of installed pack/profile entries; `files` maps each installed `.agents/...` path to its source pack id and original content SHA-256. It is used by `packs install` to decide safe updates vs conflicts; project-maintained files such as `memorys/*` are not forced to remain byte-identical by the `drift` gate.
 - `sha256` verifies cached/vendored artifacts; `upgrade` requires a valid artifact or explicit `--from-source` (dev-only).
 
 ### 2.4 MCP Catalog, Selection and Launcher (schema 2)
@@ -200,15 +210,44 @@ Rules:
 - Disabled entries never appear in `.mcp.json` or `.opencode/opencode.json`; `sync` replaces the opencode `mcp` block while preserving all non-`mcp` keys and existing local type style (`local`/`stdio`).
 - Enabled built-ins dispatch through the thin generated launcher. `init` writes a cross-platform Python core (`scripts/agents/mcp-launch.py`) plus POSIX (`scripts/agents/mcp-launch.sh`) and Windows (`scripts/agents/mcp-launch.cmd`) wrappers; POSIX renders `.sh <server-name>`, Windows renders `cmd /c ...\mcp-launch.cmd <server-name>` (explicit command overrides may render directly). The launcher resolves catalog/project config, never installs packages, never acts as a gateway, and reports a clear error when `local-mcap` has no provider and no explicit command. The kit never vendors MediaServo provider code.
 - Supported platforms are Linux, macOS and Windows on Python 3.8+; all CLI contracts/JSON/exit codes are platform-independent. The project shim template ships in POSIX (`templates/agents-kit.shim.tmpl`) and Windows (`templates/agents-kit.shim.cmd.tmpl`) variants.
-- `check`'s `mcp` gate validates config validity, selected built-ins/launcher existence, generated `.mcp.json`/opencode consistency, disabled residue, `local-mcap` provider availability and absence of local secrets in generated files. `mcp enable/disable` edits only `<repo>/.agents/mcp.json`.
+- `check` runs the `mcp` gate (config validity, selected built-ins/launcher existence, generated `.mcp.json`/opencode consistency, disabled residue, `local-mcap` provider availability and absence of local secrets in generated files) plus lightweight `skills`/`rules`/`memory`/`drift` gates; `--nested` additionally runs a read-only nested-project report. Reserved flags (`check --staged/--worktrees`, `sync --worktrees`, `init --with-hooks`, `-v/--verbose`) exit 2 explicitly. `mcp enable/disable` edits only `<repo>/.agents/mcp.json`.
 
 ### 2.5 Repository Self-Governance and Commit Contract
 
-AgentsKit itself dogfoods the `.agents/` layout described in §2: `targets.json` schema 3 (`opencode` + `project` enabled, others disabled), `mcp.json` schema 2 (codegraph/serena enabled; playwright/mcap disabled), `rules/common/*`, `skills/*/SKILL.md`, `agents/*.md`, `memorys/*.md` and generated MCP layer from `sync`. `AGENTS.md` is the agent hub and contains stable marker regions `<!-- BEGIN:agents-skills -->` / `<!-- BEGIN:agents-memory -->`; in v0.1.0 non-MCP marker surfaces are maintained manually and explicitly labeled as placeholders until non-MCP rendering is implemented.
+AgentsKit itself dogfoods the `.agents/` layout described in §2: `targets.json` schema 3 (`opencode` + `project` enabled, others disabled), `mcp.json` schema 2 (codegraph/serena enabled; playwright/mcap disabled), `rules/common/*`, `skills/*/SKILL.md`, `agents/*.md`, `memorys/*.md` and generated MCP layer plus OpenCode role cards from `sync`. `AGENTS.md` is the agent hub and contains stable marker regions `<!-- BEGIN:agents-skills -->` / `<!-- BEGIN:agents-memory -->`; in v0.1.0 root marker surfaces are maintained manually and explicitly labeled as placeholders until marker rendering is implemented.
 
-Accepted-but-not-yet-implemented decisions from the 2026-12-21 one-by-one adjudication are recorded in ADR-0007 through ADR-0016 (indexed in `docs/adr/README.md`) and tracked in `.agents/memorys/backlog.md`; this protocol describes current implemented behavior until those batches land.
+Decisions from the 2026-12-21 one-by-one adjudication are recorded from ADR-0007 through ADR-0020 (indexed in `docs/adr/README.md`), with remaining work tracked in `.agents/memorys/backlog.md`; this protocol describes current implemented behavior and marks pending items explicitly.
 
-Commit messages are governed by `docs/commit-conventions.md` (zh-CN mirror `docs/zh-CN/commit-conventions.md`), which summarizes Conventional Commits 1.0.0, Angular commit guidelines, commitlint, gitlint, Kubernetes guidelines and Pro Git: format `<type>(<scope>): <subject>` (optional scope; types `feat/fix/docs/refactor/test/chore/build/ci/perf/revert/style`), English lowercase imperative subject <= 72 chars with no trailing period, a body explaining what/why and actual validation (required by default, configurable via `.commitlint.json`), recognized footers (`BREAKING CHANGE:`/`BREAKING-CHANGE:`, `Refs:`, `Closes:`, `Fixes:`, optional trailers), atomic commits, and no mandatory AI/tool trailers. `scripts/commit-lint.py` (stdlib Python 3.8+, `--message-file`, `--stdin`, `--json`, exit 0/1/2) enforces it; `.githooks/commit-msg` invokes the linter, `.githooks/pre-commit` runs `agents-kit check`, doc-link checks and commit-lint tests, and `scripts/install-hooks.sh` sets `core.hooksPath=.githooks`. Hooks are never bypassed with `--no-verify`; unpublished commit messages may be rewritten only if their trees remain unchanged, and published history is never rewritten.
+Commit messages are governed by `docs/commit-conventions.md` (zh-CN mirror `docs/zh-CN/commit-conventions.md`), which summarizes Conventional Commits 1.0.0, Angular commit guidelines, commitlint, gitlint, Kubernetes guidelines and Pro Git: format `<type>(<scope>): <subject>` (optional scope; types `feat/fix/docs/refactor/test/chore/build/ci/perf/revert/style`), English lowercase imperative subject <= 72 chars with no trailing period, a body explaining what/why and actual validation (required by default, configurable via `.commitlint.json`), recognized footers (`BREAKING CHANGE:`/`BREAKING-CHANGE:`, `Refs:`, `Closes:`, `Fixes:`, optional trailers), atomic commits, and no mandatory AI/tool trailers. `scripts/commit-lint.py` (stdlib Python 3.8+, `--message-file`, `--stdin`, `--json`, exit 0/1/2) enforces it; `.githooks/commit-msg` invokes the linter, `.githooks/pre-commit` runs `agents-kit check`, doc-link checks and the full stdlib test suite, and `scripts/install-hooks.sh` sets `core.hooksPath=.githooks`. Hooks are never bypassed with `--no-verify`; unpublished commit messages may be rewritten only if their trees remain unchanged, and published history is never rewritten.
+
+---
+
+### 2.6 Multi-Workspace Manifest (`workspace.json`)
+
+An explicit workspace root configures `<root>/.agents/workspace.json` (schema 1):
+
+```json
+{
+  "schema": 1,
+  "members": [
+    {"id": "ms_rtc", "path": ".", "parent": null, "inherit": []},
+    {"id": "mediaservo", "path": "3rdparty/MediaServo", "parent": "ms_rtc",
+     "inherit": ["mcp", "rules", "skills", "agents", "teams"]},
+    {"id": "deck", "path": "3rdparty/MediaServo/deck", "parent": "mediaservo",
+     "inherit": ["rules", "skills", "agents", "teams"]}
+  ]
+}
+```
+
+Rules:
+
+- `members[]` includes exactly one root entry (`path: "."`, `parent: null`, `inherit: []`) and every child/grandchild; ids and workspace-relative paths are unique; paths must stay inside the root; parent links must reach the root with no cycles and depth <= 16.
+- Each member requires a `.agents/` directory; `.agents/targets.json` and `.agents/mcp.json` are optional (source-only nodes). `inherit` is an explicit subset of `mcp`, `rules`, `skills`, `agents`, `teams`; omitted means no inheritance. Inheritance propagates edge-by-edge through the parent's resolved view.
+- Node-local precedence: catalog < ancestor chain < node `.agents/` < host override layer. `workspace list --json` reports each node's resolved surface origins; same-name overrides are reported as `WORKSPACE_SHADOWED` warnings.
+- The workspace root owns host declarations and generated layers; child `.agents/` and child host layers are never written. Root generation aggregates all member rules/skills/agents/teams sources with deeper/more-specific members overriding shallower ones; same-depth members with different content for the same relative path fail with `WORKSPACE_CONFLICT`. MCP merges non-root member `.agents/mcp.json` configs in depth order and applies root `.agents/mcp.json` last as the highest host override.
+- Memory: each node's `.agents/memorys/` is writable only locally; ancestor memory is shown as read-only excerpts/references in `workspace list`/`workspace check --json`, never copied or auto-merged.
+- Validation/sync are fail-closed: manifest/path/cycle/depth/conflict errors make `workspace validate`/`check` exit 1 and `workspace sync` exit 2 without writing. `workspace check` also runs per-member `skills`/`rules`/`memory` gates and verifies root generated adapter/MCP drift. Symlink delivery is rejected for aggregated workspace sources.
+- Workspace finding codes: `WORKSPACE_MEMBER_INVALID`, `WORKSPACE_DUPLICATE_ID`, `WORKSPACE_DUPLICATE_PATH`, `WORKSPACE_ROOT_MISSING`, `WORKSPACE_ROOT_MULTIPLE`, `WORKSPACE_ROOT_PATH`, `WORKSPACE_ROOT_INHERIT`, `WORKSPACE_PARENT_MISSING`, `WORKSPACE_CYCLE`, `WORKSPACE_DEPTH_EXCEEDED`, `WORKSPACE_PATH_ESCAPE`, `WORKSPACE_MEMBER_MISSING`, `WORKSPACE_AGENTS_MISSING`, `WORKSPACE_FILE_UNREADABLE`, `WORKSPACE_CONFLICT`, `WORKSPACE_SHADOWED` (warning), `WORKSPACE_MCP_INVALID`, `WORKSPACE_TARGETS_INVALID`, `WORKSPACE_ROOT_TARGETS_MISSING`, plus existing gate/MCP/`ADAPTER_*` codes.
 
 ---
 
@@ -224,6 +263,12 @@ agents-kit sync    [--dry-run] [--diff] [--worktrees] [--repo PATH]
                    [--source PATH] [--target-root PATH] [--targets PATH]
 agents-kit check   [--staged] [--worktrees] [--nested] [--json] [--repo PATH]
                    [--source PATH] [--target-root PATH] [--targets PATH]
+agents-kit packs install <profile|pack-id...> [--only KINDS] [--dry-run] [--diff] [--force]
+                   [--repo PATH]
+agents-kit workspace list     [--node ID] [--json] [--repo PATH]
+agents-kit workspace validate [--json] [--repo PATH]
+agents-kit workspace check    [--node ID] [--json] [--repo PATH]
+agents-kit workspace sync     [--node ID] [--dry-run] [--diff] [--json] [--repo PATH]
 agents-kit status  [--json] [--repo PATH]
 agents-kit mcp list    [--json] [--repo PATH]
 agents-kit mcp status  [--json] [--repo PATH]
@@ -247,20 +292,23 @@ Global options (accepted before or after subcommands; `-h` documents them in Eng
 ```
 
 Note: `--lang` is the global UI locale option (`en` default, `zh-CN` supported); `init --languages` selects language packs (e.g. `rust,cpp`). `init --mcp` defaults to explicit four built-ins using catalog defaults (codegraph/serena enabled, playwright/mcap disabled) and generates the executable launcher template. `mcp enable/disable` modify only `<repo>/.agents/mcp.json`, print next `sync`/`check` steps, and exit 2 on unknown names or uninitialized repos. Invalid `--repo` exits 2.
+`packs install` resolves positional selectors against `packs/profiles/<name>.json` (no `/`) or `packs/index.json` pack ids (`rules/<pack>`, `skills/<name>`, `agents/<role>`, `teams/<team>`, `memorys/<name>`), optionally filtered by `--only` (`rules,skills,agents,teams,memorys`). It copies selected files into `<repo>/.agents/`, deduplicates/appends installed pack ids to `targets.json.packs`, and writes `.agents/kit.lock` `packs` metadata (unless dev mode). Existing files with identical content are skipped; files whose on-disk hash equals the previous lock hash are safely updated; differing or unknown files are kept and reported as conflicts (exit 1, no writes) unless `--force`. `--dry-run`/`--diff` preview without writing. `packs install` requires an initialized project and never writes outside `.agents/` + the targets file.
 
 ### 3.2 Exit Codes
 
 | Code | Meaning |
 |---|---|
 | `0` | Success / check clean |
-| `1` | `check` found findings (drift, violations, missing files) |
+| `1` | `check` found findings (drift, violations, missing files), `packs install` found unresolved conflicts, or `workspace validate`/`workspace check` found errors |
 | `2` | Usage error, guard violation, unsupported schema, forbidden dev override, refused write |
 
 ### 3.3 Write Rules
 
 - `check` / `status` / `doctor` are strictly read-only.
 - `sync` writes only the Generated Layer, never Canonical Source.
-- Every write goes through the filesystem guard: no writing through symlinks, no writes into canonical tree (outside kit-managed templates), no writes to `forbidden_paths`.
+- `packs install` is the explicit Canonical Source materialization command: it may write selected files under `.agents/`, update `.agents/targets.json` `packs`, and write `kit.lock` (except in dev mode); it must not overwrite conflicting/unmodified-unknown files without `--force`.
+- Every write goes through the filesystem guard: no writing through symlinks, no writes into canonical tree (outside kit-managed templates or explicit `packs install`), no writes to `forbidden_paths`.
+- Symlink delivery is opt-in (`delivery.* = "symlink"`): parent components must not be symlinks; links may only replace existing files/links at the final generated path, never directories; `agents` symlink is rejected for safety.
 - `sync --diff` prints a unified diff; `--dry-run` does not write.
 - Failures must not leave half-written files: write temp file + atomic replace or fully compute RenderPlan first.
 
@@ -281,10 +329,13 @@ class Adapter:
 
 Rules:
 
-- Adapters only map Canonical Source to `PlannedFile(path, content, kind, source)`.
+- Adapters only map Canonical Source to `PlannedFile(path, content, source, policy)`; `policy="symlink"` carries the relative link target in `content`.
 - Adapters must not execute external commands, access the network, or write files (core applies writes through guard).
-- Unsupported surfaces are explicitly skipped with a reason; no implicit "capability negotiation" framework.
-- MVP interfaces: `opencode`, `project`, `codebuddy`, `qoder`; `claude`/`cursor`/`codex` disabled and unimplemented.
+- Unsupported surfaces are explicitly skipped with a warning (`ADAPTER_SURFACE_UNSUPPORTED`); no implicit "capability negotiation" framework.
+- Implemented adapters: `opencode` (agents rendered to `.opencode/agents`; skills native via `.agents/skills`; OpenCode `instructions[]` is host-owned/preserved; `rules` if declared), `project`/`mcp` (`.mcp.json` + opencode `mcp`), `codebuddy` (rules → `.codebuddy/rules/**/*.mdc` with `description`/`globs`/`alwaysApply` frontmatter, skills copied to `.codebuddy/skills`, agents rendered to `.codebuddy/agents`), `qoder` (rules copied to `.qoder/rules`, skills copied to `.qoder/skills`, agents rendered to `.qoder/agents`). Defaults are configurable per host in `targets.json`; `claude`/`cursor`/`codex` remain disabled and unimplemented.
+- Reportable generated files carry the stable header `Generated by agents-kit; do not hand-edit.` after frontmatter (or at the top for plain rules). All adapters are deterministic and idempotent; `sync` renders all enabled hosts/surfaces by default and `check` (`drift` gate) fails with `ADAPTER_GENERATED_MISSING`/`ADAPTER_DRIFT` on missing or modified output.
+- Role-card rendering performs unified permission downgrade: when `read_only: true`, write/exec tools (`edit`, `write`, `shell`, `bash`, etc.) are stripped from `tools` and host-specific `permission` deny fields are added (`opencode`: edit/write/bash; `codebuddy`/`qoder`: edit/write/shell/bash). `read_only` roles must never receive write/execution tools.
+- In P-mode, adapter sources resolve relative to `--source` while outputs resolve relative to `--target-root`; the submodule/source `.agents/` tree is never modified.
 
 ---
 
@@ -294,14 +345,16 @@ Gates are pure read-only functions returning `Finding(code, severity, path, mess
 
 | Gate | Checks |
 |---|---|
-| `drift` | Generated Layer differs from `.agents/`, missing markers, lock vs actual kit-managed files |
+| `drift` | Generated Layer differs from `.agents/`, missing markers, lock vs actual kit-managed files, adapter outputs missing/drifted (`.opencode/agents`, CodeBuddy/Qoder rules/skills/agents, symlink targets) |
 | `skills` | `SKILL.md` frontmatter, description, trigger registry, duplicates/stale skills |
 | `rules` | Rule/skill references resolve to memory ids, no dead references, no forbidden generated paths |
 | `memory` | Numbering high-water mark/duplicates, archive/quota, ownership; validation only, no storage |
 | `mcp` | `.agents/mcp.json` schema 2 valid (legacy schema 1 warned), selected built-ins exist, `.mcp.json`/opencode `mcp` match selection, disabled items absent, enabled launcher exists, `local-mcap` provider or explicit command present, no `.agents/mcp.local.json`/secret leakage in generated files |
 
-Built-in preset sources live under `packs/`: `rules/` (common + language/domain packs), `skills/<name>/SKILL.md`, `agents/<role>.md`, `teams/<team>.md`, `memorys/`, `targets/default.json` and `mcp/servers.json`. Their catalog, selection guidance and attribution are documented in `packs/README.md` and `packs/NOTICE.md`.
+Built-in preset sources live under `packs/`: `rules/` (common + language/domain packs), `skills/<name>/SKILL.md`, `agents/<role>.md` (with output/stop/when-not-to-use contracts), `teams/<team>.md`, `memorys/`, `targets/default.json` and `mcp/servers.json`. `packs/index.json` is the machine-readable catalog; `packs/profiles/*.json` define selection profiles; `packs/optional/` is reserved for reviewed non-default packs (excluded from default index/profiles). Catalog, evaluation guidance and attribution are documented in `packs/README.md`, `packs/EVALUATION.md`, `packs/NOTICE.md` and `packs/optional/README.md`.
 | `nested` | Read-only health report for nested subproject `.agents/` and `.opencode/opencode.json` (independent ownership, no merge) |
+
+Additional adapter finding codes: `ADAPTER_GENERATED_MISSING` (expected generated file/link missing), `ADAPTER_DRIFT` (content/link differs), `ADAPTER_CONFIG_INVALID` (host paths/delivery invalid), `ADAPTER_SURFACE_UNSUPPORTED` (warning for an unimplemented declared surface), `ADAPTER_UNKNOWN_HOST` (warning for an enabled unknown host kind).
 
 Severity: `error` → exit 1; `warning` printed but not failing (`--strict` may follow).
 
@@ -342,6 +395,8 @@ Compatibility commitments:
 | `AGENTS_KIT_BIN` | Path to executable/`.pyz` |
 | `AGENTS_KIT_FORBID_DEV` | When `1`, forbids all dev/bin overrides (CI/prod pre-commit must set) |
 | `AGENTS_KIT_CACHE` | Override cache dir (default `~/.cache/agents-kit`) |
+| `AGENTS_KIT_PYTHON` | Interpreter override for sh/cmd wrappers, shims and launcher wrappers (Python >=3.8 checked before running) |
+| `AGENTS_KIT_ASSETS` | Override asset root containing `packs/` and `templates/` (default: embedded package resources, then checkout) |
 | `AGENTS_KIT_LANG` | UI locale: `en` (default) or `zh-CN`; `--lang` overrides |
 
 ### 7.3 Release Artifacts (immutable)

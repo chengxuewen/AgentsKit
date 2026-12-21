@@ -84,6 +84,8 @@ def load_targets_from_path(path: str) -> Tuple[ProjectConfig, str, bool]:
     schema = data.get("schema", 0 if legacy else PROTOCOL_SCHEMA)
     if not isinstance(schema, int) or isinstance(schema, bool):
         raise ConfigError("targets schema must be an integer")
+    if schema > PROTOCOL_SCHEMA:
+        raise ConfigError("targets schema %r is newer than supported schema %r" % (schema, PROTOCOL_SCHEMA))
     config = ProjectConfig(
         schema=schema,
         kit_version=str(data.get("kit_version", "")),
@@ -121,10 +123,32 @@ def load_lock(repo: str) -> Optional[LockFile]:
     files = data.get("files") or {}
     if not isinstance(files, dict):
         raise ConfigError("kit.lock files must be an object")
+    packs_raw = data.get("packs") or {}
+    if not isinstance(packs_raw, dict):
+        raise ConfigError("kit.lock packs must be an object")
+    if packs_raw:
+        selected = packs_raw.get("selected") or []
+        pack_files = packs_raw.get("files") or {}
+        if not isinstance(selected, list) or not isinstance(pack_files, dict):
+            raise ConfigError("kit.lock packs must contain selected[] and files{}")
+        packs = {
+            "selected": [str(x) for x in selected],
+            "files": {},
+        }
+        for path, entry in pack_files.items():
+            if not isinstance(entry, dict) or not isinstance(entry.get("sha256"), str):
+                raise ConfigError("kit.lock packs.files entries require sha256")
+            packs["files"][str(path)] = {
+                "sha256": entry["sha256"],
+                "pack": str(entry.get("pack") or ""),
+            }
+    else:
+        packs = {}
     return LockFile(
         schema=schema,
         kit_version=str(data.get("kit_version", "")),
         artifact=data.get("artifact"),
         sha256=data.get("sha256"),
         files={str(k): str(v) for k, v in files.items()},
+        packs=packs,
     )

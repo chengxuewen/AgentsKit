@@ -45,7 +45,7 @@ agents-kit mcp enable local-mcap                     # 需 provider 或显式 co
 **目标流程**：
 
 1. 开发者在 AgentsKit 的 `packs/` 更新技能/规则，测试后发布新版本 `vX.Y.Z`。
-2. 使用者在项目执行：
+2. 新项目用 `agents-kit packs install minimal`（或指定 pack id / `--only`）选择预设；已有项目通过 `upgrade`（三方合并仍 WIP）更新后在项目执行：
 
 ```bash
 agents-kit upgrade --to X.Y.Z --dry-run
@@ -94,7 +94,7 @@ agents-kit check --json
 
 ## 场景 5：子模块父子仓（ms_rtc + MediaServo）
 
-**现有实现**：`ms_rtc` 通过 `./msrtc.sh agents sync` 调 `3rdparty/MediaServo/scripts/agents/cli.py`，传 `--source`/`--target-root`/`--targets`，在父壳生成宿主层；`skills` 软链到子模块。
+**现有实现**：`ms_rtc` 通过 `./msrtc.sh agents sync` 调 `3rdparty/MediaServo/scripts/agents/cli.py`，传 `--source`/`--target-root`/`--targets`，在父壳生成宿主层；`skills` 软链到子模块。AgentsKit 现已在 P-mode 渲染 MCP 与 OpenCode/CodeBuddy/Qoder adapter（`--source` 解析子模块内 adapter 源，`--target-root` 拥有生成输出；skills 默认复制，可显式配置 `delivery.skills=symlink`）。
 
 **AgentsKit 支持**：
 
@@ -112,7 +112,7 @@ agents-kit check --source 3rdparty/MediaServo/.agents \
 ## 场景 6：多 worktree 与嵌套项目
 
 - **worktree**：`agents-kit check --worktrees` / `sync --worktrees` 检查/同步同仓库各 Git worktree 的生成层，捕获 `ms_rtc` 中 `deck` 漏 `.mcp.json` 一类问题。记忆仍按现有方式提交，不引入锁服务。
-- **嵌套项目（MSRCS）**：`agents-kit check --nested` 只读检查 `src/ms_remote_control_station`、`src/TPTouch` 等子项目自己的 `.agents` 与 `.opencode/opencode.json`，报告漂移但不合并所有权。
+- **嵌套项目（MSRCS）**：`agents-kit check --nested` 保留轻量只读报告；显式多级协作使用 `.agents/workspace.json` 与 `agents-kit workspace validate/check/sync`（根拥有聚合生成层，子节点只读）。
 
 ---
 

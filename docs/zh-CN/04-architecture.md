@@ -12,7 +12,7 @@ CLI 层          agents-kit 命令解析、--repo/--kit-bin/--json/--dry-run/dif
 领域层          ProjectConfig(targets) / SourceTree(.agents) / LockFile / MCP catalog+selection
                 RenderPlan / PlannedFile / Finding / KitInfo
    │
-适配器层        Adapter: opencode / project_mcp / codebuddy / qoder（未来禁用位）
+适配器层        Adapter: opencode / project_mcp / codebuddy / qoder（已实现）；claude/cursor/codex 禁用
 门禁层          Gate: drift / skills / rules / memory / mcp / nested
    │
 基础设施        filesystem guard、git wrapper、json/toml io、缓存/产物解析、dev runner
@@ -25,7 +25,7 @@ CLI 层          agents-kit 命令解析、--repo/--kit-bin/--json/--dry-run/dif
 ```text
 AgentsKit/
   PROTOCOL.md  MANUAL.md  README.md  AGENTS.md  CONSTRAINTS.md  CHANGELOG.md
-  pyproject.toml
+  pyproject.toml  setup.py  .python-version
   agents_kit/
     __init__.py         版本与包元数据
     __main__.py         python -m agents_kit
@@ -34,29 +34,34 @@ AgentsKit/
     model.py            dataclass 领域模型
     config.py           targets.json / kit.lock 读取与校验
     mcp.py              MCP catalog/选择/覆盖解析、渲染、launcher 模板物化
+    resources.py        资产解析：AGENTS_KIT_ASSETS -> 包内 _assets -> checkout
+    workspace.py        显式工作区 manifest 校验、聚合与记忆摘要
     plan.py             RenderPlan 生成与统一写入
     guard.py            写入路径/symlink/forbidden_paths 守卫
     gitutil.py          git 只读封装（staged/worktrees/paths）
     adapters/
       base.py           Adapter 抽象与能力集合
-      opencode.py       OpenCode 配置渲染（骨架）
-      project_mcp.py    .mcp.json 渲染（骨架）
-      codebuddy.py      可选（骨架）
-      qoder.py          可选（骨架）
+      common.py         共享 adapter 计划（路径、投递、角色降级、rules/skills/agents）
+      render.py         汇总 adapter 计划与 warning，供 sync/check 使用
+      opencode.py       OpenCode adapter（原生 skills、渲染 agents）
+      project_mcp.py    project MCP 能力标记
+      codebuddy.py      CodeBuddy adapter（rules .mdc、skills、agents）
+      qoder.py          Qoder adapter（rules、skills、agents）
     gates/
       base.py           Finding/Gate 基类
       drift.py skills.py rules.py memory.py mcp.py nested.py
     services/
-      init.py adopt.py sync.py check.py upgrade.py status.py doctor.py mcp.py
+      init.py adopt.py packs.py workspace.py sync.py check.py upgrade.py status.py doctor.py mcp.py cache.py
   packs/
     targets/default.json
     mcp/servers.json      schema 2 内置 MCP 目录（4 个固定版本服务器）
-    rules/common/*.md + <lang>/*.md   通用基线 + 13 个语言/领域规则包
-    skills/<name>/SKILL.md            精选流程/工程/治理技能
-    agents/<role>.md                  专家角色卡（只读/可写权限边界）
-    teams/<team>.md                   声明式专家团编排
+    rules/common/*.md + <lang>/*.md   通用基线（22）+ 16 个语言/领域规则包（105 个规则文件）
+    skills/<name>/SKILL.md            精选技能（44）
+    agents/<role>.md                  带输出/停止契约的专家角色卡（26）
+    teams/<team>.md                   带停止/交接元数据的声明式专家团（10）
     memorys/*.md                      status/conventions/decisions/pitfalls/backlog 模板
-    README.md NOTICE.md               目录/选择规则与来源署名
+    index.json profiles/ optional/    机器目录、选择 profiles、optional 命名空间
+    EVALUATION.md README.md NOTICE.md 评测指引、目录、来源署名
   templates/
     AGENTS.md.tmpl  SKILL.md.tmpl  CONSTRAINTS.md.tmpl
     agents-kit.shim.tmpl  agents-kit.shim.cmd.tmpl   POSIX / Windows shim 模板
@@ -66,10 +71,10 @@ AgentsKit/
   .githooks/              commit-msg（commit-lint）与 pre-commit 本地门禁
   .commitlint.json        提交 lint 策略
   tests/
-    test_cli.py test_model_guard.py test_mcp.py test_commit_lint.py test_presets.py
+    test_cli.py test_model_guard.py test_mcp.py test_commit_lint.py test_presets.py test_governance_gates.py test_packaging.py
   scripts/
-    agents-kit  agents-kit.cmd  build_release.py  dev.py
-    commit-lint.py  install-hooks.sh  check-doc-links.py
+    agents-kit(.sh)  agents-kit.cmd  verify.sh|.cmd  build-release.sh|.cmd
+    build_release.py  dev.py  commit-lint.py  install-hooks.sh|.cmd  check-doc-links.py
   docs/
     ... 本目录  adr/
 ```
@@ -99,8 +104,8 @@ AgentsKit/
 - 适配器纯函数化：只读上下文、返回计划，不直接写盘、不联网、不执行命令。
 - 每个生成文件带 `policy`（`replace` / `markers` / `skip-if-exists`），由 core 统一处理后缀与原子写。
 - 根文档只替换 markers 区域；其余文件完整生成。
-- 所有路径解析相对 `--repo`，支持 `--source/--target-root/--targets` 覆盖 P-mode。
-- MCP 解析：catalog 默认 < 项目 `.agents/mcp.json` < 父仓 P-mode 覆盖。`sync` 渲染 `.mcp.json`（`mcpServers`）与 `.opencode/opencode.json` 的 `mcp`（保留非 MCP 键及 local/stdio 风格），绝不读取 `.agents/mcp.local.json`（launcher 运行期读取，`check` 可只读扫描泄漏且绝不回显）。禁用项不输出；guard 写入前先校验全部目标再落盘。
+- 所有路径解析相对 `--repo`，支持 `--source/--target-root/--targets` 覆盖 P-mode；显式多工作区命令解析 `.agents/workspace.json` 成员，聚合全部成员 rules/skills/agents/teams（更深优先、同深度冲突失败）与根 MCP 覆盖，只渲染到根生成层，并以只读方式提供祖先记忆摘要。
+- MCP 解析：catalog 默认 < 项目 `.agents/mcp.json` < 父仓 P-mode 覆盖。`sync` 渲染 `.mcp.json`（`mcpServers`）与 `.opencode/opencode.json` 的 `mcp`（保留非 MCP 键及 local/stdio 风格），绝不读取 `.agents/mcp.local.json`（launcher 运行期读取，`check` 可只读扫描泄漏且绝不回显）。禁用项不输出；guard 写入前先校验全部目标再落盘。`drift` 门禁同时校验 OpenCode/CodeBuddy/Qoder adapter 输出与软链目标；`packs install` 位于 `services/packs.py`，解析 `packs/index.json`/profiles，执行冲突安全账本并经同一 `RenderPlan`/guard 写入。
 - `check` 运行 `mcp` 门禁：配置合法/旧 schema 告警、内置项存在、launcher 存在、生成层漂移/禁用残留、`local-mcap` provider/command 要求与本地 secret 泄漏。
 
 ## 错误处理与退出码

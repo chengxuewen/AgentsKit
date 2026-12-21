@@ -1,6 +1,6 @@
 # Agent Role Packs
 
-Role card presets (`.agents/agents/<role>.md`). Teams under `packs/teams/` compose these roles via `lead` and `members`.
+Role card presets (`.agents/agents/<role>.md`, 26 core roles). Teams under `packs/teams/` compose these roles via `lead` and `members`. Each role body includes `Output format`, `Stop conditions and obstacles` and `When not to use` sections.
 
 ## Frontmatter
 
@@ -16,7 +16,7 @@ model: inherit
 ---
 ```
 
-AgentsKit maps tools/permissions per host during rendering. Read-only roles must never receive edit/write/shell or execution MCP tools that could bypass restrictions. Every skill referenced by a role must exist under `packs/skills/` or the project's `.agents/skills/`.
+AgentsKit maps tools/permissions per host during rendering. Read-only roles must never receive edit/write/shell or execution MCP tools that could bypass restrictions. Every skill referenced by a role must exist under `packs/skills/` or the project's `.agents/skills/`. Each role body defines a structured output contract, stop conditions/obstacles and when not to use it so main sessions can consume results and know when to stop.
 
 ## Catalog
 
@@ -46,3 +46,5 @@ AgentsKit maps tools/permissions per host during rendering. Read-only roles must
 | `typescript-reviewer` | subagent | read-only | TypeScript/JavaScript review |
 | `cpp-reviewer` | subagent | read-only | C/C++-specific review |
 | `go-reviewer` | subagent | read-only | Go-specific review |
+| `test-engineer` | subagent | write | Test strategy, coverage and regression design |
+| `sre-reviewer` | subagent | read-only | Reliability, observability, rollout and rollback review |

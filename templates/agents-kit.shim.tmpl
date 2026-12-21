@@ -5,10 +5,20 @@ set -eu
 
 REPO=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 
-if command -v python3 >/dev/null 2>&1; then
-  PYTHON=python3
-else
-  PYTHON=python
+PYTHON=${AGENTS_KIT_PYTHON:-}
+if [ -z "$PYTHON" ]; then
+  if command -v python3 >/dev/null 2>&1; then
+    PYTHON=python3
+  elif command -v python >/dev/null 2>&1; then
+    PYTHON=python
+  else
+    echo "agents-kit: no Python interpreter found (set AGENTS_KIT_PYTHON)" >&2
+    exit 2
+  fi
+fi
+if ! "$PYTHON" -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 8) else 1)' >/dev/null 2>&1; then
+  echo "agents-kit: Python 3.8+ is required (set AGENTS_KIT_PYTHON)" >&2
+  exit 2
 fi
 
 if [ "${AGENTS_KIT_FORBID_DEV:-0}" = "1" ] && { [ -n "${AGENTS_KIT_DEV:-}" ] || [ -n "${AGENTS_KIT_BIN:-}" ]; }; then

@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.os }} / Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python: ["3.8", "3.12"]
+    env:
+      AGENTS_KIT_FORBID_DEV: "1"
+      PYTHONIOENCODING: "utf-8"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Full test suite
+        run: python -m unittest discover -s tests
+      - name: AgentsKit self-governance check
+        run: python -m agents_kit --repo . check --json
+      - name: Documentation relative links
+        run: python scripts/check-doc-links.py
+      - name: Commit message lint
+        shell: bash
+        run: |
+          git log -1 --format=%B > commit-message.txt
+          python scripts/commit-lint.py --message-file commit-message.txt
+          rm -f commit-message.txt

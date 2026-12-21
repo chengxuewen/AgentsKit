@@ -5,7 +5,9 @@ Use this routing table when choosing a built-in skill. Confirm with `skill-route
 | Situation | Primary skill(s) |
 |---|---|
 | Start any task / check relevant skills | `using-skills` |
-| New feature, behavior change or creative design | `brainstorming` -> `writing-plans` |
+| New feature, behavior change or creative design | `brainstorming` -> `spec-driven-development` -> `writing-plans` |
+| Ambiguous terminology / domain rules | `domain-modeling` |
+| High-stakes or hard-to-reverse decision | `doubt-driven-development` + `think-before-act` |
 | Multi-step approved plan | `executing-plans` or `subagent-driven-development` |
 | Independent parallel investigations | `dispatching-parallel-agents` |
 | Implement or fix behavior test-first | `test-driven-development` |
@@ -21,8 +23,15 @@ Use this routing table when choosing a built-in skill. Confirm with `skill-route
 | Security review or hardening | `security-hardening` |
 | Performance/latency/benchmark | `performance-optimization` |
 | Browser/UI verification | `browser-testing` |
-| Frontend visual direction | `frontend-design` |
+| Frontend visual direction / accessibility | `frontend-design`, `accessibility-engineering` |
 | CI/CD pipeline or gates | `ci-cd-automation` |
+| Logs/metrics/traces/alerts | `observability-and-instrumentation` |
+| ADR/API/reference docs | `documentation-and-adrs` |
+| Remove/replace API, dependency or data model | `deprecation-and-migration` |
+| Production release/launch | `shipping-and-launch` |
+| Build or integrate MCP servers | `mcp-server-builder` |
+| Session handoff / failure postmortem | `handoff`, `session-diagnosis` |
+| Technical/product research | `research` |
 | Tests generation/coverage | `test-harness` |
 | Docs/decision consistency audit | `doc-audit`, `repo-audit` |
 | Audit `.agents/` and community skills | `ecosystem-scan` |

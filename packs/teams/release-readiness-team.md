@@ -4,8 +4,13 @@ description: "Evaluates whether a release candidate is ready: CI gates, tests, s
 mode: primary
 lead: release-reviewer
 members: [code-reviewer, security-reviewer, e2e-runner, performance-reviewer, doc-reviewer]
-skills: [ci-cd-automation, security-hardening, performance-optimization, verification-before-completion, requesting-code-review, doc-audit]
+skills: [ci-cd-automation, security-hardening, performance-optimization, verification-before-completion, requesting-code-review, doc-audit, shipping-and-launch, observability-and-instrumentation, deprecation-and-migration]
 model: inherit
+when_not_to_use: "Pre-implementation design, routine per-change review or release work with no candidate revision."
+max_rounds: 2
+stop_conditions: [missing or stale CI/artifact evidence, unaccepted CRITICAL/HIGH security/correctness blocker, no rollback/migration plan, publish authority absent]
+handoff: "lead-mediated: release-reviewer requests evidence from each lens and produces one GO/NO-GO verdict."
+deliverables: [GO/NO-GO verdict, gate checklist with commands/artifacts, blockers vs accepted follow-ups, rollback/migration and monitoring readiness]
 ---
 
 # Release Readiness Team
@@ -39,3 +44,13 @@ Produce a go/no-go readiness assessment with explicit blockers and residual risk
 - [ ] No unaccepted CRITICAL/HIGH security or correctness blockers
 - [ ] Changelog/docs/mirrors/migration/rollback complete
 - [ ] Artifact/package smoke verification recorded (if applicable)
+
+## Deliverables and handoff
+
+Deliverables: GO/NO-GO verdict; gate checklist with commands/artifacts; blockers vs accepted follow-ups; rollback/migration and monitoring readiness.
+
+Handoff: lead-mediated: release-reviewer requests evidence from each lens and produces one GO/NO-GO verdict.
+
+## When not to use
+
+Pre-implementation design, routine per-change review or release work with no candidate revision.

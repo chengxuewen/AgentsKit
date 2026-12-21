@@ -4,6 +4,30 @@ rem Resolve kit runner: AGENTS_KIT_DEV / AGENTS_KIT_BIN > cache > installed.
 setlocal EnableExtensions
 for %%I in ("%~dp0..") do set "REPO=%%~fI"
 
+if defined AGENTS_KIT_PYTHON (
+  set PY_CMD="%AGENTS_KIT_PYTHON%"
+  goto :check_python
+)
+where py >nul 2>nul
+if %ERRORLEVEL%==0 (
+  set "PY_CMD=py -3"
+  goto :check_python
+)
+where python >nul 2>nul
+if %ERRORLEVEL%==0 (
+  set "PY_CMD=python"
+  goto :check_python
+)
+echo agents-kit: no Python interpreter found ^(set AGENTS_KIT_PYTHON^) 1>&2
+exit /b 2
+
+:check_python
+%PY_CMD% -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 8) else 1)" >nul 2>nul
+if errorlevel 1 (
+  echo agents-kit: Python 3.8+ is required ^(set AGENTS_KIT_PYTHON^) 1>&2
+  exit /b 2
+)
+
 if /I "%AGENTS_KIT_FORBID_DEV%"=="1" if defined AGENTS_KIT_DEV goto :forbid
 if /I "%AGENTS_KIT_FORBID_DEV%"=="1" if defined AGENTS_KIT_BIN goto :forbid
 goto :after_forbid
@@ -13,14 +37,6 @@ echo agents-kit: AGENTS_KIT_FORBID_DEV=1 forbids dev overrides 1>&2
 exit /b 2
 
 :after_forbid
-where py >nul 2>nul
-if %ERRORLEVEL%==0 goto :py_found
-set "PY_CMD=python"
-goto :after_py
-:py_found
-set "PY_CMD=py -3"
-:after_py
-
 if defined AGENTS_KIT_DEV goto :dev_mode
 if defined AGENTS_KIT_BIN goto :bin_mode
 goto :cache_mode

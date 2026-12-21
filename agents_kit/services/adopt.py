@@ -82,6 +82,9 @@ def _migrate_targets(repo_abs: str, plan_files: List[PlannedFile]) -> bool:
     out["packs"] = list(raw.get("packs") or [])
     out["hosts"] = hosts
     out["forbidden_paths"] = list(raw.get("forbidden_paths") or [])
+    known = {"schema", "kit_version", "source", "locale", "packs", "hosts", "targets", "forbidden_paths"}
+    for key in sorted(k for k in raw.keys() if k not in known):
+        out[key] = raw[key]
     plan_files.append(PlannedFile(TARGETS_REL.replace(os.sep, "/"), dump_json(out), source="adopt"))
     return True
 
@@ -106,6 +109,8 @@ def run_adopt(repo: str, check: bool = True, write: bool = False) -> Dict[str, A
     repo_abs = os.path.abspath(repo)
     if not os.path.isdir(repo_abs):
         raise ConfigError("repo path is not a directory: %s" % repo_abs)
+    if check and write:
+        raise ConfigError("adopt --check and --write are mutually exclusive")
     targets = _targets_info(repo_abs)
     mcp = _mcp_info(repo_abs)
     result: Dict[str, Any] = {
@@ -128,4 +133,10 @@ def run_adopt(repo: str, check: bool = True, write: bool = False) -> Dict[str, A
             except Exception:
                 forbidden = []
             result["written"] = apply_plan(repo_abs, plan, forbidden_paths=forbidden, dry_run=False)
+            if result["written"]:
+                result["targets"] = _targets_info(repo_abs)
+                result["mcp"] = _mcp_info(repo_abs)
+                result["migratable"] = bool(
+                    result["targets"].get("migration_needed") or result["mcp"].get("migration_needed")
+                )
     return result

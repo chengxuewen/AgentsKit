@@ -7,6 +7,7 @@ Built-in rule presets for consumer repositories. Rules define standards and chec
 ```text
 packs/rules/
   common/        language-agnostic baseline (always recommended)
+  c/             C specific rules (extends common)
   cpp/           C++ specific rules (extends common)
   csharp/        C# specific rules (extends common)
   dart/          Dart/Flutter specific rules (extends common)
@@ -17,12 +18,14 @@ packs/rules/
   php/           PHP specific rules (extends common)
   python/        Python specific rules (extends common)
   rust/          Rust specific rules (extends common)
+  shell/         Shell/Bash specific rules (extends common)
+  sql/           SQL/database specific rules (extends common)
   swift/         Swift specific rules (extends common)
   typescript/    TypeScript/JavaScript specific rules (extends common)
   web/           Web/frontend specific rules (extends common)
 ```
 
-Each language pack contains `coding-style.md`, `testing.md`, `patterns.md`, `security.md` and `hooks.md`; `web/` additionally contains `design-quality.md` and `performance.md`. Language rule files carry `paths:` frontmatter globs and start by referencing their common counterpart, so hosts that support rule auto-attachment can load only the relevant files.
+Each language/domain pack contains `coding-style.md`, `testing.md`, `patterns.md`, `security.md` and `hooks.md`; `web/` additionally contains `design-quality.md`, `performance.md` and `accessibility.md`. There are 16 language/domain packs and 22 common rules (105 rule files total). Language rule files carry `paths:` frontmatter globs and start by referencing their common counterpart, so hosts that support rule auto-attachment can load only the relevant files.
 
 ## Common Rules
 
@@ -43,6 +46,13 @@ Each language pack contains `coding-style.md`, `testing.md`, `patterns.md`, `sec
 | [agents.md](common/agents.md) | Delegation, parallelism, confirmation and memory updates |
 | [decision-gates.md](common/decision-gates.md) | When to stop and ask before acting |
 | [skill-guide.md](common/skill-guide.md) | Routing table from situations to built-in skills |
+| [communication.md](common/communication.md) | Status updates, asking questions, reporting problems and handoffs |
+| [tool-routing.md](common/tool-routing.md) | Choosing dedicated tools vs shell, parallel calls and safe commands |
+| [platform-compatibility.md](common/platform-compatibility.md) | Cross-platform paths, shells, wrappers and tests |
+| [containers.md](common/containers.md) | Dockerfile/compose reproducibility, security and verification |
+| [observability.md](common/observability.md) | Logs, metrics, traces, alerts, redaction and verification |
+| [accessibility.md](common/accessibility.md) | WCAG 2.2 AA checklist, keyboard/focus, ARIA and verification |
+| [database-migrations.md](common/database-migrations.md) | Expand-contract, backups, idempotency, rollback and validation |
 
 ## Layering and Precedence
 

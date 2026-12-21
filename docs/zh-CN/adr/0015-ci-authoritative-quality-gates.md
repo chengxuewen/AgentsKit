@@ -23,3 +23,7 @@
 - 质量门禁无法因未装 hooks 或 `--no-verify` 被静默跳过；跨平台/打包行为在 CI 得到验证。
 - 需要维护 CI 配置与矩阵成本；纯离线流程可能无 CI runner（文档提供等价本地命令）。
 - 不增加第三方运行时/开发框架依赖；本地反馈继续快速且离线可用。
+
+## 实现更新（2026-12-21）
+
+`.github/workflows/ci.yml` 现提供 Ubuntu/macOS/Windows × Python 3.8/3.12 矩阵，以 `AGENTS_KIT_FORBID_DEV=1` 运行完整测试、`agents-kit check --json`、文档链接与提交信息 lint；`.githooks/pre-commit` 现运行完整 unittest 套件。staged 快照 pre-commit 与打包产物 CI 冒烟仍待实现（`check --staged`、ADR-0012 打包）。

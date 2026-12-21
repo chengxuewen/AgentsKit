@@ -1,0 +1,381 @@
+"""Install built-in preset packs into a project's canonical .agents/ tree."""
+
+from __future__ import annotations
+
+import hashlib
+import os
+import posixpath
+from collections import OrderedDict
+from typing import Any, Dict, List, Optional, Tuple
+
+from .. import __version__
+from .. import resources
+from ..config import ConfigError, LOCK_REL, find_targets_path, load_json, load_lock
+from ..i18n import Translator
+from ..mcp import dump_json
+from ..model import LockFile, PlannedFile, RenderPlan
+from ..plan import apply_plan, plan_diff
+
+INDEX_REL = "packs/index.json"
+PROFILE_DIR_REL = "packs/profiles"
+INSTALLABLE_KINDS = ("rules", "skill", "agent", "team", "memory")
+KIND_ALIASES = {
+    "rules": "rules",
+    "rule": "rules",
+    "skills": "skill",
+    "skill": "skill",
+    "agents": "agent",
+    "agent": "agent",
+    "teams": "team",
+    "team": "team",
+    "memorys": "memory",
+    "memory": "memory",
+}
+
+
+def _sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def load_index() -> Dict[str, Any]:
+    try:
+        data = resources.read_json(INDEX_REL)
+    except (OSError, ValueError) as exc:
+        raise ConfigError("cannot read preset index %s: %s" % (INDEX_REL, exc))
+    if not isinstance(data, dict) or not isinstance(data.get("entries"), list):
+        raise ConfigError("preset index must contain an entries list")
+    return data
+
+
+def load_profile(name: str) -> Optional[Dict[str, Any]]:
+    rel = "%s/%s.json" % (PROFILE_DIR_REL, name)
+    if not resources.exists(rel):
+        return None
+    try:
+        data = resources.read_json(rel)
+    except (OSError, ValueError) as exc:
+        raise ConfigError("cannot read preset profile %s: %s" % (rel, exc))
+    if not isinstance(data, dict) or not isinstance(data.get("packs"), list):
+        raise ConfigError("preset profile %s must contain a packs list" % rel)
+    return data
+
+
+def parse_only(raw: Optional[str]) -> List[str]:
+    if raw is None or str(raw).strip() == "":
+        return []
+    kinds: List[str] = []
+    for part in str(raw).split(","):
+        item = part.strip().lower()
+        if not item:
+            continue
+        kind = KIND_ALIASES.get(item)
+        if not kind:
+            raise ConfigError("unknown pack kind in --only: %s" % part.strip())
+        if kind not in kinds:
+            kinds.append(kind)
+    return kinds
+
+
+def _entry_map(index: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
+    entries: Dict[str, Dict[str, Any]] = OrderedDict()
+    for raw in index.get("entries") or []:
+        if not isinstance(raw, dict) or not raw.get("id"):
+            raise ConfigError("preset index entries require id")
+        entries[str(raw["id"])] = raw
+    return entries
+
+
+def resolve_selectors(
+    selectors: List[str],
+    index: Dict[str, Any],
+    tr: Translator,
+) -> Tuple[List[Dict[str, Any]], List[str]]:
+    if not selectors:
+        raise ConfigError(tr.t("err.packs_selectors_required"))
+    entries = _entry_map(index)
+    selected: "OrderedDict[str, Dict[str, Any]]" = OrderedDict()
+    profiles: List[str] = []
+    for selector in selectors:
+        value = str(selector).strip()
+        if not value:
+            continue
+        if "/" not in value:
+            profile = load_profile(value)
+            if profile is not None:
+                if value not in profiles:
+                    profiles.append(value)
+                for pack_id in profile.get("packs") or []:
+                    pack_id = str(pack_id)
+                    entry = entries.get(pack_id)
+                    if entry is None:
+                        raise ConfigError(
+                            "profile %s references unknown pack %s" % (value, pack_id)
+                        )
+                    selected[pack_id] = entry
+                continue
+        entry = entries.get(value)
+        if entry is None:
+            raise ConfigError(tr.t("err.packs_unknown_selector", selector=value))
+        selected[value] = entry
+    return list(selected.values()), profiles
+
+
+def _pack_files(entry: Dict[str, Any]) -> List[Tuple[str, str]]:
+    """Return list of (source resource path, destination .agents path)."""
+    entry_id = str(entry.get("id") or "")
+    kind = str(entry.get("kind") or "")
+    path = str(entry.get("path") or "").replace("\\", "/").strip("/")
+    if kind not in INSTALLABLE_KINDS:
+        raise ConfigError("pack %s (kind=%s) is not installable into .agents/" % (entry_id, kind))
+    if not path or ".." in path.split("/"):
+        raise ConfigError("pack %s has invalid path" % entry_id)
+    if kind == "skill":
+        pack_root = posixpath.dirname(path)
+        source_dir = "packs/" + pack_root
+        if not resources.list_files(source_dir):
+            raise ConfigError("skill pack %s has no files" % entry_id)
+        pairs: List[Tuple[str, str]] = []
+        for rel in resources.list_files(source_dir):
+            pairs.append((source_dir + "/" + rel, ".agents/" + pack_root + "/" + rel))
+        return pairs
+    if kind == "rules":
+        pack_root = path
+        source_dir = "packs/" + pack_root
+        files = resources.list_files(source_dir)
+        if not files:
+            raise ConfigError("rule pack %s has no files" % entry_id)
+        return [(source_dir + "/" + rel, ".agents/" + pack_root + "/" + rel) for rel in files]
+    source_rel = "packs/" + path
+    if not resources.exists(source_rel):
+        raise ConfigError("pack %s source file is missing: %s" % (entry_id, source_rel))
+    return [(source_rel, ".agents/" + path)]
+
+
+def _read_targets_raw(repo_abs: str, tr: Translator) -> Tuple[str, Dict[str, Any]]:
+    path = find_targets_path(repo_abs)
+    if path is None:
+        raise ConfigError(tr.t("err.packs_uninitialized", repo=repo_abs))
+    raw = load_json(path)
+    if not isinstance(raw, dict):
+        raise ConfigError("targets file must contain a JSON object")
+    rel = os.path.relpath(path, repo_abs).replace(os.sep, "/")
+    return rel, raw
+
+
+def _updated_targets_text(raw: Dict[str, Any], installed_ids: List[str]) -> Tuple[str, bool]:
+    out: "OrderedDict[str, Any]" = OrderedDict()
+    for key, value in raw.items():
+        out[key] = value
+    packs = list(out.get("packs") or [])
+    changed = False
+    for pack_id in installed_ids:
+        if pack_id not in packs:
+            packs.append(pack_id)
+            changed = True
+    if not changed:
+        return dump_json(out), False
+    out["packs"] = packs
+    return dump_json(out), True
+
+
+def _build_lock(
+    existing: Optional[LockFile],
+    installed_ids: List[str],
+    pack_records: Dict[str, Dict[str, str]],
+) -> Tuple[LockFile, bool]:
+    if existing is None:
+        lock = LockFile(schema=1, kit_version=__version__, artifact=None, sha256=None, files={}, packs={})
+    else:
+        lock = LockFile(
+            schema=existing.schema,
+            kit_version=existing.kit_version or __version__,
+            artifact=existing.artifact,
+            sha256=existing.sha256,
+            files=dict(existing.files),
+            packs={
+                "selected": list((existing.packs or {}).get("selected") or []),
+                "files": dict((existing.packs or {}).get("files") or {}),
+            },
+        )
+    packs = lock.packs
+    selected = list(packs.get("selected") or [])
+    for pack_id in installed_ids:
+        if pack_id not in selected:
+            selected.append(pack_id)
+    files_map = dict(packs.get("files") or {})
+    files_map.update(pack_records)
+    packs["selected"] = selected
+    packs["files"] = files_map
+    lock.packs = packs
+    return lock, True
+
+
+def _lock_text(lock: LockFile) -> str:
+    return dump_json(lock.to_dict())
+
+
+def run_packs_install(
+    repo: str,
+    tr: Translator,
+    selectors: List[str],
+    only: Optional[str] = None,
+    dry_run: bool = False,
+    show_diff: bool = False,
+    force: bool = False,
+    allow_lock: bool = True,
+) -> Dict[str, Any]:
+    repo_abs = os.path.abspath(repo)
+    if not os.path.isdir(repo_abs):
+        raise ConfigError(tr.t("err.repo_not_dir", path=repo_abs))
+    index = load_index()
+    selected_entries, profiles = resolve_selectors(selectors, index, tr)
+    only_kinds = parse_only(only)
+    if only_kinds:
+        selected_entries = [e for e in selected_entries if str(e.get("kind")) in only_kinds]
+    if not selected_entries:
+        raise ConfigError(tr.t("err.packs_empty_selection"))
+    installed_ids = [str(e["id"]) for e in selected_entries]
+
+    # Build the desired source file set (source resource -> destination path).
+    desired: "OrderedDict[str, Dict[str, Any]]" = OrderedDict()
+    for entry in selected_entries:
+        entry_id = str(entry["id"])
+        for source_rel, dest_rel in _pack_files(entry):
+            if dest_rel in desired and desired[dest_rel]["source"] != source_rel:
+                raise ConfigError("pack file destination collision: %s" % dest_rel)
+            try:
+                content = resources.read_text(source_rel)
+            except (OSError, UnicodeDecodeError) as exc:
+                raise ConfigError("cannot read pack file %s: %s" % (source_rel, exc))
+            desired[dest_rel] = {
+                "source": source_rel,
+                "pack": entry_id,
+                "content": content,
+                "sha256": _sha256_bytes(content.encode("utf-8")),
+            }
+
+    lock = load_lock(repo_abs)
+    previous_pack_files = dict((lock.packs or {}).get("files") or {}) if lock else {}
+    conflicts: List[Dict[str, str]] = []
+    writes: "OrderedDict[str, str]" = OrderedDict()
+    pack_records: Dict[str, Dict[str, str]] = {}
+    plan_items: List[PlannedFile] = []
+    skipped: List[str] = []
+    overwritten: List[str] = []
+
+    for dest_rel, info in desired.items():
+        target_abs = os.path.join(repo_abs, *dest_rel.split("/"))
+        action = "write"
+        existing_bytes: Optional[bytes] = None
+        if os.path.islink(target_abs):
+            conflicts.append({
+                "path": dest_rel,
+                "source": info["source"],
+                "reason": "target is a symlink",
+            })
+            continue
+        if os.path.isdir(target_abs):
+            conflicts.append({
+                "path": dest_rel,
+                "source": info["source"],
+                "reason": "target is a directory",
+            })
+            continue
+        if os.path.isfile(target_abs):
+            try:
+                with open(target_abs, "rb") as handle:
+                    existing_bytes = handle.read()
+            except OSError as exc:
+                raise ConfigError("cannot read existing file %s: %s" % (dest_rel, exc))
+            if existing_bytes == info["content"].encode("utf-8"):
+                action = "skip"
+            else:
+                current_hash = _sha256_bytes(existing_bytes)
+                prev = previous_pack_files.get(dest_rel) or {}
+                managed_unmodified = bool(prev.get("sha256")) and prev.get("sha256") == current_hash
+                if managed_unmodified or force:
+                    action = "write"
+                    if force and not managed_unmodified:
+                        overwritten.append(dest_rel)
+                else:
+                    conflicts.append({
+                        "path": dest_rel,
+                        "source": info["source"],
+                        "reason": "target differs from installed pack content",
+                    })
+                    continue
+        if action == "skip":
+            skipped.append(dest_rel)
+            pack_records[dest_rel] = {"sha256": info["sha256"], "pack": info["pack"]}
+            continue
+        writes[dest_rel] = info["content"]
+        pack_records[dest_rel] = {"sha256": info["sha256"], "pack": info["pack"]}
+        plan_items.append(
+            PlannedFile(dest_rel, info["content"], source="packs", policy="replace")
+        )
+
+    if conflicts and not force:
+        # Fail closed: do not update targets/lock or any pack file.
+        return {
+            "repo": repo_abs,
+            "profiles": profiles,
+            "installed": installed_ids,
+            "written": [],
+            "would_write": [],
+            "planned": [item.path for item in plan_items],
+            "skipped": skipped,
+            "conflicts": conflicts,
+            "overwritten": overwritten,
+            "targets_path": None,
+            "targets_updated": False,
+            "lock_written": False,
+            "lock_skipped_dev": bool(not allow_lock),
+            "dry_run": bool(dry_run),
+            "diff": "",
+        }
+
+    targets_rel, targets_raw = _read_targets_raw(repo_abs, tr)
+    targets_text, targets_changed = _updated_targets_text(targets_raw, installed_ids)
+    if targets_changed:
+        plan_items.append(PlannedFile(targets_rel, targets_text, source="packs", policy="replace"))
+
+    lock_planned = False
+    lock_skipped_dev = not allow_lock
+    lock_rel = LOCK_REL.replace(os.sep, "/")
+    if allow_lock:
+        existing_lock_text = None
+        lock_abs = os.path.join(repo_abs, *lock_rel.split("/"))
+        if os.path.isfile(lock_abs):
+            try:
+                with open(lock_abs, encoding="utf-8") as handle:
+                    existing_lock_text = handle.read()
+            except OSError:
+                existing_lock_text = None
+        new_lock, _ = _build_lock(lock, installed_ids, pack_records)
+        new_lock_text = _lock_text(new_lock)
+        if existing_lock_text != new_lock_text:
+            plan_items.append(PlannedFile(lock_rel, new_lock_text, source="packs", policy="replace"))
+            lock_planned = True
+
+    plan = RenderPlan(files=plan_items)
+    diff_text = plan_diff(repo_abs, plan) if show_diff else ""
+    written = []
+    if plan_items:
+        written = apply_plan(repo_abs, plan, forbidden_paths=[], dry_run=bool(dry_run))
+    return {
+        "repo": repo_abs,
+        "profiles": profiles,
+        "installed": installed_ids,
+        "written": written,
+        "would_write": list(written) if dry_run else [],
+        "planned": [item.path for item in plan_items],
+        "skipped": skipped,
+        "conflicts": conflicts,
+        "overwritten": overwritten,
+        "targets_path": targets_rel,
+        "targets_updated": bool(targets_changed),
+        "lock_written": bool(lock_planned and not dry_run),
+        "lock_skipped_dev": bool(lock_skipped_dev),
+        "dry_run": bool(dry_run),
+        "diff": diff_text,
+    }

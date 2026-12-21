@@ -4,8 +4,19 @@
 set -eu
 
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-
-if command -v python3 >/dev/null 2>&1; then
-  exec python3 "$SCRIPT_DIR/mcp-launch.py" "$@"
+PYTHON=${AGENTS_KIT_PYTHON:-}
+if [ -z "$PYTHON" ]; then
+  if command -v python3 >/dev/null 2>&1; then
+    PYTHON=python3
+  elif command -v python >/dev/null 2>&1; then
+    PYTHON=python
+  else
+    echo "agents-kit: no Python interpreter found (set AGENTS_KIT_PYTHON)" >&2
+    exit 2
+  fi
 fi
-exec python "$SCRIPT_DIR/mcp-launch.py" "$@"
+if ! "$PYTHON" -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 8) else 1)' >/dev/null 2>&1; then
+  echo "agents-kit: Python 3.8+ is required (set AGENTS_KIT_PYTHON)" >&2
+  exit 2
+fi
+exec "$PYTHON" "$SCRIPT_DIR/mcp-launch.py" "$@"

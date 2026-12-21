@@ -4,8 +4,13 @@ description: "Investigates a bug, outage or failing test with root-cause discipl
 mode: primary
 lead: tech-lead
 members: [researcher, build-error-resolver, code-reviewer, e2e-runner, security-reviewer]
-skills: [think-before-act, systematic-debugging, writing-plans, verification-before-completion, lesson-review]
+skills: [think-before-act, systematic-debugging, writing-plans, verification-before-completion, lesson-review, observability-and-instrumentation]
 model: inherit
+when_not_to_use: "Trivial deterministic fixes with an obvious one-line cause and existing regression coverage."
+max_rounds: 3
+stop_conditions: [cannot reproduce or isolate evidence, requires unapproved destructive production actions, fix would weaken security or gates, repeated hypotheses fail]
+handoff: "lead-mediated: tech-lead coordinates investigation; root-cause evidence and fix summary are handed to reviewers."
+deliverables: [reproduction and root cause, minimal fix and regression test, review/verification evidence, pitfall/lesson entry]
 ---
 
 # Debugging Response Team
@@ -44,3 +49,9 @@ Find and fix the root cause of a failure without guessing, then prevent recurren
 ## When Not to Use
 
 Trivial deterministic fixes with an obvious one-line cause and existing test coverage.
+
+## Deliverables and handoff
+
+Deliverables: reproduction and root cause; minimal fix and regression test; review/verification evidence; pitfall/lesson entry.
+
+Handoff: lead-mediated: tech-lead coordinates investigation; root-cause evidence and fix summary are handed to reviewers.

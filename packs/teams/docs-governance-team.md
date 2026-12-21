@@ -4,8 +4,13 @@ description: "Audits and improves repository documentation, decisions, memory an
 mode: primary
 lead: doc-reviewer
 members: [architect, researcher, doc-updater, code-reviewer]
-skills: [doc-audit, repo-audit, lesson-review, ecosystem-scan, writing-skills, verification-before-completion]
+skills: [doc-audit, repo-audit, lesson-review, ecosystem-scan, writing-skills, verification-before-completion, documentation-and-adrs, research, session-diagnosis]
 model: inherit
+when_not_to_use: "Tiny typo fixes or docs-only edits with no cross-document/decision consistency risk."
+max_rounds: 2
+stop_conditions: [ownership/decision conflicts require owner ruling, behavior cannot be verified against code, unbounded docs scope, missing source of truth]
+handoff: "lead-mediated: doc-reviewer confirms findings; doc-updater applies approved updates; code-reviewer verifies code claims."
+deliverables: [audit findings with evidence, confirmed docs/ADR/memory updates, link/check verification, remaining open questions]
 ---
 
 # Docs and Governance Team
@@ -38,3 +43,13 @@ Keep documentation, memory, rules, skills and roles truthful and consistent with
 - [ ] Confirmed fixes applied; links/tests checks pass
 - [ ] Memory/status/ADR indexes updated
 - [ ] Remaining open questions/placeholders labeled honestly
+
+## Deliverables and handoff
+
+Deliverables: audit findings with evidence; confirmed docs/ADR/memory updates; link/check verification; remaining open questions.
+
+Handoff: lead-mediated: doc-reviewer confirms findings; doc-updater applies approved updates; code-reviewer verifies code claims.
+
+## When not to use
+
+Tiny typo fixes or docs-only edits with no cross-document/decision consistency risk.

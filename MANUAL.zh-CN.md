@@ -56,10 +56,15 @@ agents-kit init --mcp local-playwright,local-mcap
 ### 1.2 日常命令
 
 ```bash
-agents-kit sync                # 按 .agents/ 重新渲染全部启用宿主（MCP -> .mcp.json + opencode mcp）
-agents-kit sync --dry-run --diff  # 预览 MCP 生成层变化但不写入
-agents-kit check --staged      # pre-commit（只读校验暂存快照）
+agents-kit packs install minimal        # 将精选预设安装到 .agents/（profile 或 pack id）
+agents-kit packs install skills/repo-audit --dry-run --diff  # 预览源安装
+agents-kit sync                # 按 .agents/ 重新渲染全部启用宿主（MCP + OpenCode/CodeBuddy/Qoder 适配器）
+agents-kit sync --dry-run --diff  # 预览生成层变化但不写入
+agents-kit check              # 只读门禁（MCP + adapter 漂移 + 轻量治理门禁）
 agents-kit check --json        # CI / 本地全量校验；findings 以 JSON 输出
+agents-kit workspace list      # 显式多工作区成员/继承/记忆摘要
+agents-kit workspace check --json  # 工作区成员门禁 + 根生成层漂移
+agents-kit workspace sync      # 按聚合后的工作区源渲染根生成层
 agents-kit status --json       # 只读状态（含 MCP 摘要），供人或 Orca 面板读取
 agents-kit doctor              # 环境、Python、git、锁文件、node/pixi/provider 诊断（只读不安装）
 agents-kit --lang zh-CN status # 中文 CLI 输出（或 AGENTS_KIT_LANG=zh-CN）
@@ -129,7 +134,7 @@ agents-kit sync --source 3rdparty/MediaServo/.agents \
   --target-root . --targets .agents/targets.json
 
 # 多 worktree 生成层一致性
-agents-kit check --worktrees
+agents-kit check --nested      # 可选只读嵌套项目报告
 ```
 
 ### 1.6 常见问题
@@ -162,7 +167,7 @@ python3 -m unittest discover -s tests
 
 ### 2.2 覆盖已安装项目测试（不改 lock、不动安装包）
 
-`--repo PATH` 选择目标项目根目录（默认当前目录；可为绝对或相对路径，必须是已存在目录；可放在子命令前后）。它不是 P-mode 路径覆盖（`--source`/`--target-root`/`--targets` 用于 `sync`/`check` 的子模块父子仓布局），也不替代 `AGENTS_KIT_DEV`（选择运行哪个 AgentsKit 实现）。`-h`/`--help` 以英文和 zh-CN 说明。
+`--repo PATH` 选择目标项目/工作区根目录（默认当前目录；可为绝对或相对路径，必须是已存在目录；可放在子命令前后）。它不是 P-mode 路径覆盖（`--source`/`--target-root`/`--targets` 用于 `sync`/`check` 的单跳子模块布局），也不替代 `AGENTS_KIT_DEV`（选择运行哪个 AgentsKit 实现）。多级子模块/嵌套工作区使用 `<root>/.agents/workspace.json` 与 `agents-kit workspace list/validate/check/sync`：子成员只读，根拥有聚合生成层，祖先记忆只以只读摘要展示。`-h`/`--help` 以英文和 zh-CN 说明。
 
 ```bash
 # 直接以源码 CLI 操作任意已接入项目（全局 --repo）
@@ -174,7 +179,7 @@ python3 -m agents_kit mcp status --json --repo /path/to/project
 
 # 端到端测试项目 shim / hooks
 cd /path/to/project
-AGENTS_KIT_DEV=/path/to/AgentsKit tools/agents-kit check --staged
+AGENTS_KIT_DEV=/path/to/AgentsKit tools/agents-kit check --nested
 AGENTS_KIT_DEV=/path/to/AgentsKit tools/agents-kit sync --dry-run --diff
 ```
 
@@ -200,12 +205,14 @@ ssh 10.144.0.18-MSRTC-Ubuntu20-esxi \
 ### 2.4 发布前 RC 与发布
 
 ```bash
-python3 scripts/build_release.py --version 0.2.0rc1
+# .python-version 固定 3.8.19（pyenv/pyenv-win）；包装脚本遵循 AGENTS_KIT_PYTHON 并要求 >=3.8
+./scripts/verify.sh                         # 或 Windows scripts\verify.cmd
+./scripts/build-release.sh --version 0.2.0rc1   # 自包含 pyz + SHA256SUMS
 python3 -m agents_kit dev install-cache dist/agents-kit-0.2.0rc1.pyz
 # 在临时项目副本里测试完整 upgrade --to 0.2.0rc1 -> sync -> check
 ```
 
-正式发布：合并 main → 打 tag `vX.Y.Z` → CI 测试并上传 `.pyz`/`.whl`/`SHA256SUMS` 到 Gitee Release → 更新 CHANGELOG。
+正式发布：合并 main → 打 tag `vX.Y.Z` → CI 测试并上传 `.pyz`/`.whl`/`SHA256SUMS` 到 Gitee Release → 更新 CHANGELOG（公共发布 feed 自动化仍待后续）。
 
 ### 2.5 安全护栏
 
@@ -222,9 +229,9 @@ python3 -m agents_kit dev install-cache dist/agents-kit-0.2.0rc1.pyz
   ```bash
   ./scripts/install-hooks.sh                              # 设置 core.hooksPath=.githooks（每 clone 一次）
   python3 scripts/commit-lint.py --message-file .git/COMMIT_EDITMSG
-  python3 -m unittest tests.test_commit_lint -v
+  python3 -m unittest discover -s tests
   ```
-- Hooks：`.githooks/commit-msg` 强制执行 `scripts/commit-lint.py`；`.githooks/pre-commit` 运行 `agents-kit check`、相对 Markdown 链接检查与 commit-lint 测试。AI Agent 遵循同一规则，提交前必须运行验证。
-- 自治理：本仓库 dogfooding `.agents/` —— `.agents/targets.json`、`.agents/mcp.json`（codegraph/serena 启用、playwright/mcap 禁用）、`.agents/rules/common/*`、`.agents/skills/{self-governance,repo-audit}`、`.agents/agents/{code-reviewer,maintainer}.md`、`.agents/memorys/*`，以 `AGENTS.md` 为 Hub（markers `agents-skills`/`agents-memory`）。MCP 生成文件来自 `sync`；v0.1.0 中非 MCP marker 区域为手工维护，直到非 MCP 渲染实现。详见 [AGENTS.zh-CN.md](AGENTS.zh-CN.md) 与 [ADR-0006](docs/zh-CN/adr/0006-commit-conventions-and-self-governance.md)。
+- Hooks：`.githooks/commit-msg` 强制执行 `scripts/commit-lint.py`；`.githooks/pre-commit` 运行 `agents-kit check`、相对 Markdown 链接检查与完整标准库单元测试套件。AI Agent 遵循同一规则，提交前必须运行验证。CI（`.github/workflows/ci.yml`）在 OS/Python 矩阵上以 `AGENTS_KIT_FORBID_DEV=1` 运行相同门禁。
+- 自治理：本仓库 dogfooding `.agents/` —— `.agents/targets.json`、`.agents/mcp.json`（codegraph/serena 启用、playwright/mcap 禁用）、`.agents/rules/common/*`、`.agents/skills/{self-governance,repo-audit}`、`.agents/agents/{code-reviewer,maintainer}.md`、`.agents/memorys/*`，以 `AGENTS.md` 为 Hub（markers `agents-skills`/`agents-memory`）。MCP 生成文件与 OpenCode 角色卡来自 `sync`；v0.1.0 中 AGENTS marker 区域为手工维护，直到 marker 渲染实现。可用 `agents-kit packs install` 安装预设。详见 [AGENTS.zh-CN.md](AGENTS.zh-CN.md)、[ADR-0006](docs/zh-CN/adr/0006-commit-conventions-and-self-governance.md) 与 [ADR-0019](docs/zh-CN/adr/0019-packs-install-and-multihost-adapters.md)。
 - 2026-12-21 逐项裁决通过但尚未实现的决定记录在 [ADR-0007](docs/zh-CN/adr/0007-opencode-mcp-format-compatibility.md) 至 [ADR-0016](docs/zh-CN/adr/0016-self-governance-non-mcp-transition.md)，并跟踪于 [.agents/memorys/backlog.md](.agents/memorys/backlog.md)；实现前本手册描述当前 v0.1.0 行为。
-- 内置预设位于 [packs/](packs/README.md)：通用 + 13 个语言/领域规则包、32 个技能、24 个专家角色、7 个声明式专家团与记忆模板；调研见 [docs/zh-CN/09-preset-landscape.md](docs/zh-CN/09-preset-landscape.md)，来源署名见 [packs/NOTICE.md](packs/NOTICE.md)。非 MCP 物化仍属路线图（ADR-0016）。
+- 内置预设位于 [packs/](packs/README.md)：22 个通用规则 + 16 个语言/领域规则包、44 个技能、26 个带输出/停止契约的专家角色、10 个带停止/交接元数据的声明式专家团、记忆模板、`index.json`/profiles 与 optional 命名空间策略；通过 `agents-kit packs install <profile|pack-id...>` 安装（冲突默认保留，除非 `--force`；dev 模式不写 `kit.lock`）。调研见 [docs/zh-CN/09-preset-landscape.md](docs/zh-CN/09-preset-landscape.md)，评测见 [packs/EVALUATION.md](packs/EVALUATION.md)，来源署名见 [packs/NOTICE.md](packs/NOTICE.md)。根 AGENTS marker 渲染与 `upgrade` 仍属路线图（ADR-0016）。

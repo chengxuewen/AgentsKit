@@ -83,9 +83,10 @@ python3 -m agents_kit --repo /tmp/project-rc check
 
 ## 提交检查与自治理
 
-- 每个 clone 安装一次本地 hooks：`./scripts/install-hooks.sh`（设置 `core.hooksPath=.githooks`）。`.githooks/commit-msg` 通过 `python3 scripts/commit-lint.py --message-file "$1"` 校验；`.githooks/pre-commit` 运行 `agents-kit check`、相对 Markdown 链接检查与 commit-lint 测试。
+- Python 版本：`.python-version` 为 `pyenv`/`pyenv-win` 固定 `3.8.19`；可使用 `pyenv local 3.8.19` 或 venv/uv 环境。包装脚本/shim 优先使用 `AGENTS_KIT_PYTHON`（若设置），否则回退 `python3`/`python`（Windows `py -3`），并在 Python <3.8 时退出 2。`./scripts/verify.sh`（Windows `scripts\verify.cmd`）运行 check、文档链接与完整测试；`scripts/build-release.sh|.cmd` 构建自包含 pyz。
+- 每个 clone 安装一次本地 hooks：`./scripts/install-hooks.sh`（设置 `core.hooksPath=.githooks`）。`.githooks/commit-msg` 通过 `python3 scripts/commit-lint.py --message-file "$1"` 校验；`.githooks/pre-commit` 运行 `agents-kit check`、相对 Markdown 链接检查与完整 unittest 套件。`.github/workflows/ci.yml` 在 Ubuntu/macOS/Windows × Python 3.8/3.12 上以 `AGENTS_KIT_FORBID_DEV=1` 运行相同检查。
 - 规则与来源：[docs/zh-CN/commit-conventions.md](commit-conventions.md) / [English](../commit-conventions.md)。格式 `<type>(<scope>): <subject>`；type 枚举 `feat/fix/docs/refactor/test/chore/build/ci/perf/revert/style`；英文小写祈使句 subject <= 72 字符、无结尾句号；body 说明 what/why 与实际验证（按 `.commitlint.json` 默认必填）；footer 支持 `BREAKING CHANGE:`/`Refs:`/`Closes:` 等；一个逻辑变更一个提交；禁止 `--no-verify` 绕过 hooks。
-- 本仓库 dogfooding `.agents/`（targets、MCP 配置、rules、skills、roles、memorys），以 `AGENTS.md` 为 Hub；MCP 生成文件来自 `sync`，v0.1.0 中非 MCP marker 区域明确为手工占位。详见 [AGENTS.zh-CN.md](../../AGENTS.zh-CN.md) 与 [ADR-0006](adr/0006-commit-conventions-and-self-governance.md)。
+- 本仓库 dogfooding `.agents/`（targets、MCP 配置、rules、skills、roles、memorys），以 `AGENTS.md` 为 Hub；MCP 生成文件与 OpenCode 角色卡来自 `sync`，AGENTS marker 区域仍明确为手工占位。`packs install` 可把内置预设物化到项目 `.agents/`；显式多级工作区使用 `.agents/workspace.json` 与 `workspace list/validate/check/sync`（ADR-0020）。详见 [AGENTS.zh-CN.md](../../AGENTS.zh-CN.md)、[ADR-0006](adr/0006-commit-conventions-and-self-governance.md)、[ADR-0019](adr/0019-packs-install-and-multihost-adapters.md) 与 [ADR-0020](adr/0020-multi-workspace-manifest.md)。
 
 ## 护栏
 

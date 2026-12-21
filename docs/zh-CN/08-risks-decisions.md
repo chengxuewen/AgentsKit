@@ -46,3 +46,6 @@
 | [ADR-0015](adr/0015-ci-authoritative-quality-gates.md) | CI 多 OS/Python 矩阵 + 提交范围 lint 为最终权威；轻量标准库本地 hooks 可选；staged 校验待实现 |
 | [ADR-0016](adr/0016-self-governance-non-mcp-transition.md) | v0.2 手工 AGENTS markers + 轻量自治理校验；v0.3 完整非 MCP RenderPlan 渲染/drift |
 | [ADR-0017](adr/0017-built-in-preset-library.md) | 精选内置预设库（规则/技能/专家/专家团/记忆模板），含来源署名与校验 |
+| [ADR-0018](adr/0018-preset-expansion-phase-two.md) | 预设第二阶段：扩充核心技能/规则/角色/团队，增加元数据/profiles/可选命名空间与质量门禁 |
+| [ADR-0019](adr/0019-packs-install-and-multihost-adapters.md) | `packs install` 源物化 + OpenCode/CodeBuddy/Qoder 适配器、投递方式与只读权限降级 |
+| [ADR-0020](adr/0020-multi-workspace-manifest.md) | 显式多工作区 manifest、根聚合生成层、只读祖先记忆摘要与 fail-closed workspace 命令 |

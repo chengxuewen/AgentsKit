@@ -18,6 +18,9 @@ from .services.check import run_check
 from .services.doctor import collect_doctor
 from .services.init import run_init
 from .services.mcp import collect_mcp_list, collect_mcp_status, set_mcp_enabled
+from .services.cache import install_cache
+from .services.packs import run_packs_install
+from .services.workspace import workspace_check, workspace_list, workspace_sync, workspace_validate
 from .services.status import collect_status
 from .services.stub import ServiceNotImplemented, not_implemented
 from .services.sync import run_sync
@@ -116,6 +119,48 @@ def build_parser(tr: Translator) -> argparse.ArgumentParser:
     p_mcp_disable = add_mcp_action("disable", "mcp.action.disable")
     p_mcp_disable.add_argument("name", help=tr.t("arg.mcp_name"))
 
+    p_packs = add("packs", "cmd.packs")
+    packs_sub = p_packs.add_subparsers(dest="packs_command", metavar="<action>")
+    p_packs_install = packs_sub.add_parser(
+        "install",
+        help=tr.t("packs.action.install"),
+        description=tr.t("packs.action.install"),
+        formatter_class=_formatter,
+    )
+    _add_common(p_packs_install, suppress=True, tr=tr)
+    p_packs_install.add_argument("selectors", nargs="*", help=tr.t("arg.packs_selectors"))
+    p_packs_install.add_argument("--only", default=None, help=tr.t("arg.only"))
+    p_packs_install.add_argument("--dry-run", action="store_true", help=tr.t("arg.dry_run"))
+    p_packs_install.add_argument("--diff", action="store_true", help=tr.t("arg.diff"))
+    p_packs_install.add_argument("--force", action="store_true", help=tr.t("arg.force"))
+
+    p_workspace = add("workspace", "cmd.workspace")
+    ws_sub = p_workspace.add_subparsers(dest="workspace_command", metavar="<action>")
+
+    def add_ws_action(name: str, help_key: str):
+        action = ws_sub.add_parser(
+            name,
+            help=tr.t(help_key),
+            description=tr.t(help_key),
+            formatter_class=_formatter,
+        )
+        _add_common(action, suppress=True, tr=tr)
+        return action
+
+    p_ws_list = add_ws_action("list", "workspace.action.list")
+    p_ws_list.add_argument("--json", dest="as_json", action="store_true", help=tr.t("arg.json"))
+    p_ws_list.add_argument("--node", default=None, help=tr.t("arg.workspace_node"))
+    p_ws_validate = add_ws_action("validate", "workspace.action.validate")
+    p_ws_validate.add_argument("--json", dest="as_json", action="store_true", help=tr.t("arg.json"))
+    p_ws_check = add_ws_action("check", "workspace.action.check")
+    p_ws_check.add_argument("--json", dest="as_json", action="store_true", help=tr.t("arg.json"))
+    p_ws_check.add_argument("--node", default=None, help=tr.t("arg.workspace_node"))
+    p_ws_sync = add_ws_action("sync", "workspace.action.sync")
+    p_ws_sync.add_argument("--dry-run", action="store_true", help=tr.t("arg.dry_run"))
+    p_ws_sync.add_argument("--diff", action="store_true", help=tr.t("arg.diff"))
+    p_ws_sync.add_argument("--json", dest="as_json", action="store_true", help=tr.t("arg.json"))
+    p_ws_sync.add_argument("--node", default=None, help=tr.t("arg.workspace_node"))
+
     p_upgrade = add("upgrade", "cmd.upgrade")
     p_upgrade.add_argument("--to", dest="to_version", default=None, help=tr.t("arg.to_version"))
     p_upgrade.add_argument("--dry-run", action="store_true", help=tr.t("arg.dry_run"))
@@ -204,6 +249,21 @@ def main(argv: Optional[List[str]] = None) -> int:
         sys.stderr.write(banner + "\n")
 
     command = args.command
+    rejected_flags = []
+    if getattr(args, "verbose", False):
+        rejected_flags.append("--verbose")
+    if command == "init" and getattr(args, "with_hooks", False):
+        rejected_flags.append("--with-hooks")
+    if command == "sync" and getattr(args, "worktrees", False):
+        rejected_flags.append("--worktrees")
+    if command == "check":
+        if getattr(args, "staged", False):
+            rejected_flags.append("--staged")
+        if getattr(args, "worktrees", False):
+            rejected_flags.append("--worktrees")
+    if rejected_flags:
+        sys.stderr.write("agents-kit: %s\n" % tr.t("err.flag_not_implemented", flag=", ".join(rejected_flags)))
+        return 2
     if command is None:
         parser.print_help()
         return 0
@@ -269,6 +329,9 @@ def main(argv: Optional[List[str]] = None) -> int:
             return 0
 
         if command == "adopt":
+            if args.check and args.write:
+                sys.stderr.write("agents-kit: %s\n" % tr.t("err.adopt_conflict"))
+                return 2
             data = run_adopt(repo, check=bool(args.check), write=bool(args.write))
             sys.stdout.write(tr.t("adopt.title", repo=repo) + "\n")
             targets_info = data.get("targets") or {}
@@ -305,12 +368,129 @@ def main(argv: Optional[List[str]] = None) -> int:
                 sys.stdout.write(data["diff"])
                 if not data["diff"].endswith("\n"):
                     sys.stdout.write("\n")
+            for warning in data.get("warnings") or []:
+                sys.stderr.write(
+                    "agents-kit: warning: %s %s: %s\n"
+                    % (warning.get("code", "WARNING"), warning.get("path", "-"), warning.get("message", ""))
+                )
             for path in data.get("written") or []:
                 if data.get("dry_run"):
                     sys.stdout.write(tr.t("msg.would_write", path=path) + "\n")
                 else:
                     sys.stdout.write(tr.t("msg.wrote", path=path) + "\n")
             return 0
+
+        if command == "workspace":
+            action = getattr(args, "workspace_command", None)
+            if action is None:
+                sys.stderr.write("agents-kit: workspace requires one of: list, validate, check, sync\n")
+                return 2
+            if action == "list":
+                data = workspace_list(repo, tr, node_id=args.node)
+                if args.as_json:
+                    _print_json(data)
+                else:
+                    for member in data.get("members") or []:
+                        inherit = ",".join(member.get("inherit") or []) or "-"
+                        ancestors = ",".join(member.get("ancestors") or []) or "-"
+                        sys.stdout.write(
+                            "%s path=%s parent=%s depth=%s inherit=%s ancestors=%s targets=%s\n"
+                            % (
+                                member.get("id"),
+                                member.get("path"),
+                                member.get("parent") or "-",
+                                member.get("depth"),
+                                inherit,
+                                ancestors,
+                                tr.t("yes") if member.get("has_targets") else tr.t("no"),
+                            )
+                        )
+                    for line in _human_findings(data.get("findings") or [], tr):
+                        sys.stdout.write(line + "\n")
+                return 0 if data.get("valid") else 1
+            if action == "validate":
+                data = workspace_validate(repo, tr)
+                if args.as_json:
+                    _print_json(data)
+                else:
+                    findings = data.get("findings") or []
+                    if not findings:
+                        sys.stdout.write(tr.t("msg.workspace_validate_ok") + "\n")
+                    else:
+                        for line in _human_findings(findings, tr):
+                            sys.stdout.write(line + "\n")
+                return 0 if data.get("valid") else 1
+            if action == "check":
+                data = workspace_check(repo, tr, node_id=args.node)
+                if args.as_json:
+                    _print_json(data)
+                else:
+                    findings = data.get("findings") or []
+                    if not findings:
+                        sys.stdout.write(tr.t("msg.workspace_check_ok") + "\n")
+                    else:
+                        for line in _human_findings(findings, tr):
+                            sys.stdout.write(line + "\n")
+                return 0 if data.get("ok") else 1
+            if action == "sync":
+                data = workspace_sync(
+                    repo,
+                    tr,
+                    dry_run=bool(args.dry_run),
+                    show_diff=bool(args.diff),
+                    node_id=args.node,
+                )
+                if args.as_json:
+                    _print_json(data)
+                else:
+                    if args.diff and data.get("diff"):
+                        sys.stdout.write(data["diff"])
+                        if not data["diff"].endswith("\n"):
+                            sys.stdout.write("\n")
+                    for warning in data.get("warnings") or []:
+                        sys.stderr.write(
+                            "agents-kit: warning: %s %s: %s\n"
+                            % (warning.get("code", "WARNING"), warning.get("path", "-"), warning.get("message", ""))
+                        )
+                    for path in data.get("written") or []:
+                        if data.get("dry_run"):
+                            sys.stdout.write(tr.t("msg.would_write", path=path) + "\n")
+                        else:
+                            sys.stdout.write(tr.t("msg.wrote", path=path) + "\n")
+                return 0
+
+        if command == "packs":
+            action = getattr(args, "packs_command", None)
+            if action is None:
+                sys.stderr.write("agents-kit: packs requires one of: install\n")
+                return 2
+            if action == "install":
+                data = run_packs_install(
+                    repo,
+                    tr,
+                    selectors=list(args.selectors or []),
+                    only=args.only,
+                    dry_run=bool(args.dry_run),
+                    show_diff=bool(args.diff),
+                    force=bool(args.force),
+                    allow_lock=(info.source != "dev"),
+                )
+                if args.diff and data.get("diff"):
+                    sys.stdout.write(data["diff"])
+                    if not data["diff"].endswith("\n"):
+                        sys.stdout.write("\n")
+                for conflict in data.get("conflicts") or []:
+                    sys.stdout.write(
+                        tr.t("msg.packs_conflict", path=conflict.get("path", ""), reason=conflict.get("reason", "")) + "\n"
+                    )
+                for path in data.get("written") or []:
+                    if data.get("dry_run"):
+                        sys.stdout.write(tr.t("msg.would_write", path=path) + "\n")
+                    else:
+                        sys.stdout.write(tr.t("msg.wrote", path=path) + "\n")
+                if data.get("lock_skipped_dev"):
+                    sys.stderr.write("agents-kit: %s\n" % tr.t("msg.packs_lock_skipped_dev"))
+                return 1 if data.get("conflicts") else 0
 
         if command == "check":
             data = run_check(
@@ -319,6 +499,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                 source=args.source,
                 target_root=args.target_root,
                 targets=args.targets,
+                nested=bool(args.nested),
             )
             if args.as_json:
                 _print_json(data)
@@ -387,7 +568,33 @@ def main(argv: Optional[List[str]] = None) -> int:
                 sys.stdout.write(tr.t("msg.next_steps") + "\n")
                 return 0
 
-        if command in ("upgrade", "dev"):
+        if command == "dev":
+            if getattr(args, "dev_command", None) == "install-cache":
+                data = install_cache(args.artifact, tr)
+                name = os.path.basename(data["destination"])
+                verified = tr.t("yes") if data.get("checksum_verified") else tr.t("no")
+                if data.get("changed"):
+                    sys.stdout.write(
+                        tr.t(
+                            "dev.cache_installed",
+                            name=name,
+                            version=data["version"],
+                            destination=data["destination"],
+                            verified=verified,
+                        )
+                        + "\n"
+                    )
+                else:
+                    sys.stdout.write(tr.t("dev.cache_present", name=name, destination=data["destination"]) + "\n")
+                sys.stdout.write(tr.t("dev.cache_hint") + "\n")
+                return 0
+            try:
+                not_implemented("dev")
+            except ServiceNotImplemented:
+                sys.stderr.write("agents-kit: %s\n" % tr.t("err.not_implemented", command="dev"))
+                return 2
+
+        if command == "upgrade":
             try:
                 not_implemented(command)
             except ServiceNotImplemented:

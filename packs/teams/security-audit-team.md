@@ -4,8 +4,13 @@ description: "Audits a repository, diff or release candidate for exploitable sec
 mode: primary
 lead: security-reviewer
 members: [researcher, code-reviewer, api-designer, e2e-runner, release-reviewer]
-skills: [security-hardening, think-before-act, api-interface-design, verification-before-completion, requesting-code-review]
+skills: [security-hardening, think-before-act, api-interface-design, verification-before-completion, requesting-code-review, mcp-server-builder, deprecation-and-migration]
 model: inherit
+when_not_to_use: "Generic style/performance review without security scope or low-risk changes covered by code-review-board."
+max_rounds: 3
+stop_conditions: [unclear target/attacker scope, real credential exposure (contain without spreading values), unsafe exploit requirement, unverifiable high-severity claim]
+handoff: "lead-mediated: security-reviewer sets scope and consolidates; PoC/verification is done safely with local fixtures."
+deliverables: [scope/threat model, findings with attack path and severity, rejected candidates and residual risk, fix and regression check evidence]
 ---
 
 # Security Audit Team
@@ -39,3 +44,13 @@ Separate real, exploitable risk from generic hardening advice and verify fixes.
 - [ ] Every surviving finding has evidence/attack path and fix/verification
 - [ ] Rejected candidates listed with reasons
 - [ ] Residual risk and untested surfaces stated
+
+## Deliverables and handoff
+
+Deliverables: scope/threat model; findings with attack path and severity; rejected candidates and residual risk; fix and regression check evidence.
+
+Handoff: lead-mediated: security-reviewer sets scope and consolidates; PoC/verification is done safely with local fixtures.
+
+## When not to use
+
+Generic style/performance review without security scope or low-risk changes covered by code-review-board.

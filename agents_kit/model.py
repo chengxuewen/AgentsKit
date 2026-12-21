@@ -59,15 +59,19 @@ class LockFile:
     artifact: Optional[str] = None
     sha256: Optional[str] = None
     files: Dict[str, str] = field(default_factory=dict)
+    packs: Dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> Dict[str, Any]:
-        return {
+        data: Dict[str, Any] = {
             "schema": self.schema,
             "kit_version": self.kit_version,
             "artifact": self.artifact,
             "sha256": self.sha256,
             "files": dict(self.files),
         }
+        if self.packs:
+            data["packs"] = self.packs
+        return data
 
 
 @dataclass

@@ -7,9 +7,11 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from agents_kit.config import ConfigError, load_lock, load_targets  # noqa: E402
+from agents_kit.config import ConfigError, load_lock, load_targets, load_targets_from_path  # noqa: E402
 from agents_kit.guard import GuardError, check_write_target, is_forbidden  # noqa: E402
-from agents_kit.model import Finding, LockFile, PlannedFile, ProjectConfig, TargetSpec  # noqa: E402
+from agents_kit.model import Finding, LockFile, PlannedFile, ProjectConfig, RenderPlan, TargetSpec  # noqa: E402
+from agents_kit.plan import apply_plan  # noqa: E402
+from agents_kit.services.adopt import run_adopt  # noqa: E402
 
 
 class ModelGuardTest(unittest.TestCase):
@@ -69,6 +71,52 @@ class ModelGuardTest(unittest.TestCase):
                 json.dump({"schema": 3, "hosts": "bad"}, handle)
             with self.assertRaises(ConfigError):
                 load_targets(tmp)
+
+    def test_targets_schema_newer_than_supported_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, ".agents"))
+            path = os.path.join(tmp, ".agents", "targets.json")
+            with open(path, "w", encoding="utf-8") as handle:
+                json.dump({"schema": 4, "hosts": []}, handle)
+            with self.assertRaises(ConfigError):
+                load_targets_from_path(path)
+
+    def test_adopt_preserves_unknown_fields_and_reports_post_migration(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, "scripts", "agents"))
+            legacy_path = os.path.join(tmp, "scripts", "agents", "agent-targets.json")
+            with open(legacy_path, "w", encoding="utf-8") as handle:
+                json.dump(
+                    {
+                        "targets": [{"label": "opencode", "kind": "opencode", "custom_host": 1}],
+                        "custom_top_level": {"keep": True},
+                    },
+                    handle,
+                )
+            result = run_adopt(tmp, check=False, write=True)
+            self.assertIn(".agents/targets.json", result["written"])
+            with open(os.path.join(tmp, ".agents", "targets.json"), encoding="utf-8") as handle:
+                migrated = json.loads(handle.read())
+            self.assertEqual(migrated["schema"], 3)
+            self.assertEqual(migrated["custom_top_level"], {"keep": True})
+            self.assertNotIn("targets", migrated)
+            self.assertEqual(migrated["hosts"][0]["custom_host"], 1)
+            self.assertFalse(result["targets"]["legacy"])
+            self.assertFalse(result["migratable"])
+
+    def test_apply_plan_writes_and_leaves_no_temp_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            plan = RenderPlan(files=[PlannedFile(".mcp.json", "{}\n"), PlannedFile("nested/file.txt", "ok\n")])
+            written = apply_plan(tmp, plan)
+            self.assertEqual(written, [".mcp.json", "nested/file.txt"])
+            with open(os.path.join(tmp, ".mcp.json"), encoding="utf-8") as handle:
+                self.assertEqual(handle.read(), "{}\n")
+            with open(os.path.join(tmp, "nested", "file.txt"), encoding="utf-8") as handle:
+                self.assertEqual(handle.read(), "ok\n")
+            for _, _, names in os.walk(tmp):
+                for name in names:
+                    self.assertNotIn(".agents-kit-", name)
+                    self.assertFalse(name.endswith(".tmp"))
 
     def test_model_serialization(self):
         f = Finding("DRIFT", "error", ".mcp.json", "drift")

@@ -59,8 +59,17 @@ def build(version: str, out_dir: str) -> str:
     with zipfile.ZipFile(artifact, "w") as zf:
         _add(zf, "__main__.py", MAIN_TEMPLATE)
         for full, rel in _iter_files(src_pkg):
+            if rel == "_assets" or rel.startswith("_assets/"):
+                continue
             with open(full, "rb") as handle:
                 _add(zf, "agents_kit/" + rel, handle.read())
+        for top in ("packs", "templates"):
+            base = os.path.join(ROOT, top)
+            if not os.path.isdir(base):
+                raise SystemExit("missing asset directory: %s" % base)
+            for full, rel in _iter_files(base):
+                with open(full, "rb") as handle:
+                    _add(zf, "agents_kit/_assets/%s/%s" % (top, rel), handle.read())
 
     with open(artifact, "rb") as handle:
         digest = hashlib.sha256(handle.read()).hexdigest()

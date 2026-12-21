@@ -12,7 +12,7 @@ Service layer    init / adopt / sync / check / status / doctor / mcp (list/statu
 Domain layer     ProjectConfig(targets) / SourceTree(.agents) / LockFile / MCP catalog+selection
                  RenderPlan / PlannedFile / Finding / KitInfo
    │
-Adapter layer    Adapter: opencode / project_mcp / codebuddy / qoder (future kinds disabled)
+Adapter layer    Adapter: opencode / project_mcp / codebuddy / qoder (implemented); claude/cursor/codex disabled
 Gate layer       Gate: drift / skills / rules / memory / mcp / nested
    │
 Infrastructure   filesystem guard, git wrapper, json/toml io, cache/artifact resolver, dev runner, i18n
@@ -26,7 +26,7 @@ Infrastructure   filesystem guard, git wrapper, json/toml io, cache/artifact res
 AgentsKit/
   PROTOCOL.md  MANUAL.md  README.md  AGENTS.md  CONSTRAINTS.md  CHANGELOG.md
   README.zh-CN.md  PROTOCOL.zh-CN.md  MANUAL.zh-CN.md  AGENTS.zh-CN.md  CONSTRAINTS.zh-CN.md
-  pyproject.toml
+  pyproject.toml  setup.py  .python-version
   agents_kit/
     __init__.py          version and package metadata
     __main__.py          python -m agents_kit
@@ -36,29 +36,34 @@ AgentsKit/
     model.py             dataclass domain models
     config.py            targets.json / kit.lock loading and validation
     mcp.py               MCP catalog/selection/override resolution, rendering, launcher materialization
+    resources.py         asset resolution: AGENTS_KIT_ASSETS -> package _assets -> checkout
+    workspace.py         explicit workspace manifest validation, aggregation and memory summaries
     plan.py              RenderPlan computation and guarded writes
     guard.py             path/symlink/forbidden_paths guard
     gitutil.py           read-only git wrappers (staged/worktrees/paths)
     adapters/
       base.py            Adapter abstraction and capability set
-      opencode.py        OpenCode config rendering (skeleton)
-      project_mcp.py     .mcp.json rendering (skeleton)
-      codebuddy.py       optional (skeleton)
-      qoder.py           optional (skeleton)
+      common.py          shared adapter planning (paths, delivery, role downgrade, rules/skills/agents)
+      render.py          collect adapter plans + warnings for sync/check
+      opencode.py        OpenCode adapter (native skills, rendered agents)
+      project_mcp.py     project MCP capability marker
+      codebuddy.py       CodeBuddy adapter (rules .mdc, skills, agents)
+      qoder.py           Qoder adapter (rules, skills, agents)
     gates/
       base.py            Finding/Gate base
       drift.py skills.py rules.py memory.py mcp.py nested.py
     services/
-      init.py adopt.py sync.py check.py upgrade.py status.py doctor.py mcp.py
+      init.py adopt.py packs.py workspace.py sync.py check.py upgrade.py status.py doctor.py mcp.py cache.py
   packs/
     targets/default.json
     mcp/servers.json      schema 2 built-in MCP catalog (4 pinned servers)
-    rules/common/*.md + <lang>/*.md   common baseline + 13 language/domain packs
-    skills/<name>/SKILL.md            curated workflow/engineering/governance skills
-    agents/<role>.md                  expert role cards (read-only/write permissions)
-    teams/<team>.md                   declarative expert team orchestration
+    rules/common/*.md + <lang>/*.md   common baseline (22) + 16 language/domain packs (105 rule files)
+    skills/<name>/SKILL.md            curated skills (44)
+    agents/<role>.md                  expert role cards with output/stop contracts (26)
+    teams/<team>.md                   declarative teams with stop/handoff metadata (10)
     memorys/*.md                      status/conventions/decisions/pitfalls/backlog templates
-    README.md NOTICE.md               catalog/selection rules and provenance
+    index.json profiles/ optional/    machine catalog, selection profiles, optional namespace
+    EVALUATION.md README.md NOTICE.md evaluation guidance, catalog, provenance
   templates/
     AGENTS.md.tmpl  SKILL.md.tmpl  CONSTRAINTS.md.tmpl
     agents-kit.shim.tmpl  agents-kit.shim.cmd.tmpl   POSIX / Windows shim templates
@@ -68,10 +73,10 @@ AgentsKit/
   .githooks/              commit-msg (commit-lint) and pre-commit local gates
   .commitlint.json        Commit-lint policy
   tests/
-    test_cli.py test_model_guard.py test_mcp.py test_commit_lint.py test_presets.py
+    test_cli.py test_model_guard.py test_mcp.py test_commit_lint.py test_presets.py test_governance_gates.py test_packaging.py
   scripts/
-    agents-kit  agents-kit.cmd  build_release.py  dev.py
-    commit-lint.py  install-hooks.sh  check-doc-links.py
+    agents-kit(.sh)  agents-kit.cmd  verify.sh|.cmd  build-release.sh|.cmd
+    build_release.py  dev.py  commit-lint.py  install-hooks.sh|.cmd  check-doc-links.py
   docs/
     ... English docs
     zh-CN/ Chinese mirrors
@@ -103,9 +108,9 @@ Design points:
 - Adapters are pure: read context, return plan; never write, access network or run commands.
 - Each generated file has a `policy` (`replace` / `markers` / `skip-if-exists`) handled centrally.
 - Root docs replace only marker regions; other generated files are fully generated.
-- Paths resolve relative to `--repo`; P-mode overrides via `--source/--target-root/--targets`.
+- Paths resolve relative to `--repo`; P-mode overrides via `--source/--target-root/--targets`; explicit multi-workspace commands resolve `.agents/workspace.json` members, aggregate all member rules/skills/agents/teams (deeper wins, same-depth conflicts fail) and root MCP override, and render only into the root generated layer while exposing read-only ancestor memory summaries.
 - MCP resolution: catalog defaults < project `.agents/mcp.json` < parent P-mode override. `sync` renders `.mcp.json` (`mcpServers`) and `.opencode/opencode.json` `mcp` (preserving non-MCP keys and local/stdio style), never reading `.agents/mcp.local.json` (read at launcher runtime, and read-only by `check` for leak scanning; never echoed). Disabled entries are omitted; guarded writes pre-validate all targets before the first write.
-- `check` runs the `mcp` gate: config validity/legacy warning, selected built-ins, launcher existence, generated-layer drift/disabled residue, `local-mcap` provider/command requirement and local secret leakage.
+- `check` runs the `mcp` gate: config validity/legacy warning, selected built-ins, launcher existence, generated-layer drift/disabled residue, `local-mcap` provider/command requirement and local secret leakage; the `drift` gate also compares adapter outputs (OpenCode/CodeBuddy/Qoder files and symlink targets) against the same pure adapter plans used by `sync`. `packs install` lives in `services/packs.py`, resolves `packs/index.json`/profiles, enforces conflict-safe lock bookkeeping and writes through the same `RenderPlan`/guard.
 
 ## Errors and Exit Codes
 

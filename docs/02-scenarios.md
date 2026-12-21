@@ -43,7 +43,7 @@ Rules: built-in pins live in `packs/mcp/servers.json` schema 2; project override
 **Flow**:
 
 1. Developers update skills/rules under `packs/` in AgentsKit, test and release `vX.Y.Z`.
-2. Users run:
+2. New projects select presets with `agents-kit packs install minimal` (or specific pack ids / `--only`); existing projects update via `upgrade` (3-way merge still WIP) and run:
 
 ```bash
 agents-kit upgrade --to X.Y.Z --dry-run
@@ -85,7 +85,7 @@ Gates: generated drift, skills frontmatter/triggers, rule references, memory num
 
 ## Scenario 5: Submodule Parent/Child (ms_rtc + MediaServo)
 
-**Current implementation**: `ms_rtc` calls `3rdparty/MediaServo/scripts/agents/cli.py` through `./msrtc.sh agents sync` with `--source`/`--target-root`/`--targets`, generating host layers in the parent shell; `skills` symlinks into the submodule.
+**Current implementation**: `ms_rtc` calls `3rdparty/MediaServo/scripts/agents/cli.py` through `./msrtc.sh agents sync` with `--source`/`--target-root`/`--targets`, generating host layers in the parent shell; `skills` symlinks into the submodule. AgentsKit now renders MCP plus OpenCode/CodeBuddy/Qoder adapters for P-mode (`--source` resolves adapter sources in the submodule, `--target-root` owns generated output; skills default copy, optional `delivery.skills=symlink`).
 
 **AgentsKit support**:
 
@@ -101,7 +101,7 @@ Constraints: submodule owns its source; parent owns its host declarations and ge
 ## Scenario 6: Worktrees and Nested Projects
 
 - **Worktrees**: `agents-kit check --worktrees` / `sync --worktrees` checks/syncs generated layers across Git worktrees of the same repo, catching cases like missing `.mcp.json` in ms_rtc `deck`. Memory stays committed as today, no lock service.
-- **Nested projects (MSRCS)**: `agents-kit check --nested` read-only reports nested subprojects' `.agents/` and `.opencode/opencode.json`, without merging ownership.
+- **Nested projects (MSRCS)**: `agents-kit check --nested` remains the lightweight read-only report; explicit multi-level collaboration uses `.agents/workspace.json` plus `agents-kit workspace validate/check/sync` (root owns aggregated generated layer, children stay read-only).
 
 ## Scenario 7: Offline / Intranet Hosts
 

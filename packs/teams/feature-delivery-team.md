@@ -4,8 +4,13 @@ description: "Coordinates a feature or fix from approved design through planning
 mode: primary
 lead: tech-lead
 members: [planner, architect, tdd-guide, code-reviewer, security-reviewer, e2e-runner, doc-updater]
-skills: [brainstorming, writing-plans, executing-plans, subagent-driven-development, incremental-implementation, test-driven-development, systematic-debugging, requesting-code-review, verification-before-completion]
+skills: [brainstorming, writing-plans, executing-plans, subagent-driven-development, incremental-implementation, test-driven-development, systematic-debugging, requesting-code-review, verification-before-completion, spec-driven-development, doubt-driven-development]
 model: inherit
+when_not_to_use: "Single-file trivial edits, pure research or tasks one specialist can finish and verify in one pass."
+max_rounds: 3
+stop_conditions: [ambiguous requirements or success criteria, unapproved architecture or dependency changes, repeated verification failure, destructive or external actions without approval]
+handoff: "lead-mediated: tech-lead assigns phases and consolidates reviewer/implementer outputs; members do not edit each other's scopes."
+deliverables: [approved plan/spec, implemented slices with tests, review verdict and fixes, verification evidence, docs/memory updates]
 ---
 
 # Feature Delivery Team
@@ -44,3 +49,9 @@ Deliver a scoped feature or fix with explicit design, plan, small slices, indepe
 ## When Not to Use
 
 Single-file trivial edits, pure research tasks or work where a single specialist can complete and verify in one pass.
+
+## Deliverables and handoff
+
+Deliverables: approved plan/spec; implemented slices with tests; review verdict and fixes; verification evidence; docs/memory updates.
+
+Handoff: lead-mediated: tech-lead assigns phases and consolidates reviewer/implementer outputs; members do not edit each other's scopes.

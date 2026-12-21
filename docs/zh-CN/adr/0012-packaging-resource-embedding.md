@@ -23,3 +23,7 @@
 - 仓库布局不做大迁移；checkout/submodule 用法继续有效；安装式分发成为可能。
 - 构建逻辑与资源一致性/漂移测试必须到位，防止包内副本与顶层源分叉。
 - 需处理 Python 3.8 资源 API 限制（如 `pkgutil.get_data`/`importlib.resources` 兼容封装）并在 3.8/3.12 测试。
+
+## 实现更新（2026-12-21）
+
+已实现：`agents_kit/resources.py`（env `AGENTS_KIT_ASSETS` → 包内 `_assets` → checkout 回退）；`mcp.py`/`init.py` 改用它读取 catalog/templates/default targets；`scripts/build_release.py` 与 `setup.py` 把 `packs/` + `templates/` 嵌入 `agents_kit/_assets`；`tests/test_packaging.py` 验证字节一致性、脱离 checkout 的 `.pyz`/wheel 行为、`.python-version`/wrapper 校验与 `dev install-cache`。`AGENTS_KIT_PYTHON`/`.python-version` 锚定开发解释器。公共 release feed 上传与 `upgrade` 仍待后续。

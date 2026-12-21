@@ -12,10 +12,16 @@
       "kind": "opencode",
       "enabled": true,
       "file": ".opencode/opencode.json",
-      "surfaces": ["instructions", "mcp", "agents"],
+      "surfaces": [
+        "instructions",
+        "mcp",
+        "agents"
+      ],
       "agents_source": ".agents/agents",
       "agents_target": ".opencode/agents",
-      "skills": [".agents/skills"],
+      "skills": [
+        ".agents/skills"
+      ],
       "notes": "OpenCode 原生读取 .agents/skills 与 instructions[]；mcp 与 agents 由 kit 生成。"
     },
     {
@@ -23,7 +29,9 @@
       "kind": "mcp",
       "enabled": true,
       "file": ".mcp.json",
-      "surfaces": ["mcp"],
+      "surfaces": [
+        "mcp"
+      ],
       "mcp_launcher": "scripts/agents/mcp-launch.sh"
     },
     {
@@ -34,13 +42,39 @@
       "agents_target": ".codebuddy/agents",
       "skills_source": ".agents/skills",
       "skills_target": ".codebuddy/skills",
-      "constraints_target": ".codebuddy/rules"
+      "constraints_target": ".codebuddy/rules",
+      "surfaces": [
+        "rules",
+        "skills",
+        "agents"
+      ],
+      "delivery": {
+        "skills": "copy",
+        "agents": "copy",
+        "rules": "copy"
+      }
     },
     {
       "label": "qoder",
       "kind": "qoder",
       "enabled": false,
-      "notes": "可选；仅当项目实际使用时启用。"
+      "surfaces": [
+        "rules",
+        "skills",
+        "agents"
+      ],
+      "agents_source": ".agents/agents",
+      "agents_target": ".qoder/agents",
+      "skills_source": ".agents/skills",
+      "skills_target": ".qoder/skills",
+      "rules_source": ".agents/rules",
+      "rules_target": ".qoder/rules",
+      "delivery": {
+        "skills": "copy",
+        "agents": "copy",
+        "rules": "copy"
+      },
+      "notes": "可选；仅当项目实际使用时启用；Qoder 适配器按 targets.json 路径渲染规则/技能/角色。"
     },
     {
       "label": "claude",
