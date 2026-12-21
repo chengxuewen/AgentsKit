@@ -34,3 +34,4 @@
 | [ADR-0003](adr/0003-keep-dot-agents-source-of-truth.md) | 保留 `.agents/` 为唯一真源，不引入 `.outrigger/` |
 | [ADR-0004](adr/0004-distribution-and-dev-override.md) | 发布不可变产物 + dev 显式覆盖 + 禁止 CI dev |
 | [ADR-0005](adr/0005-localization-default-english.md) | 本地化：默认英文，可切换简体中文 |
+| [ADR-0006](adr/0006-commit-conventions-and-self-governance.md) | 提交规范由 hooks 强制 + 仓库自治理 `.agents/` |

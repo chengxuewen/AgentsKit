@@ -36,3 +36,4 @@ English | [简体中文](zh-CN/08-risks-decisions.md)
 | [ADR-0003](adr/0003-keep-dot-agents-source-of-truth.md) | Keep `.agents/` single source; no `.outrigger/` |
 | [ADR-0004](adr/0004-distribution-and-dev-override.md) | Immutable artifacts + explicit dev override + forbid dev in CI |
 | [ADR-0005](adr/0005-localization-default-english.md) | Localization: English default, Simplified Chinese switchable |
+| [ADR-0006](adr/0006-commit-conventions-and-self-governance.md) | Commit conventions enforced by hooks + repository self-governance `.agents/` |

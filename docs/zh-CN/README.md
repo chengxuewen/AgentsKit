@@ -12,6 +12,7 @@
 | [06-dev-workflow.md](06-dev-workflow.md) | 开发循环、dev 覆盖已安装项目、远端测试、RC |
 | [07-migration.md](07-migration.md) | 现有 6+ 仓库迁移顺序与兼容策略 |
 | [08-risks-decisions.md](08-risks-decisions.md) | 风险、开放问题、ADR 索引 |
+| [commit-conventions.md](commit-conventions.md) | 提交信息格式、调研来源、lint/hook 用法、AI 提交规则 |
 | [adr/](adr/) | 架构决策记录 |
 
 权威协议与数据契约以根目录 [../../PROTOCOL.zh-CN.md](../../PROTOCOL.zh-CN.md) 为准；速查手册见 [../../MANUAL.zh-CN.md](../../MANUAL.zh-CN.md)。

@@ -1,0 +1,50 @@
+{
+  "allowed_types": [
+    "feat",
+    "fix",
+    "docs",
+    "refactor",
+    "test",
+    "chore",
+    "build",
+    "ci",
+    "perf",
+    "revert",
+    "style"
+  ],
+  "allow_scopes": true,
+  "require_scope": false,
+  "scope_pattern": "[a-z0-9][a-z0-9._/-]*",
+  "max_header_length": 100,
+  "max_subject_length": 72,
+  "max_body_line_length": 100,
+  "require_body": true,
+  "require_blank_line_after_header": true,
+  "forbid_trailing_period": true,
+  "disabled_words": [
+    "wip",
+    "misc",
+    "misc changes",
+    "various fixes",
+    "various changes",
+    "fix stuff",
+    "update stuff",
+    "change stuff",
+    "update code",
+    "update docs",
+    "fix bug",
+    "minor fixes",
+    "minor changes",
+    "stuff"
+  ],
+  "allowed_footer_tokens": [
+    "BREAKING CHANGE",
+    "BREAKING-CHANGE",
+    "Refs",
+    "Closes",
+    "Fixes",
+    "Reviewed-by",
+    "Co-authored-by",
+    "Signed-off-by"
+  ]
+}
