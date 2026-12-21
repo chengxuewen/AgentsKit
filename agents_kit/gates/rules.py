@@ -44,11 +44,14 @@ class RulesGate(Gate):
         findings: List[Finding] = []
         if not os.path.isdir(source_dir):
             return findings
+        source_abs = os.path.abspath(source_dir)
         for dirpath, dirnames, filenames in os.walk(source_dir):
+            at_source_root = os.path.abspath(dirpath) == source_abs
             dirnames[:] = sorted(
                 d for d in dirnames
                 if not d.startswith(".")
                 and d not in ("node_modules", "__pycache__")
+                and not (at_source_root and d == "tmp")
                 and not os.path.exists(os.path.join(dirpath, d, ".git"))
             )
             for filename in sorted(filenames):

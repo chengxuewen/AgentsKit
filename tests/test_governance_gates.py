@@ -298,6 +298,7 @@ class GovernanceGateTest(unittest.TestCase):
             self.write(tmp, ".agents/node_modules/pkg/README.md", "# Vendor\n\nSee [missing](gone.md).\n")
             self.write(tmp, ".agents/vendor/.git/HEAD", "ref: refs/heads/main\n")
             self.write(tmp, ".agents/vendor/README.md", "# Nested\n\nSee [missing](gone.md).\n")
+            self.write(tmp, ".agents/tmp/sdd/plan.md", "# Scratch\n\nSee [missing](gone.md).\n")
             self.write(tmp, ".agents/rules/common/broken.md", "# Broken\n\nSee [missing](missing-file.md).\n")
             proc = self.run_cli(["--repo", tmp, "check", "--json"])
             self.assertEqual(proc.returncode, 1)
