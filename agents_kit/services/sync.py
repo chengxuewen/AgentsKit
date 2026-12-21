@@ -1,0 +1,82 @@
+"""Render Generated Layer (minimum MCP-complete sync)."""
+
+from __future__ import annotations
+
+import os
+from typing import Any, Dict, Optional
+
+from ..config import ConfigError, find_targets_path, load_targets_from_path
+from ..guard import GuardError
+from ..i18n import Translator
+from ..mcp import (
+    MCP_PROJECT_REL,
+    OPENCODE_CONFIG_REL,
+    expected_generated_files,
+    load_catalog,
+    load_effective_mcp,
+    read_json_file,
+    resolve_path_context,
+    resolve_servers,
+)
+from ..model import PlannedFile, RenderPlan
+from ..plan import apply_plan, plan_diff
+
+
+def _load_targets_for_sync(repo_abs: str, targets_path: Optional[str], tr: Translator):
+    if targets_path:
+        return load_targets_from_path(targets_path)
+    path = find_targets_path(repo_abs)
+    if path is None:
+        raise ConfigError(tr.t("err.sync_uninitialized", repo=repo_abs))
+    return load_targets_from_path(path)
+
+
+def run_sync(
+    repo: str,
+    tr: Translator,
+    dry_run: bool = False,
+    show_diff: bool = False,
+    source: Optional[str] = None,
+    target_root: Optional[str] = None,
+    targets: Optional[str] = None,
+) -> Dict[str, Any]:
+    pathctx = resolve_path_context(repo, source=source, target_root=target_root, targets=targets)
+    repo_abs = pathctx["repo_abs"]
+    target_root_abs = pathctx["target_root"]
+    if not os.path.isdir(target_root_abs):
+        raise ConfigError(tr.t("err.repo_not_dir", path=target_root_abs))
+    targets_cfg, targets_file, legacy_targets = _load_targets_for_sync(repo_abs, pathctx["targets_path"], tr)
+    catalog = load_catalog()
+    mcp_config = load_effective_mcp(pathctx)
+    if not mcp_config.found:
+        raise ConfigError(tr.t("err.mcp_config_missing", path=pathctx["primary_config_path"]))
+    resolved = resolve_servers(catalog, mcp_config, target_root_abs)
+    invalid = [entry for entry in resolved if entry.get("error")]
+    if invalid:
+        names = ", ".join("%s: %s" % (entry["name"], entry.get("error")) for entry in invalid)
+        raise ConfigError("invalid MCP selection: %s" % names)
+    existing_opencode = read_json_file(os.path.join(target_root_abs, OPENCODE_CONFIG_REL))
+    files = expected_generated_files(target_root_abs, mcp_config, resolved, existing_opencode=existing_opencode)
+    plan = RenderPlan()
+    for rel_path, content in files.items():
+        normalized = rel_path.replace(os.sep, "/")
+        if normalized == ".agents" or normalized.startswith(".agents/"):
+            raise GuardError("sync must not write canonical source: %s" % normalized)
+        plan.files.append(PlannedFile(normalized, content, source="mcp"))
+    diff_text = plan_diff(target_root_abs, plan) if show_diff else ""
+    written = apply_plan(
+        target_root_abs,
+        plan,
+        forbidden_paths=list(targets_cfg.forbidden_paths),
+        dry_run=dry_run,
+    )
+    return {
+        "repo": repo_abs,
+        "target_root": target_root_abs,
+        "dry_run": bool(dry_run),
+        "written": written,
+        "diff": diff_text,
+        "legacy_targets": bool(legacy_targets),
+        "targets_path": targets_file,
+        "planned": [item.path for item in plan.files],
+    }

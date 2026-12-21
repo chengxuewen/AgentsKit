@@ -1,0 +1,130 @@
+"""Load and validate .agents/targets.json and .agents/kit.lock."""
+
+from __future__ import annotations
+
+import json
+import os
+from typing import Any, Dict, List, Optional, Tuple
+
+from . import LOCK_SCHEMA, PROTOCOL_SCHEMA
+from .model import LockFile, ProjectConfig, TargetSpec
+
+TARGETS_REL = os.path.join(".agents", "targets.json")
+LOCK_REL = os.path.join(".agents", "kit.lock")
+
+# Legacy target locations seen across owner repos; read-only compatibility order.
+LEGACY_TARGETS_RELS = (
+    TARGETS_REL,
+    os.path.join(".agents", "agents", "targets.json"),
+    os.path.join("scripts", "agent-targets.json"),
+    os.path.join("scripts", "agents", "agent-targets.json"),
+)
+
+
+class ConfigError(ValueError):
+    """Invalid or unsupported configuration."""
+
+
+def load_json(path: str) -> Any:
+    try:
+        with open(path, encoding="utf-8") as handle:
+            return json.load(handle)
+    except OSError as exc:
+        raise ConfigError("cannot read %s: %s" % (path, exc))
+    except ValueError as exc:
+        raise ConfigError("invalid JSON in %s: %s" % (path, exc))
+
+
+def _parse_hosts(raw_hosts: Any) -> List[TargetSpec]:
+    if not isinstance(raw_hosts, list):
+        raise ConfigError("targets hosts[] must be a list")
+    hosts: List[TargetSpec] = []
+    for item in raw_hosts:
+        if not isinstance(item, dict):
+            raise ConfigError("each host entry must be an object")
+        label = item.get("label")
+        kind = item.get("kind") or label
+        if not label or not kind:
+            raise ConfigError("host entry requires label and kind")
+        known = {"label", "kind", "enabled", "file", "surfaces"}
+        extra = {k: v for k, v in item.items() if k not in known}
+        hosts.append(
+            TargetSpec(
+                label=str(label),
+                kind=str(kind),
+                enabled=bool(item.get("enabled", True)),
+                file=item.get("file"),
+                surfaces=list(item.get("surfaces") or []),
+                extra=extra,
+            )
+        )
+    return hosts
+
+
+def find_targets_path(repo: str) -> Optional[str]:
+    """Return the first existing targets file, preferring the canonical path."""
+    for rel in LEGACY_TARGETS_RELS:
+        candidate = os.path.join(repo, rel)
+        if os.path.isfile(candidate):
+            return candidate
+    return None
+
+
+def load_targets_from_path(path: str) -> Tuple[ProjectConfig, str, bool]:
+    """Load targets config from an explicit path."""
+    if not os.path.isfile(path):
+        raise ConfigError("targets file not found: %s" % path)
+    data = load_json(path)
+    if not isinstance(data, dict):
+        raise ConfigError("targets file must contain a JSON object")
+    legacy = not path.replace(os.sep, "/").endswith(TARGETS_REL.replace(os.sep, "/")) or "targets" in data
+    raw_hosts = data.get("hosts")
+    if raw_hosts is None and isinstance(data.get("targets"), list):
+        raw_hosts = data["targets"]
+    schema = data.get("schema", 0 if legacy else PROTOCOL_SCHEMA)
+    if not isinstance(schema, int) or isinstance(schema, bool):
+        raise ConfigError("targets schema must be an integer")
+    config = ProjectConfig(
+        schema=schema,
+        kit_version=str(data.get("kit_version", "")),
+        source=str(data.get("source", ".agents")),
+        locale=str(data.get("locale", "en")),
+        packs=list(data.get("packs") or []),
+        hosts=_parse_hosts(raw_hosts or []),
+        forbidden_paths=list(data.get("forbidden_paths") or []),
+        raw=data,
+    )
+    return config, path, legacy
+
+
+def load_targets(repo: str) -> Tuple[ProjectConfig, str, bool]:
+    """Load targets config.
+
+    Returns (config, path, legacy). Supports legacy `targets[]` shape read-only.
+    """
+    path = find_targets_path(repo)
+    if path is None:
+        raise ConfigError("no targets.json found under %s/.agents" % repo)
+    return load_targets_from_path(path)
+
+
+def load_lock(repo: str) -> Optional[LockFile]:
+    path = os.path.join(repo, LOCK_REL)
+    if not os.path.isfile(path):
+        return None
+    data = load_json(path)
+    if not isinstance(data, dict):
+        raise ConfigError("kit.lock must contain a JSON object")
+    schema = data.get("schema", LOCK_SCHEMA)
+    if schema != LOCK_SCHEMA:
+        raise ConfigError("unsupported kit.lock schema: %r" % (schema,))
+    files = data.get("files") or {}
+    if not isinstance(files, dict):
+        raise ConfigError("kit.lock files must be an object")
+    return LockFile(
+        schema=schema,
+        kit_version=str(data.get("kit_version", "")),
+        artifact=data.get("artifact"),
+        sha256=data.get("sha256"),
+        files={str(k): str(v) for k, v in files.items()},
+    )

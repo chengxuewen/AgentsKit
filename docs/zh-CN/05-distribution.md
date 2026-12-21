@@ -1,0 +1,53 @@
+# 05 · 分发模型：开发者 vs 使用者
+
+[English](../05-distribution.md) | 简体中文
+
+## 核心原则
+
+1. **只有开发仓库一个真源**：`gitee.com/chengxuewen/AgentsKit` 负责引擎、模板包、测试与发布。
+2. **使用者按不可变版本消费**：项目提交 `.agents/kit.lock` 固定模板版本/哈希；工具版本在依赖/CI 或缓存中固定；升级显式执行。
+3. **开发态可覆盖、发布态可复现**：`AGENTS_KIT_DEV`/`AGENTS_KIT_BIN`/`--kit-bin` 覆盖已安装版本；CI/生产用 `AGENTS_KIT_FORBID_DEV=1` 禁止覆盖。
+
+## 两类产物
+
+| 产物 | 面向 | 形态 |
+|---|---|---|
+| `AgentsKit` 源码仓库 | 开发者 | Gitee 主仓，Python 源码 + `packs/` + 测试 |
+| 发布产物 | 使用者/CI | `agents-kit-<ver>.pyz`、`agents_kit-<ver>-py3-none-any.whl`、`SHA256SUMS`（Gitee Release） |
+| 项目内锁与入口 | 使用者仓库 | `.agents/kit.lock` + 可选 `tools/agents-kit` shim；提交到项目 |
+
+## 使用者怎么用（不手工 clone 源码）
+
+| 方式 | 适用 | 命令示例 |
+|---|---|---|
+| 一次性执行 | 首次 `init` 或临时运行 | `uvx --from "git+https://gitee.com/chengxuewen/AgentsKit.git@v0.1.0" agents-kit init ...` |
+| 项目依赖固定版本 | 长期项目（pixi/venv/requirements） | `pip install agents-kit==0.1.0`（内部源或 wheel URL） |
+| 离线 wheel | 内网/无 Gitee 主机 | `pip install --no-index --find-links /wheels agents-kit==0.1.0` |
+| Release 缓存 + shim | 多主机/需要锁版本执行 | 把 `.pyz` 放 `~/.cache/agents-kit/<ver>/`；`tools/agents-kit check` |
+| vendor / submodule | 强离线、审计要求高 | 产物/wheel 或 pin tag 固化进仓库（fallback，不默认） |
+
+初始化后项目提交 `.agents/`、根文档、生成配置、hook/CI 接入；日常只调用 `agents-kit sync/check`。
+
+## 与主流项目对比
+
+| 项目 | 分发方式 | 与 AgentsKit 类比 |
+|---|---|---|
+| **rulesync** | `npx rulesync init` / 全局或 devDependency 安装 npm 包；项目内 `.rulesync/` + 生成配置 | 最接近；项目级配置生成 CLI |
+| **ruler** | `npx @intellectronica/ruler init/apply` 或全局安装；项目内 `.ruler/` | 同上，rules/MCP/skills |
+| **pre-commit** | `pipx`/`uvx` 安装工具；项目 `.pre-commit-config.yaml` 锁 `rev` | 工具不入库，项目锁版本，CI 复用 |
+| **spec-kit** | `uvx --from git+... specify init` 向项目写入 `.specify/` 与 skills | 脚手架型 CLI |
+| **Superpowers** | Claude/Cursor 插件市场安装；OpenCode/Codex 用安装脚本 clone 到 `~/.config/opencode/superpowers` 并软链插件/skills；可在 `opencode.json` 的 `plugin` 锁版本 | **个人/Agent 能力包**，装到用户环境、全局生效、插件管理器更新；不承担项目级规则/MCP 治理 |
+
+结论：
+- **不要要求使用者 `git clone AgentsKit` 作为项目接入方式**；源码 clone 是开发者路径。
+- 可以参考 Superpowers 做可选的**个人全局技能安装**（`agents-kit user install`），但项目级 `.agents/` 必须随仓库提交，保证 CI/多主机/协作可复现。
+- 参考 rulesync/ruler 的分发惯例：版本化 CLI + `init` 写项目内配置 + 生成命令 + check。
+
+## 产物与升级
+
+- 发布物不可变、按版本保存；项目回滚只需把 `kit.lock` 与依赖改回旧版本。
+- `upgrade` 只更新 kit 管理且未被项目改过的文件（按 `kit.lock.files` 哈希）；冲突报告/`.rej`，不静默覆盖。
+- 生成文件头不写版本号，避免 patch 升级噪音；版本只在 `kit.lock`/`status`。
+- 个人全局技能与项目级配置分层：`~/.agents/skills`（或 agent home skills）是个人层，项目 `.agents/skills` 是项目层，互不替代。
+- MCP pin 随 kit 分发（`packs/mcp/servers.json` schema 2：`local-codegraph`、`local-playwright`、`local-serena`、`local-mcap`）；`init` 生成 `.agents/mcp.json`、跨平台 launcher（`scripts/agents/mcp-launch.py` 核心及 POSIX `.sh`/Windows `.cmd` 包装）与 `.agents/mcp.local.json.example`；shim 模板提供 POSIX（`agents-kit.shim.tmpl`）与 Windows（`agents-kit.shim.cmd.tmpl`）版本。launcher 在 init 时嵌入 catalog 默认值（生成文件不含 kit 版本号），仅在运行期读取 `.agents/mcp.local.json`，不自动安装/下载工具。`local-mcap` 归项目所有：kit 不复制 MediaServo provider 代码，仓库需提供 `scripts/agents/mcp-mcap.py` / MediaServo 路径或显式 command。
+- `--repo PATH`（全局，子命令前后均可）用于指向项目根目录，不改变已安装包/lock；它不同于 P-mode 的 `--source/--target-root/--targets` 与 `AGENTS_KIT_DEV`（选择 kit 实现）。中英文 `-h` 均有说明。

@@ -1,0 +1,54 @@
+# 05 · Distribution Model: Developers vs Users
+
+English | [简体中文](zh-CN/05-distribution.md)
+
+## Core Principles
+
+1. **One source of truth for development**: `gitee.com/chengxuewen/AgentsKit` owns engine, packs, tests and releases.
+2. **Users consume immutable versions**: each project commits `.agents/kit.lock` pinning template version/hashes; tool version is pinned in dependencies/CI or cache; upgrades are explicit.
+3. **Dev can override; release is reproducible**: `AGENTS_KIT_DEV`/`AGENTS_KIT_BIN`/`--kit-bin` override installed versions; CI/production sets `AGENTS_KIT_FORBID_DEV=1`.
+
+## Two Artifact Types
+
+| Artifact | Audience | Shape |
+|---|---|---|
+| `AgentsKit` source repo | Developers | Gitee main repo: Python source + `packs/` + tests |
+| Release artifacts | Users/CI | `agents-kit-<ver>.pyz`, `agents_kit-<ver>-py3-none-any.whl`, `SHA256SUMS` (Gitee Release) |
+| Project lock and entry | User repos | `.agents/kit.lock` + optional `tools/agents-kit` shim; committed |
+
+## How Users Consume It (No Manual Source Clone)
+
+| Mode | When | Example |
+|---|---|---|
+| One-off runner | First `init` or ad-hoc run | `uvx --from "git+https://gitee.com/chengxuewen/AgentsKit.git@v0.1.0" agents-kit init ...` |
+| Pinned project dependency | Long-lived projects (pixi/venv/requirements) | `pip install agents-kit==0.1.0` (internal index or wheel URL) |
+| Offline wheel | Intranet / no Gitee access | `pip install --no-index --find-links /wheels agents-kit==0.1.0` |
+| Release cache + shim | Multi-host / lock-version execution | Put `.pyz` in `~/.cache/agents-kit/<ver>/`; `tools/agents-kit check` |
+| vendor / submodule | Strong offline/audit needs | Commit artifact/wheel or pin submodule (fallback, not default) |
+
+After init, commit `.agents/`, root docs, generated configs, hooks/CI integration; daily use is `agents-kit sync/check`.
+
+## Comparison with Mainstream Projects
+
+| Project | Distribution | Analogy to AgentsKit |
+|---|---|---|
+| **rulesync** | `npx rulesync init` / npm global or devDependency; `.rulesync/` in project + generated configs | Closest: project-level config generation CLI |
+| **ruler** | `npx @intellectronica/ruler init/apply` or global install; `.ruler/` in project | Same: rules/MCP/skills |
+| **pre-commit** | `pipx`/`uvx` installs tool; project `.pre-commit-config.yaml` pins `rev` | Tool not vendored; project pins version; CI reuses |
+| **spec-kit** | `uvx --from git+... specify init` writes `.specify/` and skills into repo | Scaffolding CLI |
+| **Superpowers** | Claude/Cursor plugin marketplace; OpenCode/Codex install script clones to `~/.config/opencode/superpowers` and symlinks plugin/skills; version pinned via `opencode.json` `plugin` | **Personal/agent capability pack** installed in user home, global and plugin-manager updated; does not govern project rules/MCP |
+
+Conclusions:
+- **Do not make `git clone AgentsKit` the onboarding step for projects**; source clone is the developer path.
+- Superpowers-style **personal global skill install** can be an optional future `agents-kit user install`, but project-level `.agents/` must be committed for CI/multi-host/collaboration reproducibility.
+- Follow rulesync/ruler/pre-commit conventions: versioned CLI + `init` writes project config + generate/check commands.
+
+## Artifacts and Upgrades
+
+- Releases are immutable and retained per version; rollback = revert `kit.lock` and dependency version.
+- `upgrade` updates only kit-managed files whose current hash equals the old lock hash; conflicts report/`.rej`, never silent overwrite.
+- Generated files omit kit version to avoid patch-upgrade diff noise; version lives in `kit.lock`/`status`.
+- Separate personal global skills (`~/.agents/skills` or agent-home skills) from project skills; neither replaces the other.
+- CLI supports `--lang en|zh-CN` / `AGENTS_KIT_LANG` (default English); docs ship English primary + Chinese mirrors.
+- MCP pins ship in the kit (`packs/mcp/servers.json` schema 2: `local-codegraph`, `local-playwright`, `local-serena`, `local-mcap`); `init` materializes `.agents/mcp.json`, a cross-platform launcher (`scripts/agents/mcp-launch.py` core plus POSIX `.sh`/Windows `.cmd` wrappers) and `.agents/mcp.local.json.example`; shim templates exist for POSIX (`agents-kit.shim.tmpl`) and Windows (`agents-kit.shim.cmd.tmpl`). The launcher embeds catalog defaults at init time (no kit version in generated files), reads `.agents/mcp.local.json` only at runtime, and never auto-installs tools or downloads packages. `local-mcap` is project-owned: kit never copies MediaServo provider code; repos provide `scripts/agents/mcp-mcap.py` / MediaServo path or an explicit command.
+- `--repo PATH` (global, before/after subcommand) targets a project root without changing installed package/lock; it differs from P-mode `--source/--target-root/--targets` and `AGENTS_KIT_DEV` (which selects the kit implementation). `-h` documents both locales.

@@ -1,0 +1,18 @@
+# AgentsKit Documentation
+
+English | [简体中文](zh-CN/README.md)
+
+| Document | Content |
+|---|---|
+| [01-positioning.md](01-positioning.md) | Definition, goals, non-goals, relationship to the AgentOutrigger investigation |
+| [02-scenarios.md](02-scenarios.md) | Usage scenarios and user stories |
+| [03-features.md](03-features.md) | Feature modules, MVP / later / dropped |
+| [04-architecture.md](04-architecture.md) | Layered architecture, source layout, rendering data flow |
+| [05-distribution.md](05-distribution.md) | User distribution vs developer iteration; Superpowers/rulesync comparison |
+| [06-dev-workflow.md](06-dev-workflow.md) | Dev loop, overriding installed versions, remote testing, RC |
+| [07-migration.md](07-migration.md) | Migration order and compatibility for existing 6+ repos |
+| [08-risks-decisions.md](08-risks-decisions.md) | Risks, open questions, ADR index |
+| [adr/](adr/) | Architecture Decision Records |
+
+The authoritative protocol and data contracts are in [../PROTOCOL.md](../PROTOCOL.md); quick reference is [../MANUAL.md](../MANUAL.md).
+Chinese translations are under [zh-CN/](zh-CN/README.md).

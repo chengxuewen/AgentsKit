@@ -1,0 +1,141 @@
+# 02 · 使用场景
+
+[English](../02-scenarios.md) | 简体中文
+
+## 场景 1：新项目初始化
+
+**现状痛点**：新建仓库时要从 ModuKit / OpenDIADS / PolyOrch 等复制 `.agents/`、targets、生成脚本、pre-commit，容易漏文件或复制到过期脚本。
+
+**目标流程**：
+
+```bash
+agents-kit init --languages rust,shell --hosts opencode,project
+# 也可显式选择 MCP：--mcp all | --mcp none | --mcp local-playwright,local-mcap
+agents-kit mcp list --json
+agents-kit sync
+agents-kit check
+```
+
+结果：
+- `.agents/`（`targets.json` schema 3、`kit.lock`、规则/技能/角色/记忆模板/MCP 声明）
+- `AGENTS.md`、`SKILL.md`、`CONSTRAINTS.md`
+- `.agents/mcp.json` schema 2，显式包含 4 个内置项（`local-codegraph`、`local-playwright`、`local-serena`、`local-mcap`；默认 codegraph/serena 启用）
+- `scripts/agents/mcp-launch.py` 跨平台 launcher 核心，以及 `mcp-launch.sh`（POSIX）与 `mcp-launch.cmd`（Windows）包装脚本
+- `.mcp.json`、`.opencode/opencode.json` MCP 生成配置
+- 可选 pre-commit/CI 接入说明
+
+### 场景 1.1：管理 MCP 选择
+
+```bash
+agents-kit mcp status --json                         # 启用/来源/依赖与生成层一致性
+agents-kit mcp disable local-playwright              # 只修改 <repo>/.agents/mcp.json
+agents-kit sync --dry-run --diff                     # 预览生成的 .mcp.json + opencode mcp
+agents-kit sync && agents-kit check --json           # 渲染并运行 mcp 门禁
+agents-kit mcp enable local-mcap                     # 需 provider 或显式 command；否则 check 报错
+```
+
+规则：内置 pin 在 `packs/mcp/servers.json` schema 2；项目覆盖在 `.agents/mcp.json`（catalog 默认 < 项目 < 父仓 P-mode 覆盖）；`.agents/mcp.local.json` 仅由 launcher 运行期读取、绝不渲染；旧 schema 1 `mcpServers` 由 `status`/`adopt --check` 报告并由 `adopt --write` 迁移。`local-mcap` 需要项目自有 provider（如 `scripts/agents/mcp-mcap.py` 或 MediaServo 路径）或显式 `command`；kit 不复制 MediaServo 代码，也不自动安装工具。
+
+---
+
+## 场景 2：技能 / 规则 / 角色更新分发
+
+**现状痛点**：一个规则修复要在 6 个仓库重复改，或复制旧项目脚本；各仓技能数量和内容渐行渐远。
+
+**目标流程**：
+
+1. 开发者在 AgentsKit 的 `packs/` 更新技能/规则，测试后发布新版本 `vX.Y.Z`。
+2. 使用者在项目执行：
+
+```bash
+agents-kit upgrade --to X.Y.Z --dry-run
+agents-kit upgrade --to X.Y.Z
+agents-kit sync
+agents-kit check
+```
+
+- 未修改的 kit 管理文件自动更新；项目自定义文件保留；冲突显式报告。
+- 生成层同步变化与 `kit.lock` 一起提交，可 review、可回滚。
+
+---
+
+## 场景 3：已有仓库接入（adopt）
+
+**现状痛点**：ModuKit 的 targets 在 `scripts/agents/agent-targets.json`；OpenDIADS/PolyOrch 在 `.agents/agents/targets.json`；MSRCS/OmniLet 在 `scripts/agent-targets.json`；MediaServo/ms_rtc 在 `.agents/targets.json`，schema 有 `targets[]` 与 `hosts[]` 两种。
+
+**目标流程**：
+
+```bash
+agents-kit adopt --check
+# 只读报告：旧 targets 路径、schema 差异、可迁移文件、需要人工确认项
+agents-kit adopt --write
+agents-kit sync
+agents-kit check
+```
+
+原则：先只读对照、不改业务文件；一次迁移一个仓库；旧位置可读但目标统一为 `.agents/targets.json` + `hosts[]`。
+
+---
+
+## 场景 4：日常开发与 CI 门禁
+
+```bash
+# 开发者本地
+agents-kit sync
+agents-kit check --staged     # pre-commit：对暂存快照校验，不污染工作树
+
+# CI（固定 kit 版本）
+agents-kit check --json
+```
+
+门禁覆盖：生成层漂移、技能 frontmatter/触发、规则引用、记忆编号/配额、MCP 配置一致与 pin、嵌套治理只读报告。
+
+---
+
+## 场景 5：子模块父子仓（ms_rtc + MediaServo）
+
+**现有实现**：`ms_rtc` 通过 `./msrtc.sh agents sync` 调 `3rdparty/MediaServo/scripts/agents/cli.py`，传 `--source`/`--target-root`/`--targets`，在父壳生成宿主层；`skills` 软链到子模块。
+
+**AgentsKit 支持**：
+
+```bash
+agents-kit sync --source 3rdparty/MediaServo/.agents \
+  --target-root . --targets .agents/targets.json
+agents-kit check --source 3rdparty/MediaServo/.agents \
+  --target-root . --targets .agents/targets.json
+```
+
+约束：子模块是源，父壳拥有自己的宿主声明与生成层；不复制子模块规则正文，不写子模块 `.agents/`。
+
+---
+
+## 场景 6：多 worktree 与嵌套项目
+
+- **worktree**：`agents-kit check --worktrees` / `sync --worktrees` 检查/同步同仓库各 Git worktree 的生成层，捕获 `ms_rtc` 中 `deck` 漏 `.mcp.json` 一类问题。记忆仍按现有方式提交，不引入锁服务。
+- **嵌套项目（MSRCS）**：`agents-kit check --nested` 只读检查 `src/ms_remote_control_station`、`src/TPTouch` 等子项目自己的 `.agents` 与 `.opencode/opencode.json`，报告漂移但不合并所有权。
+
+---
+
+## 场景 7：离线 / 内网主机
+
+- 使用 Gitee Release 的 wheel/`.pyz` + `SHA256SUMS`，同步到内网共享目录或目标机 `~/.cache/agents-kit/<version>/`。
+- 无法连 Gitee 的仓库可 `vendor` 产物或使用 wheel 离线安装；pre-commit 不自动联网下载，缺失时给出明确安装提示。
+
+---
+
+## 场景 8：开发者边迭代边覆盖已安装项目
+
+```bash
+# 用源码 CLI 直接操作任意已接入项目，不替换已安装包
+python3 -m agents_kit --repo /path/to/project check --json
+python3 -m agents_kit --repo /path/to/project sync --dry-run --diff
+python3 -m agents_kit mcp list --json --repo /path/to/project
+python3 -m agents_kit --repo /path/to/project mcp status --json
+
+# 端到端测试项目 shim / hooks
+AGENTS_KIT_DEV=/path/to/AgentsKit tools/agents-kit check --staged
+```
+
+`--repo PATH` 选择目标项目根目录（默认当前目录；必须是已存在目录；子命令前后均可）。它不同于 `--source/--target-root/--targets`（P-mode 源/目标/配置路径覆盖）与 `AGENTS_KIT_DEV`（选择运行哪个 kit 实现）；`-h` 以英文和 zh-CN 说明。
+
+CI/生产设置 `AGENTS_KIT_FORBID_DEV=1`，任何 dev 覆盖直接失败；dev 模式不修改 `kit.lock`。

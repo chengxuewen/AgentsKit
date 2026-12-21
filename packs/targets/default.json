@@ -1,0 +1,70 @@
+{
+  "schema": 3,
+  "kit_version": "0.1.0",
+  "source": ".agents",
+  "locale": "en",
+  "packs": [
+    "rules/common"
+  ],
+  "hosts": [
+    {
+      "label": "opencode",
+      "kind": "opencode",
+      "enabled": true,
+      "file": ".opencode/opencode.json",
+      "surfaces": ["instructions", "mcp", "agents"],
+      "agents_source": ".agents/agents",
+      "agents_target": ".opencode/agents",
+      "skills": [".agents/skills"],
+      "notes": "OpenCode 原生读取 .agents/skills 与 instructions[]；mcp 与 agents 由 kit 生成。"
+    },
+    {
+      "label": "project",
+      "kind": "mcp",
+      "enabled": true,
+      "file": ".mcp.json",
+      "surfaces": ["mcp"],
+      "mcp_launcher": "scripts/agents/mcp-launch.sh"
+    },
+    {
+      "label": "codebuddy",
+      "kind": "codebuddy",
+      "enabled": false,
+      "agents_source": ".agents/agents",
+      "agents_target": ".codebuddy/agents",
+      "skills_source": ".agents/skills",
+      "skills_target": ".codebuddy/skills",
+      "constraints_target": ".codebuddy/rules"
+    },
+    {
+      "label": "qoder",
+      "kind": "qoder",
+      "enabled": false,
+      "notes": "可选；仅当项目实际使用时启用。"
+    },
+    {
+      "label": "claude",
+      "kind": "claude",
+      "enabled": false,
+      "reason": "未实际使用；未来交给 rulesync/ruler 或独立适配器。"
+    },
+    {
+      "label": "cursor",
+      "kind": "cursor",
+      "enabled": false,
+      "reason": "未实际使用；现有 forbidden_paths 禁止 .cursor/skills。"
+    },
+    {
+      "label": "codex",
+      "kind": "codex",
+      "enabled": false,
+      "reason": "未实际使用；未来按需接入。"
+    }
+  ],
+  "forbidden_paths": [
+    "CODEBUDDY.md",
+    ".codebuddy/mcp.json",
+    ".cursor/skills",
+    ".claude/skills"
+  ]
+}

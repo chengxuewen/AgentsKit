@@ -1,0 +1,54 @@
+# 03 · Feature Modules and Scope
+
+English | [简体中文](zh-CN/03-features.md)
+
+## Feature Overview
+
+| Module | Responsibility | MVP | Later |
+|---|---|---|---|
+| Packs | Built-in rules, skills, role cards, memory templates, MCP pin catalog, default targets | ✅ | Independent pack versions / selective install |
+| Scaffolding | `init` creates `.agents/`, root docs, host base configs, hook hints | ✅ | More language packs |
+| Migration | `adopt --check/--write` detects legacy target paths/schemas | ✅ | Legacy script cleanup guidance |
+| Renderer | `.agents/` → Generated Layer per host, idempotent deterministic | ✅ | More adapters |
+| Host adapters | `opencode`, `project` (`.mcp.json`) | ✅ | `codebuddy`, `qoder`; Claude/Cursor/Codex via rulesync/ruler |
+| Gates | drift, skills, rules, memory, mcp, nested | ✅ | `--strict`, extended reports |
+| Status/doctor | `status --json`, `doctor` | ✅ | Orca read-only panel consuming status |
+| Upgrade | `upgrade --to VERSION`, lock-hash 3-way merge, conflict report | ✅ basic | Selective pack upgrade |
+| Git integration | `check --staged`, `--worktrees`, submodule P-mode | ✅ | — |
+| Distribution/override | Versioned artifacts, cache, offline wheel/vendor, dev override, `FORBID_DEV` | ✅ | `dev-remote` helper, auto release CI |
+| Localization | CLI messages/help + docs in English (default) and zh-CN | ✅ | Additional locales / locale-aware seed packs |
+| MCP lifecycle | Built-in schema 2 catalog (4 servers), `.agents/mcp.json` schema 2 selection/overrides/custom entries, `mcp list/status/enable/disable`, `init --mcp`, launcher dispatch, `.mcp.json` + opencode `mcp` rendering, `mcp` gate; legacy schema 1 read/migration | ✅ | MSRCS `mcp-cli` setup/sync/index equivalents; richer probes |
+| Memory | Templates + numbering/ownership/quota/digest gates only | ✅ | Shared `.agent-memory` experiment (separate assessment) |
+| TUI/WebUI | None | ❌ | Optional Orca read-only panel |
+| MCP gateway/LSP bridge/storage engine/locks/leases | None | ❌ | Not planned |
+
+## MVP Deliverables
+
+1. `agents-kit init --languages ... --hosts opencode,project [--mcp ...]`: MCP-complete skeleton runnable on Python 3.8+ (explicit 4 built-ins + cross-platform launcher core `scripts/agents/mcp-launch.py` with `.sh`/`.cmd` wrappers).
+2. `agents-kit sync`: render MCP `.mcp.json` + OpenCode `mcp` (preserving non-MCP keys), plus OpenCode config/instructions/agents and root doc markers; idempotent.
+3. `agents-kit check`: read-only drift/skills/rules/memory/MCP checks; exit codes 0/1/2.
+3a. `agents-kit mcp list/status/enable/disable`: catalog/selection/dependency/consistency inspection and config-only toggling.
+4. `agents-kit status --json`, `doctor`.
+5. Unified `.agents/targets.json` schema 3 and `.agents/kit.lock`.
+6. `agents-kit adopt --check` detects 4 legacy target paths and `targets[]`/`hosts[]`.
+7. Distribution/override protocol: dev override env vars, `FORBID_DEV` refusal, cache resolution skeleton, release build script.
+8. Localization: `i18n.py` catalog with `en` (default) and `zh-CN`; CLI `--lang` / `AGENTS_KIT_LANG`; English primary docs + zh-CN mirrors.
+9. Tests: stdlib unittest; at least one fixture covering P-mode and drift rejection.
+
+## Later (On Demand)
+
+- `codebuddy` / `qoder` adapter migration.
+- `upgrade` 3-way merge and `.rej` output.
+- `check --staged` using git index snapshot; `--worktrees`; `--nested` report.
+- Extended MCP pin/launcher probes and setup helpers (from MSRCS `scripts/gate-mcp.py`, `scripts/mcp-cli.py`), keeping kit out of the MCP gateway/install business.
+- Personal/global skill install (Superpowers-style `agents-kit user install`, optional).
+- Orca plugin read-only status panel (reads `status --json`).
+
+## Explicitly Dropped / Not Planned
+
+- Rust rewrite (revisit only if single-binary distribution becomes necessary).
+- Ratatui TUI, WebUI, static export, daemon.
+- Basic Memory adapter, OKF/MIF/UMP/OMP standards, SQLite write locks, leases, inbox/accept, content_hash, JSONL audit.
+- MCP gateway (mcphub/Argus), LSP bridge, lsp-cli.
+- Self-built Claude Code / Cursor / Codex adapters (not used; existing repos' `forbidden_paths` ban `.claude/skills` and `.cursor/skills`).
+- cdylib plugin extensions, cross-host migration.

@@ -1,0 +1,99 @@
+# 06 · 开发迭代与覆盖已安装项目
+
+[English](../06-dev-workflow.md) | 简体中文
+
+## 解析优先级（runner 契约）
+
+所有项目入口（shim / `tools/agents-kit` / CLI）按顺序解析：
+
+1. `--kit-bin <path>` / `AGENTS_KIT_BIN`
+2. `AGENTS_KIT_DEV=<checkout>`（若 `AGENTS_KIT_FORBID_DEV=1` 则拒绝，退出 2）
+3. 项目固化/缓存：`tools/vendor/`、`~/.cache/agents-kit/<version>/`
+4. 已安装的 `agents-kit` 包（pixi/venv/uvx/pip）
+5. 缺失 → 报错并给出安装/缓存提示（pre-commit 不自动下载）
+
+Dev 模式向 stderr 打印 `[agents-kit DEV] <version> (<path>) dirty=<bool>`；`status --json` 的 `tool.source="dev"`、`tool.dirty`。
+
+## 本地开发循环
+
+```bash
+git clone https://gitee.com/chengxuewen/AgentsKit.git
+cd AgentsKit
+python3 -m agents_kit --version
+python3 -m unittest discover -s tests
+
+# 源码 CLI 直接操作任意已接入项目（--repo 全局参数）
+python3 -m agents_kit --repo /path/to/project check --json
+python3 -m agents_kit --repo /path/to/project status
+python3 -m agents_kit --repo /path/to/project sync --dry-run --diff
+python3 -m agents_kit --repo /path/to/project mcp list --json
+python3 -m agents_kit mcp status --json --repo /path/to/project
+
+# MCP 迭代闭环
+python3 -m agents_kit --repo /path/to/project mcp disable local-playwright
+python3 -m agents_kit --repo /path/to/project sync --dry-run --diff
+python3 -m agents_kit --repo /path/to/project sync
+python3 -m agents_kit --repo /path/to/project check --json
+```
+
+`--repo PATH` 支持绝对/相对路径，必须是已存在目录，且可放在子命令前后；不合法退出 2。它选择要操作的项目，不同于 `sync`/`check` 的 `--source/--target-root/--targets`（P-mode 源/目标/配置路径覆盖）与 `AGENTS_KIT_DEV`（选择运行哪个 AgentsKit 实现）。`-h`/`--help`（以及 `mcp --help`、`mcp enable --help`）以英文和 zh-CN 说明。`mcp enable/disable` 只改 `<repo>/.agents/mcp.json`；生成层 `.mcp.json`/opencode `mcp` 仅通过 `sync` 更新。`.agents/mcp.local.json` 保持不跟踪，只由 launcher 核心 `scripts/agents/mcp-launch.py`（经平台 `.sh`/`.cmd` 包装）运行期读取；`local-mcap` 需要项目 provider 或显式 command。支持 Linux/macOS/Windows：Windows 使用 `py -3`/`python` 与 `scripts\agents-kit.cmd`；生成的 launcher 包装与平台相关，切换系统后请重新运行 `sync`。
+
+## 覆盖已安装版本
+
+- **不修改项目 lock、不替换项目安装包**：通过 `--repo` + `python3 -m agents_kit`（在 AgentsKit 仓库根目录运行），或 `AGENTS_KIT_DEV=<checkout>` 让 shim 走源码。
+- 端到端测试项目 shim/pre-commit：
+
+```bash
+cd /path/to/project
+AGENTS_KIT_DEV=/path/to/AgentsKit tools/agents-kit check --staged
+AGENTS_KIT_DEV=/path/to/AgentsKit tools/agents-kit sync --dry-run --diff
+```
+
+- 写入测试优先在临时副本/worktree：
+
+```bash
+git -C /path/to/project worktree add /tmp/proj-test HEAD
+python3 -m agents_kit --repo /tmp/proj-test sync
+git -C /tmp/proj-test diff
+```
+
+## 远端主机测试
+
+```bash
+rsync -a --delete --exclude .git --exclude __pycache__ \
+  ./ 10.144.0.18-MSRTC-Ubuntu20-esxi:/tmp/AgentsKit-dev/
+ssh 10.144.0.18-MSRTC-Ubuntu20-esxi \
+  'cd /home/maxsense/Documents/ms_rtc && \
+   PYTHONPATH=/tmp/AgentsKit-dev/src python3 -m agents_kit \
+     --repo /home/maxsense/Documents/ms_rtc check --json'
+```
+
+或用分支/tag + `uvx --from git+...@<commit>`；后续可提供 `scripts/dev.py remote`。
+
+## 发布前 RC 验证
+
+```bash
+python3 scripts/build_release.py --version 0.2.0rc1
+python3 -m agents_kit dev install-cache dist/agents-kit-0.2.0rc1.pyz
+cp -a /path/to/project /tmp/project-rc
+python3 -m agents_kit --repo /tmp/project-rc upgrade --to 0.2.0rc1
+python3 -m agents_kit --repo /tmp/project-rc sync
+python3 -m agents_kit --repo /tmp/project-rc check
+```
+
+## 护栏
+
+1. Dev 永不写 `.agents/kit.lock`；只有已发布版本 `upgrade` 可以更新。
+2. 生成文件不写具体版本号。
+3. CI/生产 pre-commit 设 `AGENTS_KIT_FORBID_DEV=1`；dev/bin 覆盖直接退出 2。
+4. `sync` 支持 `--dry-run --diff`；dirty worktree 警告或要求 `--force`。
+5. guard 规则（canonical tree、symlink、forbidden_paths）在 dev 下同样生效。
+6. 真实项目优先只读 `check/status`；写入先在 worktree/副本验证。
+7. dev CLI schema 高于项目 lock 声明时提示迁移，不静默生成不兼容结构。
+
+## 发布流程
+
+- 分支开发 → 本地 fixture + 真实项目只读/副本验证 → 合并 main。
+- 打 tag `vX.Y.Z` → CI 运行测试矩阵（Python 3.8/3.12）→ 构建 `.pyz`/`.whl`/`SHA256SUMS` → 创建 Gitee Release。
+- 产物不可覆盖；修复发新 patch 版本。
+- 更新 `CHANGELOG.md` 与协议（若变更契约）。

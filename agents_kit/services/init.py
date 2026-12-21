@@ -1,0 +1,151 @@
+"""Project initialization (minimum MCP-complete skeleton)."""
+
+from __future__ import annotations
+
+import json
+import os
+from collections import OrderedDict
+from typing import Any, Dict, List, Optional
+
+from .. import PROTOCOL_SCHEMA, __version__
+from ..config import ConfigError, LOCK_REL, TARGETS_REL, load_json
+from ..guard import check_write_target
+from ..i18n import Translator
+from ..mcp import (
+    CATALOG_REL,
+    DEFAULT_LAUNCHER,
+    LAUNCHER_SH_REL,
+    MCP_CONFIG_REL,
+    MCP_LOCAL_REL,
+    dump_json,
+    kit_root,
+    load_catalog,
+    render_launchers,
+)
+from ..model import PlannedFile, RenderPlan
+from ..plan import apply_plan
+
+
+def _default_targets(languages: List[str], hosts_value: str) -> Dict[str, Any]:
+    default_path = os.path.join(kit_root(), "packs", "targets", "default.json")
+    data = load_json(default_path)
+    if not isinstance(data, dict):
+        raise ConfigError("default targets pack must contain a JSON object")
+    out = OrderedDict()
+    out["schema"] = PROTOCOL_SCHEMA
+    out["kit_version"] = __version__
+    out["source"] = data.get("source", ".agents")
+    out["locale"] = data.get("locale", "en")
+    packs = list(data.get("packs") or ["rules/common"])
+    for language in languages:
+        for item in str(language).split(","):
+            item = item.strip()
+            if not item:
+                continue
+            pack = "rules/" + item
+            if pack not in packs:
+                packs.append(pack)
+    out["packs"] = packs
+    requested_hosts = [h.strip() for h in str(hosts_value or "opencode,project").split(",") if h.strip()]
+    hosts = []
+    for host in data.get("hosts") or []:
+        if not isinstance(host, dict):
+            continue
+        entry = OrderedDict()
+        for key, value in host.items():
+            entry[key] = value
+        if requested_hosts:
+            entry["enabled"] = host.get("label") in requested_hosts
+        hosts.append(entry)
+    out["hosts"] = hosts
+    out["forbidden_paths"] = list(data.get("forbidden_paths") or [])
+    return out
+
+
+def _parse_mcp_selection(value: Optional[str], catalog: Dict[str, Any]) -> Dict[str, bool]:
+    servers = catalog.get("servers") or {}
+    names = list(servers.keys())
+    if value is None or value == "":
+        return {name: bool((servers.get(name) or {}).get("default_enabled", False)) for name in names}
+    raw = str(value).strip()
+    if raw.lower() == "none":
+        return {name: False for name in names}
+    if raw.lower() == "all":
+        return {name: True for name in names}
+    selected = []
+    for part in raw.split(","):
+        name = part.strip()
+        if not name:
+            continue
+        if name not in servers:
+            raise ConfigError("unknown MCP server in --mcp: %s" % name)
+        if name not in selected:
+            selected.append(name)
+    return {name: (name in selected) for name in names}
+
+
+def run_init(
+    repo: str,
+    tr: Translator,
+    languages: Optional[List[str]] = None,
+    hosts: str = "opencode,project",
+    mcp: Optional[str] = None,
+) -> Dict[str, Any]:
+    repo_abs = os.path.abspath(repo)
+    if not os.path.isdir(repo_abs):
+        raise ConfigError(tr.t("err.repo_not_dir", path=repo_abs))
+    if os.path.isfile(os.path.join(repo_abs, TARGETS_REL)) or os.path.isfile(os.path.join(repo_abs, MCP_CONFIG_REL)):
+        raise ConfigError(tr.t("err.init_already", repo=repo_abs))
+    catalog = load_catalog()
+    selection = _parse_mcp_selection(mcp, catalog)
+    targets = _default_targets(languages or [], hosts)
+    launcher = DEFAULT_LAUNCHER
+    mcp_data: "OrderedDict[str, Any]" = OrderedDict()
+    mcp_data["schema"] = 2
+    mcp_data["launcher"] = launcher
+    servers: "OrderedDict[str, Any]" = OrderedDict()
+    for name, enabled in selection.items():
+        entry: "OrderedDict[str, Any]" = OrderedDict()
+        entry["enabled"] = bool(enabled)
+        servers[name] = entry
+    mcp_data["servers"] = servers
+    local_example = OrderedDict()
+    local_example["schema"] = 2
+    local_example["notes"] = (
+        "Runtime-only local overrides (copy to .agents/mcp.local.json; never commit). "
+        "Read only by the MCP launcher; never rendered into .mcp.json or .opencode/opencode.json."
+    )
+    local_example["servers"] = OrderedDict(
+        [("local-codegraph", OrderedDict([("env", OrderedDict([("EXAMPLE_TOKEN", "replace-locally")]))]))]
+    )
+    launcher_files = render_launchers(catalog)
+    plan = RenderPlan(
+        files=[
+            PlannedFile(TARGETS_REL.replace(os.sep, "/"), dump_json(targets), source="init"),
+            PlannedFile(MCP_CONFIG_REL.replace(os.sep, "/"), dump_json(mcp_data), source="init"),
+        ]
+    )
+    for rel_path, content in launcher_files.items():
+        plan.files.append(PlannedFile(rel_path, content, source="init"))
+    plan.files.append(
+        PlannedFile(MCP_LOCAL_REL.replace(os.sep, "/") + ".example", dump_json(local_example), source="init")
+    )
+    forbidden: List[str] = list(targets.get("forbidden_paths") or [])
+    # Guard all targets before writing anything.
+    for item in plan.files:
+        check_write_target(repo_abs, item.path, forbidden)
+    written = apply_plan(repo_abs, plan, forbidden_paths=forbidden, dry_run=False)
+    launcher_abs = os.path.join(repo_abs, *LAUNCHER_SH_REL.split("/"))
+    if os.path.isfile(launcher_abs):
+        try:
+            os.chmod(launcher_abs, 0o755)
+        except OSError:
+            pass
+    return {
+        "repo": repo_abs,
+        "written": written,
+        "mcp_enabled": [name for name, enabled in selection.items() if enabled],
+        "mcp_servers": list(selection.keys()),
+        "launcher": launcher,
+        "launchers": list(launcher_files.keys()),
+    }

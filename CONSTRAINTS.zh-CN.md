@@ -1,0 +1,35 @@
+# CONSTRAINTS
+
+[English](CONSTRAINTS.md) | 简体中文
+
+> AgentsKit 仓库硬约束。变更前必须阅读；违反约束的改动不得合并。
+
+## Always-On Core
+
+1. 每次修改后立即验证；失败先停止、重读、恢复，不叠加修复。
+2. 不为了让检查通过而弱化或绕过 gate/测试。
+3. 不手改生成层；生成层问题回到源或生成器修复。
+4. 未获所有者明确授权，不提交、不推送、不发布。
+5. 结论必须带证据（命令输出或文件:行）；未验证的推断标注为推测。
+
+## 范围边界
+
+- **是**：Python 3.8+ 标准库 CLI、模板/包分发、确定性渲染、只读校验、显式升级与开发覆盖。
+- **不是**：Agent 运行时、记忆引擎/存储、SQLite 锁/租约/inbox 服务、MCP 网关、LSP bridge、策略拦截器、TUI/WebUI、daemon。
+- 保持 `.agents/` 为消费仓库唯一真源；不新增 `.outrigger/` 或并行配置树。
+- 默认只启用实际使用的宿主（OpenCode + `project` 的 `.mcp.json`）；其它 adapter 必须可禁用，不冒充可用。
+
+## 工程约束
+
+- 仅标准库；无第三方运行依赖；兼容 Python 3.8 与 3.12。
+- `check` / `status` / `doctor` 只读；不联网、不执行项目脚本。
+- `sync` 不写 `.agents/` 源树、不穿过符号链接、不写 `forbidden_paths`。
+- dev 模式不得修改 `kit.lock`；`AGENTS_KIT_FORBID_DEV=1` 时必须拒绝 dev 覆盖。
+- 渲染必须幂等、输出确定性；生成文件不写具体 kit 版本号。
+- 不输出/提交真实密钥、令牌或 `.agents/mcp.local.json`。
+
+## 禁止项
+
+- 禁止把完整 AgentOutrigger 控制平面需求重新引入本仓库（Basic Memory 适配器、写锁、租约、MCP 网关、LSP bridge、cdylib、WebUI）。
+- 禁止未经确认更改仓库许可证或 Remote。
+- 禁止跳过测试或仅凭手工观察宣称通过。

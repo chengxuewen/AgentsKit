@@ -1,0 +1,108 @@
+import json
+import os
+import subprocess
+import sys
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SRC = ROOT
+
+
+class CliTest(unittest.TestCase):
+    def run_cli(self, args, env_extra=None, cwd=None):
+        env = dict(os.environ)
+        env["PYTHONPATH"] = SRC + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
+        env.pop("AGENTS_KIT_DEV", None)
+        env.pop("AGENTS_KIT_BIN", None)
+        env.pop("AGENTS_KIT_FORBID_DEV", None)
+        if env_extra:
+            env.update(env_extra)
+        return subprocess.run(
+            [sys.executable, "-m", "agents_kit"] + list(args),
+            cwd=cwd or ROOT,
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+
+    def test_version(self):
+        proc = self.run_cli(["--version"])
+        self.assertEqual(proc.returncode, 0)
+        self.assertIn("agents-kit 0.1.0", proc.stdout)
+
+    def test_status_json_uninitialized(self):
+        proc = self.run_cli(["status", "--json", "--repo", ROOT])
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        data = json.loads(proc.stdout)
+        self.assertEqual(data["tool"]["name"], "agents-kit")
+        self.assertEqual(data["tool"]["version"], "0.1.0")
+        self.assertIn("initialized", data)
+        self.assertEqual(data["errors"], [])
+
+    def test_doctor_json_runs(self):
+        proc = self.run_cli(["doctor", "--json", "--repo", ROOT])
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        data = json.loads(proc.stdout)
+        names = [c["name"] for c in data["checks"]]
+        self.assertIn("python>=3.8", names)
+        self.assertIn("git_repo", names)
+
+    def test_unimplemented_command_exits_2(self):
+        proc = self.run_cli(["sync", "--repo", ROOT])
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn("not implemented", proc.stderr)
+
+    def test_forbid_dev_blocks_override(self):
+        proc = self.run_cli(
+            ["status", "--json", "--repo", ROOT],
+            env_extra={"AGENTS_KIT_DEV": ROOT, "AGENTS_KIT_FORBID_DEV": "1"},
+        )
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn("AGENTS_KIT_FORBID_DEV", proc.stderr)
+
+    def test_dev_mode_banner(self):
+        proc = self.run_cli(
+            ["status", "--json", "--repo", ROOT],
+            env_extra={"AGENTS_KIT_DEV": ROOT},
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("[agents-kit DEV]", proc.stderr)
+        data = json.loads(proc.stdout)
+        self.assertEqual(data["tool"]["source"], "dev")
+
+    def test_default_locale_is_english(self):
+        proc = self.run_cli(["status", "--repo", ROOT])
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("repo:", proc.stdout)
+        self.assertIn("initialized:", proc.stdout)
+
+    def test_lang_flag_switches_to_chinese(self):
+        proc = self.run_cli(["--lang", "zh-CN", "status", "--repo", ROOT])
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("仓库：", proc.stdout)
+        self.assertIn("已初始化：", proc.stdout)
+
+    def test_env_lang_switches_to_chinese(self):
+        proc = self.run_cli(["doctor", "--repo", ROOT], env_extra={"AGENTS_KIT_LANG": "zh-CN"})
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("通过", proc.stdout)
+
+    def test_chinese_help(self):
+        proc = self.run_cli(["--lang", "zh-CN", "--help"])
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("仓库内 Agent 治理单源工具包", proc.stdout)
+
+    def test_chinese_error_message(self):
+        proc = self.run_cli(["--lang", "zh-CN", "sync", "--repo", ROOT])
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn("尚未实现", proc.stderr)
+
+    def test_unknown_locale_falls_back_to_english(self):
+        proc = self.run_cli(["--lang", "fr", "status", "--repo", ROOT])
+        self.assertEqual(proc.returncode, 0)
+        self.assertIn("unknown locale", proc.stderr)
+        self.assertIn("repo:", proc.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

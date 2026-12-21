@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agents-kit"
+version = "0.1.0"
+description = "Repo-local agent governance single-source toolkit: render and validate .agents/ configs"
+readme = "README.md"
+requires-python = ">=3.8"
+license = { text = "UNLICENSED" }
+authors = [{ name = "chengxuewen" }]
+keywords = ["agents", "opencode", "mcp", "skills", "rules", "governance"]
+classifiers = [
+  "Environment :: Console",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.8",
+  "Programming Language :: Python :: 3.12",
+]
+dependencies = []
+
+[project.scripts]
+agents-kit = "agents_kit.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["agents_kit*"]

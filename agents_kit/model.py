@@ -1,0 +1,132 @@
+"""Domain models shared by CLI, adapters, gates and services.
+
+Keep this module dependency-free and Python 3.8 compatible.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any, Dict, List, Optional
+
+
+@dataclass
+class TargetSpec:
+    """A host declaration from .agents/targets.json hosts[]."""
+
+    label: str
+    kind: str
+    enabled: bool = True
+    file: Optional[str] = None
+    surfaces: List[str] = field(default_factory=list)
+    extra: Dict[str, Any] = field(default_factory=dict)
+
+    def to_dict(self) -> Dict[str, Any]:
+        data: Dict[str, Any] = {
+            "label": self.label,
+            "kind": self.kind,
+            "enabled": self.enabled,
+        }
+        if self.file:
+            data["file"] = self.file
+        if self.surfaces:
+            data["surfaces"] = list(self.surfaces)
+        return data
+
+
+@dataclass
+class ProjectConfig:
+    """Parsed .agents/targets.json (schema 3)."""
+
+    schema: int = 3
+    kit_version: str = ""
+    source: str = ".agents"
+    locale: str = "en"
+    packs: List[str] = field(default_factory=list)
+    hosts: List[TargetSpec] = field(default_factory=list)
+    forbidden_paths: List[str] = field(default_factory=list)
+    raw: Dict[str, Any] = field(default_factory=dict)
+
+    def enabled_hosts(self) -> List[TargetSpec]:
+        return [h for h in self.hosts if h.enabled]
+
+
+@dataclass
+class LockFile:
+    """Parsed .agents/kit.lock."""
+
+    schema: int = 1
+    kit_version: str = ""
+    artifact: Optional[str] = None
+    sha256: Optional[str] = None
+    files: Dict[str, str] = field(default_factory=dict)
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "schema": self.schema,
+            "kit_version": self.kit_version,
+            "artifact": self.artifact,
+            "sha256": self.sha256,
+            "files": dict(self.files),
+        }
+
+
+@dataclass
+class KitInfo:
+    """Which AgentsKit implementation is running."""
+
+    name: str = "agents-kit"
+    version: str = ""
+    source: str = "installed"  # dev | locked | installed
+    path: Optional[str] = None
+    dirty: Optional[bool] = None
+
+    def to_dict(self) -> Dict[str, Any]:
+        data: Dict[str, Any] = {
+            "name": self.name,
+            "version": self.version,
+            "source": self.source,
+        }
+        if self.path:
+            data["path"] = self.path
+        if self.dirty is not None:
+            data["dirty"] = self.dirty
+        return data
+
+
+@dataclass
+class Finding:
+    """A read-only check result."""
+
+    code: str
+    severity: str  # error | warning
+    path: str
+    message: str
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "code": self.code,
+            "severity": self.severity,
+            "path": self.path,
+            "message": self.message,
+        }
+
+
+@dataclass
+class PlannedFile:
+    """A deterministic output file computed by an adapter or hub renderer."""
+
+    path: str
+    content: str
+    policy: str = "replace"  # replace | markers | skip-if-exists
+    source: Optional[str] = None
+    markers: Optional[List[str]] = None
+
+
+@dataclass
+class RenderPlan:
+    """All planned writes for one project."""
+
+    files: List[PlannedFile] = field(default_factory=list)
+
+    def paths(self) -> List[str]:
+        return [f.path for f in self.files]

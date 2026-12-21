@@ -1,0 +1,80 @@
+"""Read-only status reporting."""
+
+from __future__ import annotations
+
+import os
+from typing import Any, Dict
+
+from ..config import ConfigError, find_targets_path, load_lock, load_targets
+from ..mcp import (
+    load_catalog,
+    load_effective_mcp,
+    mcp_summary,
+    resolve_path_context,
+    resolve_servers,
+)
+from ..model import KitInfo
+
+
+def _collect_mcp_summary(repo_abs: str) -> Dict[str, Any]:
+    try:
+        pathctx = resolve_path_context(repo_abs)
+        catalog = load_catalog()
+        config = load_effective_mcp(pathctx)
+        resolved = resolve_servers(catalog, config, pathctx["target_root"])
+        summary = mcp_summary(pathctx, catalog, config, resolved)
+        summary["migration_needed"] = bool(config.legacy)
+        return summary
+    except ConfigError as exc:
+        return {"error": str(exc)}
+
+
+def collect_status(repo: str, info: KitInfo) -> Dict[str, Any]:
+    repo_abs = os.path.abspath(repo)
+    result: Dict[str, Any] = {
+        "tool": info.to_dict(),
+        "repo": repo_abs,
+        "initialized": False,
+        "config": None,
+        "lock": None,
+        "mcp": None,
+        "errors": [],
+    }
+    try:
+        if find_targets_path(repo_abs) is None:
+            raise FileNotFoundError("no targets.json")
+        config, target_path, legacy = load_targets(repo_abs)
+    except FileNotFoundError:
+        pass  # uninitialized project is a normal status, not an error
+    except ConfigError as exc:
+        result["errors"].append(str(exc))
+    else:
+        result["initialized"] = True
+        result["config_path"] = os.path.relpath(target_path, repo_abs)
+        result["legacy_targets_path"] = bool(legacy)
+        result["config"] = {
+            "schema": config.schema,
+            "kit_version": config.kit_version,
+            "source": config.source,
+            "locale": config.locale,
+            "packs": list(config.packs),
+            "hosts": [h.to_dict() for h in config.hosts],
+            "forbidden_paths": list(config.forbidden_paths),
+        }
+    result["mcp"] = _collect_mcp_summary(repo_abs)
+    if isinstance(result["mcp"], dict) and result["mcp"].get("error"):
+        result["errors"].append(str(result["mcp"]["error"]))
+    try:
+        lock = load_lock(repo_abs)
+    except ConfigError as exc:
+        result["errors"].append(str(exc))
+    else:
+        if lock is not None:
+            result["lock"] = {
+                "schema": lock.schema,
+                "kit_version": lock.kit_version,
+                "artifact": lock.artifact,
+                "sha256": lock.sha256,
+                "file_count": len(lock.files),
+            }
+    return result

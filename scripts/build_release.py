@@ -1,0 +1,91 @@
+#!/usr/bin/env python3
+"""Build a deterministic single-file zipapp release artifact (stdlib only).
+
+Usage:
+  python3 scripts/build_release.py --version 0.1.0 [--out dist]
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import os
+import sys
+import zipfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+MAIN_TEMPLATE = """import sys
+from agents_kit.cli import main
+
+if __name__ == "__main__":
+    sys.exit(main())
+"""
+
+
+def _iter_files(base, suffix_filter=None):
+    files = []
+    for dirpath, dirnames, filenames in os.walk(base):
+        dirnames[:] = sorted(d for d in dirnames if d != "__pycache__" and not d.startswith("."))
+        for name in sorted(filenames):
+            if name.endswith((".pyc", ".pyo")):
+                continue
+            if suffix_filter and not name.endswith(suffix_filter):
+                continue
+            full = os.path.join(dirpath, name)
+            rel = os.path.relpath(full, base).replace(os.sep, "/")
+            files.append((full, rel))
+    return files
+
+
+def build(version: str, out_dir: str) -> str:
+    if not version:
+        raise SystemExit("--version is required")
+    os.makedirs(out_dir, exist_ok=True)
+    artifact = os.path.join(out_dir, "agents-kit-%s.pyz" % version)
+    src_pkg = os.path.join(ROOT, "agents_kit")
+    if not os.path.isdir(src_pkg):
+        raise SystemExit("missing source package: %s" % src_pkg)
+
+    # Normalize zip metadata for stable output.
+    fixed_time = (2026, 1, 1, 0, 0, 0)
+
+    def _add(zf, arcname, data):
+        info = zipfile.ZipInfo(arcname, date_time=fixed_time)
+        info.compress_type = zipfile.ZIP_DEFLATED
+        info.external_attr = 0o644 << 16
+        zf.writestr(info, data)
+
+    with zipfile.ZipFile(artifact, "w") as zf:
+        _add(zf, "__main__.py", MAIN_TEMPLATE)
+        for full, rel in _iter_files(src_pkg):
+            with open(full, "rb") as handle:
+                _add(zf, "agents_kit/" + rel, handle.read())
+
+    with open(artifact, "rb") as handle:
+        digest = hashlib.sha256(handle.read()).hexdigest()
+    sums = os.path.join(out_dir, "SHA256SUMS")
+    lines = []
+    if os.path.isfile(sums):
+        with open(sums, encoding="utf-8") as handle:
+            lines = [l for l in handle.read().splitlines() if l and not l.endswith(os.path.basename(artifact))]
+    lines.append("%s  %s" % (digest, os.path.basename(artifact)))
+    with open(sums, "w", encoding="utf-8", newline="\n") as handle:
+        handle.write("\n".join(sorted(lines)) + "\n")
+    # Keep output deterministic across platforms.
+    print("built %s" % artifact)
+    print("sha256 %s" % digest)
+    return artifact
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--version", default="")
+    parser.add_argument("--out", default=os.path.join(ROOT, "dist"))
+    args = parser.parse_args(argv)
+    build(args.version, os.path.abspath(args.out))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

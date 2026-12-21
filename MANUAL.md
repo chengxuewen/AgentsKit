@@ -1,0 +1,217 @@
+# AgentsKit Handbook (Quick Reference)
+
+English | [简体中文](MANUAL.zh-CN.md)
+
+For two audiences:
+
+- **Users**: onboard, sync, validate and upgrade AgentsKit in business repositories.
+- **Developers**: iterate on AgentsKit itself and override installed versions for testing.
+
+Full protocol: [PROTOCOL.md](PROTOCOL.md). Full design: [docs/README.md](docs/README.md).
+
+---
+
+## 1. User Handbook
+
+### 1.1 First-time onboarding (new project)
+
+Pin a version; do not clone the source repo by hand:
+
+```bash
+# Option A: one-off execution (once published)
+uvx --from "git+https://gitee.com/chengxuewen/AgentsKit.git@v0.1.0" agents-kit init \
+  --hosts opencode,project
+
+# Option B: pin in project dependencies
+pip install "git+https://gitee.com/chengxuewen/AgentsKit.git@v0.1.0"
+agents-kit init --hosts opencode,project
+
+# Option C: offline host (copy wheel to internal network first)
+pip install --no-index --find-links /path/to/wheels agents-kit==0.1.0
+agents-kit init --hosts opencode,project
+```
+
+Commit to the project:
+
+```text
+.agents/  (targets.json, kit.lock, rules/, skills/, agents/, memorys/, mcp.json)
+AGENTS.md  SKILL.md  CONSTRAINTS.md
+.mcp.json  .opencode/opencode.json  .opencode/agents/ ...
+scripts/agents/mcp-launch.py  (cross-platform MCP launcher core)
+scripts/agents/mcp-launch.sh  (POSIX wrapper)  scripts/agents/mcp-launch.cmd  (Windows wrapper)
+```
+
+**Cross-platform:** the CLI runs on Linux, macOS and Windows with Python 3.8+. On Windows use `py -3 -m agents_kit` (or `python -m agents_kit`) and `scripts\agents-kit.cmd`; the generated MCP launcher includes a shared Python core (`mcp-launch.py`) plus POSIX `.sh` and Windows `.cmd` wrappers, and a Windows shim template is available at `templates/agents-kit.shim.cmd.tmpl`.
+
+`init` defaults to explicit schema 2 `.agents/mcp.json` for the four built-ins (codegraph/serena enabled, playwright/mcap disabled) and generates the executable launcher. Select servers at init with `--mcp`:
+
+```bash
+agents-kit init --mcp all                       # enable all four built-ins
+agents-kit init --mcp none                      # explicit four entries, all disabled
+agents-kit init --mcp local-playwright,local-mcap
+```
+
+Add `agents-kit check` to pre-commit/CI and pin the same version.
+
+### 1.2 Daily commands
+
+```bash
+agents-kit sync                # re-render all enabled hosts from .agents/ (MCP -> .mcp.json + opencode mcp)
+agents-kit sync --dry-run --diff  # preview MCP generated-layer changes without writing
+agents-kit check --staged      # pre-commit (read-only check on staged snapshot)
+agents-kit check --json        # CI / full local check; findings as JSON
+agents-kit status --json       # read-only status incl. MCP summary for humans or Orca panels
+agents-kit doctor              # env, Python, git, lock, node/pixi/provider diagnostics (read-only)
+agents-kit --lang zh-CN status # Chinese CLI output (or AGENTS_KIT_LANG=zh-CN)
+```
+
+### 1.2.1 MCP servers (schema 2)
+
+Built-ins in `packs/mcp/servers.json` (schema 2): `local-codegraph` (npm 1.6.7, node), `local-playwright` (npm 0.0.82, node+chromium), `local-serena` (pixi env serena/task mcp-serena 2.1.0, pixi), `local-mcap` (project provider MediaServo; python3 + provider, e.g. `scripts/agents/mcp-mcap.py`).
+
+`.agents/mcp.json` schema 2:
+
+```json
+{
+  "schema": 2,
+  "launcher": "scripts/agents/mcp-launch.sh",
+  "servers": {
+    "local-codegraph": {"enabled": true},
+    "local-playwright": {"enabled": false},
+    "local-serena": {"enabled": true},
+    "local-mcap": {"enabled": false},
+    "custom-stdio": {"enabled": true, "type": "stdio", "command": "my-mcp", "args": ["--serve"]}
+  }
+}
+```
+
+- Omitted built-ins use catalog `default_enabled`; project overrides (`command`/`args`/`version`/`env`) override catalog defaults; parent P-mode overrides win over project config when applicable.
+- Legacy schema 1 (`mcpServers`) is readable; `status`/`adopt --check` report it and `adopt --write` migrates to schema 2.
+- `.agents/mcp.local.json` is runtime-only for the launcher (local env/secrets overrides) and is never rendered into tracked files.
+
+```bash
+agents-kit mcp list --json                  # catalog + current selection + dependency availability
+agents-kit mcp status --json                # enablement/source/dependencies + generated consistency
+agents-kit mcp disable local-playwright     # edits only <repo>/.agents/mcp.json
+agents-kit sync && agents-kit check         # apply selection to generated layer, then validate
+agents-kit mcp enable local-mcap            # next check reports error until provider/explicit command exists
+```
+
+`mcp enable`/`disable` never touch generated files and exit 2 for unknown names or uninitialized repos. `local-mcap` requires a project-owned provider implementation (`scripts/agents/mcp-mcap.py`, MediaServo path) or an explicit `command` override; AgentsKit does not copy MediaServo code or auto-install tools. The launcher core `scripts/agents/mcp-launch.py` (invoked via `.sh` on POSIX or `.cmd` on Windows) resolves catalog/project/local config and execs/spawns the target (clear error if a dependency/provider is missing).
+
+### 1.3 Upgrading skills / rule templates
+
+```bash
+agents-kit upgrade --to 1.2.0 --dry-run   # preview changes and conflicts
+agents-kit upgrade --to 1.2.0             # update kit-managed files and kit.lock
+agents-kit sync
+agents-kit check
+git add -A && git commit -m "chore(agents): upgrade agents-kit to 1.2.0"
+```
+
+- Locally modified kit files are preserved and reported as conflicts/`.rej`, never silently overwritten.
+- Commit `kit.lock` and generated changes together.
+
+### 1.4 Migrating existing repos
+
+```bash
+agents-kit adopt --check        # read-only detection of legacy targets path/schema
+agents-kit adopt --write        # migrate to .agents/targets.json schema 3
+agents-kit sync
+agents-kit check
+```
+
+### 1.5 Submodules / worktrees
+
+```bash
+# Parent shell + submodule source (e.g. ms_rtc + 3rdparty/MediaServo)
+agents-kit sync --source 3rdparty/MediaServo/.agents \
+  --target-root . --targets .agents/targets.json
+
+# Generated-layer consistency across Git worktrees
+agents-kit check --worktrees
+```
+
+### 1.6 FAQ
+
+| Problem | Fix |
+|---|---|
+| `check` reports generated drift | Run `agents-kit sync` then `check` again; never hand-edit generated files |
+| Missing locked artifact | Copy from Gitee Release into `~/.cache/agents-kit/<version>/`, or use offline wheel/vendor |
+| Dev mode leaked into CI | Set `AGENTS_KIT_FORBID_DEV=1` in CI/pre-commit |
+| Legacy targets path in old repo | Run `adopt --check`, confirm the plan, then `adopt --write` |
+| Need Chinese output/docs | CLI: `--lang zh-CN` / `AGENTS_KIT_LANG=zh-CN`; docs: `*.zh-CN.md`, `docs/zh-CN/` |
+| `mcp enable local-mcap` then `check` fails | Add a project provider (`scripts/agents/mcp-mcap.py` / MediaServo path) or set an explicit `command` in `.agents/mcp.json`; kit does not vendor MediaServo |
+| `check` reports MCP drift/disabled residue | Run `agents-kit sync`; generated `.mcp.json`/opencode `mcp` must match `.agents/mcp.json` |
+| Want to operate on another repo | Use `--repo PATH` (before or after subcommand); distinct from `--source/--target-root/--targets` and `AGENTS_KIT_DEV` |
+
+---
+
+## 2. Developer Handbook
+
+### 2.1 Local development
+
+```bash
+git clone https://gitee.com/chengxuewen/AgentsKit.git
+cd AgentsKit
+python3 -m agents_kit --version
+python3 -m agents_kit status --json
+python3 -m unittest discover -s tests
+```
+
+Zero third-party dependencies; code must stay compatible with Python 3.8+.
+
+### 2.2 Overriding installed versions (no lock change, no reinstall)
+
+`--repo PATH` selects the target project root (default cwd; absolute/relative, must be a directory; accepted before or after subcommands). It is not a P-mode path override (`--source`/`--target-root`/`--targets` are used by `sync`/`check` for submodule parent/child layouts) and does not replace `AGENTS_KIT_DEV` (which chooses which AgentsKit implementation runs). `-h`/`--help` explains this in English and zh-CN.
+
+```bash
+# Operate on any onboarded project directly from source (global --repo)
+python3 -m agents_kit --repo /path/to/project check --json
+python3 -m agents_kit --repo /path/to/project status
+python3 -m agents_kit --repo /path/to/project sync --dry-run --diff
+python3 -m agents_kit --repo /path/to/project mcp list --json
+python3 -m agents_kit mcp status --json --repo /path/to/project
+
+# End-to-end test the project shim / hooks
+cd /path/to/project
+AGENTS_KIT_DEV=/path/to/AgentsKit tools/agents-kit check --staged
+AGENTS_KIT_DEV=/path/to/AgentsKit tools/agents-kit sync --dry-run --diff
+```
+
+Prefer temporary copies/worktrees for write tests:
+
+```bash
+git -C /path/to/project worktree add /tmp/proj-test HEAD
+python3 -m agents_kit --repo /tmp/proj-test sync
+git -C /tmp/proj-test diff
+```
+
+### 2.3 Remote projects (ms_rtc / ModuKit / MSRCS, etc.)
+
+```bash
+rsync -a --delete --exclude .git --exclude __pycache__ \
+  ./ 10.144.0.18-MSRTC-Ubuntu20-esxi:/tmp/AgentsKit-dev/
+ssh 10.144.0.18-MSRTC-Ubuntu20-esxi \
+  'cd /home/maxsense/Documents/ms_rtc && \
+   PYTHONPATH=/tmp/AgentsKit-dev python3 -m agents_kit \
+     --repo /home/maxsense/Documents/ms_rtc check --json'
+```
+
+### 2.4 Pre-release RC and release
+
+```bash
+python3 scripts/build_release.py --version 0.2.0rc1
+python3 -m agents_kit dev install-cache dist/agents-kit-0.2.0rc1.pyz
+# test full upgrade --to 0.2.0rc1 -> sync -> check on a project copy
+```
+
+Release: merge main → tag `vX.Y.Z` → CI tests and uploads `.pyz`/`.whl`/`SHA256SUMS` to Gitee Release → update CHANGELOG.
+
+### 2.5 Guardrails
+
+- `AGENTS_KIT_FORBID_DEV=1` must be active in CI and production hooks.
+- Dev mode must never write `kit.lock`; never write canonical tree or through symlinks.
+- `check`/`status`/`doctor` are strictly read-only; `sync` executes no project scripts and performs no network access.
+- Never render `.agents/mcp.local.json` or secrets into tracked files.
+- Localization: all new CLI strings go through the message catalog (`en` + `zh-CN`); docs changes require both English and Chinese mirrors.

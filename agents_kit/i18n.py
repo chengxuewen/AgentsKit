@@ -1,0 +1,215 @@
+"""Localization catalog and locale resolution for AgentsKit CLI.
+
+Default locale: English (en). Supported secondary locale: Simplified Chinese (zh-CN).
+Resolution order: --lang LOCALE > AGENTS_KIT_LANG > en.
+JSON keys/identifiers remain stable English across locales.
+"""
+
+from __future__ import annotations
+
+import os
+from typing import Dict, Optional, Tuple
+
+DEFAULT_LOCALE = "en"
+SUPPORTED_LOCALES = ("en", "zh-CN")
+
+CATALOG: Dict[str, Dict[str, str]] = {
+    "en": {
+        "app.description": "AgentsKit: repo-local agent governance single-source toolkit",
+        "arg.repo": "target project root directory (default: cwd; absolute or relative path, must be an existing directory). --repo selects which project is operated on; it differs from --source/--target-root/--targets (P-mode source/target/config path overrides used by sync/check) and from AGENTS_KIT_DEV (which selects which AgentsKit implementation runs).",
+        "arg.kit_bin": "override kit executable/path",
+        "arg.lang": "UI locale: en (default) or zh-CN (also AGENTS_KIT_LANG)",
+        "arg.verbose": "verbose output",
+        "cmd.init": "create .agents/ skeleton and generated configs in a project",
+        "cmd.adopt": "detect legacy targets layout and migrate",
+        "cmd.sync": "render Generated Layer from .agents/",
+        "cmd.check": "read-only validation of Generated Layer and sources",
+        "cmd.status": "read-only project and lock status",
+        "cmd.upgrade": "upgrade kit-managed files to a released version",
+        "cmd.doctor": "read-only environment diagnosis",
+        "cmd.dev": "developer-only helpers",
+        "cmd.mcp": "inspect and toggle project MCP servers (list/status/enable/disable)",
+        "arg.mcp_selection": "MCP servers to enable: comma list of names, 'all', or 'none' (default: catalog defaults)",
+        "mcp.action.list": "list catalog servers, current selection and dependency availability",
+        "mcp.action.status": "show MCP enablement, source, dependencies and generated-layer consistency",
+        "mcp.action.enable": "enable a server in .agents/mcp.json (does not edit generated files)",
+        "mcp.action.disable": "disable a server in .agents/mcp.json (does not edit generated files)",
+        "arg.mcp_name": "MCP server name",
+        "arg.languages": "language pack(s), repeatable (e.g. rust,cpp)",
+        "arg.hosts": "comma separated host labels",
+        "arg.with_hooks": "install/print pre-commit hook snippet",
+        "arg.adopt_check": "read-only report (default)",
+        "arg.adopt_write": "write migration changes",
+        "arg.dry_run": "do not write files",
+        "arg.diff": "print unified diff",
+        "arg.worktrees": "include Git worktrees",
+        "arg.source": "P-mode canonical source directory override (e.g. submodule .agents); relative to --repo",
+        "arg.target_root": "P-mode target root directory override; relative to --repo",
+        "arg.targets": "P-mode targets config path override; relative to --repo",
+        "arg.staged": "validate staged Git index snapshot",
+        "arg.nested": "read-only nested project report",
+        "arg.json": "output JSON",
+        "arg.to_version": "target kit version",
+        "arg.artifact": "path to local release artifact",
+        "status.title": "AgentsKit {version} ({source})",
+        "status.repo": "repo: {repo}",
+        "status.initialized": "initialized: {value}",
+        "status.hosts": "hosts: {value}",
+        "status.lock": "lock: {value}",
+        "status.mcp": "mcp: {value}",
+        "yes": "yes",
+        "no": "no",
+        "on": "on",
+        "off": "off",
+        "doctor.ok": "OK  ",
+        "doctor.warn": "WARN",
+        "err.forbid_dev": "AGENTS_KIT_FORBID_DEV=1 forbids AGENTS_KIT_DEV / AGENTS_KIT_BIN / --kit-bin overrides",
+        "err.not_implemented": "{command} is not implemented yet in agents-kit v0.1.0 skeleton; see PROTOCOL.md and docs/04-architecture.md",
+        "err.repo_not_dir": "repo path is not a directory: {path}",
+        "err.init_already": "repo is already initialized (.agents/targets.json or .agents/mcp.json exists): {repo}",
+        "err.sync_uninitialized": "sync: no .agents/targets.json found under {repo}; run agents-kit init first (non-MCP rendering surfaces are not implemented yet)",
+        "err.check_uninitialized": "check: no .agents/targets.json found under {repo}; run agents-kit init first",
+        "err.mcp_config_missing": "missing .agents/mcp.json at {path}; run agents-kit init or create a schema 2 MCP config",
+        "err.mcp_uninitialized": "repo is not initialized for MCP (.agents/targets.json and .agents/mcp.json required): {repo}",
+        "err.mcp_legacy_write": "legacy MCP schema 1 cannot be edited directly; run agents-kit adopt --write to migrate to schema 2 first",
+        "err.mcp_unknown": "unknown MCP server: {name}",
+        "msg.wrote": "wrote {path}",
+        "msg.would_write": "would write {path}",
+        "msg.check_ok": "check: ok",
+        "msg.init_done": "initialized {repo}; next: agents-kit sync && agents-kit check",
+        "msg.next_steps": "next: agents-kit sync && agents-kit check",
+        "mcp.toggle_done": "{name} {state} in .agents/mcp.json",
+        "mcp.enabled_word": "enabled",
+        "mcp.disabled_word": "disabled",
+        "mcp.list_title": "MCP servers ({repo}):",
+        "mcp.status_title": "MCP status ({repo}):",
+        "mcp.no_findings": "no findings",
+        "adopt.title": "Adopt report ({repo}):",
+        "adopt.targets": "targets: {value}",
+        "adopt.mcp": "mcp: {value}",
+        "adopt.migrated": "migrated: {value}",
+        "adopt.none": "nothing to migrate",
+        "warn.unknown_locale": "unknown locale {locale!r}; falling back to en",
+    },
+    "zh-CN": {
+        "app.description": "AgentsKit：仓库内 Agent 治理单源工具包",
+        "arg.repo": "目标项目根目录（默认当前目录；可为绝对或相对路径，必须是已存在目录）。--repo 选择要操作的项目；它不同于 sync/check 的 P-mode 路径覆盖 --source/--target-root/--targets（子模块源/目标根/targets 配置），也不同于 AGENTS_KIT_DEV（选择运行哪个 AgentsKit 实现）。",
+        "arg.kit_bin": "指定 kit 可执行文件/路径（开发或排障）",
+        "arg.lang": "界面语言：en（默认）或 zh-CN（也支持 AGENTS_KIT_LANG）",
+        "arg.verbose": "输出更多信息",
+        "cmd.init": "在项目中创建 .agents/ 骨架与生成配置",
+        "cmd.adopt": "识别旧 targets 布局并迁移",
+        "cmd.sync": "从 .agents/ 渲染生成层",
+        "cmd.check": "只读校验生成层与源配置",
+        "cmd.status": "只读项目与锁文件状态",
+        "cmd.upgrade": "升级 kit 管理的文件到指定发布版本",
+        "cmd.doctor": "只读环境诊断",
+        "cmd.dev": "开发者辅助命令",
+        "cmd.mcp": "查看和切换项目 MCP 服务器（list/status/enable/disable）",
+        "arg.mcp_selection": "要启用的 MCP 服务器：逗号分隔名称、all 或 none（默认按 catalog default_enabled）",
+        "mcp.action.list": "列出 catalog、当前选择与依赖可用性",
+        "mcp.action.status": "显示 MCP 启用/来源/依赖以及生成层一致性",
+        "mcp.action.enable": "在 .agents/mcp.json 中启用服务器（不直接修改生成文件）",
+        "mcp.action.disable": "在 .agents/mcp.json 中禁用服务器（不直接修改生成文件）",
+        "arg.mcp_name": "MCP 服务器名称",
+        "arg.languages": "语言包，可重复指定（如 rust,cpp）",
+        "arg.hosts": "逗号分隔的宿主标签",
+        "arg.with_hooks": "安装/打印 pre-commit hook 片段",
+        "arg.adopt_check": "只读报告（默认）",
+        "arg.adopt_write": "写入迁移变更",
+        "arg.dry_run": "不写入文件",
+        "arg.diff": "输出统一 diff",
+        "arg.worktrees": "包含 Git worktree",
+        "arg.source": "P-mode canonical source 目录覆盖（如子模块 .agents）；相对 --repo 解析",
+        "arg.target_root": "P-mode 目标根目录覆盖；相对 --repo 解析",
+        "arg.targets": "P-mode targets 配置文件路径覆盖；相对 --repo 解析",
+        "arg.staged": "校验暂存区 Git 索引快照",
+        "arg.nested": "嵌套子项目只读报告",
+        "arg.json": "输出 JSON",
+        "arg.to_version": "目标 kit 版本",
+        "arg.artifact": "本地发布产物路径",
+        "status.title": "AgentsKit {version}（{source}）",
+        "status.repo": "仓库：{repo}",
+        "status.initialized": "已初始化：{value}",
+        "status.hosts": "宿主：{value}",
+        "status.lock": "锁定版本：{value}",
+        "status.mcp": "MCP：{value}",
+        "yes": "是",
+        "no": "否",
+        "on": "启用",
+        "off": "禁用",
+        "doctor.ok": "通过",
+        "doctor.warn": "警告",
+        "err.forbid_dev": "AGENTS_KIT_FORBID_DEV=1 禁止 AGENTS_KIT_DEV / AGENTS_KIT_BIN / --kit-bin 开发覆盖",
+        "err.not_implemented": "{command} 在 agents-kit v0.1.0 骨架中尚未实现；参见 PROTOCOL.zh-CN.md 与 docs/zh-CN/04-architecture.md",
+        "err.repo_not_dir": "repo 路径不是目录：{path}",
+        "err.init_already": "仓库已初始化（已存在 .agents/targets.json 或 .agents/mcp.json）：{repo}",
+        "err.sync_uninitialized": "sync：未在 {repo} 找到 .agents/targets.json；请先运行 agents-kit init（非 MCP 渲染面尚未实现）",
+        "err.check_uninitialized": "check：未在 {repo} 找到 .agents/targets.json；请先运行 agents-kit init",
+        "err.mcp_config_missing": "缺少 .agents/mcp.json（{path}）；请先运行 agents-kit init 或创建 schema 2 MCP 配置",
+        "err.mcp_uninitialized": "仓库尚未完成 MCP 初始化（需要 .agents/targets.json 与 .agents/mcp.json）：{repo}",
+        "err.mcp_legacy_write": "旧版 MCP schema 1 不能直接编辑；请先运行 agents-kit adopt --write 迁移到 schema 2",
+        "err.mcp_unknown": "未知 MCP 服务器：{name}",
+        "msg.wrote": "已写入 {path}",
+        "msg.would_write": "将写入 {path}",
+        "msg.check_ok": "check：通过",
+        "msg.init_done": "已初始化 {repo}；下一步：agents-kit sync && agents-kit check",
+        "msg.next_steps": "下一步：agents-kit sync && agents-kit check",
+        "mcp.toggle_done": "已在 .agents/mcp.json 中{state} {name}",
+        "mcp.enabled_word": "启用",
+        "mcp.disabled_word": "禁用",
+        "mcp.list_title": "MCP 服务器（{repo}）：",
+        "mcp.status_title": "MCP 状态（{repo}）：",
+        "mcp.no_findings": "无问题",
+        "adopt.title": "Adopt 报告（{repo}）：",
+        "adopt.targets": "targets：{value}",
+        "adopt.mcp": "MCP：{value}",
+        "adopt.migrated": "已迁移：{value}",
+        "adopt.none": "无需迁移",
+        "warn.unknown_locale": "未知语言 {locale!r}，回退到 en",
+    },
+}
+
+
+def normalize_locale(raw: Optional[str]) -> Optional[str]:
+    """Map common locale spellings to supported locales; None if unknown."""
+    if not raw:
+        return None
+    value = raw.strip().replace("_", "-")
+    low = value.lower()
+    if low in ("en", "en-us", "en-gb"):
+        return "en"
+    if low in ("zh", "zh-cn", "zh-hans", "zh-sg", "cn"):
+        return "zh-CN"
+    return None
+
+
+def resolve_locale(cli_locale: Optional[str] = None, env: Optional[Dict[str, str]] = None) -> Tuple[str, Optional[str]]:
+    """Return (locale, warning_or_None)."""
+    env_map = os.environ if env is None else env
+    raw = cli_locale or env_map.get("AGENTS_KIT_LANG") or DEFAULT_LOCALE
+    locale = normalize_locale(raw)
+    if locale is None:
+        return DEFAULT_LOCALE, CATALOG[DEFAULT_LOCALE]["warn.unknown_locale"].format(locale=raw)
+    return locale, None
+
+
+def pre_scan_locale(argv) -> Optional[str]:
+    """Find --lang before argparse builds localized help."""
+    args = list(argv)
+    for idx, token in enumerate(args):
+        if token == "--lang" and idx + 1 < len(args):
+            return args[idx + 1]
+        if token.startswith("--lang="):
+            return token.split("=", 1)[1]
+    return None
+
+
+class Translator:
+    def __init__(self, locale: str):
+        self.locale = locale if locale in CATALOG else DEFAULT_LOCALE
+
+    def t(self, key: str, **kwargs) -> str:
+        table = CATALOG.get(self.locale) or CATALOG[DEFAULT_LOCALE]
+        template = table.get(key) or CATALOG[DEFAULT_LOCALE].get(key) or key
+        return template.format(**kwargs) if kwargs else template

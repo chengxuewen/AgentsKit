@@ -1,0 +1,401 @@
+"""Command-line interface for AgentsKit."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from typing import List, Optional
+
+from . import __version__, TOOL_NAME
+from .config import ConfigError
+from .guard import GuardError
+from .i18n import Translator, pre_scan_locale, resolve_locale
+from .runner import DevOverrideRefused, dev_banner, tool_info
+from .services.adopt import run_adopt
+from .services.check import run_check
+from .services.doctor import collect_doctor
+from .services.init import run_init
+from .services.mcp import collect_mcp_list, collect_mcp_status, set_mcp_enabled
+from .services.status import collect_status
+from .services.stub import ServiceNotImplemented, not_implemented
+from .services.sync import run_sync
+
+
+def _add_common(parser: argparse.ArgumentParser, suppress: bool, tr: Translator) -> None:
+    default = argparse.SUPPRESS if suppress else None
+    parser.add_argument("--repo", default=default, help=tr.t("arg.repo"))
+    parser.add_argument("--kit-bin", dest="kit_bin", default=default, help=tr.t("arg.kit_bin"))
+    parser.add_argument("--lang", dest="lang", default=argparse.SUPPRESS if suppress else None, help=tr.t("arg.lang"))
+    parser.add_argument(
+        "-v", "--verbose", action="store_true", default=argparse.SUPPRESS if suppress else False,
+        help=tr.t("arg.verbose"),
+    )
+
+
+def _add_pmode(parser: argparse.ArgumentParser, tr: Translator) -> None:
+    parser.add_argument("--source", default=None, help=tr.t("arg.source"))
+    parser.add_argument("--target-root", dest="target_root", default=None, help=tr.t("arg.target_root"))
+    parser.add_argument("--targets", default=None, help=tr.t("arg.targets"))
+
+
+def _formatter(prog: str) -> argparse.HelpFormatter:
+    # Keep long option names such as --target-root unbroken in localized help.
+    return argparse.HelpFormatter(prog, width=160)
+
+
+def build_parser(tr: Translator) -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog=TOOL_NAME,
+        description=tr.t("app.description"),
+        formatter_class=_formatter,
+    )
+    parser.add_argument("--version", action="version", version="%s %s" % (TOOL_NAME, __version__))
+    _add_common(parser, suppress=False, tr=tr)
+
+    sub = parser.add_subparsers(dest="command", metavar="<command>")
+
+    def add(name: str, help_key: str):
+        p = sub.add_parser(
+            name,
+            help=tr.t(help_key),
+            description=tr.t(help_key),
+            formatter_class=_formatter,
+        )
+        _add_common(p, suppress=True, tr=tr)
+        return p
+
+    p_init = add("init", "cmd.init")
+    p_init.add_argument("--languages", action="append", default=[], help=tr.t("arg.languages"))
+    p_init.add_argument("--hosts", default="opencode,project", help=tr.t("arg.hosts"))
+    p_init.add_argument("--with-hooks", action="store_true", help=tr.t("arg.with_hooks"))
+    p_init.add_argument("--mcp", nargs="?", const="", default=None, help=tr.t("arg.mcp_selection"))
+
+    p_adopt = add("adopt", "cmd.adopt")
+    p_adopt.add_argument("--check", action="store_true", help=tr.t("arg.adopt_check"))
+    p_adopt.add_argument("--write", action="store_true", help=tr.t("arg.adopt_write"))
+
+    p_sync = add("sync", "cmd.sync")
+    p_sync.add_argument("--dry-run", action="store_true", help=tr.t("arg.dry_run"))
+    p_sync.add_argument("--diff", action="store_true", help=tr.t("arg.diff"))
+    p_sync.add_argument("--worktrees", action="store_true", help=tr.t("arg.worktrees"))
+    _add_pmode(p_sync, tr)
+
+    p_check = add("check", "cmd.check")
+    p_check.add_argument("--staged", action="store_true", help=tr.t("arg.staged"))
+    p_check.add_argument("--worktrees", action="store_true", help=tr.t("arg.worktrees"))
+    p_check.add_argument("--nested", action="store_true", help=tr.t("arg.nested"))
+    p_check.add_argument("--json", dest="as_json", action="store_true", help=tr.t("arg.json"))
+    _add_pmode(p_check, tr)
+
+    p_status = add("status", "cmd.status")
+    p_status.add_argument("--json", dest="as_json", action="store_true", help=tr.t("arg.json"))
+
+    p_mcp = add("mcp", "cmd.mcp")
+    mcp_sub = p_mcp.add_subparsers(dest="mcp_command", metavar="<action>")
+
+    def add_mcp_action(name: str, help_key: str):
+        action = mcp_sub.add_parser(
+            name,
+            help=tr.t(help_key),
+            description=tr.t(help_key),
+            formatter_class=_formatter,
+        )
+        _add_common(action, suppress=True, tr=tr)
+        return action
+
+    p_mcp_list = add_mcp_action("list", "mcp.action.list")
+    p_mcp_list.add_argument("--json", dest="as_json", action="store_true", help=tr.t("arg.json"))
+    _add_pmode(p_mcp_list, tr)
+    p_mcp_status = add_mcp_action("status", "mcp.action.status")
+    p_mcp_status.add_argument("--json", dest="as_json", action="store_true", help=tr.t("arg.json"))
+    _add_pmode(p_mcp_status, tr)
+    p_mcp_enable = add_mcp_action("enable", "mcp.action.enable")
+    p_mcp_enable.add_argument("name", help=tr.t("arg.mcp_name"))
+    p_mcp_disable = add_mcp_action("disable", "mcp.action.disable")
+    p_mcp_disable.add_argument("name", help=tr.t("arg.mcp_name"))
+
+    p_upgrade = add("upgrade", "cmd.upgrade")
+    p_upgrade.add_argument("--to", dest="to_version", default=None, help=tr.t("arg.to_version"))
+    p_upgrade.add_argument("--dry-run", action="store_true", help=tr.t("arg.dry_run"))
+
+    p_doctor = add("doctor", "cmd.doctor")
+    p_doctor.add_argument("--json", dest="as_json", action="store_true", help=tr.t("arg.json"))
+
+    p_dev = add("dev", "cmd.dev")
+    dev_sub = p_dev.add_subparsers(dest="dev_command", metavar="<dev-command>")
+    p_cache = dev_sub.add_parser(
+        "install-cache",
+        help="install a local release artifact into cache",
+        formatter_class=_formatter,
+    )
+    p_cache.add_argument("artifact", nargs="?", help=tr.t("arg.artifact"))
+
+    return parser
+
+
+def _print_json(data) -> None:
+    sys.stdout.write(json.dumps(data, ensure_ascii=False, indent=2, sort_keys=True) + "\n")
+
+
+def _human_server_line(entry, tr: Translator) -> str:
+    state = tr.t("on") if entry.get("enabled") else tr.t("off")
+    deps = entry.get("dependencies") or {}
+    dep_text = ", ".join(
+        "%s:%s" % (req, tr.t("yes") if (deps.get(req) or {}).get("ok") else tr.t("no"))
+        for req in entry.get("requires") or []
+    ) or "-"
+    source = entry.get("source") or "-"
+    line = "%s  %-18s kind=%s source=%s deps=[%s] available=%s" % (
+        state,
+        entry.get("name", ""),
+        entry.get("kind", "custom"),
+        source,
+        dep_text,
+        tr.t("yes") if entry.get("available") else tr.t("no"),
+    )
+    if entry.get("error"):
+        line += " error=%s" % entry.get("error")
+    return line
+
+
+def _human_findings(findings, tr: Translator) -> List[str]:
+    if not findings:
+        return [tr.t("mcp.no_findings")]
+    lines = []
+    for finding in findings:
+        lines.append(
+            "[%s] %s %s: %s"
+            % (finding["severity"], finding["code"], finding["path"], finding["message"])
+        )
+    return lines
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    raw_argv = list(sys.argv[1:] if argv is None else argv)
+    pre_locale, warning = resolve_locale(pre_scan_locale(raw_argv))
+    tr = Translator(pre_locale)
+    if warning:
+        sys.stderr.write("agents-kit: %s\n" % warning)
+
+    parser = build_parser(tr)
+    args = parser.parse_args(raw_argv)
+
+    # Resolve final locale (handles --lang after subcommand / absence).
+    locale, warning = resolve_locale(getattr(args, "lang", None))
+    if warning:
+        sys.stderr.write("agents-kit: %s\n" % warning)
+    tr = Translator(locale)
+
+    repo_input = getattr(args, "repo", None) or os.getcwd()
+    repo = os.path.abspath(repo_input)
+    if not os.path.isdir(repo):
+        sys.stderr.write("agents-kit: %s\n" % tr.t("err.repo_not_dir", path=repo_input))
+        return 2
+
+    try:
+        info = tool_info(getattr(args, "kit_bin", None))
+    except DevOverrideRefused:
+        sys.stderr.write("agents-kit: %s\n" % tr.t("err.forbid_dev"))
+        return 2
+    banner = dev_banner(info)
+    if banner:
+        sys.stderr.write(banner + "\n")
+
+    command = args.command
+    if command is None:
+        parser.print_help()
+        return 0
+
+    try:
+        if command == "status":
+            data = collect_status(repo, info)
+            if args.as_json:
+                _print_json(data)
+            else:
+                hosts = []
+                if data.get("config"):
+                    hosts = [
+                        "%s:%s" % (h["label"], tr.t("on") if h["enabled"] else tr.t("off"))
+                        for h in data["config"]["hosts"]
+                    ]
+                mcp = data.get("mcp") or {}
+                if mcp.get("error"):
+                    mcp_value = mcp["error"]
+                else:
+                    enabled_names = list(mcp.get("enabled") or [])
+                    mcp_value = "%d/%d (%s)" % (
+                        len(enabled_names),
+                        int(mcp.get("total") or 0),
+                        ", ".join(enabled_names) or "-",
+                    )
+                    if mcp.get("legacy_schema"):
+                        mcp_value += " [legacy schema 1]"
+                sys.stdout.write(
+                    "%s\n%s\n%s\n%s\n%s\n%s\n"
+                    % (
+                        tr.t("status.title", version=info.version, source=info.source),
+                        tr.t("status.repo", repo=repo),
+                        tr.t("status.initialized", value=tr.t("yes") if data["initialized"] else tr.t("no")),
+                        tr.t("status.hosts", value=", ".join(hosts) or "-"),
+                        tr.t("status.mcp", value=mcp_value),
+                        tr.t("status.lock", value=(data.get("lock") or {}).get("kit_version", "-")),
+                    )
+                )
+            return 0
+
+        if command == "doctor":
+            data = collect_doctor(repo)
+            if args.as_json:
+                _print_json(data)
+            else:
+                for check in data["checks"]:
+                    label = tr.t("doctor.ok") if check["ok"] else tr.t("doctor.warn")
+                    sys.stdout.write("%s %-18s %s\n" % (label, check["name"], check["detail"]))
+            return 0
+
+        if command == "init":
+            data = run_init(
+                repo,
+                tr,
+                languages=args.languages,
+                hosts=args.hosts,
+                mcp=args.mcp,
+            )
+            for path in data.get("written") or []:
+                sys.stdout.write(tr.t("msg.wrote", path=path) + "\n")
+            sys.stdout.write(tr.t("msg.init_done", repo=data.get("repo", repo)) + "\n")
+            return 0
+
+        if command == "adopt":
+            data = run_adopt(repo, check=bool(args.check), write=bool(args.write))
+            sys.stdout.write(tr.t("adopt.title", repo=repo) + "\n")
+            targets_info = data.get("targets") or {}
+            mcp_info = data.get("mcp") or {}
+            targets_value = targets_info.get("path") or "-"
+            if targets_info.get("legacy"):
+                targets_value += " [legacy schema %s]" % targets_info.get("schema")
+            sys.stdout.write(tr.t("adopt.targets", value=targets_value) + "\n")
+            mcp_value = mcp_info.get("path") or "-"
+            if mcp_info.get("legacy_schema"):
+                mcp_value += " [legacy schema 1; migratable to schema 2]"
+            elif mcp_info.get("present"):
+                mcp_value += " [schema %s]" % mcp_info.get("schema")
+            sys.stdout.write(tr.t("adopt.mcp", value=mcp_value) + "\n")
+            if args.write:
+                written = data.get("written") or []
+                if written:
+                    sys.stdout.write(tr.t("adopt.migrated", value=", ".join(written)) + "\n")
+                else:
+                    sys.stdout.write(tr.t("adopt.none") + "\n")
+            return 0
+
+        if command == "sync":
+            data = run_sync(
+                repo,
+                tr,
+                dry_run=bool(args.dry_run),
+                show_diff=bool(args.diff),
+                source=args.source,
+                target_root=args.target_root,
+                targets=args.targets,
+            )
+            if args.diff and data.get("diff"):
+                sys.stdout.write(data["diff"])
+                if not data["diff"].endswith("\n"):
+                    sys.stdout.write("\n")
+            for path in data.get("written") or []:
+                if data.get("dry_run"):
+                    sys.stdout.write(tr.t("msg.would_write", path=path) + "\n")
+                else:
+                    sys.stdout.write(tr.t("msg.wrote", path=path) + "\n")
+            return 0
+
+        if command == "check":
+            data = run_check(
+                repo,
+                tr,
+                source=args.source,
+                target_root=args.target_root,
+                targets=args.targets,
+            )
+            if args.as_json:
+                _print_json(data)
+            else:
+                findings = data.get("findings") or []
+                if not findings:
+                    sys.stdout.write(tr.t("msg.check_ok") + "\n")
+                else:
+                    for line in _human_findings(findings, tr):
+                        sys.stdout.write(line + "\n")
+            return 0 if data.get("ok") else 1
+
+        if command == "mcp":
+            action = getattr(args, "mcp_command", None)
+            if action is None:
+                sys.stderr.write("agents-kit: mcp requires one of: list, status, enable, disable\n")
+                return 2
+            if action == "list":
+                data = collect_mcp_list(
+                    repo,
+                    source=getattr(args, "source", None),
+                    target_root=getattr(args, "target_root", None),
+                    targets=getattr(args, "targets", None),
+                )
+                if args.as_json:
+                    _print_json(data)
+                else:
+                    sys.stdout.write(tr.t("mcp.list_title", repo=data["repo"]) + "\n")
+                    for entry in data.get("servers") or []:
+                        sys.stdout.write(_human_server_line(entry, tr) + "\n")
+                return 0
+            if action == "status":
+                data = collect_mcp_status(
+                    repo,
+                    source=getattr(args, "source", None),
+                    target_root=getattr(args, "target_root", None),
+                    targets=getattr(args, "targets", None),
+                )
+                if args.as_json:
+                    _print_json(data)
+                else:
+                    sys.stdout.write(tr.t("mcp.status_title", repo=data["repo"]) + "\n")
+                    for entry in data.get("servers") or []:
+                        sys.stdout.write(_human_server_line(entry, tr) + "\n")
+                    generated = data.get("generated") or {}
+                    for key in ("mcp_json", "opencode"):
+                        info_gen = generated.get(key) or {}
+                        sys.stdout.write(
+                            "%s: exists=%s consistent=%s\n"
+                            % (
+                                info_gen.get("path", key),
+                                tr.t("yes") if info_gen.get("exists") else tr.t("no"),
+                                tr.t("yes") if info_gen.get("consistent") else tr.t("no"),
+                            )
+                        )
+                    for line in _human_findings(data.get("findings") or [], tr):
+                        sys.stdout.write(line + "\n")
+                return 0
+            if action in ("enable", "disable"):
+                enabled = action == "enable"
+                data = set_mcp_enabled(repo, args.name, enabled, tr)
+                state_key = "mcp.enabled_word" if data.get("enabled") else "mcp.disabled_word"
+                sys.stdout.write(
+                    tr.t("mcp.toggle_done", name=data.get("name"), state=tr.t(state_key)) + "\n"
+                )
+                sys.stdout.write(tr.t("msg.next_steps") + "\n")
+                return 0
+
+        if command in ("upgrade", "dev"):
+            try:
+                not_implemented(command)
+            except ServiceNotImplemented:
+                sys.stderr.write("agents-kit: %s\n" % tr.t("err.not_implemented", command=command))
+                return 2
+    except (ConfigError, GuardError) as exc:
+        sys.stderr.write("agents-kit: %s\n" % exc)
+        return 2
+
+    parser.print_help()
+    return 2

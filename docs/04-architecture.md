@@ -1,0 +1,127 @@
+# 04 · Architecture
+
+English | [简体中文](zh-CN/04-architecture.md)
+
+## Layers
+
+```text
+CLI layer        agents-kit arg parsing, --repo/--kit-bin/--lang/--json/--dry-run/diff, exit codes
+   │
+Service layer    init / adopt / sync / check / status / doctor / mcp (list/status/enable/disable)
+   │
+Domain layer     ProjectConfig(targets) / SourceTree(.agents) / LockFile / MCP catalog+selection
+                 RenderPlan / PlannedFile / Finding / KitInfo
+   │
+Adapter layer    Adapter: opencode / project_mcp / codebuddy / qoder (future kinds disabled)
+Gate layer       Gate: drift / skills / rules / memory / mcp / nested
+   │
+Infrastructure   filesystem guard, git wrapper, json/toml io, cache/artifact resolver, dev runner, i18n
+```
+
+`--repo` semantics: target project root (default cwd; absolute/relative; must be a directory; accepted before/after subcommands). It is distinct from `--source/--target-root/--targets` (P-mode path overrides for `sync`/`check`) and `AGENTS_KIT_DEV` (kit implementation override). Both locales explain this in `-h`.
+
+## Source Layout
+
+```text
+AgentsKit/
+  PROTOCOL.md  MANUAL.md  README.md  AGENTS.md  CONSTRAINTS.md  CHANGELOG.md
+  README.zh-CN.md  PROTOCOL.zh-CN.md  MANUAL.zh-CN.md  AGENTS.zh-CN.md  CONSTRAINTS.zh-CN.md
+  pyproject.toml
+  agents_kit/
+    __init__.py          version and package metadata
+    __main__.py          python -m agents_kit
+    cli.py               argparse entry and command dispatch
+    i18n.py              locale catalog (en default, zh-CN) and locale resolution
+    runner.py            dev/cache/installed resolution and override guardrails
+    model.py             dataclass domain models
+    config.py            targets.json / kit.lock loading and validation
+    mcp.py               MCP catalog/selection/override resolution, rendering, launcher materialization
+    plan.py              RenderPlan computation and guarded writes
+    guard.py             path/symlink/forbidden_paths guard
+    gitutil.py           read-only git wrappers (staged/worktrees/paths)
+    adapters/
+      base.py            Adapter abstraction and capability set
+      opencode.py        OpenCode config rendering (skeleton)
+      project_mcp.py     .mcp.json rendering (skeleton)
+      codebuddy.py       optional (skeleton)
+      qoder.py           optional (skeleton)
+    gates/
+      base.py            Finding/Gate base
+      drift.py skills.py rules.py memory.py mcp.py nested.py
+    services/
+      init.py adopt.py sync.py check.py upgrade.py status.py doctor.py mcp.py
+  packs/
+    targets/default.json
+    mcp/servers.json      schema 2 built-in MCP catalog (4 pinned servers)
+    rules/common/*.md
+    skills/repo-audit/SKILL.md
+    agents/  memorys/
+  templates/
+    AGENTS.md.tmpl  SKILL.md.tmpl  CONSTRAINTS.md.tmpl
+    agents-kit.shim.tmpl  agents-kit.shim.cmd.tmpl   POSIX / Windows shim templates
+    mcp-launch.py.tmpl    cross-platform MCP launcher core (catalog embedded at init)
+    mcp-launch.sh.tmpl  mcp-launch.cmd.tmpl   POSIX / Windows launcher wrappers
+  tests/
+    test_cli.py test_model_guard.py test_mcp.py
+  scripts/
+    agents-kit  build_release.py  dev.py
+  docs/
+    ... English docs
+    zh-CN/ Chinese mirrors
+    adr/
+```
+
+## Rendering Data Flow
+
+```text
+Load .agents/targets.json + kit.lock
+        │
+        ▼
+Scan Canonical Source: rules/**、skills/*/SKILL.md、agents/*.md、memorys/*.md、mcp.json
+        │
+        ▼
+For each enabled hosts[] call Adapter.plan(ctx)
+        │
+        ▼
+Merge into RenderPlan (PlannedFile list: path/content/source/policy)
+        │
+        ├─ check: compare with disk/index snapshot -> Finding[] -> exit 0/1
+        ├─ sync:  guard check -> atomic writes -> report written/skipped
+        └─ diff:  print unified diff, no writes
+```
+
+Design points:
+
+- `check` and `sync` share one RenderPlan so "check passes but sync writes something else" cannot happen.
+- Adapters are pure: read context, return plan; never write, access network or run commands.
+- Each generated file has a `policy` (`replace` / `markers` / `skip-if-exists`) handled centrally.
+- Root docs replace only marker regions; other generated files are fully generated.
+- Paths resolve relative to `--repo`; P-mode overrides via `--source/--target-root/--targets`.
+- MCP resolution: catalog defaults < project `.agents/mcp.json` < parent P-mode override. `sync` renders `.mcp.json` (`mcpServers`) and `.opencode/opencode.json` `mcp` (preserving non-MCP keys and local/stdio style), never reading `.agents/mcp.local.json` (runtime-only for the launcher). Disabled entries are omitted; guarded writes pre-validate all targets before the first write.
+- `check` runs the `mcp` gate: config validity/legacy warning, selected built-ins, launcher existence, generated-layer drift/disabled residue, `local-mcap` provider/command requirement and local secret leakage.
+
+## Errors and Exit Codes
+
+- `Finding(severity=error)` → `check` exit 1.
+- Unparseable config, unsupported schema, guard violation, blocked dev override → exit 2.
+- Human-readable errors to stderr; `--json` outputs structured errors.
+
+## Runtime Environment
+
+- Python 3.8+ standard library; runnable from repo root via `python3 -m agents_kit` or `./scripts/agents-kit`.
+- No network dependency; artifact resolution reads local cache/repo files only.
+- Never imports or executes project code (security and portability).
+
+## Existing Implementation Reuse Map
+
+| Existing implementation | Target in AgentsKit |
+|---|---|
+| `MediaServo/scripts/agents/cli.py` | Dual-context `--source/--target-root/--targets`, dual-mode rendering, guard semantics |
+| `MediaServo/.agents/targets.json` | Basis for `hosts[]` schema |
+| `ModuKit/scripts/agents/agents-render.py` | Role card rendering (opencode/codebuddy/qoder permission downgrade) |
+| `ModuKit/scripts/agents/memory-aggregate.py` | Memory digest generation |
+| `ModuKit/scripts/agents/skills-index.py` / `rules-lint.py` | Skill/rule validation |
+| `OpenDIADS/scripts/agents/mcp-links.py` | `.agents/mcp.json` → `.mcp.json`/opencode rendering and drift checks |
+| `OpenDIADS/scripts/agents/hubs-links.py` | AGENTS.md generated regions and SKILL/CONSTRAINTS generation |
+| `MSRCS/scripts/mcp-cli.py`, `gate-mcp.py` | MCP pin/launcher/probe gates (later as needed) |
+| `ms_rtc/.githooks/pre-commit` | `sync + check --staged` integration pattern |

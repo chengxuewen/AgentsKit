@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "notes": "Canonical local MCP server pin catalog (schema 2). Built-in servers may be omitted in .agents/mcp.json (default_enabled applies) or explicitly enabled/disabled with overrides. No secrets stored here.",
+  "servers": {
+    "local-codegraph": {
+      "kind": "npm",
+      "pkg": "@colbymchenry/codegraph",
+      "version": "1.6.7",
+      "bin": "codegraph",
+      "args": ["serve", "--mcp"],
+      "requires": ["node"],
+      "default_enabled": true,
+      "description": "Local code graph index MCP server (npm)."
+    },
+    "local-playwright": {
+      "kind": "npm",
+      "pkg": "@playwright/mcp",
+      "version": "0.0.82",
+      "bin": "playwright-mcp",
+      "browser": "chromium",
+      "args": [],
+      "requires": ["node", "chromium"],
+      "default_enabled": false,
+      "description": "Local Playwright browser automation MCP server (npm + chromium)."
+    },
+    "local-serena": {
+      "kind": "pixi",
+      "pixi_env": "serena",
+      "task": "mcp-serena",
+      "version": "2.1.0",
+      "requires": ["pixi"],
+      "default_enabled": true,
+      "description": "Serena semantic code MCP server (pixi env serena, task mcp-serena)."
+    },
+    "local-mcap": {
+      "kind": "project",
+      "provider": "MediaServo",
+      "provider_paths": [
+        "scripts/agents/mcp-mcap.py",
+        "3rdparty/MediaServo/scripts/agents/mcp-mcap.py"
+      ],
+      "args": [],
+      "requires": ["python3", "provider"],
+      "default_enabled": false,
+      "description": "Project-scoped MCP provider owned by the repo (MediaServo); kit does not vendor provider code."
+    }
+  }
+}

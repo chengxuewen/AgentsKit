@@ -1,0 +1,99 @@
+# 06 · Development Loop and Overriding Installed Projects
+
+English | [简体中文](zh-CN/06-dev-workflow.md)
+
+## Resolution Priority (runner contract)
+
+All project entrypoints (shim / `tools/agents-kit` / CLI) resolve in order:
+
+1. `--kit-bin <path>` / `AGENTS_KIT_BIN`
+2. `AGENTS_KIT_DEV=<checkout>` (refused with exit 2 when `AGENTS_KIT_FORBID_DEV=1`)
+3. Project vendor/cache: `tools/vendor/`, `~/.cache/agents-kit/<version>/`
+4. Installed `agents-kit` package (pixi/venv/uvx/pip)
+5. Missing → error with install/cache hint (pre-commit never auto-downloads)
+
+Dev mode prints to stderr: `[agents-kit DEV] <version> (<path>) dirty=<bool>`; `status --json` reports `tool.source="dev"`, `tool.dirty`.
+
+## Local Development Loop
+
+```bash
+git clone https://gitee.com/chengxuewen/AgentsKit.git
+cd AgentsKit
+python3 -m agents_kit --version
+python3 -m unittest discover -s tests
+
+# Source CLI against any onboarded project (global --repo)
+python3 -m agents_kit --repo /path/to/project check --json
+python3 -m agents_kit --repo /path/to/project status
+python3 -m agents_kit --repo /path/to/project sync --dry-run --diff
+python3 -m agents_kit --repo /path/to/project mcp list --json
+python3 -m agents_kit mcp status --json --repo /path/to/project
+
+# MCP iteration loop
+python3 -m agents_kit --repo /path/to/project mcp disable local-playwright
+python3 -m agents_kit --repo /path/to/project sync --dry-run --diff
+python3 -m agents_kit --repo /path/to/project sync
+python3 -m agents_kit --repo /path/to/project check --json
+```
+
+`--repo PATH` accepts absolute or relative paths, must be an existing directory, and may appear before or after the subcommand; invalid paths exit 2. It selects the project operated on and is distinct from `sync`/`check` `--source/--target-root/--targets` (P-mode source/target/config path overrides) and from `AGENTS_KIT_DEV` (which AgentsKit implementation runs). `-h`/`--help` (and `mcp --help`, `mcp enable --help`) document this in English and zh-CN. `mcp enable/disable` only edits `<repo>/.agents/mcp.json`; generated `.mcp.json`/opencode `mcp` change only via `sync`. `.agents/mcp.local.json` stays untracked and is read only by the launcher core `scripts/agents/mcp-launch.py` (via platform `.sh`/`.cmd` wrappers) at runtime; `local-mcap` needs a project provider or explicit command. Linux/macOS/Windows are supported: use `py -3`/`python` and `scripts\agents-kit.cmd` on Windows; generated launcher wrappers are platform-specific, so run `sync` on the current OS.
+
+## Overriding Installed Versions
+
+- **Without modifying project lock or replacing the installed package**: `--repo` + `python3 -m agents_kit` from the AgentsKit checkout, or `AGENTS_KIT_DEV=<checkout>` for the shim.
+- End-to-end test project shim/pre-commit:
+
+```bash
+cd /path/to/project
+AGENTS_KIT_DEV=/path/to/AgentsKit tools/agents-kit check --staged
+AGENTS_KIT_DEV=/path/to/AgentsKit tools/agents-kit sync --dry-run --diff
+```
+
+- Prefer temporary copy/worktree for write tests:
+
+```bash
+git -C /path/to/project worktree add /tmp/proj-test HEAD
+python3 -m agents_kit --repo /tmp/proj-test sync
+git -C /tmp/proj-test diff
+```
+
+## Remote Host Testing
+
+```bash
+rsync -a --delete --exclude .git --exclude __pycache__ \
+  ./ 10.144.0.18-MSRTC-Ubuntu20-esxi:/tmp/AgentsKit-dev/
+ssh 10.144.0.18-MSRTC-Ubuntu20-esxi \
+  'cd /home/maxsense/Documents/ms_rtc && \
+   PYTHONPATH=/tmp/AgentsKit-dev python3 -m agents_kit \
+     --repo /home/maxsense/Documents/ms_rtc check --json'
+```
+
+Or push a branch/tag and use `uvx --from git+...@<commit>`; a `scripts/dev.py remote` helper may follow.
+
+## Pre-release RC Verification
+
+```bash
+python3 scripts/build_release.py --version 0.2.0rc1
+python3 -m agents_kit dev install-cache dist/agents-kit-0.2.0rc1.pyz
+cp -a /path/to/project /tmp/project-rc
+python3 -m agents_kit --repo /tmp/project-rc upgrade --to 0.2.0rc1
+python3 -m agents_kit --repo /tmp/project-rc sync
+python3 -m agents_kit --repo /tmp/project-rc check
+```
+
+## Guardrails
+
+1. Dev never writes `.agents/kit.lock`; only released `upgrade` may update it.
+2. Generated files never embed kit version.
+3. CI/prod pre-commit sets `AGENTS_KIT_FORBID_DEV=1`; dev/bin overrides exit 2.
+4. `sync` supports `--dry-run --diff`; warn or require `--force` on dirty worktree.
+5. Guards (canonical tree, symlinks, forbidden_paths) apply in dev mode too.
+6. Use read-only `check/status` on real repos; test writes in worktree/copy first.
+7. If dev CLI schema is newer than project lock, report migration requirement rather than writing incompatible output.
+
+## Release Process
+
+- Branch development → fixtures + read-only/real-copy verification → merge main.
+- Tag `vX.Y.Z` → CI test matrix (Python 3.8/3.12) → build `.pyz`/`.whl`/`SHA256SUMS` → create Gitee Release.
+- Artifacts are immutable; fixes get a new patch version.
+- Update `CHANGELOG.md` and protocol (if contract changed); keep English + Chinese docs in sync.
