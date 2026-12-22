@@ -543,9 +543,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                         tr.t("msg.packs_conflict", path=conflict.get("path", ""), reason=conflict.get("reason", "")) + "\n"
                     )
                 for path in data.get("overrides") or []:
-                    if not data.get("force"):
-                        key = "msg.packs_override_dry" if data.get("dry_run") else "msg.packs_override"
-                        sys.stdout.write(tr.t(key, path=path) + "\n")
+                    key = "msg.packs_override_dry" if data.get("dry_run") else "msg.packs_override"
+                    sys.stdout.write(tr.t(key, path=path) + "\n")
                 for path in data.get("written") or []:
                     if data.get("dry_run"):
                         sys.stdout.write(tr.t("msg.would_write", path=path) + "\n")

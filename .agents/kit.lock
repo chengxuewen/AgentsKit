@@ -607,7 +607,7 @@
         "pack": "skills/doubt-driven-development"
       },
       ".agents/skills/ecosystem-scan/SKILL.md": {
-        "sha256": "48480fac5c663e50b6a9d94142da13c647c2bb4f56f2adbd8f5f309e4c1ecb81",
+        "sha256": "5473bceeed9073ff731cf34a272e35ed6e1657f05fd2d6c46e89eaf59bc2083f",
         "pack": "skills/ecosystem-scan"
       },
       ".agents/skills/executing-plans/SKILL.md": {
@@ -671,7 +671,7 @@
         "pack": "skills/shipping-and-launch"
       },
       ".agents/skills/skill-router/SKILL.md": {
-        "sha256": "1ad080c1e6afb16a4eff488c18d0f665ef51cf7d519d190696d6536ca9a89a08",
+        "sha256": "7353e6adb2ce5f7116a0850428d109d77b2822385e7b58760d48f6dde7e8a3b7",
         "pack": "skills/skill-router"
       },
       ".agents/skills/source-driven-development/SKILL.md": {
@@ -879,35 +879,35 @@
         "pack": "skills/prototype"
       },
       ".agents/skills/deliver-feature/SKILL.md": {
-        "sha256": "336bcf0f16923a5c62f60a9d9ac7f6847c8346dae30cb309da75e6891b2ea05f",
+        "sha256": "644da9b6b6e503f99b878ad35d17f51be0cafbc2e890df5e668682ea2cd3691d",
         "pack": "skills/deliver-feature"
       },
       ".agents/skills/review-change/SKILL.md": {
-        "sha256": "c60d27f9629f69ae16481e506e780111e8c4e4a2baac744780c118f3db3c66e8",
+        "sha256": "14cc95d3c184c6fc2d39e1f3913f13dd5e49dc119a082f3e61d95542c1717b02",
         "pack": "skills/review-change"
       },
       ".agents/skills/debug-fix/SKILL.md": {
-        "sha256": "12bdd9de2aea4d3bfc1f5ce1cf2168cace4c1ecb78cff49731af9cc4cf1616c2",
+        "sha256": "d3cfb711ecfe7bdadecaa890c0447f546375ff53b51ec8252c5d8086a501261d",
         "pack": "skills/debug-fix"
       },
       ".agents/skills/refactor-architecture/SKILL.md": {
-        "sha256": "bba04058af250a0ab9d3be7738690b528ba944c6cbc201159ace2d3fc9987a4f",
+        "sha256": "36c00b0931e9f41776b289111a32017ecbba2ca6955f9d33136aa1f2367f0abc",
         "pack": "skills/refactor-architecture"
       },
       ".agents/skills/ui-delivery/SKILL.md": {
-        "sha256": "27b02f0e971760147d2987ecf785b1fe439fcd75aafaeb69bd3a778274d2a05e",
+        "sha256": "0cae99d91febd062af393fd004b4b1acf0024c3a6af86aa29bbb2334d2525e5b",
         "pack": "skills/ui-delivery"
       },
       ".agents/skills/security-release/SKILL.md": {
-        "sha256": "9bd74db705ed567bdfffd8e12ecc3e7125289b1e34d5b7a78a78328794ad0664",
+        "sha256": "686f5257148881c3660b30bdfb353a33da01db0eb78de64bd96d48314279d4f3",
         "pack": "skills/security-release"
       },
       ".agents/skills/research-decide/SKILL.md": {
-        "sha256": "a34a55561c287ab5d06a594df7ae7a791c26a0a467671955f93668fa029a26a6",
+        "sha256": "f69fb487de05a5baf21c400b3588a5f6a67d9d7409663067748fb2a5973bf871",
         "pack": "skills/research-decide"
       },
       ".agents/skills/docs-governance/SKILL.md": {
-        "sha256": "6ca88fba7be7498de6b5fc3d11341b48ec1879789e61200cabd797b18c7c46a0",
+        "sha256": "7f4402425f1b4b01685aaf8f347f4d6107f9a55439d41eaf076257354c4bba6b",
         "pack": "skills/docs-governance"
       }
     }

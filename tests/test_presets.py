@@ -409,8 +409,10 @@ class PresetPacksTest(unittest.TestCase):
             self.assertEqual(meta.get("tier"), "workflow", name)
             self.assertEqual(meta.get("requires"), requires, name)
             body = _read(os.path.join(SKILLS_DIR, name, "SKILL.md"))
-            for marker in ("## User-Visible Plan", "## Loading Contract", "## Stop / Escalate"):
+            for marker in ("## User-Visible Plan", "## Phase Flow", "## Loading Contract", "## Stop / Escalate"):
                 self.assertIn(marker, body, "%s missing %s" % (name, marker))
+            self.assertNotIn("``", body, "%s has malformed double-backtick code spans" % name)
+            self.assertIn("fall back to `skill-router`/`using-skills`", body, name)
             for required in requires:
                 self.assertIn(required, body, "%s does not mention required skill %s" % (name, required))
             entry = entries["skills/" + name]
@@ -427,6 +429,12 @@ class PresetPacksTest(unittest.TestCase):
         self.assertLess(root_agents.index("### Workflow Entry Skills"), root_agents.index("### Specialist Skills"))
         for name in WORKFLOW_REQUIRES:
             self.assertLess(root_agents.index("`%s`" % name), root_agents.index("### Specialist Skills"))
+        root_agents_zh = _read(os.path.join(ROOT, "AGENTS.zh-CN.md"))
+        self.assertIn("### 工作流入口技能", root_agents_zh)
+        self.assertIn("### 专项技能", root_agents_zh)
+        self.assertLess(root_agents_zh.index("### 工作流入口技能"), root_agents_zh.index("### 专项技能"))
+        for name in WORKFLOW_REQUIRES:
+            self.assertLess(root_agents_zh.index("`%s`" % name), root_agents_zh.index("### 专项技能"))
 
     def test_description_similarity_guard(self):
         groups = [
@@ -554,6 +562,12 @@ class PresetPacksTest(unittest.TestCase):
         self.assertTrue(profiles["product-delivery"] <= profiles["full"])
         for skill in PIPELINE_SKILLS:
             self.assertIn("skills/" + skill, profiles["product-delivery"])
+        for name in EXPECTED_PROFILES:
+            for workflow in WORKFLOW_REQUIRES:
+                self.assertIn("skills/" + workflow, profiles[name], "%s missing workflow %s" % (name, workflow))
+        for name in ("standard", "full", "product-delivery", "frontend", "backend-security"):
+            for skill in ("codebase-design", "prototype"):
+                self.assertIn("skills/" + skill, profiles[name], "%s missing %s" % (name, skill))
 
     def test_solo_product_delivery_pipeline_presets(self):
         team_meta, _ = parse_frontmatter(

@@ -15,11 +15,11 @@ Start with one short line naming this workflow and its phases. Name each special
 
 ## Phase Flow
 
-1. **Frame and spec** — load ``brainstorming` then `spec-driven-development`` when the problem, constraints or acceptance criteria are unclear or the change is non-trivial.
-2. **Plan slices** — load ``writing-plans`` when requirements/design are agreed and the change spans multiple steps or files.
-3. **Implement** — load ``incremental-implementation` + `test-driven-development`` when readiness to code is confirmed; keep slices small and verify each one.
-4. **Verify** — load ``verification-before-completion`` when before claiming complete or asking for review.
-5. **Release prep** — load ``shipping-and-launch`` when the change is release-facing or the user asks for launch readiness.
+1. **Frame and spec** — load `brainstorming` then `spec-driven-development` when the problem, constraints or acceptance criteria are unclear or the change is non-trivial.
+2. **Plan slices** — load `writing-plans` when requirements/design are agreed and the change spans multiple steps or files.
+3. **Implement** — load `incremental-implementation` and `test-driven-development` to build and test thin slices, verifying each one.
+4. **Verify** — load `verification-before-completion` before claiming complete or asking for review.
+5. **Release prep** — load `shipping-and-launch` when the change is release-facing or the user asks for launch readiness.
 
 ## Loading Contract
 

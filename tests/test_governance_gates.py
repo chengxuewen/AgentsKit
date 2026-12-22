@@ -239,6 +239,26 @@ class GovernanceGateTest(unittest.TestCase):
                 ".agents/skills/bad-requires/SKILL.md",
                 skill("bad-requires", "requires: [base]\n"),
             )
+            self.write(
+                tmp,
+                ".agents/skills/wf-self/SKILL.md",
+                skill("wf-self", "tier: workflow\nrequires: [wf-self]\n"),
+            )
+            self.write(
+                tmp,
+                ".agents/skills/wf-dup/SKILL.md",
+                skill("wf-dup", "tier: workflow\nrequires: [base, base]\n"),
+            )
+            self.write(
+                tmp,
+                ".agents/skills/wf-empty-list/SKILL.md",
+                skill("wf-empty-list", "tier: workflow\nrequires: []\n"),
+            )
+            self.write(
+                tmp,
+                ".agents/skills/bad-type/SKILL.md",
+                skill("bad-type", "tier: workflow\nrequires: base\n"),
+            )
             proc = self.run_cli(["--repo", tmp, "check", "--json"])
             self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
             codes = [f["code"] for f in self.read_json(proc)["findings"]]
@@ -248,6 +268,9 @@ class GovernanceGateTest(unittest.TestCase):
                 "SKILL_REQUIRES_MISSING",
                 "SKILL_TIER_INVALID",
                 "SKILL_REQUIRES_ON_NON_WORKFLOW",
+                "SKILL_REQUIRES_SELF",
+                "SKILL_REQUIRES_INVALID",
+                "SKILL_REQUIRES_EMPTY",
             ):
                 self.assertIn(code, codes)
 

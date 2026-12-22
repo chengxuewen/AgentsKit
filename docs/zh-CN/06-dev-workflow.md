@@ -98,9 +98,10 @@ python3 -m agents_kit dev install-cache dist/agents-kit-0.2.0rc1.pyz
 python3 scripts/ecosystem_scan.py --strict       # 定期告警模式：来源失败/高风险/license 待复核时退出 1
 python3 scripts/ecosystem_scan.py --offline      # 仅缓存/本地离线扫描
 python3 scripts/ecosystem_scan.py --source ../some-skills --offline
+python3 scripts/ecosystem_scan.py --generated-at 2026-01-01T00:00:00Z  # 可复现时间戳与 LF 报告
 ```
 
-报告默认写入 `.cache/agents-kit/ecosystem-scan/latest.json` 与 `.md`（被 git 忽略）。脚本仅将 git URL clone/fetch 到 `.cache/agents-kit/ecosystem-scan/repos/`，绝不执行抓取代码，并盘点 revision/license/插件信号/技能、角色、专家团、规则、命令、脚本、文档、风险模式及相对本仓库目录与 router 别名的技能重叠。它是仓库工具而非 `agents_kit` CLI 子命令，不引入 daemon 或核心网络访问。由外部（cron/CI/宿主自动化）定期调度，并在 agent 会话中使用 `ecosystem-scan` 将报告转化为经过审核的 `.agents/`/profiles/targets/lock/docs/ADR/tests 改动；改动后仅用 `repo-audit`/`doc-audit` 做内部审计，深度或 owner 级决策使用 `research`/`adjudication-walkthrough`。见 ADR-0035。
+报告默认写入 `<cache-dir>/latest.json` 与 `.md`（默认 `.cache/agents-kit/ecosystem-scan`，被 git 忽略）。脚本仅将 git URL clone/fetch 到 `.cache/agents-kit/ecosystem-scan/repos/`，绝不执行抓取代码，并盘点 revision/license/插件信号/技能、角色、专家团、规则、命令、脚本、文档、风险模式及相对本仓库目录与 router 别名的技能重叠。它是仓库工具而非 `agents_kit` CLI 子命令，不引入 daemon 或核心网络访问。由外部（cron/CI/宿主自动化）定期调度，并在 agent 会话中使用 `ecosystem-scan` 将报告转化为经过审核的 `.agents/`/profiles/targets/lock/docs/ADR/tests 改动；改动后仅用 `repo-audit`/`doc-audit` 做内部审计，深度或 owner 级决策使用 `research`/`adjudication-walkthrough`。见 ADR-0035。
 ## 护栏
 
 1. Dev 永不写 `.agents/kit.lock`；非 dev `packs install` 写 `packs` 账本，完整 lock `upgrade` 为计划能力（占位退出 2）。

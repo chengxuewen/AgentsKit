@@ -428,7 +428,9 @@ def detect_license(root: str) -> Dict[str, Any]:
             detected = "MIT" if known == "MIT" else "ISC"
         elif declared.upper().startswith("APACHE"):
             detected = "Apache-2.0"
-        elif declared.upper().startswith(("BSD", "GPL", "AGPL", "MPL", "CC-BY")):
+        elif declared.upper().startswith("BSD"):
+            detected = "BSD"
+        elif declared.upper().startswith(("GPL", "AGPL", "MPL", "CC-BY")):
             detected = declared
     if not detected and license_files:
         detected = "unknown"
@@ -498,12 +500,22 @@ def url_slug(url: str) -> str:
     clean = re.sub(r"\.git$", "", url.rstrip("/"))
     clean = re.sub(r"^[a-z]+://", "", clean)
     clean = re.sub(r"^git@([^:]+):", r"\1/", clean)
-    return re.sub(r"[^A-Za-z0-9._-]+", "-", clean).strip("-") or "repo"
+    slug = re.sub(r"[^A-Za-z0-9._-]+", "-", clean).strip("-")
+    if not slug or re.fullmatch(r"\.+", slug) or not any(ch.isalnum() for ch in slug):
+        return "repo"
+    return slug
 
 
 def prepare_source(url: str, ref: str, cache_dir: str, offline: bool) -> str:
     slug = url_slug(url)
-    repo_dir = os.path.join(cache_dir, "repos", slug)
+    repos_root = os.path.join(cache_dir, "repos")
+    repo_dir = os.path.join(repos_root, slug)
+    try:
+        contained = os.path.commonpath([os.path.abspath(repos_root), os.path.abspath(repo_dir)]) == os.path.abspath(repos_root)
+    except ValueError:
+        contained = False
+    if not contained or os.path.abspath(repo_dir) == os.path.abspath(repos_root):
+        raise ScanError("cache path escapes repos directory: %s" % repo_dir)
     if offline:
         if not os.path.isdir(repo_dir):
             raise ScanError("no cached clone for %s (offline mode); scan online first" % url)
@@ -735,6 +747,7 @@ def scan_repository(root: str, catalog: Dict[str, Any]) -> Dict[str, Any]:
         if len(scan_candidates) >= MAX_TEXT_SCAN:
             break
     findings = []  # type: List[Dict[str, Any]]
+    findings_truncated = False
     finding_counts = {"high": 0, "review": 0, "info": 0}
     for full in scan_candidates:
         text, truncated = read_text(full, MAX_SCAN_BYTES)
@@ -743,12 +756,12 @@ def scan_repository(root: str, catalog: Dict[str, Any]) -> Dict[str, Any]:
         rel = rel_posix(full, root)
         lower_rel = rel.lower()
         base_lower = os.path.basename(lower_rel)
-        if base_lower == "skill.md" or "/skills/" in lower_rel or lower_rel.startswith("skills/") or "agents/" in lower_rel or "commands/" in lower_rel or "rules/" in lower_rel:
+        if base_lower.startswith("readme") or lower_rel.startswith("docs/") or "/docs/" in lower_rel:
+            risk_scope = "doc"
+        elif base_lower == "skill.md" or "/skills/" in lower_rel or lower_rel.startswith("skills/") or "agents/" in lower_rel or "commands/" in lower_rel or "rules/" in lower_rel:
             risk_scope = "skill-prompt"
         elif os.path.splitext(base_lower)[1] in SCRIPT_EXTS or "/scripts/" in lower_rel or lower_rel.startswith("scripts/") or lower_rel.startswith("hooks/") or base_lower in ("index.js", "index.mjs", "index.cjs", "index.ts"):
             risk_scope = "script"
-        elif base_lower.startswith("readme") or lower_rel.startswith("docs/") or "/docs/" in lower_rel:
-            risk_scope = "doc"
         else:
             risk_scope = "other"
         for pattern_id, severity, regex, message in RISK_PATTERNS:
@@ -767,8 +780,8 @@ def scan_repository(root: str, catalog: Dict[str, Any]) -> Dict[str, Any]:
                         "scope": risk_scope,
                         "message": message,
                     })
-                if len(findings) >= MAX_FINDINGS:
-                    break
+                else:
+                    findings_truncated = True
 
     # Asset counts and samples.
     skills_by_class = {"duplicate": 0, "alias": 0, "near-overlap": 0, "new-candidate": 0}
@@ -795,13 +808,6 @@ def scan_repository(root: str, catalog: Dict[str, Any]) -> Dict[str, Any]:
             skill_quality["model_invoked"] += 1
         if skill["extra_files"]:
             skill_quality["with_extra_files"] += 1
-    own_agents = catalog["agents"]
-    own_teams = catalog["teams"]
-    agent_overlaps = sorted(
-        [role["name"] for role in agents if role["name"] in own_agents]
-    )
-    team_overlaps = sorted([team["name"] for team in teams if team["name"] in own_teams])
-
     recommendations = []  # type: List[str]
     if file_list_truncated:
         recommendations.append("files-truncated: file inventory hit the %d-file cap; narrow the source" % MAX_FILES)
@@ -874,7 +880,7 @@ def scan_repository(root: str, catalog: Dict[str, Any]) -> Dict[str, Any]:
         "scripts": {"count": len(script_files), "samples": script_files[:100]},
         "markdown_docs": {"count": len(docs_markdown), "samples": docs_markdown[:30]},
         "findings": findings,
-        "findings_truncated": len(findings) >= MAX_FINDINGS,
+        "findings_truncated": findings_truncated,
         "scan_truncated": {"files": file_list_truncated, "risk_scan": len(scan_candidates) >= MAX_TEXT_SCAN},
         "recommendations": recommendations,
     }
@@ -986,7 +992,7 @@ def scan_source(entry: Dict[str, Any], project_root: str, cache_dir: str, catalo
         return _failed_source(entry, "scan failed: %s" % str(exc), "scan-failed")
 
 
-def build_report(project_root: str, sources: List[Dict[str, Any]], catalog: Dict[str, Any], offline: bool, cache_dir: Optional[str] = None) -> Dict[str, Any]:
+def build_report(project_root: str, sources: List[Dict[str, Any]], catalog: Dict[str, Any], offline: bool, cache_dir: Optional[str] = None, generated_at: str = "") -> Dict[str, Any]:
     if cache_dir is None:
         cache_dir = os.path.join(project_root, DEFAULT_CACHE_SUBDIR)
     scanned = [scan_source(entry, project_root, cache_dir, catalog, offline) for entry in sources]
@@ -1023,7 +1029,7 @@ def build_report(project_root: str, sources: List[Dict[str, Any]], catalog: Dict
             total["license_review"] += 1
     return {
         "schema": 1,
-        "generated_at": utc_now(),
+        "generated_at": generated_at or utc_now(),
         "project_root": project_root,
         "offline": offline,
         "watchlist": {"config_default": DEFAULT_CONFIG, "cache_dir": DEFAULT_CACHE_SUBDIR},
@@ -1039,13 +1045,21 @@ def build_report(project_root: str, sources: List[Dict[str, Any]], catalog: Dict
     }
 
 
+def _md_text(value: Any) -> str:
+    return " ".join(str(value if value is not None else "").split()).replace("`", "'")
+
+
+def _md_cell(value: Any) -> str:
+    return _md_text(value).replace("|", "\\|")
+
+
 def render_markdown(report: Dict[str, Any]) -> str:
     summary = report["summary"]
     lines = [
         "# Ecosystem Scan Report",
         "",
         "- Generated: %s" % report["generated_at"],
-        "- Project: `%s`" % report["project_root"],
+        "- Project: `%s`" % _md_text(report["project_root"]),
         "- Mode: %s" % ("offline/cached" if report.get("offline") else "online/local"),
         "- Sources: %d total, %d ok, %d failed" % (summary["sources"], summary["ok"], summary["failed"]),
         "- Totals: %d skills (%d new, %d near-overlap, %d alias, %d duplicate), %d agents, %d teams, %d rules" % (
@@ -1065,7 +1079,7 @@ def render_markdown(report: Dict[str, Any]) -> str:
     ]
     for source in report["sources"]:
         if not source.get("ok"):
-            lines.append("| `%s` | no | - | - | - | - | - | - | fetch/scan failed |" % source["id"])
+            lines.append("| `%s` | no | - | - | - | - | - | - | fetch/scan failed |" % _md_cell(source["id"]))
             continue
         counts = _counts(source)
         classes = _skill_classes(source)
@@ -1077,36 +1091,39 @@ def render_markdown(report: Dict[str, Any]) -> str:
             priority = source["recommendations"][0].split(":", 1)[0]
         lines.append(
             "| `%s` | yes | `%s` | %s | %d | %d/%d/%d/%d | %d | %d/%d | %s |" % (
-                source["id"], revision[:12], license_detected, counts.get("skills", 0),
+                _md_cell(source["id"]), _md_cell(revision[:12]), _md_cell(license_detected), counts.get("skills", 0),
                 classes.get("new-candidate", 0), classes.get("near-overlap", 0), classes.get("alias", 0), classes.get("duplicate", 0),
-                counts.get("agents", 0), risk_counts.get("high", 0), risk_counts.get("review", 0), priority,
+                counts.get("agents", 0), risk_counts.get("high", 0), risk_counts.get("review", 0), _md_cell(priority),
             )
         )
     lines.append("")
     lines.append("## Source Details")
     lines.append("")
     for source in report["sources"]:
-        lines.append("### `%s`" % source["id"])
+        lines.append("### `%s`" % _md_text(source["id"]))
         lines.append("")
-        lines.append("- Input: `%s`" % source["input"])
+        lines.append("- Input: `%s`" % _md_text(source["input"]))
         if source.get("notes"):
-            lines.append("- Notes: %s" % source["notes"])
+            lines.append("- Notes: %s" % _md_text(source["notes"]))
         if not source.get("ok"):
-            lines.append("- **ERROR**: %s" % source.get("error"))
+            lines.append("- **ERROR**: %s" % _md_text(source.get("error")))
             lines.append("")
             continue
         revision = source.get("revision") or {}
-        lines.append("- Revision: `%s` %s" % (revision.get("revision") or "-", ("(%s) %s" % (revision.get("commit_date"), revision.get("commit_subject"))) if revision.get("revision") else ""))
+        lines.append("- Revision: `%s` %s" % (
+            _md_text(revision.get("revision") or "-"),
+            ("(%s) %s" % (_md_text(revision.get("commit_date")), _md_text(revision.get("commit_subject")))) if revision.get("revision") else "",
+        ))
         license_info = _license_info(source)
         lines.append("- License: %s (ok=%s, %s%s)" % (
-            license_info.get("detected", "unknown"), "yes" if license_info.get("ok") else "no", license_info.get("confidence", "unknown"),
-            (", files=" + ",".join(license_info.get("files") or [])) if license_info.get("files") else "",
+            _md_text(license_info.get("detected", "unknown")), "yes" if license_info.get("ok") else "no", _md_text(license_info.get("confidence", "unknown")),
+            (", files=" + ",".join(_md_text(item) for item in (license_info.get("files") or []))) if license_info.get("files") else "",
         ))
         signals = source.get("signals") or {}
         lines.append("- Signals: plugin=%s; manifests=%s; skill_roots=%s" % (
-            ", ".join(signals.get("plugin_signals") or []) or "-",
-            ", ".join(signals.get("manifests") or []) or "-",
-            ", ".join(signals.get("skill_roots") or []) or "-",
+            ", ".join(_md_text(item) for item in (signals.get("plugin_signals") or [])) or "-",
+            ", ".join(_md_text(item) for item in (signals.get("manifests") or [])) or "-",
+            ", ".join(_md_text(item) for item in (signals.get("skill_roots") or [])) or "-",
         ))
         counts = _counts(source)
         classes = _skill_classes(source)
@@ -1122,12 +1139,13 @@ def render_markdown(report: Dict[str, Any]) -> str:
             counts.get("scripts", 0), counts.get("docs_markdown", 0), counts.get("files", 0),
         ))
         if source.get("recommendations"):
-            lines.append("- Next actions: " + "; ".join(source["recommendations"]))
+            lines.append("- Next actions: " + "; ".join(_md_text(item) for item in source["recommendations"]))
         if source.get("findings"):
             lines.append("- Findings (first 20):")
             for finding in source["findings"][:20]:
                 lines.append("  - [%s] `%s` %s:%s — %s" % (
-                    finding["severity"], finding["id"], finding["path"], finding["line"], finding["message"],
+                    _md_text(finding["severity"]), _md_text(finding["id"]), _md_text(finding["path"]),
+                    finding["line"], _md_text(finding["message"]),
                 ))
             if len(source["findings"]) > 20 or source.get("findings_truncated"):
                 lines.append("  - ... (truncated; see JSON report)")
@@ -1135,10 +1153,11 @@ def render_markdown(report: Dict[str, Any]) -> str:
         if new_skills:
             lines.append("- Candidate/overlap skills:")
             for skill in new_skills[:30]:
-                cand = ", ".join("%s(%s)" % (item["name"], item["score"]) for item in skill["overlap"].get("candidates") or [])
+                cand = ", ".join("%s(%s)" % (_md_text(item["name"]), item["score"]) for item in skill["overlap"].get("candidates") or [])
+                alias_target = skill["overlap"].get("alias_target")
                 lines.append("  - `%s` [%s]%s (%s)" % (
-                    skill["name"], skill["overlap"]["classification"],
-                    (" -> `%s`" % skill["overlap"]["alias_target"]) if skill["overlap"].get("alias_target") else "",
+                    _md_text(skill["name"]), _md_text(skill["overlap"]["classification"]),
+                    (" -> `%s`" % _md_text(alias_target)) if alias_target else "",
                     cand or "no close catalog match",
                 ))
             if len(new_skills) > 30:
@@ -1164,9 +1183,9 @@ def write_outputs(report: Dict[str, Any], output_path: str) -> Tuple[str, str]:
     else:
         json_path, md_path = output_path, output_path + ".md"
     os.makedirs(os.path.dirname(json_path), exist_ok=True)
-    with open(json_path, "w", encoding="utf-8") as handle:
+    with open(json_path, "w", encoding="utf-8", newline="\n") as handle:
         handle.write(json.dumps(report, indent=2, ensure_ascii=False) + "\n")
-    with open(md_path, "w", encoding="utf-8") as handle:
+    with open(md_path, "w", encoding="utf-8", newline="\n") as handle:
         handle.write(render_markdown(report))
     return json_path, md_path
 
@@ -1178,6 +1197,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--project-root", default=ROOT, help="AgentsKit repository root used for catalog comparison (default: %s)" % ROOT)
     parser.add_argument("--cache-dir", default="", help="cache dir (default: <project-root>/.cache/agents-kit/ecosystem-scan)")
     parser.add_argument("--output", default="", help="JSON report path (default: <cache-dir>/latest.json; Markdown written beside it)")
+    parser.add_argument("--generated-at", default="", help="override generated timestamp (UTC ISO8601) for reproducible reports")
     parser.add_argument("--offline", action="store_true", help="do not fetch remotes; use cached/local sources only")
     parser.add_argument("--strict", action="store_true", help="exit 1 on failed source, high-risk finding or unknown license")
     args = parser.parse_args(list(argv) if argv is not None else None)
@@ -1206,8 +1226,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return 2
     catalog = load_project_catalog(project_root)
     cache_dir = os.path.abspath(args.cache_dir) if args.cache_dir else os.path.join(project_root, DEFAULT_CACHE_SUBDIR)
-    report = build_report(project_root, sources, catalog, args.offline, cache_dir=cache_dir)
-    output_path = args.output or os.path.join(project_root, DEFAULT_CACHE_SUBDIR, "latest.json")
+    report = build_report(
+        project_root, sources, catalog, args.offline, cache_dir=cache_dir, generated_at=args.generated_at
+    )
+    output_path = args.output or os.path.join(cache_dir, "latest.json")
     if not os.path.isabs(output_path):
         output_path = os.path.abspath(output_path)
     json_path, md_path = write_outputs(report, output_path)

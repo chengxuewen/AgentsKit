@@ -15,9 +15,9 @@ Start with one short line naming this workflow and its phases. Name each special
 
 ## Phase Flow
 
-1. **Audit** — load ``doc-audit` / `repo-audit`` when gather evidence-backed findings across docs, decisions, structure, tests and generated layers.
-2. **Decide and document** — load ``documentation-and-adrs`` when turn confirmed decisions or behavior changes into concise docs/ADRs and keep English/zh-CN mirrors and links aligned.
-3. **Maintain governance** — load ``self-governance`` when update `.agents/`, presets, generated layers, locks and validation gates safely.
+1. **Audit** — load `doc-audit` / `repo-audit` to gather evidence-backed findings across docs, decisions, structure, tests and generated layers.
+2. **Decide and document** — load `documentation-and-adrs` to turn confirmed decisions or behavior changes into concise docs/ADRs and keep English/zh-CN mirrors and links aligned.
+3. **Maintain governance** — load `self-governance` to update `.agents/`, presets, generated layers, locks and validation gates safely.
 
 ## Loading Contract
 

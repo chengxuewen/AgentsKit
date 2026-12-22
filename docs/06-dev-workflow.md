@@ -98,9 +98,10 @@ Analyze external skill/agent repositories with the deterministic helper, then us
 python3 scripts/ecosystem_scan.py --strict       # periodic alert mode: exit 1 on failures/high risk/license review
 python3 scripts/ecosystem_scan.py --offline      # cached/local-only scan
 python3 scripts/ecosystem_scan.py --source ../some-skills --offline
+python3 scripts/ecosystem_scan.py --generated-at 2026-01-01T00:00:00Z  # reproducible timestamp/LF reports
 ```
 
-Reports default to `.cache/agents-kit/ecosystem-scan/latest.json` and `.md` (git-ignored). The script clones/fetches git URLs only into `.cache/agents-kit/ecosystem-scan/repos/`, never executes fetched code, and inventories revision/license/plugin signals/skills/agents/teams/rules/commands/scripts/docs/risk patterns/skill overlap against this repository's catalog and router aliases. It is repo tooling, not an `agents_kit` CLI subcommand; no daemon or core network access is added. Schedule it externally (cron/CI/host automation) and run an agent session with `ecosystem-scan` to turn the report into reviewed `.agents/`/profiles/targets/lock/docs/ADR/tests changes; use `repo-audit`/`doc-audit` only for post-change internal audits and `research`/`adjudication-walkthrough` for deep or owner-level decisions. See ADR-0035.
+Reports default to `<cache-dir>/latest.json` and `.md` (default `.cache/agents-kit/ecosystem-scan`, git-ignored). The script clones/fetches git URLs only into `.cache/agents-kit/ecosystem-scan/repos/`, never executes fetched code, and inventories revision/license/plugin signals/skills/agents/teams/rules/commands/scripts/docs/risk patterns/skill overlap against this repository's catalog and router aliases. It is repo tooling, not an `agents_kit` CLI subcommand; no daemon or core network access is added. Schedule it externally (cron/CI/host automation) and run an agent session with `ecosystem-scan` to turn the report into reviewed `.agents/`/profiles/targets/lock/docs/ADR/tests changes; use `repo-audit`/`doc-audit` only for post-change internal audits and `research`/`adjudication-walkthrough` for deep or owner-level decisions. See ADR-0035.
 ## Guardrails
 
 1. Dev never writes `.agents/kit.lock`; non-dev `packs install` writes the `packs` ledger, while full-lock `upgrade` is planned (placeholder exit 2).

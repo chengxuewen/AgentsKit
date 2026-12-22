@@ -26,9 +26,12 @@ python3 scripts/ecosystem_scan.py --source ../some-skills --offline
 
 # Strict mode for periodic alerting (exit 1 on failed source/high risk/license review):
 python3 scripts/ecosystem_scan.py --strict
+
+# Reproducible CI/diff mode (fixed timestamp, LF-newline outputs):
+python3 scripts/ecosystem_scan.py --generated-at 2026-01-01T00:00:00Z
 ```
 
-The script is stdlib-only and read-only toward scanned repos. Network happens only for git URLs (clone/fetch into `.cache/agents-kit/ecosystem-scan/repos/`); `--offline` uses caches/local paths. Reports default to `.cache/agents-kit/ecosystem-scan/latest.json` + `latest.md` and print a summary. It inventories skills/agents/teams/rules/commands/scripts/docs/plugin manifests, detects licenses, flags high/review prompt-injection/shell-pipe/secrets/destructive/dynamic-exec/install patterns (with paths/lines, never executing code), and classifies skill overlap as `new-candidate`, `near-overlap`, `alias` (via `skill-router` aliases) or `duplicate`.
+The script is stdlib-only and read-only toward scanned repos. Network happens only for git URLs (clone/fetch into `.cache/agents-kit/ecosystem-scan/repos/`); `--offline` uses caches/local paths. Reports default to `<cache-dir>/latest.json` + `latest.md` (default `.cache/agents-kit/ecosystem-scan`) and print a summary; `--generated-at` stabilizes timestamps for reproducible periodic diffs. It inventories skills/agents/teams/rules/commands/scripts/docs/plugin manifests, detects licenses, flags high/review prompt-injection/shell-pipe/secrets/destructive/dynamic-exec/install patterns (with paths/lines, never executing code), and classifies skill overlap as `new-candidate`, `near-overlap`, `alias` (via `skill-router` aliases) or `duplicate`.
 
 ### 2. Triage the report
 

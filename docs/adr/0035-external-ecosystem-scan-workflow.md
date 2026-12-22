@@ -5,7 +5,7 @@
 
 ## Context
 
-The repository needs a repeatable, **one-click and periodic** way to analyze external skill/agent repositories (such as `mattpocock/skills`, `code-yeungyu/oh-my-openagent`, `alvinunreal/oh-my-opencode-slim`, `obra/superpowers`, and future watchlist entries) and feed verified improvements back into AgentsKit.
+The repository needs a repeatable, **one-click and periodic** way to analyze external skill/agent repositories (such as `mattpocock/skills`, `code-yeongyu/oh-my-openagent`, `alvinunreal/oh-my-opencode-slim`, `obra/superpowers`, and future watchlist entries) and feed verified improvements back into AgentsKit.
 
 A pure skill prompt is flexible but non-deterministic and cannot reliably inventory repositories, classify overlap or scan for risky patterns. `repo-audit` audits this repository, not external repos. A core CLI command or daemon would bloat `agents_kit`, break the offline/read-only guarantees of `check`/`status`/`doctor`, and require network/state management in core.
 

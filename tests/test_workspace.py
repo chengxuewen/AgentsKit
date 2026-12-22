@@ -395,6 +395,12 @@ class WorkspaceTest(unittest.TestCase):
                 "---\nname: demo-team\ndescription: Demo\nteam\nlead: tech-lead\nmembers: [tech-lead]\n"
                 "skills: [shared-skill]\n---\n\n# Demo Team\n",
             )
+            self.write(
+                child,
+                ".agents/skills/child-workflow/SKILL.md",
+                "---\nname: child-workflow\ntier: workflow\ndescription: Child workflow\n"
+                "requires: [shared-skill]\n---\n\n# Child Workflow\n",
+            )
             self.manifest(
                 tmp,
                 [
@@ -407,6 +413,7 @@ class WorkspaceTest(unittest.TestCase):
             proc = self.run_cli(["--repo", tmp, "workspace", "check", "--json"])
             data = json.loads(proc.stdout)
             self.assertNotIn("TEAM_SKILL_REF_MISSING", [f["code"] for f in data["findings"]])
+            self.assertNotIn("SKILL_REQUIRES_UNKNOWN", [f["code"] for f in data["findings"]])
             self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         with tempfile.TemporaryDirectory() as tmp:
             os.makedirs(os.path.join(tmp, ".agents"))

@@ -15,10 +15,10 @@ Start with one short line naming this workflow and its phases. Name each special
 
 ## Phase Flow
 
-1. **Map scope** — load ``codebase-design`` when clarify the named area, glossary/ADRs and module interfaces before proposing changes.
-2. **Simplify and deepen** — load ``code-simplification`` when apply Chesterton's Fence, deletion tests and scope checks; present candidates before large interface changes.
-3. **Refactor in slices** — load ``incremental-implementation`` when make one behavior-preserving slice at a time with immediate verification.
-4. **Verify** — load ``verification-before-completion`` when after each risky slice and before claiming completion.
+1. **Map scope** — load `codebase-design` to clarify the named area, glossary/ADRs and module interfaces before proposing changes.
+2. **Simplify and deepen** — load `code-simplification` to apply Chesterton's Fence, deletion tests and scope checks; present candidates before large interface changes.
+3. **Refactor in slices** — load `incremental-implementation` to make one behavior-preserving slice at a time with immediate verification.
+4. **Verify** — load `verification-before-completion` after each risky slice and before claiming completion.
 
 ## Loading Contract
 

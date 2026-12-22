@@ -4,6 +4,13 @@
 
 ## [Unreleased]
 
+### Fixed
+- 代码评审修复批次（`review-change` 双轴评审 Standards + Spec，覆盖 `2dfa27a..HEAD`，2026-12-22）：
+  - 修复 workspace 继承场景下 workflow `requires` 被误报 `SKILL_REQUIRES_UNKNOWN`；skills 门禁正确接受 `extra_skills` 并补充回归测试。
+  - 修复 `scripts/ecosystem_scan.py`：`.`/`..` cache slug 越界（slug 归一化 + `repos/` commonpath containment）、`--cache-dir` 被默认输出忽略、风险 finding 达到 200 上限后计数截断、声明式 BSD 许可证（如 `BSD-3-Clause`）误报 review、docs 风险范围被路径子串抢先、外部来源 Markdown 值未清理、LF/可复现输出（`--generated-at`）；`parse_aliases` 现可解析全部 `skill-router` 别名（映射移入 `## Aliases`）；修复 Windows 可执行位断言测试。
+  - 修复 skills 门禁/工作流内容与 preset 细节：工作流 Markdown 双反引号与阶段措辞、`UI Delivery` 标题、`backend-security` profile 缺失 `skills/prototype`、过期的 self-governance 计数（56 skills / 27 roles）、ADR-0035 仓库名拼写；新增 i18n `packs install` requires 错误文案；移除 CLI 无效 `force` 分支及未使用 overlap 计算。
+  - 补充测试：profile 全工作流与 ADR-0034 技能矩阵、中文 AGENTS 分组顺序、workflow Phase Flow/fallback/无反引号畸形、门禁 self/dup/empty/invalid requires、workspace 继承 requires、ecosystem cache 输出/确定性/strict/BSD/风险上限；`ecosystem_scan.py` 拆分作为维护性后续记入 backlog。总计 150 tests。
+
 ### Changed
 - 分层工作流入口技能（ADR-0037，2026-12-22，owner 批准分层混合模型：“小前台、深后台”）：
   - 新增 8 个薄工作流入口技能（`tier: workflow`）：`deliver-feature`、`review-change`、`debug-fix`、`refactor-architecture`、`ui-delivery`、`security-release`、`research-decide`、`docs-governance`，每个包含用户可见计划、阶段流程、加载契约、回退与停止条件，按阶段按需加载现有 48 个专项技能（专项技能保持可直接调用、不声明 `requires`）。

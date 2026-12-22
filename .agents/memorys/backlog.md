@@ -10,3 +10,4 @@ Open work after the v0.1.0 self-governance, preset and audit-remediation batches
 6. **Packs UX**: `packs list/info` catalog commands; remote/shared packs; independent pack version metadata; evaluate additional external memory engines (Mem0/Graphiti/Cognee/Letta) and optional semantic/embedding recipes.
 7. **Automation**: automated EN/ZH docs parity check in CI; commit-range lint expansion; document signed/merge policies if needed; explicit release smoke for packaged artifact in CI.
 8. **Runtime probes**: richer Playwright browser detection portability, MCP launch smoke tests, clearer Windows `.cmd` wrapper tests where CI covers Windows.
+9. **Ecosystem scanner maintainability**: split `scripts/ecosystem_scan.py` (1238 lines; `scan_repository`/`render_markdown`) into cohesive stdlib modules and consider splitting the large adapter test module; defer during review-fix batch to keep behavior-preserving validation focused.

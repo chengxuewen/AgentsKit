@@ -51,10 +51,12 @@ Workflow entry aliases: `feature`/`deliver` -> `deliver-feature`; `code-review`/
 
 Specialist/community aliases: `grill-me`/`grill-with-docs`/`grilling` -> `brainstorming` (+ `domain-modeling` for docs); `to-spec` -> `spec-driven-development`; `to-tickets` -> `writing-plans`; `implement`/`implement-spec` -> `executing-plans` or `subagent-driven-development`; `tdd` -> `test-driven-development`; `diagnosing-bugs` -> `systematic-debugging`; `improve-codebase-architecture` -> `codebase-design` + `code-simplification`; `pr` -> `finishing-a-development-branch`; `retro` -> `lesson-review`; `writing-for-agents` -> `writing-skills` + `context-engineering`.
 
+Common project aliases: `api-and-interface-design` -> `api-interface-design`; `frontend-ui-engineering` -> `frontend-design`; `browser-testing-with-devtools` -> `browser-testing`.
+
 ## Rules
 
 - Prefer one matching workflow entry first; name its phases and required specialists only as needed. Recommend a small specialist set when no entry fits; for a full project, keep the phase sequence visible.
 - Workflow entries are two-layer orchestrations only: never nest workflow entries inside another workflow; specialist skills are the detailed procedures.
-- Use canonical skill names in recommendations. Map common aliases: `api-and-interface-design` -> `api-interface-design`, `frontend-ui-engineering` -> `frontend-design`, `browser-testing-with-devtools` -> `browser-testing`.
+- Use canonical skill names in recommendations; consult the alias list above when mapping external names.
 - Do not force a skill when the user declines; do not repeat the same suggestion in one session.
 - If no skill matches, say so and proceed with project rules and constraints.

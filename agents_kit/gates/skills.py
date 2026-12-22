@@ -163,11 +163,11 @@ class SkillsGate(Gate):
             for req in requires:
                 if req == owner:
                     findings.append(Finding("SKILL_REQUIRES_SELF", "error", owner_display, "skill %r requires itself" % owner))
-                elif req not in names:
+                elif req not in names and req not in extra_skills:
                     findings.append(
                         Finding("SKILL_REQUIRES_UNKNOWN", "error", owner_display, "skill %r requires unknown skill %r" % (owner, req))
                     )
-                elif skill_tiers.get(req, "specialist") == "workflow":
+                elif req in names and skill_tiers.get(req, "specialist") == "workflow":
                     findings.append(
                         Finding(
                             "SKILL_WORKFLOW_DEPTH",

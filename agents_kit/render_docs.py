@@ -258,7 +258,7 @@ def _lang_for(filename: str) -> str:
 
 def render_root_docs(
     repo: str,
-    skills: List[Tuple[str, str]],
+    skills: List[Tuple[str, str, str]],
     memories: List[Tuple[str, str]],
     filenames: Iterable[str] = ROOT_DOCS,
     memory: Any = None,

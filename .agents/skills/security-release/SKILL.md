@@ -15,9 +15,9 @@ Start with one short line naming this workflow and its phases. Name each special
 
 ## Phase Flow
 
-1. **Security review** — load ``security-hardening`` when identify attack paths, secrets, access-control, injection and dependency/trust-boundary risks.
-2. **Verify** — load ``verification-before-completion`` when after mitigations, rerun the relevant security and regression checks with fresh evidence.
-3. **Release preflight** — load ``shipping-and-launch`` when environment variables, reproducible build, packed artifact smoke, migrations, staged rollout and rollback are in scope.
+1. **Security review** — load `security-hardening` to identify attack paths, secrets, access-control, injection and dependency/trust-boundary risks.
+2. **Verify** — load `verification-before-completion` after mitigations to rerun relevant security and regression checks with fresh evidence.
+3. **Release preflight** — load `shipping-and-launch` when environment variables, reproducible build, packed artifact smoke, migrations, staged rollout and rollback are in scope.
 
 ## Loading Contract
 
