@@ -23,7 +23,7 @@ This document describes how to evaluate skills/agents/teams in this repository w
 ## Budgets and Anti-Patterns
 
 - Skill descriptions are loaded for every available skill; keep them specific and concise (target ~200-350 chars, hard max 1024). Keep `SKILL.md` focused (well under 500 lines; current built-ins are much shorter).
-- Avoid duplicate skills with overlapping triggers; prefer extending an existing skill or documenting boundaries in `packs/rules/common/skill-guide.md`.
+- Avoid duplicate skills with overlapping triggers; prefer extending an existing skill or documenting boundaries in `.agents/rules/common/skill-guide.md`.
 - Subagent role descriptions should state both when to delegate and what the role returns; teams are for debate/cross-perspective work, not routine sweeps (prefer skills/subagents).
 - Keep default core curated; put domain/third-party material in `packs/optional/` with license/security notes.
 - Use scripts for deterministic mechanical tasks only when necessary; default presets are Markdown/JSON only.

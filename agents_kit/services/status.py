@@ -16,6 +16,7 @@ from ..mcp import (
 )
 from ..memory import memory_status_summary
 from ..model import KitInfo
+from .packs import pack_health
 
 
 def _collect_mcp_summary(repo_abs: str, memory=None) -> Dict[str, Any]:
@@ -95,5 +96,6 @@ def collect_status(repo: str, info: KitInfo) -> Dict[str, Any]:
                 "packs_selected": list(packs_data.get("selected") or []),
                 "packs_file_count": len(pack_files_map),
                 "packs_overridden": overridden,
+                "packs_health": pack_health(repo_abs, lock),
             }
     return result

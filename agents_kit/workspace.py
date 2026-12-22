@@ -318,7 +318,15 @@ def validate_workspace(root: str) -> WorkspaceModel:
 
 def _find_symlink_sources(agents_dir: str) -> List[str]:
     found: List[str] = []
-    for surface in ("rules", "skills", "agents", "teams"):
+    try:
+        top_entries = sorted(os.listdir(agents_dir))
+    except OSError:
+        top_entries = []
+    for entry in top_entries:
+        full_entry = os.path.join(agents_dir, entry)
+        if os.path.islink(full_entry):
+            found.append(entry)
+    for surface in ("rules", "skills", "agents", "teams", "memorys"):
         base = os.path.join(agents_dir, surface)
         if os.path.islink(base):
             found.append(surface)
@@ -335,7 +343,7 @@ def _find_symlink_sources(agents_dir: str) -> List[str]:
                 full = os.path.join(dirpath, filename)
                 if os.path.islink(full):
                     found.append(os.path.relpath(full, agents_dir).replace(os.sep, "/"))
-    return sorted(found)
+    return sorted(set(found))
 
 
 def _iter_surface_files(member: WorkspaceMember, folder: str) -> List[str]:
@@ -589,13 +597,13 @@ def _excerpt(text: str, limit: int = 160) -> str:
 def _memory_files(abs_member: str) -> Dict[str, str]:
     memory_dir = os.path.join(abs_member, ".agents", "memorys")
     result: Dict[str, str] = {}
-    if not os.path.isdir(memory_dir):
+    if os.path.islink(memory_dir) or not os.path.isdir(memory_dir):
         return result
     for filename in sorted(os.listdir(memory_dir)):
         if not filename.endswith(".md"):
             continue
         path = os.path.join(memory_dir, filename)
-        if not os.path.isfile(path):
+        if os.path.islink(path) or not os.path.isfile(path):
             continue
         try:
             with open(path, encoding="utf-8") as handle:

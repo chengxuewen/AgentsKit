@@ -1,6 +1,6 @@
 # Team Packs (Expert Teams)
 
-Declarative expert-team presets (`.agents/teams/<team>.md`, 10 core teams) that compose role cards from `packs/agents/` into an orchestrated workflow.
+Declarative expert-team presets (`.agents/teams/<team>.md`, 10 core teams; single authoring source, assembled into logical `packs/teams/` assets at release build) that compose role cards from `.agents/agents/` into an orchestrated workflow.
 
 ## Frontmatter
 
@@ -22,8 +22,8 @@ model: inherit
 ```
 
 Rules:
-- `lead` and every entry in `members` must reference an existing role in `packs/agents/` or project `.agents/agents/`.
-- `skills` must reference skills that exist in `packs/skills/` or project `.agents/skills/`.
+- `lead` and every entry in `members` must reference an existing role in `.agents/agents/`.
+- `skills` must reference skills that exist in `.agents/skills/`.
 - Team definitions are declarative orchestration metadata; they do not create network services, daemons or host-specific team objects. Hosts may render them as orchestration instructions or separate agents once adapters support it.
 - Optional metadata: `when_not_to_use`, `max_rounds`, `stop_conditions`, `handoff` and `deliverables` describe when to stop, how the lead consolidates and what the team returns.
 - The lead coordinates and summarizes; it does not simulate absent specialists or bypass read-only/write restrictions.

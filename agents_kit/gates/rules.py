@@ -46,7 +46,8 @@ class RulesGate(Gate):
                 if not text.strip():
                     findings.append(Finding("RULE_EMPTY", "error", display, "rule/source Markdown file is empty"))
                     continue
-                # Check relative Markdown links inside .agents sources.
+                # Check relative Markdown links inside .agents sources (repo-contained).
+                root_abs = os.path.abspath(target_root)
                 for match in LINK_RE.finditer(text):
                     raw = match.group(1).strip()
                     if raw.startswith("<") and raw.endswith(">"):
@@ -55,7 +56,22 @@ class RulesGate(Gate):
                     if not target or target.startswith(("http://", "https://", "mailto:")):
                         continue
                     dest = os.path.normpath(os.path.join(dirpath, target))
-                    if not os.path.exists(dest):
+                    dest_abs = os.path.abspath(dest)
+                    try:
+                        contained = os.path.commonpath([root_abs, dest_abs]) == root_abs
+                    except ValueError:
+                        contained = False
+                    if not contained:
+                        findings.append(
+                            Finding(
+                                "RULE_LINK_BROKEN",
+                                "error",
+                                display,
+                                "relative link target escapes the repository: %s" % raw,
+                            )
+                        )
+                        continue
+                    if not os.path.exists(dest_abs):
                         findings.append(
                             Finding(
                                 "RULE_LINK_BROKEN",

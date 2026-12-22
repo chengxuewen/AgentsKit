@@ -138,6 +138,7 @@ def build_parser(tr: Translator) -> argparse.ArgumentParser:
     p_packs_install.add_argument("--diff", action="store_true", help=tr.t("arg.diff"))
     p_packs_install.add_argument("--force", action="store_true", help=tr.t("arg.force"))
     p_packs_install.add_argument("--adopt", action="store_true", help=tr.t("arg.adopt_packs"))
+    p_packs_install.add_argument("--declared", action="store_true", help=tr.t("arg.packs_declared"))
 
     p_workspace = add("workspace", "cmd.workspace")
     ws_sub = p_workspace.add_subparsers(dest="workspace_command", metavar="<action>")
@@ -527,6 +528,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                     show_diff=bool(args.diff),
                     force=bool(args.force),
                     adopt=bool(getattr(args, "adopt", False)),
+                    declared=bool(getattr(args, "declared", False)),
                     allow_lock=(info.source != "dev"),
                 )
                 if args.diff and data.get("diff"):

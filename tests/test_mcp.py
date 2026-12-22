@@ -532,7 +532,7 @@ class SyncAndCheckTest(CliMixin, unittest.TestCase):
                 self.assertTrue(os.path.isfile(installed), installed)
                 with open(installed, "rb") as handle:
                     installed_bytes = handle.read()
-                with open(os.path.join(ROOT, "packs", "rules", lang, "coding-style.md"), "rb") as handle:
+                with open(os.path.join(ROOT, ".agents", "rules", lang, "coding-style.md"), "rb") as handle:
                     self.assertEqual(installed_bytes, handle.read())
             targets = self.read_json(os.path.join(tmp, ".agents", "targets.json"))
             self.assertIn("rules/rust", targets["packs"])

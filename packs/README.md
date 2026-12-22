@@ -1,26 +1,33 @@
 # packs
 
-Built-in AgentsKit preset library: curated canonical sources for rules, skills, expert roles, expert teams and memory templates, plus the MCP pin catalog and default targets. Use these as starting presets for consumer projects and as a reference for adapting project-specific governance.
+Built-in AgentsKit preset catalog/distribution layer: thin metadata (`index.json`, profiles, default targets, MCP pin catalog, optional policy), category docs and memory templates. Rule/skill/role/team preset content is single-sourced under `.agents/` in the AgentsKit authoring repository and assembled into the logical embedded `packs/` tree at release build time (ADR-0029/ADR-0030); use them as starting presets for consumer projects and as a reference for adapting project-specific governance.
 
 ## Layout
 
 ```text
-packs/
+.agents/                     single authoring source for governance content in this repo
+  rules/                     built-in rule pack content: common + 16 language/domain layers
+    common/                  language-agnostic baseline rules (22 files)
+    c/ cpp/ ... web/         language/domain packs (extends common)
+    agentskit/               AgentsKit-repository project-specific rules (not a built-in pack)
+  skills/<name>/SKILL.md     workflow/engineering/governance/design/operations skills (46 skills)
+  agents/<role>.md           expert role cards (26 roles + local maintainer.md)
+  teams/<team>.md            expert team orchestrations (10 teams)
+  memorys/                   this repository's canonical project memory (state, not templates)
+
+packs/                       thin catalog/distribution metadata (no content duplication)
   targets/default.json       default host declarations (schema 3)
   mcp/servers.json           schema 2 built-in MCP pin catalog (4 servers)
-  rules/                     rule packs: common + language/domain layers
-    common/                  language-agnostic baseline rules (22 files)
-    c/ cpp/ csharp/ dart/ golang/ java/ kotlin/ perl/ php/ python/ rust/ shell/ sql/ swift/ typescript/ web/
-  skills/<name>/SKILL.md     workflow/engineering/governance/design/operations skills (46 skills)
-  agents/<role>.md           expert role cards (26 roles with output/stop contracts)
-  teams/<team>.md            expert team orchestrations (10 teams with stop/handoff metadata)
   memorys/                   memory templates (status/conventions/decisions/pitfalls/backlog)
-  index.json                 machine-readable catalog (ids/kinds/categories/summaries)
+  index.json                 machine-readable catalog (logical paths resolved to .agents/ in checkout)
   profiles/                  selection profiles: minimal/standard/frontend/backend-security/full
   optional/                  namespace and policy for non-default domain/third-party packs
+  rules/ skills/ agents/ teams/README.md   preset catalog/layering docs
   EVALUATION.md              offline trigger/behaviour evaluation guidance
   NOTICE.md                  provenance, inspirations and third-party licenses
 ```
+
+Release artifacts embed a complete logical `packs/` asset tree assembled from `.agents/` content (per `packs/index.json`) plus this thin metadata/template layer, so consumer projects keep the stable `packs/rules|skills|agents|teams|memorys/...` paths without any duplicate authoring files in this repository.
 
 ## Preset Catalog
 
@@ -50,7 +57,7 @@ Role cards declare `mode`, `read_only`, `tools`, `skills` and `model`, plus stru
 
 ### Memory Templates (`packs/memorys/`)
 
-`status.md`, `conventions.md`, `decisions.md`, `pitfalls.md`, `backlog.md` with consistent ID/evidence formats. Markdown is the single source; AgentsKit has no storage backend, locks, leases or external memory engine.
+`status.md`, `conventions.md`, `decisions.md`, `pitfalls.md`, `backlog.md` with consistent ID/evidence formats. Markdown is the single canonical source; AgentsKit embeds no storage engine, locks or leases; external memory backends are optional user-installed MCP tools selected through `targets.json.memory` (ADR-0027).
 
 ### Index, Profiles, Optional Packs and Evaluation
 
@@ -66,11 +73,11 @@ Role cards declare `mode`, `read_only`, `tools`, `skills` and `model`, plus stru
 
 ## Selection and Materialization Status
 
-`agents-kit init` creates the MCP-complete skeleton (`packs/targets/default.json` + `packs/mcp/servers.json`) and materializes declared initial rule packs (`rules/common` + `--languages rules/<lang>`); other presets are installed with `agents-kit packs install <profile|pack-id...>`, which materializes selected rules/skills/agents/teams/memory files from embedded `packs/` byte-safely (binary assets/executable modes preserved for filesystem resources), supports `--only`/`--dry-run`/`--diff`/`--force`/`--adopt`, updates `targets.json.packs`, and records conflict-safe `packs` metadata in `.agents/kit.lock` (dev mode does not write `kit.lock`). `agents-kit sync` renders MCP plus OpenCode/CodeBuddy/Qoder adapters and root AGENTS marker regions; `check` verifies adapter/marker drift and pack-ledger hashes; stale host outputs require `sync --prune` (ADR-0019/ADR-0021). This repository self-hosts its declared packs via a tracked `.agents/kit.lock`: `agents-kit packs install --adopt <declared pack ids>` installs missing pack files and records existing customizations as explicit `overridden: true` entries (ADR-0024). Explicit multi-level submodule/nested workspaces use `.agents/workspace.json` + `agents-kit workspace list/validate/check/sync` (ADR-0020) to aggregate member governance into the root generated layer while keeping children read-only. Pack `upgrade`/3-way merge remains roadmap work.
+`agents-kit init` creates the MCP-complete skeleton (`packs/targets/default.json` + `packs/mcp/servers.json`) and materializes declared initial rule packs (`rules/common` + `--languages rules/<lang>`); other presets are installed with `agents-kit packs install <profile|pack-id...>`, which materializes selected rules/skills/agents/teams/memory files from logical `packs/` assets (`.agents/` authoring source in checkout; complete embedded `packs/` tree in releases) byte-safely (binary assets/executable modes preserved for filesystem resources), supports `--only`/`--dry-run`/`--diff`/`--force`/`--adopt` and `--declared` (refresh the pack ids declared in `targets.json.packs`), updates `targets.json.packs`, and records conflict-safe `packs` metadata in `.agents/kit.lock` (dev mode does not write `kit.lock`). `agents-kit sync` renders MCP plus OpenCode/CodeBuddy/Qoder adapters and root AGENTS marker regions; `check` verifies adapter/marker drift and pack-ledger hashes; stale host outputs require `sync --prune` (ADR-0019/ADR-0021). This repository self-hosts the full capability profile (`packs install full --only rules,skills,agents,teams`: all 17 rule packs, 46 skills, 26 role cards, 10 teams; `memorys/*` remain templates) directly from the single `.agents/` authoring source with zero overrides and no duplicated content under `packs/`; `.agents/kit.lock` records the 99 declared pack ids / 187 materialized files. Project-specific rules belong in project-owned dirs such as `.agents/rules/agentskit/`; `check` warns `PACK_SOURCE_UPDATED` when source outpaces the ledger in consumer projects, `status --json.lock.packs_health` reports health, and `--dry-run --diff` shows upstream changes against recorded overrides without auto-merging (ADR-0024/ADR-0028/ADR-0029). Explicit multi-level submodule/nested workspaces use `.agents/workspace.json` + `agents-kit workspace list/validate/check/sync` (ADR-0020) to aggregate member governance into the root generated layer while keeping children read-only. Pack `upgrade`/3-way merge remains roadmap work.
 
 ## Rules for Contributors
 
-- Packs are kit-managed canonical sources; projects preserve local modifications via `kit.lock`/`packs install` conflict checks and `--adopt` recorded overrides (`overridden: true`); `upgrade`/3-way merge remains pending.
+- Rule/skill/role/team preset content is authored under `.agents/` (single source); only edit `packs/` for catalog/profiles/targets/MCP/memory templates/metadata and docs. After changing `.agents/` preset content run `packs install --declared` in this repository to refresh ledger/metadata; do not copy content back into `packs/`. Consumer projects preserve local modifications via `kit.lock`/`packs install` conflict checks and `--adopt` recorded overrides (`overridden: true`), preferring project-owned rule dirs/files over whole-file overrides. `upgrade`/3-way merge remains pending.
 - Never store real secrets, private tokens, intranet URLs or machine-specific paths here.
 - Generated files must not embed the kit version; only `kit.lock` records version.
 - Default pack language is English; locale-specific packs may be added under explicit locale paths without changing the protocol.

@@ -281,6 +281,11 @@ def _root_config(model, tr: Translator, required: bool = True):
             raise ConfigError(tr.t("err.workspace_invalid", detail="workspace root member is missing"))
         return None, None, None
     targets_path = os.path.join(root_member.abs_path, ".agents", "targets.json")
+    if os.path.islink(targets_path):
+        error = "root targets.json must not be a symlink"
+        if required:
+            raise ConfigError(error)
+        return root_member, None, error
     if not os.path.isfile(targets_path):
         if required:
             raise ConfigError(tr.t("err.workspace_root_targets", repo=model.root))
@@ -510,13 +515,15 @@ def workspace_sync(
     stale_findings, stale_entries = stale_adapter_outputs(root_abs, root_config, planned_adapter)
 
     def _ensure_root_only(normalized: str) -> None:
-        if normalized == ".agents" or normalized.startswith(".agents/"):
+        folded = normalized.casefold()
+        if folded == ".agents" or folded.startswith(".agents/"):
             raise ConfigError("workspace sync must not write canonical .agents/ source: %s" % normalized)
         for member in model.members:
             if member.path == ".":
                 continue
-            prefix = member.path.rstrip("/") + "/"
-            if normalized == member.path or normalized.startswith(prefix):
+            member_folded = member.path.casefold()
+            prefix = member_folded.rstrip("/") + "/"
+            if folded == member_folded or folded.startswith(prefix):
                 raise ConfigError(
                     "workspace sync must not write into member %s (%s): %s"
                     % (member.id, member.path, normalized)

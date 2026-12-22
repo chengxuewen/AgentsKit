@@ -1,6 +1,6 @@
 # Memory Templates
 
-Templates for the canonical Markdown memory files under `.agents/memorys/`. AgentsKit provides templates and conventions only; there is no storage engine, database, lock service or background daemon.
+Templates for the canonical Markdown memory files under `.agents/memorys/`. AgentsKit embeds no storage engine, database, lock service or background daemon; optional external memory MCP backends (Basic Memory/ReMe) or the offline `sqlite-fts5` sidecar are selected via `targets.json.memory` (ADR-0027).
 
 | File | Purpose |
 |---|---|

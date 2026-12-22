@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import difflib
 import hashlib
 import os
 import posixpath
@@ -208,6 +209,92 @@ def read_pack_file(source_rel: str) -> Tuple[bytes, Optional[int]]:
     return content, resources.file_mode(source_rel)
 
 
+def load_pack_source_files(pack_ids: List[str]) -> Dict[str, Dict[str, Dict[str, Any]]]:
+    """Return current source bytes/hashes keyed by pack id then destination path."""
+    unique = sorted(set(str(item) for item in pack_ids if str(item)))
+    if not unique:
+        return {}
+    try:
+        index = load_index()
+        entries = _entry_map(index)
+    except ConfigError:
+        return {}
+    result: Dict[str, Dict[str, Dict[str, Any]]] = {}
+    for pack_id in unique:
+        entry = entries.get(pack_id)
+        if entry is None:
+            continue
+        files: Dict[str, Dict[str, Any]] = {}
+        try:
+            pairs = _pack_files(entry)
+        except ConfigError:
+            continue
+        for source_rel, dest_rel in pairs:
+            try:
+                content, _mode = read_pack_file(source_rel)
+            except (OSError, ValueError):
+                files = {}
+                break
+            files[dest_rel] = {
+                "source": source_rel,
+                "content": content,
+                "sha256": _sha256_bytes(content),
+            }
+        if files:
+            result[pack_id] = files
+    return result
+
+
+def pack_health(repo: str, lock: Any) -> Dict[str, Any]:
+    """Read-only health classification of installed pack ledger files (ADR-0028)."""
+    files_map = (lock.packs or {}).get("files") or {}
+    records: List[Tuple[str, Dict[str, Any]]] = []
+    for rel_path, record in sorted(files_map.items()):
+        if isinstance(record, dict):
+            records.append((str(rel_path).replace("\\", "/"), record))
+    health: Dict[str, Any] = {
+        "total": len(records),
+        "clean": 0,
+        "stale": [],
+        "modified": [],
+        "missing": [],
+        "overridden": [],
+        "override_source_updated": [],
+        "source_unavailable": [],
+    }
+    sources = load_pack_source_files([str(record.get("pack") or "") for _dest, record in records])
+    for dest, record in records:
+        pack_id = str(record.get("pack") or "")
+        source = (sources.get(pack_id) or {}).get(dest)
+        source_sha = str(source.get("sha256") or "") if source else ""
+        source_available = bool(source)
+        baseline = str(record.get("sha256") or "")
+        if record.get("overridden") is True:
+            health["overridden"].append(dest)
+            if source_sha and baseline and source_sha != baseline:
+                health["override_source_updated"].append(dest)
+            continue
+        path = os.path.join(repo, *dest.split("/"))
+        if not os.path.isfile(path):
+            health["missing"].append(dest)
+            continue
+        try:
+            with open(path, "rb") as handle:
+                actual = _sha256_bytes(handle.read())
+        except OSError:
+            health["missing"].append(dest)
+            continue
+        if actual != baseline:
+            health["modified"].append(dest)
+        elif not source_available:
+            health["source_unavailable"].append(dest)
+        elif source_sha and baseline and source_sha != baseline:
+            health["stale"].append(dest)
+        else:
+            health["clean"] += 1
+    return health
+
+
 def _read_targets_raw(repo_abs: str, tr: Translator) -> Tuple[str, Dict[str, Any]]:
     path = find_targets_path(repo_abs)
     if path is None:
@@ -274,6 +361,22 @@ def _lock_text(lock: LockFile) -> str:
     return dump_json(lock.to_dict())
 
 
+def _override_diff(dest_rel: str, local_bytes: bytes, upstream_bytes: bytes, pack_id: str) -> str:
+    try:
+        local_text = local_bytes.decode("utf-8")
+        upstream_text = upstream_bytes.decode("utf-8")
+    except UnicodeDecodeError:
+        return "Binary override differs: %s (upstream %s)\n" % (dest_rel, pack_id)
+    return "".join(
+        difflib.unified_diff(
+            local_text.splitlines(True),
+            upstream_text.splitlines(True),
+            fromfile="a/%s (local override)" % dest_rel,
+            tofile="b/%s (upstream %s)" % (dest_rel, pack_id),
+        )
+    )
+
+
 def run_packs_install(
     repo: str,
     tr: Translator,
@@ -283,11 +386,24 @@ def run_packs_install(
     show_diff: bool = False,
     force: bool = False,
     adopt: bool = False,
+    declared: bool = False,
     allow_lock: bool = True,
 ) -> Dict[str, Any]:
     repo_abs = os.path.abspath(repo)
     if not os.path.isdir(repo_abs):
         raise ConfigError(tr.t("err.repo_not_dir", path=repo_abs))
+    if declared:
+        if selectors:
+            raise ConfigError(tr.t("err.packs_declared_with_selectors"))
+        _, raw_targets = _read_targets_raw(repo_abs, tr)
+        declared_packs = []
+        for item in raw_targets.get("packs") or []:
+            value = str(item).strip()
+            if value and value not in declared_packs:
+                declared_packs.append(value)
+        if not declared_packs:
+            raise ConfigError(tr.t("err.packs_declared_empty"))
+        selectors = declared_packs
     index = load_index()
     selected_entries, profiles = resolve_selectors(selectors, index, tr)
     only_kinds = parse_only(only)
@@ -325,6 +441,7 @@ def run_packs_install(
     skipped: List[str] = []
     overwritten: List[str] = []
     overrides: List[str] = []
+    override_diffs: List[str] = []
 
     for dest_rel, info in desired.items():
         target_abs = os.path.join(repo_abs, *dest_rel.split("/"))
@@ -358,6 +475,10 @@ def run_packs_install(
                 prev_same_pack = prev.get("pack") == info["pack"]
                 if prev_same_pack and prev.get("overridden") is True and not force:
                     overrides.append(dest_rel)
+                    if show_diff and prev.get("sha256") != info["sha256"]:
+                        override_diffs.append(
+                            _override_diff(dest_rel, existing_bytes, info["content"], info["pack"])
+                        )
                     pack_records[dest_rel] = {
                         "sha256": info["sha256"],
                         "pack": info["pack"],
@@ -457,9 +578,12 @@ def run_packs_install(
 
     plan = RenderPlan(files=plan_items)
     diff_text = plan_diff(repo_abs, plan) if show_diff else ""
+    if show_diff and override_diffs:
+        diff_text += "".join(override_diffs)
     written = []
     if plan_items:
-        written = apply_plan(repo_abs, plan, forbidden_paths=[], dry_run=bool(dry_run))
+        forbidden = list(targets_raw.get("forbidden_paths") or [])
+        written = apply_plan(repo_abs, plan, forbidden_paths=forbidden, dry_run=bool(dry_run))
     return {
         "repo": repo_abs,
         "profiles": profiles,

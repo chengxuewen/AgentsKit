@@ -1,6 +1,6 @@
 # Agent Role Packs
 
-Role card presets (`.agents/agents/<role>.md`, 26 core roles). Teams under `packs/teams/` compose these roles via `lead` and `members`. Each role body includes `Output format`, `Stop conditions and obstacles` and `When not to use` sections.
+Role card presets (`.agents/agents/<role>.md`, 26 core roles; single authoring source, assembled into logical `packs/agents/` assets at release build). Teams under `.agents/teams/` compose these roles via `lead` and `members`. Each role body includes `Output format`, `Stop conditions and obstacles` and `When not to use` sections.
 
 ## Frontmatter
 
@@ -16,7 +16,7 @@ model: inherit
 ---
 ```
 
-AgentsKit maps tools/permissions per host during rendering. Read-only roles must never receive edit/write/shell or execution MCP tools that could bypass restrictions. Every skill referenced by a role must exist under `packs/skills/` or the project's `.agents/skills/`. Each role body defines a structured output contract, stop conditions/obstacles and when not to use it so main sessions can consume results and know when to stop.
+AgentsKit maps tools/permissions per host during rendering. Read-only roles must never receive edit/write/shell or execution MCP tools that could bypass restrictions. Every skill referenced by a role must exist under `.agents/skills/` (or another project skill directory declared in the manifest). Each role body defines a structured output contract, stop conditions/obstacles and when not to use it so main sessions can consume results and know when to stop.
 
 ## Catalog
 

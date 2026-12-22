@@ -456,7 +456,7 @@ class PacksAndAdaptersTest(unittest.TestCase):
             self.assertTrue(record.get("overridden"))
             self.assertEqual(record["pack"], "rules/common")
             pack_sha = hashlib.sha256(
-                self.read_text(os.path.join(SRC, "packs", "rules", "common", "coding-style.md")).encode("utf-8")
+                self.read_text(os.path.join(SRC, ".agents", "rules", "common", "coding-style.md")).encode("utf-8")
             ).hexdigest()
             self.assertEqual(record["sha256"], pack_sha)
             proc = self.run_cli(["--repo", tmp, "sync"])
@@ -472,11 +472,158 @@ class PacksAndAdaptersTest(unittest.TestCase):
             proc = self.run_cli(["--repo", tmp, "packs", "install", "rules/common", "--force"])
             self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
             self.assertEqual(
-                self.read_text(os.path.join(SRC, "packs", "rules", "common", "coding-style.md")),
+                self.read_text(os.path.join(SRC, ".agents", "rules", "common", "coding-style.md")),
                 self.read_text(custom),
             )
             lock = self.read_json(os.path.join(tmp, ".agents", "kit.lock"))
             self.assertNotIn("overridden", lock["packs"]["files"][".agents/rules/common/coding-style.md"])
+
+    def test_packs_install_declared_refreshes_stale_copy_and_override_baseline(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.init(tmp)
+            proc = self.run_cli(["--repo", tmp, "packs", "install", "--declared"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            proc = self.run_cli(["--repo", tmp, "sync"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            lock_path = os.path.join(tmp, ".agents", "kit.lock")
+            lock = self.read_json(lock_path)
+            self.assertIn("rules/common", lock["packs"]["selected"])
+            self.assertIn(".agents/rules/common/testing.md", lock["packs"]["files"])
+            # Simulate an older installed managed copy: disk hash == old lock baseline != current pack source.
+            managed = os.path.join(tmp, ".agents", "rules", "common", "testing.md")
+            old = "# old testing rule\n"
+            with open(managed, "w", encoding="utf-8") as handle:
+                handle.write(old)
+            lock["packs"]["files"][".agents/rules/common/testing.md"]["sha256"] = hashlib.sha256(old.encode("utf-8")).hexdigest()
+            self.write_json(lock_path, lock)
+            proc, data = self.check_json(["--repo", tmp, "check", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            updated = [f for f in data["findings"] if f["code"] == "PACK_SOURCE_UPDATED"]
+            self.assertEqual([f["path"] for f in updated], [".agents/rules/common/testing.md"])
+            self.assertEqual(updated[0]["severity"], "warning")
+            proc = self.run_cli(["--repo", tmp, "packs", "install", "--declared"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            current = self.read_text(os.path.join(SRC, ".agents", "rules", "common", "testing.md"))
+            self.assertEqual(current, self.read_text(managed))
+            proc, data = self.check_json(["--repo", tmp, "check", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertNotIn("PACK_SOURCE_UPDATED", [f["code"] for f in data["findings"]])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            self.init(tmp)
+            custom = os.path.join(tmp, ".agents", "rules", "common", "coding-style.md")
+            os.makedirs(os.path.dirname(custom), exist_ok=True)
+            with open(custom, "w", encoding="utf-8") as handle:
+                handle.write("# Local Coding Style\n")
+            proc = self.run_cli(["--repo", tmp, "packs", "install", "--declared", "--adopt"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            proc = self.run_cli(["--repo", tmp, "sync"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            lock_path = os.path.join(tmp, ".agents", "kit.lock")
+            lock = self.read_json(lock_path)
+            record = lock["packs"]["files"][".agents/rules/common/coding-style.md"]
+            self.assertTrue(record.get("overridden"))
+            record["sha256"] = hashlib.sha256(b"older pack baseline\n").hexdigest()
+            self.write_json(lock_path, lock)
+            proc, data = self.check_json(["--repo", tmp, "check", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            paths = [f["path"] for f in data["findings"] if f["code"] == "PACK_SOURCE_UPDATED"]
+            self.assertEqual(paths, [".agents/rules/common/coding-style.md"])
+            proc = self.run_cli(["--repo", tmp, "packs", "install", "--declared", "--dry-run", "--diff"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertIn("--- a/.agents/rules/common/coding-style.md (local override)", proc.stdout)
+            self.assertIn("+++ b/.agents/rules/common/coding-style.md (upstream rules/common)", proc.stdout)
+            self.assertIn("# Local Coding Style", self.read_text(custom))
+            proc = self.run_cli(["--repo", tmp, "packs", "install", "--declared"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertEqual("# Local Coding Style\n", self.read_text(custom))
+            lock = self.read_json(lock_path)
+            expected = hashlib.sha256(
+                self.read_text(os.path.join(SRC, ".agents", "rules", "common", "coding-style.md")).encode("utf-8")
+            ).hexdigest()
+            self.assertEqual(lock["packs"]["files"][".agents/rules/common/coding-style.md"]["sha256"], expected)
+            proc, data = self.check_json(["--repo", tmp, "check", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertEqual(data["findings"], [])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            self.init(tmp)
+            proc = self.run_cli(["--repo", tmp, "packs", "install", "--declared", "rules/common"])
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("--declared", proc.stderr)
+            targets_path = os.path.join(tmp, ".agents", "targets.json")
+            targets = self.read_json(targets_path)
+            targets["packs"] = []
+            self.write_json(targets_path, targets)
+            proc = self.run_cli(["--repo", tmp, "packs", "install", "--declared"])
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("declares no packs", proc.stderr)
+
+    def test_status_reports_packs_health_states(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.init(tmp)
+            proc = self.run_cli(["--repo", tmp, "packs", "install", "--declared"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            proc = self.run_cli(["--repo", tmp, "sync"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            proc = self.run_cli(["--repo", tmp, "status", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            health = json.loads(proc.stdout)["lock"]["packs_health"]
+            total = health["total"]
+            self.assertGreater(total, 0)
+            self.assertEqual(health["clean"], total)
+            for key in ("stale", "modified", "missing", "overridden", "override_source_updated"):
+                self.assertEqual(health[key], [], key)
+
+            # Missing and modified managed files are classified read-only by status.
+            missing_path = os.path.join(tmp, ".agents", "rules", "common", "accessibility.md")
+            os.unlink(missing_path)
+            modified_path = os.path.join(tmp, ".agents", "rules", "common", "testing.md")
+            with open(modified_path, "a", encoding="utf-8") as handle:
+                handle.write("\nlocal edit\n")
+            proc = self.run_cli(["--repo", tmp, "status", "--json"])
+            health = json.loads(proc.stdout)["lock"]["packs_health"]
+            self.assertEqual(health["missing"], [".agents/rules/common/accessibility.md"])
+            self.assertEqual(health["modified"], [".agents/rules/common/testing.md"])
+            self.assertEqual(health["clean"], total - 2)
+
+            # Restore and simulate an older installed copy (disk == lock baseline != current pack).
+            proc = self.run_cli(["--repo", tmp, "packs", "install", "--declared", "--force"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            managed = os.path.join(tmp, ".agents", "rules", "common", "testing.md")
+            old = "# old testing rule\n"
+            with open(managed, "w", encoding="utf-8") as handle:
+                handle.write(old)
+            lock_path = os.path.join(tmp, ".agents", "kit.lock")
+            lock = self.read_json(lock_path)
+            lock["packs"]["files"][".agents/rules/common/testing.md"]["sha256"] = hashlib.sha256(old.encode("utf-8")).hexdigest()
+            self.write_json(lock_path, lock)
+            proc = self.run_cli(["--repo", tmp, "status", "--json"])
+            health = json.loads(proc.stdout)["lock"]["packs_health"]
+            self.assertEqual(health["stale"], [".agents/rules/common/testing.md"])
+            self.assertEqual(health["clean"], total - 1)
+            proc = self.run_cli(["--repo", tmp, "packs", "install", "--declared"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            self.init(tmp)
+            custom = os.path.join(tmp, ".agents", "rules", "common", "coding-style.md")
+            os.makedirs(os.path.dirname(custom), exist_ok=True)
+            with open(custom, "w", encoding="utf-8") as handle:
+                handle.write("# Local Coding Style\n")
+            proc = self.run_cli(["--repo", tmp, "packs", "install", "--declared", "--adopt"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            lock_path = os.path.join(tmp, ".agents", "kit.lock")
+            lock = self.read_json(lock_path)
+            record = lock["packs"]["files"][".agents/rules/common/coding-style.md"]
+            self.assertTrue(record.get("overridden"))
+            record["sha256"] = hashlib.sha256(b"older pack baseline\n").hexdigest()
+            self.write_json(lock_path, lock)
+            proc = self.run_cli(["--repo", tmp, "status", "--json"])
+            health = json.loads(proc.stdout)["lock"]["packs_health"]
+            self.assertEqual(health["overridden"], [".agents/rules/common/coding-style.md"])
+            self.assertEqual(health["override_source_updated"], [".agents/rules/common/coding-style.md"])
+            self.assertEqual(health["clean"], health["total"] - 1)
 
     def test_prune_preserves_unmarked_host_skills_and_foreign_symlinks(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -565,6 +712,53 @@ class PacksAndAdaptersTest(unittest.TestCase):
             if os.name != "nt":
                 self.assertTrue(os.stat(os.path.join(dest_dir, "run.sh")).st_mode & 0o100)
             self.assertTrue(os.path.isfile(os.path.join(dest_dir, "SKILL.md")))
+
+    def test_adapter_source_escape_and_forbidden_paths_pack_install(self):
+        with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as outside:
+            self.init(tmp)
+            secret = os.path.join(outside, "outside.md")
+            with open(secret, "w", encoding="utf-8") as handle:
+                handle.write("# Outside\n\nOUTSIDE_RULE_MARKER\n")
+            targets_path = os.path.join(tmp, ".agents", "targets.json")
+            targets = self.read_json(targets_path)
+            host = targets["hosts"][0]
+            host["surfaces"] = ["instructions", "mcp", "agents", "rules"]
+            for value in (outside, "../outside"):
+                host["rules_source"] = value
+                self.write_json(targets_path, targets)
+                proc = self.run_cli(["--repo", tmp, "sync"])
+                self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+                self.assertIn("source path", proc.stderr)
+                self.assertNotIn("OUTSIDE_RULE_MARKER", proc.stdout)
+        with tempfile.TemporaryDirectory() as tmp:
+            self.init(tmp)
+            targets_path = os.path.join(tmp, ".agents", "targets.json")
+            targets = self.read_json(targets_path)
+            targets["forbidden_paths"] = [".agents/skills/repo-audit"]
+            self.write_json(targets_path, targets)
+            proc = self.run_cli(["--repo", tmp, "packs", "install", "skills/repo-audit"])
+            self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+            self.assertFalse(os.path.exists(os.path.join(tmp, ".agents", "skills", "repo-audit", "SKILL.md")))
+
+    def test_status_health_reports_unavailable_pack_source(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.init(tmp)
+            proc = self.run_cli(["--repo", tmp, "packs", "install", "--declared"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            proc = self.run_cli(["--repo", tmp, "sync"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            lock_path = os.path.join(tmp, ".agents", "kit.lock")
+            lock = self.read_json(lock_path)
+            rel = ".agents/rules/common/accessibility.md"
+            lock["packs"]["files"][rel]["pack"] = "rules/missing"
+            self.write_json(lock_path, lock)
+            proc = self.run_cli(["--repo", tmp, "status", "--json"])
+            health = json.loads(proc.stdout)["lock"]["packs_health"]
+            self.assertEqual(health["source_unavailable"], [rel])
+            self.assertEqual(health["clean"], health["total"] - 1)
+            proc, data = self.check_json(["--repo", tmp, "check", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertIn("PACK_SOURCE_UNAVAILABLE", [f["code"] for f in data["findings"]])
 
     def test_config_strict_validation_and_instructions_warning(self):
         with tempfile.TemporaryDirectory() as tmp:

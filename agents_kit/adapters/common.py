@@ -127,21 +127,37 @@ def host_surface_target_rel(host: Any, target_root: str, surface: str) -> Option
 
 def resolve_source_path(source_dir: str, value: Any) -> str:
     text = str(value).replace("\\", "/").strip()
+    source_abs = os.path.abspath(source_dir)
     if not text:
-        return os.path.abspath(source_dir)
+        return source_abs
+    if os.path.isabs(text) or ":" in text.split("/", 1)[0]:
+        raise ConfigError("host source path must be relative to the source root: %s" % value)
+    parts = text.split("/")
+    if any(part in ("", ".", "..") for part in parts):
+        raise ConfigError("host source path is invalid or escapes the source root: %s" % value)
     if text == ".agents" or text.startswith(".agents/"):
         suffix = text[len(".agents"):].lstrip("/")
-        return os.path.normpath(os.path.join(source_dir, *suffix.split("/"))) if suffix else os.path.abspath(source_dir)
-    if os.path.isabs(text):
-        return os.path.normpath(text)
-    base = os.path.dirname(os.path.abspath(source_dir))
-    return os.path.normpath(os.path.join(base, *text.split("/")))
+        root = source_abs
+        candidate = os.path.normpath(os.path.join(source_abs, *suffix.split("/"))) if suffix else source_abs
+    else:
+        base = os.path.dirname(source_abs)
+        root = base
+        candidate = os.path.normpath(os.path.join(base, *parts))
+    try:
+        contained = os.path.commonpath([os.path.abspath(root), candidate]) == os.path.abspath(root)
+    except ValueError:
+        contained = False
+    if not contained:
+        raise ConfigError("host source path escapes the source root: %s" % value)
+    return candidate
 
 
 def resolve_target_rel(target_root: str, value: Any, label: str) -> str:
     text = str(value).replace("\\", "/").strip()
     if not text:
         raise ConfigError("host %s target path is empty" % label)
+    if ":" in text.split("/", 1)[0]:
+        raise ConfigError("host %s target path has an invalid drive prefix: %s" % (label, value))
     if os.path.isabs(text):
         rel = os.path.relpath(os.path.normpath(text), target_root).replace(os.sep, "/")
     else:

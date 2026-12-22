@@ -139,6 +139,59 @@ def lock_findings(repo: str) -> List[Finding]:
         "DRIFT_PACK_MISMATCH",
         "pack file",
     )
+    findings.extend(_pack_source_findings(repo, lock))
+    return findings
+
+
+def _pack_source_findings(repo: str, lock: Any) -> List[Finding]:
+    """Warn when current pack sources differ from recorded ledger baselines (ADR-0028)."""
+    from ..services.packs import pack_health
+
+    files_map = (lock.packs or {}).get("files") or {}
+    if not files_map:
+        return []
+    records = {
+        str(key).replace("\\", "/"): record
+        for key, record in files_map.items()
+        if isinstance(record, dict)
+    }
+    health = pack_health(repo, lock)
+    findings: List[Finding] = []
+    for dest in health.get("stale") or []:
+        record = records.get(dest) or {}
+        pack_id = str(record.get("pack") or "")
+        findings.append(
+            Finding(
+                "PACK_SOURCE_UPDATED",
+                "warning",
+                dest,
+                "installed pack file is older than current pack %s source; run agents-kit packs install --declared (or packs install %s)"
+                % (pack_id, pack_id),
+            )
+        )
+    for dest in health.get("override_source_updated") or []:
+        record = records.get(dest) or {}
+        pack_id = str(record.get("pack") or "")
+        findings.append(
+            Finding(
+                "PACK_SOURCE_UPDATED",
+                "warning",
+                dest,
+                "pack %s changed since this override baseline was recorded; run agents-kit packs install --declared (keeps local overrides) or packs install %s --dry-run to review"
+                % (pack_id, pack_id),
+            )
+        )
+    for dest in health.get("source_unavailable") or []:
+        record = records.get(dest) or {}
+        pack_id = str(record.get("pack") or "")
+        findings.append(
+            Finding(
+                "PACK_SOURCE_UNAVAILABLE",
+                "warning",
+                dest,
+                "pack source is unavailable in the current kit (pack %s); refresh packs or verify the installation" % pack_id,
+            )
+        )
     return findings
 
 

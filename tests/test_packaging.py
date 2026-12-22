@@ -115,6 +115,21 @@ class PackagingTest(unittest.TestCase):
         text = resources.read_text("packs/mcp/servers.json")
         self.assertIn('"schema"', text)
         self.assertTrue(resources.exists("templates/mcp-launch.py.tmpl"))
+        # Checkout maps logical pack content to the single .agents authoring source.
+        skill_rel = "packs/skills/repo-audit/SKILL.md"
+        with open(os.path.join(ROOT, ".agents", "skills", "repo-audit", "SKILL.md"), encoding="utf-8") as handle:
+            self.assertEqual(resources.read_text(skill_rel), handle.read())
+        self.assertEqual(resources.list_files("packs/skills/repo-audit"), ["SKILL.md"])
+        self.assertEqual(len(resources.list_files("packs/rules/common")), 22)
+        self.assertTrue(resources.exists("packs/agents/code-reviewer.md"))
+        self.assertTrue(resources.exists("packs/teams/feature-delivery-team.md"))
+        # Local-only files are not exposed through logical pack paths in checkout.
+        self.assertFalse(resources.exists("packs/agents/maintainer.md"))
+        self.assertFalse(resources.exists("packs/rules/agentskit/constraints.md"))
+        self.assertIn("repo-audit/SKILL.md", resources.list_files("packs/skills"))
+        self.assertNotIn("maintainer.md", resources.list_files("packs/agents"))
+        self.assertFalse(any(name.startswith("agentskit/") for name in resources.list_files("packs/rules")))
+        self.assertIn("status.md", resources.list_files("packs/memorys"))
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "packs", "mcp", "servers.json")
             os.makedirs(os.path.dirname(path))
@@ -132,6 +147,58 @@ class PackagingTest(unittest.TestCase):
                 else:
                     os.environ["AGENTS_KIT_ASSETS"] = old
 
+    def test_asset_assembly_handles_skill_assets_failures_and_hidden_symlinks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, "packs"))
+            os.makedirs(os.path.join(tmp, "templates"))
+            skill_dir = os.path.join(tmp, ".agents", "skills", "demo")
+            os.makedirs(os.path.join(skill_dir, "references"))
+            with open(os.path.join(skill_dir, "SKILL.md"), "w", encoding="utf-8") as handle:
+                handle.write("---\nname: demo\ndescription: Demo\n---\n\n# Demo\n")
+            with open(os.path.join(skill_dir, "references", "guide.md"), "w", encoding="utf-8") as handle:
+                handle.write("# Guide\n")
+            with open(os.path.join(tmp, "packs", ".hidden"), "w", encoding="utf-8") as handle:
+                handle.write("secret\n")
+            with open(os.path.join(tmp, "templates", ".DS_Store"), "w", encoding="utf-8") as handle:
+                handle.write("junk\n")
+            with open(os.path.join(tmp, "packs", "index.json"), "w", encoding="utf-8") as handle:
+                json.dump({"schema": 1, "entries": [{
+                    "id": "skills/demo", "kind": "skill",
+                    "path": "skills/demo/SKILL.md",
+                }]}, handle)
+            files = dict(resources.iter_asset_files(tmp))
+            self.assertIn("packs/skills/demo/SKILL.md", files)
+            self.assertIn("packs/skills/demo/references/guide.md", files)
+            self.assertNotIn("packs/.hidden", files)
+            self.assertNotIn("templates/.DS_Store", files)
+
+            # Corrupt index and missing source fail closed instead of silently producing a partial build.
+            with open(os.path.join(tmp, "packs", "index.json"), "w", encoding="utf-8") as handle:
+                handle.write("{broken")
+            with self.assertRaises(ValueError):
+                resources.iter_asset_files(tmp)
+            with open(os.path.join(tmp, "packs", "index.json"), "w", encoding="utf-8") as handle:
+                json.dump({"schema": 1, "entries": [{
+                    "id": "skills/missing", "kind": "skill",
+                    "path": "skills/missing/SKILL.md",
+                }]}, handle)
+            with self.assertRaises(ValueError):
+                resources.iter_asset_files(tmp)
+
+            # Symlinked assets are rejected fail-closed.
+            if os.name != "nt":
+                with open(os.path.join(tmp, "packs", "index.json"), "w", encoding="utf-8") as handle:
+                    json.dump({"schema": 1, "entries": [{
+                        "id": "skills/demo", "kind": "skill",
+                        "path": "skills/demo/SKILL.md",
+                    }]}, handle)
+                outside = os.path.join(tmp, "outside.txt")
+                with open(outside, "w", encoding="utf-8") as handle:
+                    handle.write("outside\n")
+                os.symlink(outside, os.path.join(skill_dir, "linked.txt"))
+                with self.assertRaises(ValueError):
+                    resources.iter_asset_files(tmp)
+
     def test_pyz_is_self_contained_and_asset_parity(self):
         with tempfile.TemporaryDirectory() as tmp:
             dist = os.path.join(tmp, "dist")
@@ -147,19 +214,21 @@ class PackagingTest(unittest.TestCase):
                 names = set(zf.namelist())
                 self.assertIn("agents_kit/_assets/packs/mcp/servers.json", names)
                 self.assertIn("agents_kit/_assets/templates/mcp-launch.py.tmpl", names)
-                for top in ("packs", "templates"):
-                    base = os.path.join(ROOT, top)
-                    for dirpath, dirnames, filenames in os.walk(base):
-                        dirnames[:] = sorted(d for d in dirnames if d != "__pycache__" and not d.startswith("."))
-                        for name in sorted(filenames):
-                            if name.endswith((".pyc", ".pyo")):
-                                continue
-                            full = os.path.join(dirpath, name)
-                            rel = os.path.relpath(full, ROOT).replace(os.sep, "/")
-                            arc = "agents_kit/_assets/" + rel
-                            self.assertIn(arc, names, arc)
-                            with open(full, "rb") as handle:
-                                self.assertEqual(zf.read(arc), handle.read(), arc)
+                asset_files = resources.iter_asset_files(ROOT)
+                self.assertTrue(asset_files)
+                for rel, full in asset_files:
+                    arc = "agents_kit/_assets/" + rel
+                    self.assertIn(arc, names, arc)
+                    with open(full, "rb") as handle:
+                        self.assertEqual(zf.read(arc), handle.read(), arc)
+                    mode = (zf.getinfo(arc).external_attr >> 16) & 0o777
+                    self.assertEqual(mode, os.stat(full).st_mode & 0o777, arc)
+                self.assertIn("agents_kit/_assets/packs/skills/repo-audit/SKILL.md", names)
+                self.assertIn("agents_kit/_assets/packs/rules/common/coding-style.md", names)
+                self.assertIn("agents_kit/_assets/packs/agents/code-reviewer.md", names)
+                self.assertIn("agents_kit/_assets/packs/teams/feature-delivery-team.md", names)
+                self.assertNotIn("agents_kit/_assets/packs/agents/maintainer.md", names)
+                self.assertNotIn("agents_kit/_assets/packs/rules/agentskit/constraints.md", names)
             project = os.path.join(tmp, "project")
             os.makedirs(project)
             outside = os.path.join(tmp, "outside")
@@ -208,6 +277,7 @@ class PackagingTest(unittest.TestCase):
             with zipfile.ZipFile(wheel_path) as zf:
                 names = set(zf.namelist())
                 self.assertIn("agents_kit/_assets/packs/mcp/servers.json", names)
+                self.assertIn("agents_kit/_assets/packs/skills/repo-audit/SKILL.md", names)
                 self.assertIn("agents_kit/_assets/templates/mcp-launch.py.tmpl", names)
                 site = os.path.join(tmp, "site")
                 zf.extractall(site)
@@ -227,6 +297,60 @@ class PackagingTest(unittest.TestCase):
                 self.assertEqual(proc.returncode, 0, (args, proc.stdout, proc.stderr))
             self.assertTrue(os.path.isfile(os.path.join(project, ".mcp.json")))
             self.assertTrue(os.path.isfile(os.path.join(project, ".agents", "skills", "repo-audit", "SKILL.md")))
+
+    def test_sdist_includes_single_source_assets_and_builds_wheel(self):
+        try:
+            import setuptools  # noqa: F401
+            import wheel  # noqa: F401
+        except Exception:
+            self.skipTest("setuptools/wheel not installed")
+        with tempfile.TemporaryDirectory() as tmp:
+            src = os.path.join(tmp, "src")
+            ignore = shutil.ignore_patterns(
+                ".git", "dist", "build", "__pycache__", "*.pyc", "*.pyo", "*.egg-info",
+                ".venv", "venv", ".pytest_cache", ".cache",
+            )
+            shutil.copytree(ROOT, src, ignore=ignore)
+            dist = os.path.join(tmp, "dist")
+            env = _clean_env()
+            proc = _run([sys.executable, "setup.py", "sdist", "--dist-dir", dist], cwd=src, env=env, timeout=120)
+            if proc.returncode != 0 and ("No module named" in proc.stderr or "invalid command" in proc.stderr):
+                self.skipTest("sdist build dependencies unavailable: %s" % proc.stderr)
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            archives = [f for f in os.listdir(dist) if f.endswith(".tar.gz")]
+            self.assertEqual(len(archives), 1)
+            archive = os.path.join(dist, archives[0])
+            import tarfile
+            with tarfile.open(archive, "r:gz") as tf:
+                names = set(tf.getnames())
+            prefix = archives[0][:-len(".tar.gz")]
+            for rel in (
+                ".agents/skills/repo-audit/SKILL.md",
+                ".agents/rules/common/coding-style.md",
+                ".agents/agents/code-reviewer.md",
+                ".agents/teams/feature-delivery-team.md",
+                "packs/index.json",
+                "templates/mcp-launch.py.tmpl",
+            ):
+                self.assertIn(prefix + "/" + rel, names, rel)
+            wheels = os.path.join(tmp, "wheels")
+            proc = _run(
+                [sys.executable, "-m", "pip", "wheel", "--no-deps", "--no-build-isolation", "--wheel-dir", wheels, archive],
+                cwd=tmp,
+                env=env,
+                timeout=120,
+            )
+            if proc.returncode != 0 and "No module named" in proc.stderr:
+                self.skipTest("pip wheel build dependencies unavailable: %s" % proc.stderr)
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            whls = [f for f in os.listdir(wheels) if f.endswith(".whl")]
+            self.assertEqual(len(whls), 1)
+            with zipfile.ZipFile(os.path.join(wheels, whls[0])) as zf:
+                wheel_names = set(zf.namelist())
+            self.assertIn("agents_kit/_assets/packs/skills/repo-audit/SKILL.md", wheel_names)
+            self.assertIn("agents_kit/_assets/packs/rules/common/coding-style.md", wheel_names)
+            self.assertIn("agents_kit/_assets/templates/mcp-launch.py.tmpl", wheel_names)
+            self.assertNotIn("agents_kit/_assets/packs/agents/maintainer.md", wheel_names)
 
     def test_dev_install_cache_copies_verifies_and_is_idempotent(self):
         with tempfile.TemporaryDirectory() as tmp:

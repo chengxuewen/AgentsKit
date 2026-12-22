@@ -17,7 +17,7 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from agents_kit import __version__  # noqa: E402
+from agents_kit import __version__, resources  # noqa: E402
 
 
 class build_py(_build_py):
@@ -26,19 +26,12 @@ class build_py(_build_py):
         if os.path.isdir(dest_root):
             shutil.rmtree(dest_root)
         for top in ("packs", "templates"):
-            src = os.path.join(ROOT, top)
-            if not os.path.isdir(src):
-                raise RuntimeError("missing asset directory: %s" % src)
-            for dirpath, dirnames, filenames in os.walk(src):
-                dirnames[:] = sorted(d for d in dirnames if d != "__pycache__" and not d.startswith("."))
-                for name in sorted(filenames):
-                    if name.endswith((".pyc", ".pyo")):
-                        continue
-                    full = os.path.join(dirpath, name)
-                    rel = os.path.relpath(full, src)
-                    out = os.path.join(dest_root, top, rel)
-                    os.makedirs(os.path.dirname(out), exist_ok=True)
-                    shutil.copyfile(full, out)
+            if not os.path.isdir(os.path.join(ROOT, top)):
+                raise RuntimeError("missing asset directory: %s" % os.path.join(ROOT, top))
+        for rel, full in resources.iter_asset_files(ROOT):
+            out = os.path.join(dest_root, *rel.split("/"))
+            os.makedirs(os.path.dirname(out), exist_ok=True)
+            shutil.copy2(full, out)
 
     def run(self):
         super().run()

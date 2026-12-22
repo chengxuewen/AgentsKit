@@ -14,6 +14,10 @@ import sys
 import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+
+from agents_kit import resources  # noqa: E402
 
 MAIN_TEMPLATE = """import sys
 from agents_kit.cli import main
@@ -50,10 +54,10 @@ def build(version: str, out_dir: str) -> str:
     # Normalize zip metadata for stable output.
     fixed_time = (2026, 1, 1, 0, 0, 0)
 
-    def _add(zf, arcname, data):
+    def _add(zf, arcname, data, mode=0o644):
         info = zipfile.ZipInfo(arcname, date_time=fixed_time)
         info.compress_type = zipfile.ZIP_DEFLATED
-        info.external_attr = 0o644 << 16
+        info.external_attr = (mode & 0o777) << 16
         zf.writestr(info, data)
 
     with zipfile.ZipFile(artifact, "w") as zf:
@@ -64,12 +68,12 @@ def build(version: str, out_dir: str) -> str:
             with open(full, "rb") as handle:
                 _add(zf, "agents_kit/" + rel, handle.read())
         for top in ("packs", "templates"):
-            base = os.path.join(ROOT, top)
-            if not os.path.isdir(base):
-                raise SystemExit("missing asset directory: %s" % base)
-            for full, rel in _iter_files(base):
-                with open(full, "rb") as handle:
-                    _add(zf, "agents_kit/_assets/%s/%s" % (top, rel), handle.read())
+            if not os.path.isdir(os.path.join(ROOT, top)):
+                raise SystemExit("missing asset directory: %s" % os.path.join(ROOT, top))
+        for rel, full in resources.iter_asset_files(ROOT):
+            mode = os.stat(full).st_mode & 0o777
+            with open(full, "rb") as handle:
+                _add(zf, "agents_kit/_assets/" + rel, handle.read(), mode=mode)
 
     with open(artifact, "rb") as handle:
         digest = hashlib.sha256(handle.read()).hexdigest()

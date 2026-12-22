@@ -1,11 +1,46 @@
-# Coding Style (AgentsKit)
+# Coding Style (common)
 
-- Follow existing structure/naming; keep changes local and rollback-friendly. Prefer small stdlib helpers over new frameworks.
-- Python 3.8+ compatible: use `from __future__ import annotations` where needed; no `match`, no runtime `X | Y` unions, no runtime `list[str]` annotations; use `typing` collections.
-- Standard library only; new third-party dependencies require owner approval. No TUI/WebUI, SQLite, daemon, MCP gateway, LSP bridge or memory storage engine.
-- Deterministic output: identical inputs produce byte-identical generated files; JSON is written with stable ordering/indent and LF newlines; generated files omit the kit version.
-- Cross-platform: prefer `os.path`/`pathlib`-safe logic over `/bin/...`; use `sys.executable` and `os.pathsep` in tests; keep POSIX `.sh` and Windows `.cmd` wrappers over shared Python cores.
-- CLI strings/help go through `agents_kit/i18n.py` (`en` + `zh-CN`); JSON keys/identifiers stay stable English. Keep `--repo` vs P-mode/`AGENTS_KIT_DEV` semantics clear.
-- All writes go through `guard.py`/`plan.py`; pre-validate all targets before the first write; never write through symlinks or `forbidden_paths`.
-- Tests use standard-library `unittest`, temporary directories/fixtures only, and never touch real consumer repositories. Keep `python3 -m unittest discover -s tests` green and verify relative Markdown links.
-- Documentation default is English, with maintained `zh-CN` mirrors and working language switchers; CLI examples must be copyable and not claim unimplemented features.
+Language-agnostic baseline. Language packs under `.agents/rules/<language>/` extend and may override these defaults where idiom requires it.
+
+## Core Principles
+
+- **KISS**: prefer the simplest solution that actually works; optimize for clarity.
+- **DRY**: extract real repetition; do not create speculative abstractions.
+- **YAGNI**: do not build features or generality before they are needed.
+- **Immutability by default**: prefer new values over in-place mutation where the language supports it ([language note](#language-note) applies).
+- **Small cohesive units**: keep files focused (roughly 200-400 lines; 800 hard ceiling) and functions short (roughly <50 lines). Split by domain, not by file type.
+
+## Error Handling
+
+- Handle errors explicitly at every boundary; never silently swallow failures.
+- Library code returns typed errors; application code adds context and user-facing messages.
+- Log detailed context server-side; never expose stack traces, secrets or internal paths to users.
+- Retry only transient failures (timeouts, connection resets, 5xx); do not retry validation, auth or not-found errors. Use exponential backoff with jitter and a circuit breaker for remote calls.
+
+## Input Validation
+
+- Validate at system boundaries (user input, network, files, environment); fail fast with clear messages.
+- Prefer parse-don't-validate: convert untrusted data into typed values once at the boundary.
+
+## Naming and Structure
+
+- Follow the existing project conventions first; match local style even if you would choose differently.
+- Use descriptive names; boolean names read as `is_`/`has_`/`should_`/`can_`.
+- Avoid deep nesting (>4 levels), magic numbers and duplicated business rules; use early returns and named constants.
+
+## No Hardcoded Values
+
+Never hardcode secrets, tokens, private URLs, environment-specific hosts, ports or machine paths. Use configuration, environment variables or a secret manager. Prototype-only literals must be marked with `TODO:` and a replacement plan.
+
+## Code Quality Checklist
+
+- [ ] Readable names and focused functions
+- [ ] Explicit error handling; no swallowed errors
+- [ ] Inputs validated at boundaries
+- [ ] No hardcoded secrets/ports/URLs/machine paths
+- [ ] No debug prints or temporary hacks left behind
+- [ ] Behavior covered by tests and verified with a runnable command
+
+## Language Note
+
+Language-specific rules take precedence where a principle is not idiomatic (for example Go pointer receivers or Rust ownership). Document intentional deviations in the language pack or project rules.

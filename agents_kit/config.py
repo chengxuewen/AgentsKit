@@ -176,6 +176,22 @@ def load_targets(repo: str) -> Tuple[ProjectConfig, str, bool]:
     return load_targets_from_path(path)
 
 
+def validate_lock_path(value: object, require_agents: bool = False) -> str:
+    """Validate a kit.lock path as a safe repository-relative POSIX path."""
+    text = str(value).replace("\\", "/")
+    parts = text.split("/") if text else []
+    if (
+        not text
+        or text.startswith("/")
+        or any(part in ("", ".", "..") for part in parts)
+        or ":" in parts[0]
+    ):
+        raise ConfigError("kit.lock contains invalid path: %r" % (value,))
+    if require_agents and not text.startswith(".agents/"):
+        raise ConfigError("kit.lock pack path must stay under .agents/: %s" % text)
+    return text
+
+
 def load_lock(repo: str) -> Optional[LockFile]:
     path = os.path.join(repo, LOCK_REL)
     if not os.path.isfile(path):
@@ -186,9 +202,12 @@ def load_lock(repo: str) -> Optional[LockFile]:
     schema = data.get("schema", LOCK_SCHEMA)
     if schema != LOCK_SCHEMA:
         raise ConfigError("unsupported kit.lock schema: %r" % (schema,))
-    files = data.get("files") or {}
-    if not isinstance(files, dict):
+    files_raw = data.get("files") or {}
+    if not isinstance(files_raw, dict):
         raise ConfigError("kit.lock files must be an object")
+    files = {}
+    for rel_path, expected in files_raw.items():
+        files[validate_lock_path(rel_path)] = str(expected)
     packs_raw = data.get("packs") or {}
     if not isinstance(packs_raw, dict):
         raise ConfigError("kit.lock packs must be an object")
@@ -212,7 +231,7 @@ def load_lock(repo: str) -> Optional[LockFile]:
             }
             if entry.get("overridden") is True:
                 record["overridden"] = True
-            packs["files"][str(path)] = record
+            packs["files"][validate_lock_path(path, require_agents=True)] = record
     else:
         packs = {}
     return LockFile(
@@ -220,6 +239,6 @@ def load_lock(repo: str) -> Optional[LockFile]:
         kit_version=str(data.get("kit_version", "")),
         artifact=data.get("artifact"),
         sha256=data.get("sha256"),
-        files={str(k): str(v) for k, v in files.items()},
+        files=files,
         packs=packs,
     )

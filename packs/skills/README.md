@@ -1,6 +1,6 @@
 # Skills Packs
 
-Built-in skill presets (46 core skills). Each skill lives in `packs/skills/<name>/SKILL.md` with YAML frontmatter (`name`, `description`) and a concise Markdown workflow. Default language is English; projects can add locale-specific skills separately.
+Built-in skill presets (46 core skills). Each skill lives in `.agents/skills/<name>/SKILL.md` (single authoring source in this repository; release builds assemble logical `packs/skills/` assets) with YAML frontmatter (`name`, `description`) and a concise Markdown workflow. Default language is English; projects can add locale-specific skills separately.
 
 ## Catalog
 
