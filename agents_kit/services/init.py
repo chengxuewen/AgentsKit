@@ -163,7 +163,8 @@ def run_init(
     local_example["schema"] = 2
     local_example["notes"] = (
         "Runtime-only local overrides (copy to .agents/mcp.local.json; never commit). "
-        "Read only by the MCP launcher; never rendered into .mcp.json or .opencode/opencode.json."
+        "Read only by the MCP launcher; never rendered into .mcp.json or .opencode/opencode.json. "
+        "Optional allow_fetch boolean (here or per server) disables network fetch/install; AGENTS_KIT_MCP_OFFLINE=1 forces offline."
     )
     local_example["servers"] = OrderedDict(
         [("local-codegraph", OrderedDict([("env", OrderedDict([("EXAMPLE_TOKEN", "replace-locally")]))]))]

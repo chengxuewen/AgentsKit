@@ -201,13 +201,15 @@ def _human_server_line(entry, tr: Translator) -> str:
         for req in entry.get("requires") or []
     ) or "-"
     source = entry.get("source") or "-"
-    line = "%s  %-18s kind=%s source=%s deps=[%s] available=%s" % (
+    fetch_state = tr.t("mcp.fetch_allowed") if entry.get("allow_fetch", True) else tr.t("mcp.fetch_disabled")
+    line = "%s  %-18s kind=%s source=%s deps=[%s] available=%s fetch=%s" % (
         state,
         entry.get("name", ""),
         entry.get("kind", "custom"),
         source,
         dep_text,
         tr.t("yes") if entry.get("available") else tr.t("no"),
+        fetch_state,
     )
     if entry.get("error"):
         line += " error=%s" % entry.get("error")

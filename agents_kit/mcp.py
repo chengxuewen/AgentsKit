@@ -45,6 +45,12 @@ def kit_root() -> str:
     return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
+def mcp_offline_forced() -> bool:
+    """True when AGENTS_KIT_MCP_OFFLINE forces launcher fetch off."""
+    value = os.environ.get("AGENTS_KIT_MCP_OFFLINE", "").strip().lower()
+    return value in ("1", "true", "yes", "on")
+
+
 def catalog_path() -> str:
     override = os.environ.get("AGENTS_KIT_MCP_CATALOG")
     if override:
@@ -135,6 +141,7 @@ class McpConfig:
     path: Optional[str] = None
     schema: int = 2
     launcher: str = DEFAULT_LAUNCHER
+    allow_fetch: bool = True
     servers: Dict[str, Dict[str, Any]] = field(default_factory=dict)
     sources: Dict[str, str] = field(default_factory=dict)
     legacy: bool = False
@@ -148,6 +155,8 @@ def _validate_server_entry(name: str, item: Any) -> Dict[str, Any]:
         raise ConfigError("MCP server %r must be an object" % (name,))
     if "enabled" in item and not isinstance(item.get("enabled"), bool):
         raise ConfigError("MCP server %r enabled must be a boolean" % (name,))
+    if "allow_fetch" in item and not isinstance(item.get("allow_fetch"), bool):
+        raise ConfigError("MCP server %r allow_fetch must be a boolean" % (name,))
     if "type" in item and item.get("type") is not None:
         if not isinstance(item.get("type"), str) or item.get("type") not in ALLOWED_TYPES:
             raise ConfigError("MCP server %r has unsupported type %r" % (name, item.get("type")))
@@ -199,10 +208,14 @@ def load_mcp_config(path: str) -> McpConfig:
     launcher = data.get("launcher", DEFAULT_LAUNCHER) or DEFAULT_LAUNCHER
     if not isinstance(launcher, str):
         raise ConfigError("MCP config launcher must be a string in %s" % path)
+    allow_fetch = data.get("allow_fetch", True)
+    if not isinstance(allow_fetch, bool):
+        raise ConfigError("MCP config allow_fetch must be a boolean in %s" % path)
     return McpConfig(
         path=path,
         schema=1 if legacy else 2,
         launcher=launcher,
+        allow_fetch=allow_fetch,
         servers=servers,
         sources=sources,
         legacy=legacy,
@@ -247,11 +260,15 @@ def load_effective_mcp(pathctx: Dict[str, Any]) -> McpConfig:
             servers[name] = copy.deepcopy(item)
         sources[name] = "parent"
     launcher = parent.raw.get("launcher") if parent.raw.get("launcher") else primary.launcher
+    allow_fetch = primary.allow_fetch
+    if isinstance(parent.raw.get("allow_fetch"), bool):
+        allow_fetch = parent.raw.get("allow_fetch")
     legacy = primary.legacy or parent.legacy
     return McpConfig(
         path=primary.path,
         schema=1 if legacy else 2,
         launcher=launcher,
+        allow_fetch=allow_fetch,
         servers=servers,
         sources=sources,
         legacy=legacy,
@@ -413,6 +430,7 @@ def _resolve_entry(
     raw: Optional[Dict[str, Any]],
     source: str,
     repo: str,
+    default_allow_fetch: bool = True,
 ) -> Dict[str, Any]:
     is_builtin = bool(base)
     merged: Dict[str, Any] = {}
@@ -500,6 +518,10 @@ def _resolve_entry(
     env = dict(merged.get("env") or {}) if isinstance(merged.get("env"), dict) else {}
     if entry_type == "remote" and url is None:
         url = merged.get("url")
+    configured_allow_fetch = default_allow_fetch
+    if isinstance(raw.get("allow_fetch"), bool):
+        configured_allow_fetch = raw.get("allow_fetch")
+    allow_fetch = False if mcp_offline_forced() else bool(configured_allow_fetch)
 
     dependencies: Dict[str, Dict[str, Any]] = {}
     for req in requires:
@@ -531,6 +553,7 @@ def _resolve_entry(
         "dependencies": dependencies,
         "available": available,
         "explicit_command": explicit_command,
+        "allow_fetch": bool(allow_fetch),
         "command": command_list,
         "url": url,
         "version": merged.get("version"),
@@ -569,6 +592,7 @@ def apply_memory_config(config: McpConfig, memory: Optional[Any]) -> McpConfig:
         path=config.path,
         schema=config.schema,
         launcher=config.launcher,
+        allow_fetch=config.allow_fetch,
         servers=copy.deepcopy(config.servers),
         sources=dict(config.sources),
         legacy=config.legacy,
@@ -597,12 +621,14 @@ def resolve_servers(catalog: Dict[str, Any], config: McpConfig, repo: str) -> Li
         base = catalog_servers.get(name) or {}
         raw = config.servers.get(name)
         source = _source_for(name, config, bool(base))
-        resolved.append(_resolve_entry(name, base if isinstance(base, dict) else {}, raw, source, repo))
+        resolved.append(
+            _resolve_entry(name, base if isinstance(base, dict) else {}, raw, source, repo, config.allow_fetch)
+        )
     custom_names = sorted(n for n in config.servers if n not in catalog_servers)
     for name in custom_names:
         raw = config.servers.get(name)
         source = _source_for(name, config, False)
-        resolved.append(_resolve_entry(name, {}, raw, source, repo))
+        resolved.append(_resolve_entry(name, {}, raw, source, repo, config.allow_fetch))
     return resolved
 
 
@@ -895,6 +921,8 @@ def migrate_schema1_to_schema2(data: Dict[str, Any], catalog: Optional[Dict[str,
     out: "OrderedDict[str, Any]" = OrderedDict()
     out["schema"] = 2
     out["launcher"] = data.get("launcher") or DEFAULT_LAUNCHER
+    if isinstance(data.get("allow_fetch"), bool):
+        out["allow_fetch"] = data.get("allow_fetch")
     out["servers"] = servers
     return out
 
@@ -916,6 +944,8 @@ def mcp_summary(pathctx: Dict[str, Any], catalog: Dict[str, Any], config: McpCon
         "schema": config.schema,
         "legacy_schema": bool(config.legacy),
         "launcher": config.launcher,
+        "allow_fetch": bool(config.allow_fetch),
+        "offline_forced": bool(mcp_offline_forced()),
         "total": len(resolved),
         "enabled": enabled,
         "disabled": disabled,

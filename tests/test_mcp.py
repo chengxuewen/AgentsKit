@@ -62,14 +62,18 @@ class CliMixin:
         with open(path, encoding="utf-8") as handle:
             return handle.read()
 
-    def run_launcher(self, tmp, *args):
+    def run_launcher(self, tmp, *args, env_extra=None):
         rel = effective_launcher("scripts/agents/mcp-launch.sh")
         launcher = os.path.join(tmp, *rel.split(os.sep))
         if os.name == "nt":
             cmd = ["cmd", "/c", launcher] + list(args)
         else:
             cmd = [launcher] + list(args)
-        return subprocess.run(cmd, capture_output=True, text=True)
+        env = dict(os.environ)
+        env.pop("AGENTS_KIT_MCP_OFFLINE", None)
+        if env_extra:
+            env.update(env_extra)
+        return subprocess.run(cmd, capture_output=True, text=True, env=env)
 
 
 class CatalogAndConfigTest(unittest.TestCase):
@@ -149,6 +153,8 @@ class CatalogAndConfigTest(unittest.TestCase):
             )
             self.assertTrue(by_name["local-codegraph"]["enabled"])
             self.assertEqual(by_name["local-codegraph"]["source"], "project")
+            self.assertTrue(by_name["local-codegraph"]["allow_fetch"])
+            self.assertTrue(by_name["local-serena"]["allow_fetch"])
             self.assertEqual(by_name["local-codegraph"]["command"], [sys.executable, "-c", "print('cg')"])
             self.assertEqual(by_name["local-codegraph"]["env"], {"FOO": "bar"})
             self.assertEqual(by_name["local-codegraph"]["version"], "9.9.9")
@@ -199,6 +205,14 @@ class CatalogAndConfigTest(unittest.TestCase):
                 load_mcp_config(path)
             with open(path, "w", encoding="utf-8") as handle:
                 handle.write("{bad json")
+            with self.assertRaises(ConfigError):
+                load_mcp_config(path)
+            with open(path, "w", encoding="utf-8") as handle:
+                json.dump({"schema": 2, "allow_fetch": "yes", "servers": {}}, handle)
+            with self.assertRaises(ConfigError):
+                load_mcp_config(path)
+            with open(path, "w", encoding="utf-8") as handle:
+                json.dump({"schema": 2, "servers": {"local-codegraph": {"allow_fetch": "no"}}}, handle)
             with self.assertRaises(ConfigError):
                 load_mcp_config(path)
 
@@ -712,6 +726,148 @@ class SyncAndCheckTest(CliMixin, unittest.TestCase):
             self.assertNotIn("local-mcap", names)
             # Project source config must not be written.
             self.assertFalse(os.path.exists(os.path.join(src_agents, "targets.json")))
+
+    def test_mcp_allow_fetch_config_env_and_launcher_modes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.init_repo(tmp)
+            proc = self.run_cli(["--repo", tmp, "mcp", "list", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            data = json.loads(proc.stdout)
+            self.assertTrue(data["servers"][0]["allow_fetch"])
+            by_name = {entry["name"]: entry for entry in data["servers"]}
+            self.assertTrue(by_name["local-codegraph"]["allow_fetch"])
+            self.assertTrue(by_name["local-serena"]["allow_fetch"])
+            proc = self.run_cli(["--repo", tmp, "doctor", "--json"])
+            checks = {c["name"]: c for c in json.loads(proc.stdout)["checks"]}
+            self.assertIn("mcp_fetch", checks)
+            self.assertIn("allowed", checks["mcp_fetch"]["detail"])
+
+            mcp_path = os.path.join(tmp, MCP_CONFIG_REL)
+            original = self.read_json(mcp_path)
+            data_cfg = json.loads(json.dumps(original))
+            data_cfg["allow_fetch"] = False
+            self.write_json(mcp_path, data_cfg)
+            proc = self.run_cli(["--repo", tmp, "mcp", "list", "--json"])
+            data = json.loads(proc.stdout)
+            self.assertFalse(data["servers"][0]["allow_fetch"])
+            self.assertFalse(data["allow_fetch"])
+            self.assertFalse(data["offline_forced"])
+            # Server-level allow_fetch overrides top-level default.
+            data_cfg["servers"]["local-codegraph"]["allow_fetch"] = True
+            self.write_json(mcp_path, data_cfg)
+            proc = self.run_cli(["--repo", tmp, "mcp", "list", "--json"])
+            by_name = {entry["name"]: entry for entry in json.loads(proc.stdout)["servers"]}
+            self.assertTrue(by_name["local-codegraph"]["allow_fetch"])
+            self.assertFalse(by_name["local-serena"]["allow_fetch"])
+            # Env offline forces every entry off regardless of config.
+            proc = self.run_cli(
+                ["--repo", tmp, "mcp", "list", "--json"],
+                env_extra={"AGENTS_KIT_MCP_OFFLINE": "1"},
+            )
+            offline_list = json.loads(proc.stdout)
+            self.assertTrue(offline_list["offline_forced"])
+            by_name = {entry["name"]: entry for entry in offline_list["servers"]}
+            self.assertFalse(by_name["local-codegraph"]["allow_fetch"])
+            self.assertFalse(by_name["local-serena"]["allow_fetch"])
+            proc = self.run_cli(
+                ["--repo", tmp, "doctor", "--json"],
+                env_extra={"AGENTS_KIT_MCP_OFFLINE": "1"},
+            )
+            checks = {c["name"]: c for c in json.loads(proc.stdout)["checks"]}
+            self.assertIn("disabled", checks["mcp_fetch"]["detail"])
+
+            if os.name == "nt":
+                return
+            # Launcher default fetch -> npx --yes; offline env -> npm offline preflight, no npx;
+            # config allow_fetch=false -> npx --offline and pixi --as-is.
+            fake_bin = os.path.join(tmp, "fake-bin")
+            os.makedirs(fake_bin)
+            marker = os.path.join(tmp, "launch-marker.txt")
+            for name, body in (
+                ("node", "#!/bin/sh\nexit 0\n"),
+                ("npm", "#!/bin/sh\necho \"npm $*\" >> \"%s\"\nexit ${FAKE_NPM_RC:-1}\n" % marker),
+                ("npx", "#!/bin/sh\necho \"npx $*\" >> \"%s\"\nexit 0\n" % marker),
+                ("pixi", "#!/bin/sh\necho \"pixi $*\" >> \"%s\"\nexit 0\n" % marker),
+            ):
+                path = os.path.join(fake_bin, name)
+                with open(path, "w", encoding="utf-8") as handle:
+                    handle.write(body)
+                os.chmod(path, 0o755)
+            env_path = {"PATH": fake_bin + os.pathsep + os.environ.get("PATH", "")}
+            # restore default config (allow_fetch true)
+            original["servers"].pop("allow_fetch", None)
+            self.write_json(mcp_path, original)
+            proc = self.run_launcher(tmp, "local-codegraph", env_extra=env_path)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            with open(marker, encoding="utf-8") as handle:
+                self.assertIn("npx --yes @colbymchenry/codegraph@1.6.7 serve --mcp", handle.read())
+            os.unlink(marker)
+            proc = self.run_launcher(tmp, "local-codegraph", env_extra={"PATH": env_path["PATH"], "AGENTS_KIT_MCP_OFFLINE": "1"})
+            self.assertEqual(proc.returncode, 2, proc.stderr)
+            self.assertIn("local npm cache", proc.stderr)
+            with open(marker, encoding="utf-8") as handle:
+                offline_marker = handle.read()
+            self.assertNotIn("npx ", offline_marker)
+            self.assertIn("npm exec --offline", offline_marker)
+            os.unlink(marker)
+            data_cfg = json.loads(json.dumps(original))
+            data_cfg["allow_fetch"] = False
+            self.write_json(mcp_path, data_cfg)
+            proc = self.run_launcher(
+                tmp,
+                "local-codegraph",
+                env_extra={"PATH": env_path["PATH"], "FAKE_NPM_RC": "0"},
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            with open(marker, encoding="utf-8") as handle:
+                text = handle.read()
+            self.assertIn("npm exec --offline --yes --package=@colbymchenry/codegraph@1.6.7", text)
+            self.assertIn("npx --offline --yes @colbymchenry/codegraph@1.6.7 serve --mcp", text)
+            os.unlink(marker)
+            proc = self.run_launcher(tmp, "local-serena", env_extra={"PATH": env_path["PATH"]})
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            with open(marker, encoding="utf-8") as handle:
+                self.assertIn("pixi run --as-is -e serena mcp-serena", handle.read())
+            # Runtime local server override beats project config; env force-off beats local.
+            local_path = os.path.join(tmp, ".agents", "mcp.local.json")
+            self.write_json(
+                local_path,
+                {"schema": 2, "servers": {"local-codegraph": {"allow_fetch": True}}},
+            )
+            os.unlink(marker)
+            proc = self.run_launcher(tmp, "local-codegraph", env_extra={"PATH": env_path["PATH"]})
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            with open(marker, encoding="utf-8") as handle:
+                self.assertIn("npx --yes @colbymchenry/codegraph@1.6.7 serve --mcp", handle.read())
+            os.unlink(marker)
+            proc = self.run_launcher(
+                tmp,
+                "local-codegraph",
+                env_extra={"PATH": env_path["PATH"], "AGENTS_KIT_MCP_OFFLINE": "1"},
+            )
+            self.assertEqual(proc.returncode, 2, proc.stderr)
+            with open(marker, encoding="utf-8") as handle:
+                offline_marker = handle.read()
+            self.assertNotIn("npx ", offline_marker)
+            self.assertIn("npm exec --offline", offline_marker)
+            # Local global override beats project server-level true.
+            self.write_json(local_path, {"schema": 2, "allow_fetch": False})
+            self.write_json(mcp_path, data_cfg)  # currently top-level false; set server true below
+            cfg = json.loads(json.dumps(original))
+            cfg["servers"]["local-codegraph"]["allow_fetch"] = True
+            self.write_json(mcp_path, cfg)
+            os.unlink(marker)
+            proc = self.run_launcher(
+                tmp,
+                "local-codegraph",
+                env_extra={"PATH": env_path["PATH"], "FAKE_NPM_RC": "0"},
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            with open(marker, encoding="utf-8") as handle:
+                text = handle.read()
+            self.assertIn("npm exec --offline", text)
+            self.assertIn("npx --offline --yes @colbymchenry/codegraph@1.6.7 serve --mcp", text)
+            os.unlink(local_path)
 
     def test_launcher_explicit_override_and_provider(self):
         with tempfile.TemporaryDirectory() as tmp:

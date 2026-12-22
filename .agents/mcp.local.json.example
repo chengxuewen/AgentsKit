@@ -1,6 +1,6 @@
 {
   "schema": 2,
-  "notes": "Runtime-only local overrides (copy to .agents/mcp.local.json; never commit). Read only by the MCP launcher; never rendered into .mcp.json or .opencode/opencode.json.",
+  "notes": "Runtime-only local overrides (copy to .agents/mcp.local.json; never commit). Read only by the MCP launcher; never rendered into .mcp.json or .opencode/opencode.json. Optional allow_fetch boolean (here or per server) disables network fetch/install; AGENTS_KIT_MCP_OFFLINE=1 forces offline.",
   "servers": {
     "local-codegraph": {
       "env": {

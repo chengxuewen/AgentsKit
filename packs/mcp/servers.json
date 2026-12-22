@@ -1,6 +1,6 @@
 {
   "schema": 2,
-  "notes": "Canonical local MCP server pin catalog (schema 2). Built-in servers may be omitted in .agents/mcp.json (default_enabled applies) or explicitly enabled/disabled with overrides. No secrets stored here.",
+  "notes": "Canonical local MCP server pin catalog (schema 2). Built-in servers may be omitted in .agents/mcp.json (default_enabled applies) or explicitly enabled/disabled with overrides. Launcher fetch/install is allowed by default for pinned npm/pixi servers; set allow_fetch=false (global/per-server in .agents/mcp.json or .agents/mcp.local.json) or AGENTS_KIT_MCP_OFFLINE=1 to disable. No secrets stored here.",
   "servers": {
     "local-codegraph": {
       "kind": "npm",

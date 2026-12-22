@@ -20,6 +20,7 @@ from ..mcp import (
     load_catalog,
     load_effective_mcp,
     load_mcp_config,
+    mcp_offline_forced,
     read_json_file,
     resolve_path_context,
     resolve_servers,
@@ -52,6 +53,7 @@ def _public_entry(entry: Dict[str, Any]) -> Dict[str, Any]:
         "dependencies": entry.get("dependencies") or {},
         "available": bool(entry.get("available")),
         "explicit_command": bool(entry.get("explicit_command")),
+        "allow_fetch": bool(entry.get("allow_fetch", True)),
         "command": list(entry.get("command") or []),
         "url": entry.get("url"),
         "version": entry.get("version"),
@@ -75,6 +77,8 @@ def _config_summary(config, pathctx: Dict[str, Any], resolved: List[Dict[str, An
         "schema": config.schema,
         "legacy_schema": bool(config.legacy),
         "launcher": config.launcher,
+        "allow_fetch": bool(config.allow_fetch),
+        "offline_forced": bool(mcp_offline_forced()),
         "total": len(resolved),
         "enabled": [e["name"] for e in resolved if e.get("enabled")],
         "disabled": [e["name"] for e in resolved if not e.get("enabled")],
@@ -103,6 +107,8 @@ def collect_mcp_list(
         "config_present": config_info.get("present"),
         "legacy_schema": config_info.get("legacy_schema"),
         "launcher": config.launcher,
+        "allow_fetch": bool(config.allow_fetch),
+        "offline_forced": bool(mcp_offline_forced()),
         "servers": [_public_entry(entry) for entry in resolved],
     }
 

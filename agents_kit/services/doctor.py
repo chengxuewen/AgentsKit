@@ -9,7 +9,7 @@ from typing import Any, Dict
 
 from ..config import ConfigError, find_targets_path, load_targets_from_path, LOCK_REL
 from ..gitutil import is_git_repo
-from ..mcp import find_provider_path, load_catalog, probe_dependency
+from ..mcp import find_provider_path, load_catalog, load_mcp_config, mcp_offline_forced, probe_dependency
 from ..memory import memory_status_summary
 from ..runner import dev_override_requested, forbid_dev
 
@@ -35,6 +35,17 @@ def collect_doctor(repo: str) -> Dict[str, Any]:
     pixi_dep = probe_dependency("pixi", repo_abs)
     chromium_dep = probe_dependency("chromium", repo_abs)
     provider_check = _provider_check(repo_abs)
+    mcp_fetch_detail = "allowed (default)"
+    if mcp_offline_forced():
+        mcp_fetch_detail = "disabled (AGENTS_KIT_MCP_OFFLINE=1)"
+    else:
+        mcp_config_path = os.path.join(repo_abs, ".agents", "mcp.json")
+        if os.path.isfile(mcp_config_path):
+            try:
+                mcp_cfg = load_mcp_config(mcp_config_path)
+                mcp_fetch_detail = "allowed (.agents/mcp.json)" if mcp_cfg.allow_fetch else "disabled (.agents/mcp.json allow_fetch=false)"
+            except ConfigError as exc:
+                mcp_fetch_detail = "invalid MCP config: %s" % exc
     memory_spec = None
     memory_error = None
     targets_path = find_targets_path(repo_abs)
@@ -97,6 +108,12 @@ def collect_doctor(repo: str) -> Dict[str, Any]:
             "name": "provider",
             "ok": bool(provider_check["ok"]),
             "detail": provider_check["detail"],
+            "optional": True,
+        },
+        {
+            "name": "mcp_fetch",
+            "ok": True,
+            "detail": mcp_fetch_detail,
             "optional": True,
         },
         {
