@@ -47,6 +47,10 @@ class UpgradePlanTest(unittest.TestCase):
     def sha(self, text):
         return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
+    def read_text(self, path):
+        with open(path, encoding="utf-8") as handle:
+            return handle.read()
+
     def setup_project(self, tmp):
         proc = self.run_cli(["--repo", tmp, "init"])
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
@@ -230,14 +234,14 @@ class UpgradePlanTest(unittest.TestCase):
             self.assertIn("upgrade dry-run 计划", zh.stdout)
             self.assertIn("版本更新：lock=是 targets=是", zh.stdout)
 
-    def test_upgrade_errors_placeholder_and_help(self):
+    def test_upgrade_errors_and_help(self):
         with tempfile.TemporaryDirectory() as tmp:
             proc = self.run_cli(["--repo", tmp, "upgrade"])
             self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
-            self.assertIn("not implemented", proc.stderr.lower())
+            self.assertIn("no .agents/targets.json", proc.stderr)
             proc = self.run_cli(["--lang", "zh-CN", "--repo", tmp, "upgrade"])
             self.assertEqual(proc.returncode, 2)
-            self.assertIn("尚未实现", proc.stderr)
+            self.assertIn("targets.json", proc.stderr)
 
             proc = self.run_cli(["--repo", tmp, "upgrade", "--dry-run"])
             self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
@@ -261,13 +265,237 @@ class UpgradePlanTest(unittest.TestCase):
         proc = self.run_cli(["upgrade", "--help"])
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertIn("--dry-run", proc.stdout)
+        self.assertIn("--write-rejects", proc.stdout)
         self.assertIn("--json", proc.stdout)
         self.assertIn("Docs: docs/12-cli-reference.md#upgrade", proc.stdout)
-        self.assertIn("apply is not implemented yet", proc.stdout)
+        self.assertIn("apply/write-rejects require a released non-dev kit", " ".join(proc.stdout.split()))
         zh = self.run_cli(["--lang", "zh-CN", "upgrade", "--help"])
         self.assertEqual(zh.returncode, 0, zh.stderr)
         self.assertIn("文档：docs/zh-CN/12-cli-reference.md#upgrade", zh.stdout)
-        self.assertIn("写入升级尚未实现", zh.stdout)
+        self.assertIn("写入/rejects 需正式非 dev kit", " ".join(zh.stdout.split()))
+
+    def test_apply_clean_update_create_delete_override_and_versions(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            lock_path, targets_path = self.setup_project(tmp)
+            lock = self.read_json(lock_path)
+            targets = self.read_json(targets_path)
+            lock["kit_version"] = "0.0.9"
+            targets["kit_version"] = "0.0.9"
+
+            update_rel = ".agents/rules/common/security.md"
+            update_path = os.path.join(tmp, *update_rel.split("/"))
+            with open(update_path, "w", encoding="utf-8") as handle:
+                handle.write("# old security\n")
+            lock["packs"]["files"][update_rel]["sha256"] = self.sha("# old security\n")
+            with open(os.path.join(ROOT, *update_rel.split("/")), encoding="utf-8") as handle:
+                update_target = handle.read()
+            self.assertNotEqual(update_target, "# old security\n")
+
+            create_rel = ".agents/rules/common/testing.md"
+            create_path = os.path.join(tmp, *create_rel.split("/"))
+            os.unlink(create_path)
+            lock["packs"]["files"].pop(create_rel, None)
+            with open(os.path.join(ROOT, *create_rel.split("/")), encoding="utf-8") as handle:
+                create_target = handle.read()
+
+            delete_rel = ".agents/rules/common/OLD.md"
+            delete_path = os.path.join(tmp, *delete_rel.split("/"))
+            delete_text = "# old removed file\n"
+            with open(delete_path, "w", encoding="utf-8") as handle:
+                handle.write(delete_text)
+            lock["packs"]["files"][delete_rel] = {
+                "sha256": self.sha(delete_text),
+                "pack": "rules/common",
+            }
+
+            override_rel = ".agents/rules/common/performance.md"
+            override_path = os.path.join(tmp, *override_rel.split("/"))
+            override_text = "# local override\n"
+            with open(override_path, "w", encoding="utf-8") as handle:
+                handle.write(override_text)
+            lock["packs"]["files"][override_rel] = {
+                "sha256": self.sha("# old baseline\n"),
+                "pack": "rules/common",
+                "overridden": True,
+            }
+            with open(os.path.join(ROOT, *override_rel.split("/")), encoding="utf-8") as handle:
+                override_target_sha = self.sha(handle.read())
+
+            self.write_json(lock_path, lock)
+            self.write_json(targets_path, targets)
+
+            proc = self.run_cli(["--repo", tmp, "upgrade", "--to", "0.1.0", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            data = json.loads(proc.stdout)
+            self.assertEqual(data["mode"], "apply")
+            self.assertFalse(data["dry_run"])
+            self.assertTrue(data["ok"])
+            self.assertTrue(data["applied"])
+            self.assertIn(update_rel, data["written"])
+            self.assertIn(create_rel, data["written"])
+            self.assertIn(".agents/kit.lock", data["written"])
+            self.assertIn(".agents/targets.json", data["written"])
+            self.assertIn(delete_rel, data["deleted"])
+            self.assertTrue(data["lock_updated"])
+            self.assertTrue(data["targets_updated"])
+
+            with open(update_path, encoding="utf-8") as handle:
+                self.assertEqual(update_target, handle.read())
+            with open(create_path, encoding="utf-8") as handle:
+                self.assertEqual(create_target, handle.read())
+            self.assertFalse(os.path.exists(delete_path))
+            with open(override_path, encoding="utf-8") as handle:
+                self.assertEqual(override_text, handle.read())
+            new_lock = self.read_json(lock_path)
+            self.assertEqual(new_lock["kit_version"], "0.1.0")
+            self.assertEqual(new_lock["packs"]["files"][override_rel]["sha256"], override_target_sha)
+            self.assertTrue(new_lock["packs"]["files"][override_rel]["overridden"])
+            self.assertNotIn(delete_rel, new_lock["packs"]["files"])
+            self.assertEqual(self.read_json(targets_path)["kit_version"], "0.1.0")
+
+            proc = self.run_cli(["--repo", tmp, "sync"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            proc = self.run_cli(["--repo", tmp, "check", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertTrue(json.loads(proc.stdout)["ok"])
+
+            # Re-applying an up-to-date project is a clean no-op.
+            before_lock = self.read_text(lock_path)
+            proc = self.run_cli(["--repo", tmp, "upgrade", "--to", "0.1.0", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            data = json.loads(proc.stdout)
+            self.assertTrue(data["applied"])
+            self.assertEqual(data["written"], [])
+            self.assertEqual(data["deleted"], [])
+            self.assertEqual(before_lock, self.read_text(lock_path))
+
+            proc = self.run_cli(["--repo", tmp, "upgrade", "--to", "0.1.0"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertIn("upgrade applied:", proc.stdout)
+            zh = self.run_cli(["--lang", "zh-CN", "--repo", tmp, "upgrade", "--to", "0.1.0"])
+            self.assertEqual(zh.returncode, 0, zh.stdout + zh.stderr)
+            self.assertIn("upgrade 已应用", zh.stdout)
+
+    def test_apply_blocked_by_conflicts_and_opt_in_write_rejects(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            lock_path, _targets_path = self.setup_project(tmp)
+            lock = self.read_json(lock_path)
+
+            conflict_rel = ".agents/rules/common/security.md"
+            conflict_path = os.path.join(tmp, *conflict_rel.split("/"))
+            conflict_local = "# local edit\n"
+            with open(conflict_path, "w", encoding="utf-8") as handle:
+                handle.write(conflict_local)
+            lock["packs"]["files"][conflict_rel]["sha256"] = self.sha("# old baseline\n")
+            with open(os.path.join(ROOT, *conflict_rel.split("/")), encoding="utf-8") as handle:
+                conflict_target = handle.read()
+
+            update_rel = ".agents/rules/common/testing.md"
+            update_path = os.path.join(tmp, *update_rel.split("/"))
+            update_old = "# old testing\n"
+            with open(update_path, "w", encoding="utf-8") as handle:
+                handle.write(update_old)
+            lock["packs"]["files"][update_rel]["sha256"] = self.sha(update_old)
+
+            removed_rel = ".agents/rules/common/OLD.md"
+            removed_path = os.path.join(tmp, *removed_rel.split("/"))
+            with open(removed_path, "w", encoding="utf-8") as handle:
+                handle.write("# modified old file\n")
+            lock["packs"]["files"][removed_rel] = {
+                "sha256": self.sha("# old base\n"),
+                "pack": "rules/common",
+            }
+            self.write_json(lock_path, lock)
+            before_lock = self.read_text(lock_path)
+
+            proc = self.run_cli(["--repo", tmp, "upgrade", "--to", "0.1.0", "--json"])
+            self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+            data = json.loads(proc.stdout)
+            self.assertFalse(data["applied"])
+            self.assertEqual(data["written"], [])
+            self.assertEqual(data["deleted"], [])
+            self.assertTrue(data["conflicts"])
+            self.assertFalse(os.path.exists(conflict_path + ".rej"))
+            self.assertEqual(before_lock, self.read_text(lock_path))
+            with open(update_path, encoding="utf-8") as handle:
+                self.assertEqual(update_old, handle.read())
+            with open(conflict_path, encoding="utf-8") as handle:
+                self.assertEqual(conflict_local, handle.read())
+
+            proc = self.run_cli(["--repo", tmp, "upgrade", "--to", "0.1.0", "--write-rejects", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            data = json.loads(proc.stdout)
+            self.assertEqual(data["mode"], "write-rejects")
+            self.assertFalse(data["applied"])
+            self.assertEqual([item["path"] for item in data["rejects"]], [conflict_rel])
+            reject_path = conflict_path + ".rej"
+            self.assertTrue(os.path.isfile(reject_path))
+            with open(reject_path, encoding="utf-8") as handle:
+                self.assertEqual(conflict_target, handle.read())
+            self.assertTrue(
+                any(item["path"] == removed_rel for item in data["rejects_skipped"]),
+                data["rejects_skipped"],
+            )
+            with open(conflict_path, encoding="utf-8") as handle:
+                self.assertEqual(conflict_local, handle.read())
+            with open(update_path, encoding="utf-8") as handle:
+                self.assertEqual(update_old, handle.read())
+            self.assertEqual(before_lock, self.read_text(lock_path))
+
+            # Re-writing identical rejects is an idempotent operation.
+            proc = self.run_cli(["--repo", tmp, "upgrade", "--to", "0.1.0", "--write-rejects", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertEqual(json.loads(proc.stdout)["written"], [])
+            human = self.run_cli(["--repo", tmp, "upgrade", "--to", "0.1.0", "--write-rejects"])
+            self.assertEqual(human.returncode, 0, human.stdout + human.stderr)
+            self.assertIn("upgrade reject candidates", human.stdout)
+            self.assertIn("wrote reject candidate", human.stdout)
+            human_blocked = self.run_cli(["--repo", tmp, "upgrade", "--to", "0.1.0"])
+            self.assertEqual(human_blocked.returncode, 1, human_blocked.stdout + human_blocked.stderr)
+            self.assertIn("upgrade blocked:", human_blocked.stdout)
+
+    def test_apply_dev_mode_flags_and_forbidden_path_guard(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            lock_path, targets_path = self.setup_project(tmp)
+            proc = self.run_cli(
+                ["--repo", tmp, "upgrade", "--to", "0.1.0", "--json"],
+                env_extra={"AGENTS_KIT_DEV": ROOT},
+            )
+            self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+            data = json.loads(proc.stdout)
+            self.assertFalse(data["ok"])
+            self.assertIn("non-dev", data["error"])
+            proc = self.run_cli(
+                ["--repo", tmp, "upgrade", "--to", "0.1.0", "--write-rejects", "--json"],
+                env_extra={"AGENTS_KIT_DEV": ROOT},
+            )
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("non-dev", json.loads(proc.stdout)["error"])
+            proc = self.run_cli(["--repo", tmp, "upgrade", "--dry-run", "--write-rejects"])
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("cannot be combined", proc.stderr)
+
+            # Forbidden target: guard fails before any write, including other updates.
+            targets = self.read_json(targets_path)
+            security_rel = ".agents/rules/common/security.md"
+            testing_rel = ".agents/rules/common/testing.md"
+            targets["forbidden_paths"] = [security_rel]
+            self.write_json(targets_path, targets)
+            lock = self.read_json(lock_path)
+            for rel, text in ((security_rel, "# old security\n"), (testing_rel, "# old testing\n")):
+                with open(os.path.join(tmp, *rel.split("/")), "w", encoding="utf-8") as handle:
+                    handle.write(text)
+                lock["packs"]["files"][rel]["sha256"] = self.sha(text)
+            self.write_json(lock_path, lock)
+            before_lock = self.read_text(lock_path)
+            proc = self.run_cli(["--repo", tmp, "upgrade", "--to", "0.1.0", "--json"])
+            self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+            data = json.loads(proc.stdout)
+            self.assertFalse(data["ok"])
+            self.assertIn("forbidden", data["error"])
+            with open(os.path.join(tmp, *testing_rel.split("/")), encoding="utf-8") as handle:
+                self.assertEqual("# old testing\n", handle.read())
+            self.assertEqual(before_lock, self.read_text(lock_path))
 
 
 if __name__ == "__main__":

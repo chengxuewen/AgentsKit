@@ -23,7 +23,7 @@ from .services.packs import collect_pack_info, collect_packs_list, run_packs_ins
 from .services.workspace import workspace_check, workspace_list, workspace_sync, workspace_validate
 from .services.status import collect_status
 from .services.stub import ServiceNotImplemented, not_implemented
-from .services.upgrade import ACTION_ORDER, plan_upgrade
+from .services.upgrade import ACTION_ORDER, apply_upgrade, plan_upgrade, write_upgrade_rejects
 from .services.sync import run_sync
 
 
@@ -237,6 +237,7 @@ def build_parser(tr: Translator) -> argparse.ArgumentParser:
     p_upgrade = add("upgrade", "cmd.upgrade", "epilog.upgrade")
     p_upgrade.add_argument("--to", dest="to_version", default=None, help=tr.t("arg.to_version"))
     p_upgrade.add_argument("--dry-run", action="store_true", help=tr.t("arg.dry_run"))
+    p_upgrade.add_argument("--write-rejects", dest="write_rejects", action="store_true", help=tr.t("arg.write_rejects"))
     p_upgrade.add_argument("--json", dest="as_json", action="store_true", help=tr.t("arg.json"))
 
     p_doctor = add("doctor", "cmd.doctor")
@@ -330,6 +331,122 @@ def _emit_sync_result(data, tr: Translator, show_diff: bool = False, prune: bool
         sys.stdout.write(tr.t("msg.cache_pruned", path=path) + "\n")
     for path in data.get("cache_would_prune") or []:
         sys.stdout.write(tr.t("msg.cache_would_prune", path=path) + "\n")
+
+
+def _emit_upgrade_plan(data, tr: Translator) -> None:
+    sys.stdout.write(tr.t("upgrade.title", repo=data["repo"]) + "\n")
+    sys.stdout.write(
+        tr.t(
+            "upgrade.versions",
+            current=data["current_version"] or "-",
+            targets=data["targets_version"] or "-",
+            tool=data["tool_version"],
+            target=data["target_version"],
+        )
+        + "\n"
+    )
+    sys.stdout.write(
+        tr.t(
+            "upgrade.version_updates",
+            lock=tr.t("yes") if data["version_updates"]["lock"] else tr.t("no"),
+            targets=tr.t("yes") if data["version_updates"]["targets"] else tr.t("no"),
+        )
+        + "\n"
+    )
+    if data["dev_mode"]:
+        sys.stdout.write(tr.t("upgrade.dev_mode") + "\n")
+    summary = ", ".join(
+        "%s=%d" % (name, int(data["counts"].get(name, 0))) for name in ACTION_ORDER
+    )
+    sys.stdout.write(tr.t("upgrade.counts", value=summary) + "\n")
+    changes = [item for item in data["actions"] if item["action"] != "unchanged"]
+    if changes:
+        sys.stdout.write(tr.t("upgrade.actions") + "\n")
+        for item in changes:
+            line = "  %-16s %s" % (item["action"], item["path"])
+            if item.get("pack"):
+                line += " [%s]" % item["pack"]
+            if item.get("reason"):
+                line += " - %s" % item["reason"]
+            sys.stdout.write(line + "\n")
+    else:
+        sys.stdout.write(tr.t("upgrade.no_changes") + "\n")
+    if data.get("unavailable_packs"):
+        sys.stdout.write(
+            tr.t("upgrade.unavailable_packs", value=", ".join(data["unavailable_packs"])) + "\n"
+        )
+    sys.stdout.write(tr.t("upgrade.conflicts", count=len(data["conflicts"])) + "\n")
+    if data.get("sync_after_apply"):
+        sys.stdout.write(tr.t("upgrade.next_sync") + "\n")
+
+
+def _emit_upgrade_apply(data, tr: Translator) -> None:
+    sys.stdout.write(tr.t("upgrade.apply_title", repo=data["repo"]) + "\n")
+    sys.stdout.write(
+        tr.t(
+            "upgrade.versions",
+            current=data["current_version"] or "-",
+            targets=data["targets_version"] or "-",
+            tool=data["tool_version"],
+            target=data["target_version"],
+        )
+        + "\n"
+    )
+    if not data.get("applied"):
+        for item in data.get("conflicts") or []:
+            line = "  conflict         %s" % item["path"]
+            if item.get("reason"):
+                line += " - %s" % item["reason"]
+            sys.stdout.write(line + "\n")
+        if data.get("unavailable_packs"):
+            sys.stdout.write(
+                tr.t("upgrade.unavailable_packs", value=", ".join(data["unavailable_packs"])) + "\n"
+            )
+        sys.stdout.write(
+            tr.t(
+                "upgrade.blocked",
+                conflicts=len(data.get("conflicts") or []),
+                unavailable=len(data.get("unavailable_packs") or []),
+            )
+            + "\n"
+        )
+        return
+    for path in data.get("written") or []:
+        sys.stdout.write(tr.t("msg.wrote", path=path) + "\n")
+    for path in data.get("deleted") or []:
+        sys.stdout.write(tr.t("upgrade.deleted", path=path) + "\n")
+    sys.stdout.write(
+        tr.t(
+            "upgrade.applied",
+            written=len(data.get("written") or []),
+            deleted=len(data.get("deleted") or []),
+        )
+        + "\n"
+    )
+    if data.get("sync_after_apply"):
+        sys.stdout.write(tr.t("upgrade.next_sync") + "\n")
+
+
+def _emit_upgrade_rejects(data, tr: Translator) -> None:
+    sys.stdout.write(tr.t("upgrade.rejects_title", repo=data["repo"]) + "\n")
+    rejects = data.get("rejects") or []
+    skipped = data.get("rejects_skipped") or []
+    if not rejects and not skipped:
+        sys.stdout.write(tr.t("upgrade.no_rejects") + "\n")
+    for item in rejects:
+        sys.stdout.write(
+            tr.t("upgrade.reject_written", path=item["path"], reject=item["reject_path"]) + "\n"
+        )
+    for item in skipped:
+        sys.stdout.write(
+            tr.t("upgrade.reject_skipped", path=item["path"], reason=item.get("reason", "")) + "\n"
+        )
+    if data.get("unavailable_packs"):
+        sys.stdout.write(
+            tr.t("upgrade.unavailable_packs", value=", ".join(data["unavailable_packs"])) + "\n"
+        )
+    if data.get("conflicts"):
+        sys.stdout.write(tr.t("upgrade.next_after_rejects", target=data["target_version"]) + "\n")
 
 
 def main(argv: Optional[List[str]] = None) -> int:
@@ -816,9 +933,35 @@ def main(argv: Optional[List[str]] = None) -> int:
                 return 2
 
         if command == "upgrade":
-            if not getattr(args, "dry_run", False):
-                raise ConfigError(tr.t("err.upgrade_apply_pending"))
-            data = plan_upgrade(
+            dry_run = bool(getattr(args, "dry_run", False))
+            write_rejects = bool(getattr(args, "write_rejects", False))
+            if dry_run and write_rejects:
+                raise ConfigError(tr.t("err.upgrade_write_rejects_dry_run"))
+            if dry_run:
+                data = plan_upgrade(
+                    repo,
+                    tr,
+                    to_version=args.to_version,
+                    dev_mode=(info.source == "dev"),
+                )
+                if args.as_json:
+                    _print_json(data)
+                else:
+                    _emit_upgrade_plan(data, tr)
+                return 0 if data.get("ok") else 1
+            if write_rejects:
+                data = write_upgrade_rejects(
+                    repo,
+                    tr,
+                    to_version=args.to_version,
+                    dev_mode=(info.source == "dev"),
+                )
+                if args.as_json:
+                    _print_json(data)
+                else:
+                    _emit_upgrade_rejects(data, tr)
+                return 0
+            data = apply_upgrade(
                 repo,
                 tr,
                 to_version=args.to_version,
@@ -827,51 +970,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             if args.as_json:
                 _print_json(data)
             else:
-                sys.stdout.write(tr.t("upgrade.title", repo=data["repo"]) + "\n")
-                sys.stdout.write(
-                    tr.t(
-                        "upgrade.versions",
-                        current=data["current_version"] or "-",
-                        targets=data["targets_version"] or "-",
-                        tool=data["tool_version"],
-                        target=data["target_version"],
-                    )
-                    + "\n"
-                )
-                sys.stdout.write(
-                    tr.t(
-                        "upgrade.version_updates",
-                        lock=tr.t("yes") if data["version_updates"]["lock"] else tr.t("no"),
-                        targets=tr.t("yes") if data["version_updates"]["targets"] else tr.t("no"),
-                    )
-                    + "\n"
-                )
-                if data["dev_mode"]:
-                    sys.stdout.write(tr.t("upgrade.dev_mode") + "\n")
-                summary = ", ".join(
-                    "%s=%d" % (name, int(data["counts"].get(name, 0))) for name in ACTION_ORDER
-                )
-                sys.stdout.write(tr.t("upgrade.counts", value=summary) + "\n")
-                changes = [item for item in data["actions"] if item["action"] != "unchanged"]
-                if changes:
-                    sys.stdout.write(tr.t("upgrade.actions") + "\n")
-                    for item in changes:
-                        line = "  %-16s %s" % (item["action"], item["path"])
-                        if item.get("pack"):
-                            line += " [%s]" % item["pack"]
-                        if item.get("reason"):
-                            line += " - %s" % item["reason"]
-                        sys.stdout.write(line + "\n")
-                else:
-                    sys.stdout.write(tr.t("upgrade.no_changes") + "\n")
-                if data.get("unavailable_packs"):
-                    sys.stdout.write(
-                        tr.t("upgrade.unavailable_packs", value=", ".join(data["unavailable_packs"])) + "\n"
-                    )
-                sys.stdout.write(tr.t("upgrade.conflicts", count=len(data["conflicts"])) + "\n")
-                if data.get("sync_after_apply"):
-                    sys.stdout.write(tr.t("upgrade.next_sync") + "\n")
-            return 0 if data.get("ok") else 1
+                _emit_upgrade_apply(data, tr)
+            return 0 if data.get("applied") else 1
     except (ConfigError, GuardError, OSError) as exc:
         sys.stderr.write("agents-kit: %s\n" % exc)
         if "--json" in raw_argv:

@@ -76,7 +76,7 @@ Or push a branch/tag and use `uvx --from git+...@<commit>`; a `scripts/dev.py re
 ```bash
 python3 scripts/build_release.py --version 0.2.0rc1
 cp -a /path/to/project /tmp/project-rc
-# upgrade apply is still a placeholder (exit 2); `upgrade --to 0.1.0 --dry-run` previews read-only; validate with the current checkout/RC CLI:
+# upgrade dry-run/apply/--write-rejects are available (non-dev needed for writes); validate with the current checkout/RC CLI:
 PYTHONPATH=$PWD python3 -m agents_kit --repo /tmp/project-rc sync
 PYTHONPATH=$PWD python3 -m agents_kit --repo /tmp/project-rc check --json
 # Optional local cache install for shim tests:
@@ -105,7 +105,7 @@ python3 scripts/ecosystem_scan.py --generated-at 2026-01-01T00:00:00Z  # reprodu
 Reports default to `<cache-dir>/latest.json` and `.md` (default `.cache/agents-kit/ecosystem-scan`, git-ignored). The script clones/fetches git URLs only into `.cache/agents-kit/ecosystem-scan/repos/`, never executes fetched code, and inventories revision/license/plugin signals/skills/agents/teams/rules/commands/scripts/docs/risk patterns/skill overlap against this repository's catalog and router aliases. It is repo tooling, not an `agents_kit` CLI subcommand; no daemon or core network access is added. Schedule it externally (cron/CI/host automation) and run an agent session with `ecosystem-scan` to turn the report into reviewed `.agents/`/profiles/targets/lock/docs/ADR/tests changes; use `repo-audit`/`doc-audit` only for post-change internal audits and `research`/`adjudication-walkthrough` for deep or owner-level decisions. See ADR-0035.
 ## Guardrails
 
-1. Dev never writes `.agents/kit.lock`; non-dev `packs install` writes the `packs` ledger, while `upgrade --dry-run` plans pack/version changes read-only (apply remains placeholder exit 2).
+1. Dev never writes `.agents/kit.lock`; non-dev `packs install` writes the `packs` ledger, while `upgrade` plans/applies pack/version changes (dev mode is dry-run only; apply requires a released non-dev artifact).
 2. Generated files never embed kit version.
 3. CI/prod pre-commit sets `AGENTS_KIT_FORBID_DEV=1`; dev/bin overrides exit 2.
 4. `sync` supports `--dry-run --diff`; dirty-worktree `--force` gating is planned (not implemented).

@@ -9,7 +9,11 @@ from typing import Any, Dict, List, Optional
 
 from .. import __version__
 from ..config import ConfigError, LOCK_REL, find_targets_path, load_lock, load_targets_from_path
+from ..guard import GuardError, check_write_target
 from ..i18n import Translator
+from ..mcp import dump_json
+from ..model import PlannedFile, RenderPlan
+from ..plan import apply_plan
 from .packs import load_pack_source_files
 
 VERSION_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]*$")
@@ -78,13 +82,13 @@ def _local_state(repo_abs: str, rel_path: str) -> Dict[str, Any]:
     return {"kind": "file", "sha256": _sha256_bytes(data)}
 
 
-def plan_upgrade(
+def _build_plan(
     repo: str,
     tr: Translator,
     to_version: Optional[str] = None,
     dev_mode: bool = False,
-) -> Dict[str, Any]:
-    """Compute a fail-closed, read-only upgrade plan (no writes)."""
+):
+    """Build (plan, context); context carries data needed for apply/rejects."""
     repo_abs = os.path.abspath(repo)
     if not os.path.isdir(repo_abs):
         raise ConfigError(tr.t("err.repo_not_dir", path=repo_abs))
@@ -114,7 +118,7 @@ def plan_upgrade(
     sources = load_pack_source_files(selected)
     unavailable_packs = [pack_id for pack_id in selected if pack_id not in sources]
 
-    desired: Dict[str, Dict[str, str]] = {}
+    desired: Dict[str, Dict[str, Any]] = {}
     collisions: Dict[str, str] = {}
     for pack_id in selected:
         if pack_id not in sources:
@@ -126,7 +130,13 @@ def plan_upgrade(
                     pack_id,
                 )
                 continue
-            desired[dest] = {"pack": pack_id, "sha256": str(info.get("sha256") or "")}
+            desired[dest] = {
+                "pack": pack_id,
+                "sha256": str(info.get("sha256") or ""),
+                "content": info.get("content", b""),
+                "mode": info.get("mode"),
+                "source": str(info.get("source") or ""),
+            }
 
     actions: List[Dict[str, Any]] = []
     for dest in sorted(set(old_files) | set(desired)):
@@ -344,7 +354,7 @@ def plan_upgrade(
         or version_updates["targets"]
         or any(item["action"] in ("create", "update", "delete") for item in actions)
     )
-    return {
+    result = {
         "schema": 1,
         "dry_run": True,
         "repo": repo_abs,
@@ -363,3 +373,202 @@ def plan_upgrade(
         "ok": ok,
         "sync_after_apply": sync_after_apply,
     }
+    context = {
+        "repo_abs": repo_abs,
+        "targets_file": targets_file,
+        "targets_rel": os.path.relpath(targets_file, repo_abs).replace(os.sep, "/"),
+        "targets_cfg": targets_cfg,
+        "lock": lock,
+        "selected": selected,
+        "sources": sources,
+        "desired": desired,
+    }
+    return result, context
+
+
+def plan_upgrade(
+    repo: str,
+    tr: Translator,
+    to_version: Optional[str] = None,
+    dev_mode: bool = False,
+) -> Dict[str, Any]:
+    """Compute a fail-closed, read-only upgrade plan (no writes)."""
+    plan, _context = _build_plan(repo, tr, to_version=to_version, dev_mode=dev_mode)
+    return plan
+
+
+def _write_result_base(plan: Dict[str, Any], mode: str) -> Dict[str, Any]:
+    result = dict(plan)
+    result["mode"] = mode
+    result["dry_run"] = False
+    result["applied"] = False
+    result["written"] = []
+    result["deleted"] = []
+    return result
+
+
+def apply_upgrade(
+    repo: str,
+    tr: Translator,
+    to_version: Optional[str] = None,
+    dev_mode: bool = False,
+) -> Dict[str, Any]:
+    """Apply a clean upgrade plan atomically (fail closed on conflicts/dev)."""
+    if dev_mode:
+        raise ConfigError(tr.t("err.upgrade_dev_refused"))
+    plan, context = _build_plan(repo, tr, to_version=to_version, dev_mode=False)
+    result = _write_result_base(plan, "apply")
+    result["lock_updated"] = False
+    result["targets_updated"] = False
+    if not plan["ok"]:
+        return result
+    repo_abs = context["repo_abs"]
+    targets_cfg = context["targets_cfg"]
+    lock = context["lock"]
+    desired = context["desired"]
+    forbidden = list(targets_cfg.forbidden_paths or [])
+
+    write_plan = RenderPlan()
+    delete_paths: List[str] = []
+    new_pack_files = {
+        str(path): dict(record)
+        for path, record in ((lock.packs or {}).get("files") or {}).items()
+        if isinstance(record, dict)
+    }
+    for item in plan["actions"]:
+        dest = item["path"]
+        action = item["action"]
+        if action in ("create", "update"):
+            info = desired[dest]
+            write_plan.files.append(
+                PlannedFile(
+                    dest,
+                    info.get("content", b""),
+                    source="upgrade",
+                    policy="replace",
+                    mode=info.get("mode"),
+                )
+            )
+            new_pack_files[dest] = {
+                "sha256": str(info.get("sha256") or ""),
+                "pack": str(info.get("pack") or ""),
+            }
+        elif action == "preserve_override":
+            info = desired.get(dest)
+            if info is not None:
+                new_pack_files[dest] = {
+                    "sha256": str(info.get("sha256") or ""),
+                    "pack": str(info.get("pack") or ""),
+                    "overridden": True,
+                }
+            else:
+                new_pack_files.pop(dest, None)
+        elif action == "delete":
+            delete_paths.append(dest)
+            new_pack_files.pop(dest, None)
+        elif action == "unchanged":
+            info = desired.get(dest)
+            if info is not None:
+                existing = new_pack_files.get(dest) or {}
+                record = {
+                    "sha256": str(info.get("sha256") or ""),
+                    "pack": str(info.get("pack") or ""),
+                }
+                if existing.get("overridden") is True:
+                    record["overridden"] = True
+                new_pack_files[dest] = record
+    # Guard-check delete targets before any write (writes are guard-checked by apply_plan).
+    for dest in sorted(delete_paths):
+        target = check_write_target(repo_abs, dest, forbidden)
+        if os.path.islink(target) or not os.path.isfile(target):
+            raise GuardError("refusing to delete non-regular file: %s" % dest)
+
+    # Update ledger and version metadata; writes are skipped when content is identical.
+    selected_packs = list((lock.packs or {}).get("selected") or [])
+    if selected_packs or new_pack_files:
+        lock.packs = {
+            "selected": selected_packs,
+            "files": new_pack_files,
+        }
+    if plan["version_updates"]["lock"]:
+        lock.kit_version = plan["target_version"]
+    lock_text = dump_json(lock.to_dict())
+    lock_rel = result["lock_path"]
+    write_plan.files.append(PlannedFile(lock_rel, lock_text, source="upgrade", policy="replace"))
+    if plan["version_updates"]["targets"]:
+        raw_targets = dict(targets_cfg.raw)
+        raw_targets["kit_version"] = plan["target_version"]
+        write_plan.files.append(
+            PlannedFile(
+                result["targets_path"],
+                dump_json(raw_targets),
+                source="upgrade",
+                policy="replace",
+            )
+        )
+
+    written = apply_plan(repo_abs, write_plan, forbidden_paths=forbidden, dry_run=False)
+    deleted: List[str] = []
+    for dest in sorted(delete_paths):
+        target = check_write_target(repo_abs, dest, forbidden)
+        try:
+            os.unlink(target)
+        except OSError as exc:
+            raise ConfigError("cannot delete %s: %s" % (dest, exc))
+        deleted.append(dest)
+    result["applied"] = True
+    result["written"] = written
+    result["deleted"] = deleted
+    result["lock_updated"] = lock_rel in written
+    result["targets_updated"] = result["targets_path"] in written
+    return result
+
+
+def write_upgrade_rejects(
+    repo: str,
+    tr: Translator,
+    to_version: Optional[str] = None,
+    dev_mode: bool = False,
+) -> Dict[str, Any]:
+    """Write opt-in .rej candidates for conflicts without modifying managed files."""
+    if dev_mode:
+        raise ConfigError(tr.t("err.upgrade_dev_refused"))
+    plan, context = _build_plan(repo, tr, to_version=to_version, dev_mode=False)
+    result = _write_result_base(plan, "write-rejects")
+    result["rejects"] = []
+    result["rejects_skipped"] = []
+    repo_abs = context["repo_abs"]
+    targets_cfg = context["targets_cfg"]
+    desired = context["desired"]
+    forbidden = list(targets_cfg.forbidden_paths or [])
+    reject_plan = RenderPlan()
+    reject_map: List[Dict[str, str]] = []
+    for item in plan["conflicts"]:
+        dest = item["path"]
+        info = desired.get(dest)
+        if info is None:
+            result["rejects_skipped"].append(
+                {"path": dest, "reason": "no target content available"}
+            )
+            continue
+        local = _local_state(repo_abs, dest)
+        if local["kind"] in ("symlink", "directory", "escape", "unreadable", "other"):
+            result["rejects_skipped"].append(
+                {"path": dest, "reason": "target path is not a regular local file"}
+            )
+            continue
+        rej_path = dest + ".rej"
+        reject_plan.files.append(
+            PlannedFile(
+                rej_path,
+                info.get("content", b""),
+                source="upgrade-reject",
+                policy="replace",
+                mode=info.get("mode"),
+            )
+        )
+        reject_map.append({"path": dest, "reject_path": rej_path})
+    written = apply_plan(repo_abs, reject_plan, forbidden_paths=forbidden, dry_run=False)
+    result["written"] = written
+    result["rejects"] = reject_map
+    return result

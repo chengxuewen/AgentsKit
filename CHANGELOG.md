@@ -17,6 +17,11 @@
   - 补充测试：profile 全工作流与 ADR-0034 技能矩阵、中文 AGENTS 分组顺序、workflow Phase Flow/fallback/无反引号畸形、门禁 self/dup/empty/invalid requires、workspace 继承 requires、ecosystem cache 输出/确定性/strict/BSD/风险上限；`ecosystem_scan.py` 拆分作为维护性后续记入 backlog。总计 150 tests。
 
 ### Changed
+- 升级写入与显式 reject 候选（ADR-0039 后续，2026-12-22）：
+  - `upgrade --to VERSION [--json]` 实现严格 fail-closed 写入：先预检 guard；有冲突/不可用 pack 时退出 1 且零改动（不写 `.rej`）；干净计划原子执行 `create`/`update`/`delete`（保留可执行 mode、仅删匹配基线的普通文件）、保留覆盖并刷新基线、更新 pack 账本与 `kit.lock`/`targets.json` 的 `kit_version`，不自动 `sync`；返回 `mode: "apply"`、`applied`、`written`、`deleted`、`lock_updated`、`targets_updated`。
+  - 非 dev 写入护栏：`upgrade` 写入与 `--write-rejects` 需要正式非 dev 产物，dev 模式退出 2；`--write-rejects` 不能与 `--dry-run` 混用。
+  - 新增显式 `upgrade --to VERSION --write-rejects [--json]`：只为有目标内容的冲突写 `<path>.rej` 候选，不修改本地文件、targets 或 lock，跳过无目标/不安全路径；默认被阻止的写入绝不生成 `.rej`。
+  - ADR-0039、PROTOCOL、CLI/config/README/MANUAL/scenarios/features/recipes 与 memory 同步；新增 apply/rejects/guard/dev 测试；总计 182 tests。
 - 显式升级契约与只读升级规划（ADR-0039，2026-12-22）：
   - 新增 ADR-0039（中英镜像与 ADR 索引）：明确 `--to` 必须匹配当前运行 kit 产物版本、基于 `lock.packs.files` 基线的哈希三方规划动作（`unchanged`/`create`/`update`/`delete`/`preserve_override`/`conflict`）、版本元数据计划、不可用 pack/冲突 fail-closed、dev 仅允许 dry-run，以及后续写入 guard/原子写入/`.rej` 契约。
   - `upgrade --to VERSION --dry-run [--json]` 只读规划：输出版本行、动作计数、非 unchanged 动作与冲突、可用 `--json` 获取 `actions`/`counts`/`conflicts`/`version_updates`/`sync_after_apply` 等结构化结果；保留覆盖、识别本地修改/缺失/未登记/上游删除/目录或软链/越界/不可用 pack/非空 `lock.files` 等边界；不写任何文件；`upgrade` 写入仍为占位（退出 2）。

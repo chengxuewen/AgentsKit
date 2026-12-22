@@ -214,15 +214,16 @@ agents-kit doctor [--json] [--repo PATH]
 ## upgrade
 
 ```text
-agents-kit upgrade [--to VERSION] [--dry-run] [--json] [--repo PATH]
+agents-kit upgrade [--to VERSION] [--dry-run] [--write-rejects] [--json] [--repo PATH]
 ```
 
-- Read-only planning is available through `--dry-run`; apply (without `--dry-run`) is still a placeholder and exits 2 with a localized “apply is not implemented yet” error.
-- `--to VERSION` is optional (default: running kit version) and must match the running kit artifact's base version because target content comes from its embedded assets; no network fetch/download occurs. Invalid version exits 2; mismatch exits 2 naming the running version.
-- Requires initialized `.agents/targets.json` and `.agents/kit.lock`; missing/invalid configs or lock exit 2. Dry-run never writes files, lock or cache; dev mode is allowed and reports `dev_mode: true` (apply requires a released non-dev artifact).
-- Compares `lock.packs.files` baselines, current local files and target pack files for selected packs using actions `unchanged`, `create`, `update`, `delete`, `preserve_override`, `conflict` (recorded overrides are preserved; local/upstream divergence, missing files, symlink/directory/escape targets, unavailable packs, ownership/collision conflicts and non-empty generic `lock.files` fail closed as conflicts).
-- Human output prints version lines, `counts`, non-unchanged actions, conflicts and next sync/check step. `--json` returns `schema`, `dry_run`, `repo`, `targets_path`, `lock_path`, `tool_version`, `current_version`, `targets_version`, `target_version`, `version_updates: {lock, targets}`, `dev_mode`, `actions[]` (`path`, `action`, optional `pack`/`reason`/hashes/`overridden`/`upstream_changed`), `counts`, `conflicts[]`, `unavailable_packs[]`, `ok`, `sync_after_apply`.
-- Exit `0` clean, `1` conflicts or unavailable packs, `2` usage/config/version/lock errors. After a future apply, run `sync` then `check`; generated layers are not silently mutated by upgrade.
+- `--dry-run` is a read-only plan and works in dev mode (`dev_mode: true`). Plain `upgrade` is strict fail-closed apply: if any conflict/unavailable pack exists it exits 1 and writes nothing (including no `.rej`). `--write-rejects` is the explicit opt-in mode that writes only `<path>.rej` upstream candidates for conflicts with target content; it never changes managed files, `targets.json` or `kit.lock`.
+- Apply and `--write-rejects` require a released non-dev kit artifact; dev mode exits 2. `--write-rejects` cannot be combined with `--dry-run`.
+- `--to VERSION` is optional (default: running kit version) and must match the running kit artifact's base version because target content comes from its embedded assets; no network fetch/download occurs. Invalid version exits 2; mismatch exits 2 naming the running version. Requires initialized `.agents/targets.json` and `.agents/kit.lock`; missing/invalid configs or lock exit 2.
+- Plan compares `lock.packs.files` baselines, current local files and target pack files for selected packs with actions `unchanged`, `create`, `update`, `delete`, `preserve_override`, `conflict` (recorded overrides are preserved; local/upstream divergence, missing files, untracked differing files, symlink/directory/escape targets, unavailable packs, ownership/collision conflicts and non-empty generic `lock.files` fail closed as conflicts).
+- Clean apply preflights every guard, writes/updates created/updated pack files atomically (preserving executable modes), deletes only baseline-matching regular files, preserves overrides and refreshes their ledger baselines, updates pack ledger records and `kit.lock`/`targets.json` `kit_version` when needed, and never auto-`sync`. Validation/conflict failures leave nothing written; guard errors exit 2.
+- Human output differs by mode (plan/apply/rejects). `--json` returns the plan keys plus: apply adds `mode: "apply"`, `dry_run: false`, `applied`, `written`, `deleted`, `lock_updated`, `targets_updated`; rejects adds `mode: "write-rejects"`, `dry_run: false`, `applied: false`, `rejects[]` (`path`/`reject_path`), `rejects_skipped[]`, `written[]`.
+- Exit codes: dry-run `0` clean / `1` conflicts or unavailable packs; apply `0` applied (including no-op) / `1` blocked; write-rejects `0` successful operation (inspect `rejects`/`conflicts` for remaining conflicts); `2` usage/config/version/lock/guard errors. After apply (or after resolving rejects) run `sync` then `check`.
 
 ## dev
 

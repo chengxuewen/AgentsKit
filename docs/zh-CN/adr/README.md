@@ -42,6 +42,6 @@
 | [0036](0036-ecosystem-scan-adoption-batch-1.md) | Accepted（owner 批准采纳扫描结果：“采纳。ok”） | 将低风险 MIT 概念合并进现有技能（证据路径、step-back、反锚定、诊断证据标准、文档站模型、隔离产物发布 smoke、保真度/估算、问卷/re-pitch、简化范围）；拒绝 oh-my-openagent/高风险/工具专属项 |
 | [0037](0037-layered-workflow-entry-skills.md) | Accepted（owner 批准分层混合模型） | 分层工作流入口技能：8 个薄 `tier: workflow` 入口按需编排 48 个专项技能；`requires` 元数据 + index 镜像 + pack/profile 闭包；根索引与 CLI 帮助优先工作流；56 技能 |
 | [0038](0038-docs-and-cli-help-ia.md) | Accepted（自审后续） | 按 Diátaxis 划分文档角色与简洁 README；详细 CLI/配置/流程参考拆分；CLI 帮助契约（精简子命令全局参数、示例、退出码、占位标注与 `-V`）；文档链接/锚点/镜像/风格门禁 |
-| [0039](0039-upgrade-plan-and-3way-contract.md) | Accepted（owner 批准 ADR + dry-run 切片） | 显式升级契约：`--to` 必须匹配运行 kit 产物、只读哈希三方规划（unchanged/create/update/delete/preserve_override/conflict）、版本更新、fail-closed 冲突、dev 护栏；写入/`.rej`/通用 lock.files 延后 |
+| [0039](0039-upgrade-plan-and-3way-contract.md) | Accepted（规划 + 写入/rejects 已实现） | 显式升级契约：运行产物版本断言、只读哈希三方规划、严格 fail-closed 写入（冲突零写入）、显式 `--write-rejects` `.rej` 候选、dev 护栏；通用 `lock.files` 模板升级延后 |
 
 新增 ADR 使用 `NNNN-title.md`，包含：状态、背景、决策、后果。

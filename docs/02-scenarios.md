@@ -47,7 +47,7 @@ agents-kit sync
 agents-kit check
 ```
 
-- `upgrade --dry-run` provides a read-only hash-based 3-way plan (actions/conflicts/versions/JSON, ADR-0039); apply remains a placeholder (exit 2). Today `packs install --declared` refreshes unmodified managed files and reports/preserves local overrides/conflicts explicitly.
+- `upgrade` provides a read-only hash-based 3-way plan (`--dry-run`), strict fail-closed apply of clean plans (conflicts/unavailable packs block with zero writes) and opt-in `--write-rejects` `.rej` candidates (ADR-0039). `packs install --declared` remains the direct current-kit refresh path.
 - Generated changes and `kit.lock` are committed together for review/rollback.
 
 ## Scenario 3: Adopting Existing Repos

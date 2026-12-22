@@ -143,7 +143,7 @@ class CliTest(unittest.TestCase):
         flat = " ".join(proc.stdout.split())
         self.assertIn("P-mode source/target/config path overrides used by sync/check", flat)
         self.assertIn("Layered workflow model:", proc.stdout)
-        self.assertIn("apply not implemented yet", flat)
+        self.assertIn("apply requires a released non-dev kit", flat)
         sync_help = self.run_cli(["sync", "--help"])
         self.assertEqual(sync_help.returncode, 0, sync_help.stderr)
         sync_flat = " ".join(sync_help.stdout.split())
@@ -170,7 +170,7 @@ class CliTest(unittest.TestCase):
         self.assertIn("显示帮助信息并退出", zh_sync.stdout)
         zh_upgrade = self.run_cli(["--lang", "zh-CN", "upgrade", "--help"])
         self.assertEqual(zh_upgrade.returncode, 0, zh_upgrade.stderr)
-        self.assertIn("写入升级尚未实现", zh_upgrade.stdout)
+        self.assertIn("写入/rejects 需正式非 dev kit", " ".join(zh_upgrade.stdout.split()))
         self.assertIn("文档：docs/zh-CN/12-cli-reference.md#upgrade", zh_upgrade.stdout)
         short_version = self.run_cli(["-V"])
         self.assertEqual(short_version.returncode, 0, short_version.stderr)
@@ -325,16 +325,19 @@ class CliTest(unittest.TestCase):
             proc = self.run_cli(["--repo", tmp, "adopt", "--check", "--write"])
             self.assertEqual(proc.returncode, 2)
             self.assertIn("mutually exclusive", proc.stderr)
-            for args in (["--repo", tmp, "upgrade"], ["--repo", tmp, "dev"]):
+            for args in (["--repo", tmp, "dev"],):
                 proc = self.run_cli(args)
                 self.assertEqual(proc.returncode, 2, args)
                 self.assertIn("not implemented", proc.stderr.lower())
+            proc = self.run_cli(["--repo", tmp, "upgrade"])
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("targets.json", proc.stderr)
             proc = self.run_cli(["--repo", tmp, "dev", "install-cache"])
             self.assertEqual(proc.returncode, 2)
             self.assertIn("artifact path is required", proc.stderr.lower())
             proc = self.run_cli(["--lang", "zh-CN", "--repo", tmp, "upgrade"])
             self.assertEqual(proc.returncode, 2)
-            self.assertIn("尚未实现", proc.stderr)
+            self.assertIn("targets.json", proc.stderr)
 
     def test_doctor_validates_configs_and_fresh_init_ok(self):
         with tempfile.TemporaryDirectory() as tmp:

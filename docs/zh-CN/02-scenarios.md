@@ -49,7 +49,7 @@ agents-kit sync
 agents-kit check
 ```
 
-- `upgrade --dry-run` 提供只读哈希三方计划（动作/冲突/版本/JSON，ADR-0039）；写入仍为占位（退出 2）。当前 `packs install --declared` 刷新未修改的受管理文件，并显式报告/保留本地覆盖与冲突。
+- `upgrade` 提供只读哈希三方计划（`--dry-run`）、干净计划的严格 fail-closed 写入（冲突/不可用 pack 零改动阻止）与显式 `--write-rejects` `.rej` 候选（ADR-0039）。`packs install --declared` 仍是当前 kit 的直接刷新路径。
 - 生成层同步变化与 `kit.lock` 一起提交，可 review、可回滚。
 
 ---

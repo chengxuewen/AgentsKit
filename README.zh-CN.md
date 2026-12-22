@@ -6,7 +6,7 @@
 
 > 仓库 / 包名：`agents-kit`；Python 模块：`agents_kit`；CLI：`agents-kit`；展示名：**AgentsKit**。
 > 仓库地址：<https://gitee.com/chengxuewen/AgentsKit.git>
-> 当前版本：`0.1.0`（MCP 生命周期、`packs install`、OpenCode/CodeBuddy/Qoder 适配器、根 AGENTS marker 生成、陈旧检测/`--prune` 与显式多工作区 manifest 命令已实现；`upgrade` 写入、Claude/Cursor/Codex 契约适配器与公共 release 上传尚未实现（upgrade dry-run 规划已实现） —— 见 [实现状态](#实现状态)）。
+> 当前版本：`0.1.0`（MCP 生命周期、`packs install`、OpenCode/CodeBuddy/Qoder 适配器、根 AGENTS marker 生成、陈旧检测/`--prune` 与显式多工作区 manifest 命令已实现；Claude/Cursor/Codex 契约适配器与公共 release 上传尚未实现（upgrade 规划/写入/显式 rejects 已可用；通用 `lock.files` 模板升级延后） —— 见 [实现状态](#实现状态)）。
 
 ## 目录
 
@@ -60,7 +60,7 @@ AgentsKit 面向已经使用 `.agents/` 存放 Agent 治理内容（规则、技
 | `mcp` 子命令 | ✅ 已实现 | `list`、`status`、`enable`、`disable` |
 | Launcher | ✅ 已实现 | `init` 生成跨平台 `scripts/agents/mcp-launch.py` 核心及 POSIX `.sh` / Windows `.cmd` 包装脚本；解析 catalog/项目/本地配置并 exec/spawn；不做网关 |
 | `status` / `doctor` | ✅ 已实现 | 只读项目/lock/MCP 摘要与环境/MCP 依赖检查 |
-| `upgrade` | ⚠️ dry-run 已实现；写入占位 | `--dry-run [--json]` 返回只读哈希三方计划（动作/冲突/版本更新，ADR-0039）；写入退出 2 并提示“尚未实现” |
+| `upgrade` | ✅ dry-run/写入/显式 rejects | `--dry-run [--json]` 返回只读哈希三方计划；非 dev `upgrade` 对干净计划 fail-closed 写入（冲突零写入）；`--write-rejects` 只写 `.rej` 候选（ADR-0039） |
 | `dev install-cache` | ✅ 已实现 | 校验 `agents-kit-<version>.pyz` 文件名并要求同级 `SHA256SUMS`（开发可用 `--allow-unverified`），原子复制到 `AGENTS_KIT_CACHE` / `~/.cache/agents-kit/<version>/`，幂等 |
 | 独立打包 | ✅ 已实现（本地构建） | `scripts/build_release.py` / `scripts/build-release.sh\|.cmd` 生成内嵌组装后的完整逻辑 `packs/` 树 + `templates/`（`agents_kit/_assets`）的自包含 `.pyz`；`setup.py` 同样嵌入组装资产到 wheel；`agents_kit/resources.py` 按 env → 包资源 → checkout 解析（checkout 将逻辑 pack 内容映射到 `.agents/`）；尚未发布公共 feed |
 | 宿主适配器 | ✅ 已实现（3 个宿主） | OpenCode（原生 skills、v2 `permissions` agents）、CodeBuddy（`.md` rules + 块列表 `paths:`、复制 skills、渲染 agents）、Qoder（复制 rules/skills、渲染 agents）；统一执行只读权限降级并拒绝源 symlink。`claude`/`cursor`/`codex` 仍为默认禁用的接口骨架 |
@@ -299,5 +299,5 @@ python3 scripts/dev.py --repo /tmp/my-project check --json
 
 ### 许可
 
-- 状态：v0.1.0 已实现 MCP 生命周期、`packs install`、OpenCode/CodeBuddy/Qoder 适配器、根 AGENTS marker 生成、陈旧检测/`--prune`、显式多工作区 manifest 命令、轻量治理门禁、精选预设与本地自包含打包；`upgrade` 写入、Claude/Cursor/Codex 契约适配器与公共 release feed/上传尚未实现（dry-run 规划已可用）。
+- 状态：v0.1.0 已实现 MCP 生命周期、`packs install`、OpenCode/CodeBuddy/Qoder 适配器、根 AGENTS marker 生成、陈旧检测/`--prune`、显式多工作区 manifest 命令、轻量治理门禁、精选预设与本地自包含打包；Claude/Cursor/Codex 契约适配器与公共 release feed/上传尚未实现；upgrade 规划/写入/显式 rejects 已可用（通用 `lock.files` 模板升级延后）。
 - 许可：**MIT**（Copyright (c) 2026 chengxuewen）；见 [LICENSE](LICENSE)。由 [ADR-0023](docs/adr/0023-mit-license-adoption.md) 采用；第三方预设署名仍见 [packs/NOTICE.md](packs/NOTICE.md)。

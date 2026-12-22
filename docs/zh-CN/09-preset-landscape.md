@@ -94,7 +94,7 @@
 
 - `packs/` 继续作为唯一编写源；`packs/targets/default.json` 与 `packs/mcp/servers.json` 仍是 `init` 默认。
 - 项目在 `.agents/targets.json` 选择 pack 名（`"packs": ["rules/common", "rules/rust", "skills/systematic-debugging", ...]`），并把选中内容放入 `.agents/` 对应目录（`rules/`、`skills/`、`agents/`、`teams/`、`memorys/`）。
-- **实现状态**：预设内容在 AgentsKit 仓库中单源位于 `.agents/`（ADR-0029/ADR-0030），发布时组装为逻辑嵌入 `packs/` 资产；`agents-kit packs install <profile|pack-id...>` 将所选 pack 物化到消费方 `.agents/`（冲突安全，更新 `targets.json.packs` 与 `kit.lock` pack 账本，遵循 `forbidden_paths`；ADR-0019/ADR-0021/ADR-0030）；`sync`/`check` 渲染并校验 OpenCode/CodeBuddy/Qoder 适配器与根 AGENTS marker 区域；陈旧产物需 `sync --prune`。`upgrade --dry-run` 只读规划 pack/版本升级（写入仍为占位，ADR-0039）；远程共享 packs 仍属路线图。
+- **实现状态**：预设内容在 AgentsKit 仓库中单源位于 `.agents/`（ADR-0029/ADR-0030），发布时组装为逻辑嵌入 `packs/` 资产；`agents-kit packs install <profile|pack-id...>` 将所选 pack 物化到消费方 `.agents/`（冲突安全，更新 `targets.json.packs` 与 `kit.lock` pack 账本，遵循 `forbidden_paths`；ADR-0019/ADR-0021/ADR-0030）；`sync`/`check` 渲染并校验 OpenCode/CodeBuddy/Qoder 适配器与根 AGENTS marker 区域；陈旧产物需 `sync --prune`。`upgrade` 可规划/写入 pack/版本升级并显式写 `.rej` 候选（ADR-0039；通用 `lock.files` 升级延后）；远程共享 packs 仍属路线图。
 - **单源编写（ADR-0029）**：内置规则/技能/角色/专家团内容只在 `.agents/` 保存一份；`packs/` 是薄目录/profiles/模板/元数据层，发布构建按 `packs/index.json` 从 `.agents/` 组装完整逻辑 `packs/` 资产树。下表链接指向薄分类 README；内容文件位于 `.agents/{rules,skills,agents,teams}/`。
 - **第二阶段（2026-12-21 裁决，ADR-0018）**：核心扩展至 105 个规则、44 个技能（ADR-0022 后为 45，ADR-0026 后为 46）、26 个角色、10 个专家团；角色新增输出/停止/不适用契约；专家团新增停止/轮次/交接/交付物元数据；`packs/index.json` + profiles 提供机器可读选择元数据；`packs/optional/` 提供经审核的非默认命名空间；`tests/test_presets.py` 强制 description 预算、相似度、契约、index/profile 一致性与 optional 隔离；`packs/EVALUATION.md` 记录离线触发/行为评测方法。
 - 技能与规则是指令，不能绕过项目约束、门禁或所有者审批。专家团是声明式元数据；adapter 支持后宿主可渲染为编排指令。

@@ -223,6 +223,6 @@ OpenCode 对应条目：stdio/local 使用 `command` 数组，环境变量键名
 }
 ```
 
-当前行为：存在时由 `status`/`doctor` 读取（`lock` 摘要/文件数、`kit_lock_present`）；`packs install`（非 dev 模式）写入/更新 `packs` 账本（`selected`、逐文件 `{sha256, pack}`，本地覆盖记录 `"overridden": true`）；`init`、`adopt`、`sync` 不写入；`upgrade --dry-run` 只读并报告 `version_updates`/pack 基线动作；upgrade 写入与通用模板文件 lock 写入尚未实现；dev 模式永不修改。
+当前行为：存在时由 `status`/`doctor` 读取（`lock` 摘要/文件数、`kit_lock_present`）；`packs install`（非 dev 模式）写入/更新 `packs` 账本（`selected`、逐文件 `{sha256, pack}`，本地覆盖记录 `"overridden": true`）；`init`、`adopt`、`sync` 不写入；`upgrade --dry-run` 只读并报告 `version_updates`/pack 基线动作；非 dev `upgrade` 写入更新 pack 账本基线与 `kit_version`（`--write-rejects` 只写 `.rej` 候选，绝不写 lock）；通用模板文件 lock 写入尚未实现；dev 模式永不修改。
 
 ---

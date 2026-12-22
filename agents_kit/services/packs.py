@@ -383,13 +383,14 @@ def load_pack_source_files(pack_ids: List[str]) -> Dict[str, Dict[str, Dict[str,
             continue
         for source_rel, dest_rel in pairs:
             try:
-                content, _mode = read_pack_file(source_rel)
+                content, mode = read_pack_file(source_rel)
             except (OSError, ValueError):
                 files = {}
                 break
             files[dest_rel] = {
                 "source": source_rel,
                 "content": content,
+                "mode": mode,
                 "sha256": _sha256_bytes(content),
             }
         if files:

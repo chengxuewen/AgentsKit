@@ -213,15 +213,16 @@ agents-kit doctor [--json] [--repo PATH]
 ## upgrade
 
 ```text
-agents-kit upgrade [--to VERSION] [--dry-run] [--json] [--repo PATH]
+agents-kit upgrade [--to VERSION] [--dry-run] [--write-rejects] [--json] [--repo PATH]
 ```
 
-- `--dry-run` 提供只读规划；不带 `--dry-run` 的写入升级仍是占位命令，退出 2 并打印本地化“写入升级尚未实现”。
-- `--to VERSION` 可选（默认当前运行 kit 版本），且必须与运行 kit 产物的基础版本一致，因为目标内容来自其嵌入资产；不会联网拉取/下载。非法版本退出 2；不匹配时退出 2 并指出当前运行版本。
-- 需要已初始化的 `.agents/targets.json` 与 `.agents/kit.lock`；缺少/非法配置或 lock 退出 2。dry-run 绝不写文件、lock 或缓存；允许 dev 模式并报告 `dev_mode: true`（写入升级要求正式非 dev 产物）。
-- 对所选 pack 的 `lock.packs.files` 基线、当前本地文件与目标 pack 文件做比较，动作有 `unchanged`、`create`、`update`、`delete`、`preserve_override`、`conflict`（保留已记录覆盖；本地/上游分歧、文件缺失、symlink/目录/越界目标、不可用 pack、所有权/目标冲突及非空通用 `lock.files` 以冲突 fail-closed）。
-- 人类输出打印版本行、`counts`、非 unchanged 动作、冲突与后续 sync/check 提示。`--json` 返回 `schema`、`dry_run`、`repo`、`targets_path`、`lock_path`、`tool_version`、`current_version`、`targets_version`、`target_version`、`version_updates: {lock, targets}`、`dev_mode`、`actions[]`（`path`、`action`，以及可选 `pack`/`reason`/哈希/`overridden`/`upstream_changed`）、`counts`、`conflicts[]`、`unavailable_packs[]`、`ok`、`sync_after_apply`。
-- 退出码：`0` 无问题，`1` 存在冲突或不可用 pack，`2` 用法/配置/版本/lock 错误。后续写入完成后运行 `sync` 再 `check`；upgrade 不会静默修改生成层。
+- `--dry-run` 是只读规划且可在 dev 模式运行（`dev_mode: true`）。普通 `upgrade` 是严格 fail-closed 写入：存在任何冲突/不可用 pack 时退出 1 且不写任何东西（包括 `.rej`）。`--write-rejects` 是显式 opt-in 模式，只为有目标内容的冲突写 `<path>.rej` 上游候选，绝不修改受管理文件、`targets.json` 或 `kit.lock`。
+- 写入与 `--write-rejects` 需要非 dev 的正式发布 kit 产物；dev 模式退出 2。`--write-rejects` 不能与 `--dry-run` 同时使用。
+- `--to VERSION` 可选（默认当前运行 kit 版本），且必须与运行 kit 产物的基础版本一致，因为目标内容来自其嵌入资产；不会联网拉取/下载。非法版本退出 2；不匹配时退出 2 并指出当前运行版本。需要已初始化的 `.agents/targets.json` 与 `.agents/kit.lock`；缺少/非法配置或 lock 退出 2。
+- 对所选 pack 的 `lock.packs.files` 基线、当前本地文件与目标 pack 文件做比较，动作有 `unchanged`、`create`、`update`、`delete`、`preserve_override`、`conflict`（保留已记录覆盖；本地/上游分歧、文件缺失、未登记差异文件、symlink/目录/越界目标、不可用 pack、所有权/目标冲突及非空通用 `lock.files` 以冲突 fail-closed）。
+- 干净的写入先预检全部 guard，再原子写入/更新创建与更新文件（保留可执行 mode）、仅删除匹配基线的普通文件、保留覆盖并刷新其账本基线、更新 pack 账本记录及按需更新 `kit.lock`/`targets.json` 的 `kit_version`，且不自动 `sync`。校验/冲突失败不写任何文件；guard 错误退出 2。
+- 人类输出按模式区分（plan/apply/rejects）。`--json` 返回计划字段，另外：apply 增加 `mode: "apply"`、`dry_run: false`、`applied`、`written`、`deleted`、`lock_updated`、`targets_updated`；rejects 增加 `mode: "write-rejects"`、`dry_run: false`、`applied: false`、`rejects[]`（`path`/`reject_path`）、`rejects_skipped[]`、`written[]`。
+- 退出码：dry-run `0` 无问题 / `1` 冲突或不可用 pack；apply `0` 已应用（含无变化）/ `1` 被阻止；write-rejects `0` 操作成功（查看 `rejects`/`conflicts` 了解剩余冲突）；`2` 用法/配置/版本/lock/guard 错误。写入完成（或解决 rejects）后运行 `sync` 再 `check`。
 
 ## dev
 
