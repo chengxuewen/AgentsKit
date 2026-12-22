@@ -148,7 +148,7 @@ Git hooks (local configuration, managed by the repository):
 ```
 
 - `.githooks/commit-msg`: runs `scripts/commit-lint.py --message-file "$1"` and blocks invalid messages.
-- `.githooks/pre-commit`: runs `agents-kit check`, relative Markdown link check, and the commit-lint unit tests.
+- `.githooks/pre-commit`: runs `agents-kit check --staged` (staged Git index snapshot), relative Markdown link check, and the commit-lint unit tests.
 - CI/remote checks can run the same commands: `python3 scripts/commit-lint.py --message-file <saved-message>`, `python3 scripts/commit-lint.py --range <base>..<head>` (validates each commit in the range; the CI workflow uses the PR/base range and a `HEAD~1..HEAD` or `HEAD` fallback on new branches) and `python3 -m unittest discover -s tests` (offline, no network).
 - Windows: Git for Windows provides the POSIX shell used by `.githooks/*`; invoke the Python linter directly as `py -3 scripts/commit-lint.py --message-file ...` when running checks manually.
 

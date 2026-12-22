@@ -315,8 +315,6 @@ def main(argv: Optional[List[str]] = None) -> int:
     if command == "sync" and getattr(args, "worktrees", False):
         rejected_flags.append("--worktrees")
     if command == "check":
-        if getattr(args, "staged", False):
-            rejected_flags.append("--staged")
         if getattr(args, "worktrees", False):
             rejected_flags.append("--worktrees")
     if rejected_flags:
@@ -616,6 +614,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                 target_root=args.target_root,
                 targets=args.targets,
                 nested=bool(args.nested),
+                staged=bool(getattr(args, "staged", False)),
             )
             if args.as_json:
                 _print_json(data)

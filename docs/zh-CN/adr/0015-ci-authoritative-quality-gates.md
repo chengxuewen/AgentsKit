@@ -30,4 +30,4 @@
 
 ## 实现更新（2026-12-22）
 
-CI 在 `AGENTS_KIT_FORBID_DEV=1` 下运行完整 unittest（包含打包产物一致性/冒烟测试）、`agents-kit check --json`、文档链接/镜像一致性检查与提交范围信息 lint（`scripts/commit-lint.py --range`，PR 使用 base..head，新分支回退到 `HEAD~1..HEAD`/`HEAD`）。暂存快照 pre-commit（`check --staged`）与公共 release 上传仍待实现。
+CI 在 `AGENTS_KIT_FORBID_DEV=1` 下运行完整 unittest（包含打包产物一致性/冒烟测试）、`agents-kit check --json`、文档链接/镜像一致性检查与提交范围信息 lint（`scripts/commit-lint.py --range`，PR 使用 base..head，新分支回退到 `HEAD~1..HEAD`/`HEAD`）。`check --staged` 现可将 Git 索引物化到临时目录进行只读门禁，`.githooks/pre-commit` 已改为运行它而非工作树 check；公共 release 上传仍待实现。

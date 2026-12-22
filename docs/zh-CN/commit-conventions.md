@@ -148,7 +148,7 @@ Git hooks（本地配置，由仓库脚本管理）：
 ```
 
 - `.githooks/commit-msg`：执行 `scripts/commit-lint.py --message-file "$1"`，拦截非法提交信息。
-- `.githooks/pre-commit`：运行 `agents-kit check`、相对 Markdown 链接检查以及 commit-lint 单元测试。
+- `.githooks/pre-commit`：运行 `agents-kit check --staged`（暂存区 Git 索引快照）、相对 Markdown 链接检查以及 commit-lint 单元测试。
 - CI/远端检查可运行相同命令：`python3 scripts/commit-lint.py --message-file <saved-message>`、`python3 scripts/commit-lint.py --range <base>..<head>`（校验范围内每个提交；CI 工作流对 PR 使用 base..head，对新分支回退到 `HEAD~1..HEAD` 或 `HEAD`）与 `python3 -m unittest discover -s tests`（离线、无需网络）。
 - Windows：Git for Windows 提供 `.githooks/*` 所需的 POSIX shell；手动执行时可直接用 `py -3 scripts/commit-lint.py --message-file ...`。
 

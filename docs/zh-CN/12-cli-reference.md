@@ -135,7 +135,7 @@ agents-kit check [--staged] [--worktrees] [--nested] [--json]
 ```
 
 - 严格只读；需要 `.agents/targets.json`（或 `--targets`），未初始化/JSON 非法/不支持 schema 退出 2。
-- 运行 `mcp`、`skills`、`rules`、`memory`、`drift` 门禁；`--nested` 额外运行只读嵌套项目报告（仅 warning）。`--staged` 与 `--worktrees` 为保留参数（尚未实现），使用即退出 2。
+- 运行 `mcp`、`skills`、`rules`、`memory`、`drift` 门禁；`--nested` 额外运行只读嵌套项目报告（仅 warning）。`--staged` 临时导出 Git 索引快照校验且不触碰工作树（只读 git 导出；非 Git 或索引不可读退出 2；`--source`/`--target-root`/`--targets` 必须为仓库相对路径且不得越出快照；JSON 增加 `"staged": true` 并将结果路径映射回 `--repo`）。`--worktrees` 为保留参数（尚未实现），使用即退出 2。
 - 校验内容：`.agents/mcp.json` schema/字段（旧 schema 1 给 warning）、内置/自定义选择合法、启用项 launcher 存在、`local-mcap` 有 provider 或显式 command、生成层 `.mcp.json` 与 opencode `mcp` 与选择一致、禁用项无残留、生成层无 `.agents/mcp.local.json`/secret 类泄漏，以及 adapter 输出/软链漂移（`ADAPTER_GENERATED_MISSING`、`ADAPTER_DRIFT`、`ADAPTER_CONFIG_INVALID` 与 `ADAPTER_SURFACE_UNSUPPORTED`/`ADAPTER_UNKNOWN_HOST` 警告）。
 - 人类输出打印 `check: ok`（中文 `check：通过`）或 finding 行；`--json` 输出结构化 findings。
 - 退出 `0` 无问题或仅 warning；`1` 存在 error finding；`2` 用法/配置/guard 错误。

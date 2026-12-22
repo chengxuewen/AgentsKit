@@ -2,8 +2,15 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
-from typing import List, Optional
+import tempfile
+from contextlib import contextmanager
+from typing import Iterator, List, Optional
+
+
+class GitError(Exception):
+    """Raised when a required read-only git operation cannot complete."""
 
 
 def run_git(repo: str, args: List[str], timeout: int = 10):
@@ -42,3 +49,35 @@ def worktrees(repo: str) -> List[str]:
         if line.startswith("worktree "):
             paths.append(line[len("worktree "):])
     return paths
+
+
+@contextmanager
+def index_snapshot(repo: str) -> Iterator[str]:
+    """Materialize the Git index into a temporary directory (read-only repo access)."""
+    repo_abs = os.path.abspath(repo)
+    if not is_git_repo(repo_abs):
+        raise GitError("not a git repository: %s" % repo_abs)
+    try:
+        top_proc = run_git(repo_abs, ["rev-parse", "--show-toplevel"], timeout=15)
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise GitError("cannot resolve git worktree: %s" % exc)
+    if top_proc.returncode != 0 or not top_proc.stdout.strip():
+        raise GitError(top_proc.stderr.strip() or "cannot resolve git worktree root")
+    top = os.path.realpath(top_proc.stdout.strip())
+    repo_real = os.path.realpath(repo_abs)
+    rel = os.path.relpath(repo_real, top)
+    if rel == ".." or rel.startswith(".." + os.sep):
+        raise GitError("repository is outside the git worktree: %s" % repo_abs)
+    with tempfile.TemporaryDirectory(prefix="agents-kit-staged-") as tmp:
+        prefix = os.path.abspath(tmp).replace("\\", "/").rstrip("/") + "/"
+        try:
+            proc = run_git(top, ["checkout-index", "--all", "--force", "--prefix=" + prefix], timeout=60)
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise GitError("cannot export git index snapshot: %s" % exc)
+        if proc.returncode != 0:
+            detail = (proc.stderr or proc.stdout).strip() or "git checkout-index failed"
+            raise GitError("cannot export git index snapshot: %s" % detail)
+        snapshot = tmp if rel == "." else os.path.join(tmp, rel)
+        if not os.path.isdir(snapshot):
+            raise GitError("staged snapshot is missing repository directory: %s" % rel)
+        yield snapshot

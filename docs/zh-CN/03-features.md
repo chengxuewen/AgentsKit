@@ -15,7 +15,7 @@
 | 门禁 | drift、skills、rules、memory、mcp、nested | ✅ | `--strict`、报告格式扩展 |
 | 状态/诊断 | `status --json`、`doctor` | ✅ | Orca 只读面板消费 |
 | 升级 | `upgrade --to VERSION`、lock 哈希三方合并、冲突报告 | ⚠️ 占位（退出 2） | Pack 三方升级、远程 packs |
-| Git 集成 | `check --staged`、`--worktrees`、子模块 P-mode | ⚠️ `--nested`/P-mode 已实现；`--staged`/`--worktrees` 保留（退出 2） | Staged/worktrees 快照 |
+| Git 集成 | `check --staged`、`--worktrees`、子模块 P-mode | ⚠️ `--nested`/P-mode/`--staged` 已实现（`--staged` 只读导出 Git 索引快照到临时目录）；`--worktrees` 保留（退出 2） | worktrees 快照 |
 | 分发/覆盖 | 版本产物、缓存、离线 wheel/vendor、dev 覆盖、`FORBID_DEV` | ✅ | `dev-remote.sh`、自动发布 |
 | 本地化 | CLI 消息/帮助 + 文档支持英文（默认）与 zh-CN | ✅ | 更多语言 / locale 感知种子包 |
 | MCP 生命周期 | schema 2 内置目录（4 项）、`.agents/mcp.json` schema 2 选择/覆盖/自定义条目、带 fetch 模式的 `mcp list/status/enable/disable`、`init --mcp`、launcher 分发（固定 npm/pixi 默认允许拉取；`allow_fetch: false`/`AGENTS_KIT_MCP_OFFLINE=1` 显式离线预检）、`.mcp.json` + opencode `mcp` 渲染、`mcp` 门禁；兼容读取与迁移旧 schema 1 | ✅ | 参考 MSRCS `mcp-cli` 的 setup/sync/index；更丰富探测 |
@@ -43,7 +43,7 @@
 
 - `workspace init/adopt`、`packs list/info`；按需接入 `claude`/`cursor`/`codex` 契约 adapter；远程签名 packs。
 - `upgrade` 三方合并与 `.rej` 输出。
-- `check --staged` 基于 git 索引快照；`--worktrees`。
+- `check --worktrees`/`sync --worktrees` 快照。
 - MCP pin/launcher 探测与 setup 扩展（参考 MSRCS `scripts/gate-mcp.py`、`scripts/mcp-cli.py`），kit 不做 MCP 网关或自动安装。
 - 个人全局技能安装（Superpowers 式 `agents-kit user install`，可选）。
 - Orca 插件只读状态面板（读取 `status --json`）。

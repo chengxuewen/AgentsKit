@@ -197,7 +197,6 @@ class CliTest(unittest.TestCase):
             cases = [
                 (["--repo", tmp, "init", "--with-hooks"], "--with-hooks"),
                 (["--repo", tmp, "sync", "--worktrees"], "--worktrees"),
-                (["--repo", tmp, "check", "--staged"], "--staged"),
                 (["--repo", tmp, "check", "--worktrees"], "--worktrees"),
                 (["--repo", tmp, "status", "-v"], "--verbose"),
                 (["-v", "--repo", tmp, "status"], "--verbose"),
@@ -208,7 +207,7 @@ class CliTest(unittest.TestCase):
                 self.assertIn("not implemented", proc.stderr.lower(), args)
                 self.assertIn(flag, proc.stderr, args)
             self.assertFalse(os.path.exists(os.path.join(tmp, ".agents")))
-            proc = self.run_cli(["--lang", "zh-CN", "--repo", tmp, "check", "--staged"])
+            proc = self.run_cli(["--lang", "zh-CN", "--repo", tmp, "check", "--worktrees"])
             self.assertEqual(proc.returncode, 2)
             self.assertIn("尚未实现", proc.stderr)
 
@@ -289,6 +288,83 @@ class CliTest(unittest.TestCase):
             checks = {c["name"]: c for c in json.loads(proc.stdout)["checks"]}
             self.assertFalse(checks["lock_valid"]["ok"])
             self.assertIn("invalid kit.lock", checks["lock_valid"]["detail"])
+
+    def test_check_staged_uses_index_snapshot_and_fails_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            proc = self.run_cli(["--repo", tmp, "check", "--staged"])
+            self.assertEqual(proc.returncode, 2, proc.stderr)
+            self.assertIn("readable Git index", proc.stderr)
+            proc = self.run_cli(["--lang", "zh-CN", "--repo", tmp, "check", "--staged"])
+            self.assertEqual(proc.returncode, 2, proc.stderr)
+            self.assertIn("Git 索引", proc.stderr)
+            proc = self.run_cli(["--repo", tmp, "check", "--staged", "--json"])
+            self.assertEqual(proc.returncode, 2)
+            self.assertFalse(json.loads(proc.stdout)["ok"])
+            proc = self.run_cli(["--repo", tmp, "check", "--staged", "--source", os.path.abspath(tmp)])
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("repo-relative", proc.stderr)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            init = subprocess.run(["git", "init", "-q", tmp], capture_output=True, text=True)
+            if init.returncode != 0:
+                self.skipTest("git not available")
+            proc = self.run_cli(["--repo", tmp, "init"])
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            proc = self.run_cli(["--repo", tmp, "sync"])
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            hooks = os.path.join(tmp, "no-hooks")
+            os.makedirs(hooks, exist_ok=True)
+
+            def git(*args):
+                return subprocess.run(
+                    [
+                        "git", "-C", tmp,
+                        "-c", "user.name=Test", "-c", "user.email=test@example.com",
+                        "-c", "core.hooksPath=" + hooks,
+                    ] + list(args),
+                    capture_output=True,
+                    text=True,
+                )
+
+            self.assertEqual(git("add", "-A").returncode, 0)
+            commit = git("commit", "-q", "-m", "chore(test): seed staged fixture")
+            self.assertEqual(commit.returncode, 0, commit.stderr)
+
+            mcp_path = os.path.join(tmp, ".mcp.json")
+            with open(mcp_path, encoding="utf-8") as handle:
+                mcp = json.load(handle)
+            mcp["mcpServers"]["local-codegraph"]["args"] = ["worktree-tampered"]
+            with open(mcp_path, "w", encoding="utf-8") as handle:
+                json.dump(mcp, handle, indent=2)
+                handle.write("\n")
+
+            proc = self.run_cli(["--repo", tmp, "check", "--json"])
+            self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+            self.assertIn("MCP_DRIFT", [f["code"] for f in json.loads(proc.stdout)["findings"]])
+
+            proc = self.run_cli(["--repo", tmp, "check", "--staged", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            data = json.loads(proc.stdout)
+            self.assertTrue(data["ok"])
+            self.assertTrue(data["staged"])
+            self.assertEqual(data["repo"], os.path.abspath(tmp))
+            self.assertEqual(data["target_root"], os.path.abspath(tmp))
+
+            self.assertEqual(git("add", ".mcp.json").returncode, 0)
+            proc = self.run_cli(["--repo", tmp, "check", "--staged", "--json"])
+            self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+            data = json.loads(proc.stdout)
+            self.assertTrue(data["staged"])
+            self.assertIn("MCP_DRIFT", [f["code"] for f in data["findings"]])
+
+            # Staged path overrides must stay inside the snapshot.
+            proc = self.run_cli(["--repo", tmp, "check", "--staged", "--source", "../outside"])
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("escapes the staged repository", proc.stderr)
+
+        with open(os.path.join(SRC, ".githooks", "pre-commit"), encoding="utf-8") as handle:
+            hook = handle.read()
+        self.assertIn("check --staged", hook)
 
     def test_doc_link_and_mirror_parity_script_passes(self):
         proc = subprocess.run(

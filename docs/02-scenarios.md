@@ -70,9 +70,8 @@ Principles: read-only comparison first, no touching business files; one repo at 
 ```bash
 # Local
 agents-kit sync
-agents-kit check              # pre-commit: validate the working tree
-# Planned (reserved flag, exit 2 today): agents-kit check --staged
-# validates a staged snapshot without dirtying the worktree
+agents-kit check              # validate the working tree
+agents-kit check --staged     # pre-commit: validate the staged Git index snapshot
 
 # CI (pinned kit version)
 agents-kit check --json

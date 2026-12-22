@@ -18,6 +18,6 @@ if ! "$PYTHON" -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 8) 
   exit 2
 fi
 export PYTHONPATH="$ROOT${PYTHONPATH:+:$PYTHONPATH}"
-"$PYTHON" -m agents_kit --repo "$ROOT" check
+"$PYTHON" -m agents_kit --repo "$ROOT" check --staged
 "$PYTHON" "$ROOT/scripts/check-doc-links.py"
 "$PYTHON" -m unittest discover -s tests

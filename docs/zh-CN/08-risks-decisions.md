@@ -44,9 +44,9 @@
 | [ADR-0010](adr/0010-launcher-catalog-snapshot-separation.md) | 通用 launcher 核心 + 生成 catalog 快照，由 `sync`/`check` 管理与漂移校验 |
 | [ADR-0011](adr/0011-cross-platform-launcher-semantic-consistency.md) | `check` 将 POSIX/Windows launcher 包装视为语义等价，异平台形态给非失败 warning 提示 `sync` |
 | [ADR-0012](adr/0012-packaging-resource-embedding.md) | 保留顶层 `packs/`/`templates/` 编写源，构建时嵌入包资源，统一资源层 + 一致性测试 |
-| [ADR-0013](adr/0013-explicit-cli-error-for-unimplemented-flags.md) | 未实现 CLI 参数（`--staged`/`--worktrees`/`--with-hooks`/`-v`；`--nested` 已实现）显式报错退出 2 |
+| [ADR-0013](adr/0013-explicit-cli-error-for-unimplemented-flags.md) | 未实现 CLI 参数（`--worktrees`/`--with-hooks`/`-v`；`--nested` 与 `--staged` 已实现）显式报错退出 2 |
 | [ADR-0014](adr/0014-mcp-local-read-boundary-and-leak-scan.md) | `.agents/mcp.local.json` launcher 运行期读取 + `check` 只读泄漏扫描；其他命令不读取 |
-| [ADR-0015](adr/0015-ci-authoritative-quality-gates.md) | CI 多 OS/Python 矩阵 + 提交范围 lint 已实现并作为最终权威；轻量标准库本地 hooks 可选；staged 校验与 release 上传待实现 |
+| [ADR-0015](adr/0015-ci-authoritative-quality-gates.md) | CI 多 OS/Python 矩阵 + 提交范围 lint + staged 快照 pre-commit 已实现并作为最终权威；轻量标准库本地 hooks 可选；release 上传待实现 |
 | [ADR-0016](adr/0016-self-governance-non-mcp-transition.md) | v0.2 手工 AGENTS markers + 轻量自治理校验；v0.3 完整非 MCP RenderPlan 渲染/drift |
 | [ADR-0017](adr/0017-built-in-preset-library.md) | 精选内置预设库（规则/技能/专家/专家团/记忆模板），含来源署名与校验 |
 | [ADR-0018](adr/0018-preset-expansion-phase-two.md) | 预设第二阶段：扩充核心技能/规则/角色/团队，增加元数据/profiles/可选命名空间与质量门禁 |

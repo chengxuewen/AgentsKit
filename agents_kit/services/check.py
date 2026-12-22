@@ -8,19 +8,26 @@ from typing import Any, Dict, List, Optional
 from ..config import ConfigError, find_targets_path, load_targets_from_path
 from ..gates import GATES
 from ..gates.base import GateContext
+from ..gitutil import GitError, index_snapshot
 from ..i18n import Translator
 from ..mcp import resolve_path_context
 
 
-def run_check(
-    repo: str,
+def _path_within(path: str, root: str) -> bool:
+    try:
+        return os.path.commonpath([os.path.abspath(path), os.path.abspath(root)]) == os.path.abspath(root)
+    except ValueError:
+        return False
+
+
+def _run_check_at(
+    repo_abs: str,
     tr: Translator,
     source: Optional[str] = None,
     target_root: Optional[str] = None,
     targets: Optional[str] = None,
     nested: bool = False,
 ) -> Dict[str, Any]:
-    repo_abs = os.path.abspath(repo)
     pathctx = resolve_path_context(repo_abs, source=source, target_root=target_root, targets=targets)
     if not os.path.isdir(pathctx["target_root"]):
         raise ConfigError(tr.t("err.repo_not_dir", path=pathctx["target_root"]))
@@ -65,3 +72,53 @@ def run_check(
         "warnings": warnings,
         "ok": errors == 0,
     }
+
+
+def run_check(
+    repo: str,
+    tr: Translator,
+    source: Optional[str] = None,
+    target_root: Optional[str] = None,
+    targets: Optional[str] = None,
+    nested: bool = False,
+    staged: bool = False,
+) -> Dict[str, Any]:
+    repo_abs = os.path.abspath(repo)
+    if not staged:
+        data = _run_check_at(repo_abs, tr, source=source, target_root=target_root, targets=targets, nested=nested)
+        data["staged"] = False
+        return data
+    for flag, value in (("source", source), ("target-root", target_root), ("targets", targets)):
+        if value and os.path.isabs(value):
+            raise ConfigError("check --staged requires a repo-relative --%s path" % flag)
+    original_pathctx = resolve_path_context(
+        repo_abs, source=source, target_root=target_root, targets=targets
+    )
+    try:
+        with index_snapshot(repo_abs) as snapshot_repo:
+            snapshot_abs = os.path.abspath(snapshot_repo)
+            for flag, value in (("source", source), ("target-root", target_root), ("targets", targets)):
+                if not value:
+                    continue
+                candidate = os.path.abspath(os.path.join(snapshot_abs, value))
+                if not _path_within(candidate, snapshot_abs):
+                    raise ConfigError(
+                        "check --staged path escapes the staged repository: --%s=%s" % (flag, value)
+                    )
+            data = _run_check_at(
+                snapshot_abs,
+                tr,
+                source=source,
+                target_root=target_root,
+                targets=targets,
+                nested=nested,
+            )
+    except GitError as exc:
+        raise ConfigError(tr.t("err.staged_unavailable", detail=str(exc)))
+    data["staged"] = True
+    data["repo"] = repo_abs
+    data["target_root"] = original_pathctx["target_root"]
+    if data.get("targets_path"):
+        rel_targets = os.path.relpath(data["targets_path"], snapshot_abs)
+        data["targets_path"] = os.path.normpath(os.path.join(repo_abs, rel_targets))
+    return data

@@ -136,7 +136,7 @@ agents-kit check [--staged] [--worktrees] [--nested] [--json]
 ```
 
 - Strictly read-only; requires `.agents/targets.json` (or `--targets`) and exits 2 on uninitialized repo or invalid JSON/unsupported schema.
-- Runs `mcp`, `skills`, `rules`, `memory` and `drift` gates; `--nested` additionally runs the read-only nested-project report (warnings only). `--staged` and `--worktrees` are reserved (not implemented) and exit 2.
+- Runs `mcp`, `skills`, `rules`, `memory` and `drift` gates; `--nested` additionally runs the read-only nested-project report (warnings only). `--staged` validates a temporary export of the Git index snapshot without touching the working tree (read-only git export; exit 2 outside Git or on an unreadable index; `--source`/`--target-root`/`--targets` must be repo-relative and stay inside the snapshot; JSON adds `"staged": true` and maps resulting paths back to `--repo`). `--worktrees` is reserved (not implemented) and exits 2.
 - Validates: `.agents/mcp.json` schema/fields (legacy schema 1 emits a warning), built-in/custom selection validity, enabled launcher existence, `local-mcap` has provider or explicit command, generated `.mcp.json` and opencode `mcp` match selection, no disabled residue, no `.agents/mcp.local.json`/secret-like leakage into generated files, and adapter output/link drift (`ADAPTER_GENERATED_MISSING`, `ADAPTER_DRIFT`, `ADAPTER_CONFIG_INVALID`, plus `ADAPTER_SURFACE_UNSUPPORTED`/`ADAPTER_UNKNOWN_HOST` warnings).
 - Human output prints `check: ok` (zh: `check：通过`) or finding lines; `--json` prints structured findings.
 - Exit `0` clean or warnings only; `1` error findings; `2` usage/config/guard error.

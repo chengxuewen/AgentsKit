@@ -77,9 +77,8 @@ agents-kit check
 ```bash
 # 开发者本地
 agents-kit sync
-agents-kit check              # pre-commit：校验当前工作树
-# 计划能力（保留参数，当前退出 2）：agents-kit check --staged
-# 对暂存快照校验，不污染工作树
+agents-kit check              # 校验当前工作树
+agents-kit check --staged     # pre-commit：校验暂存区 Git 索引快照
 
 # CI（固定 kit 版本）
 agents-kit check --json

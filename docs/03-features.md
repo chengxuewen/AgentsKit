@@ -15,7 +15,7 @@ English | [简体中文](zh-CN/03-features.md)
 | Gates | drift, skills, rules, memory, mcp, nested | ✅ | `--strict`, extended reports |
 | Status/doctor | `status --json`, `doctor` | ✅ | Orca read-only panel consuming status |
 | Upgrade | `upgrade --to VERSION`, lock-hash 3-way merge, conflict report | ⚠️ placeholder (exit 2) | Pack 3-way upgrade, remote packs |
-| Git integration | `check --staged`, `--worktrees`, submodule P-mode | ⚠️ `--nested`/P-mode implemented; `--staged`/`--worktrees` reserved (exit 2) | Staged/worktrees snapshots |
+| Git integration | `check --staged`, `--worktrees`, submodule P-mode | ⚠️ `--nested`/P-mode/`--staged` implemented (`--staged` exports the Git index snapshot to a temp dir, read-only); `--worktrees` reserved (exit 2) | Worktrees snapshots |
 | Distribution/override | Versioned artifacts, cache, offline wheel/vendor, dev override, `FORBID_DEV` | ✅ | `dev-remote` helper, auto release CI |
 | Localization | CLI messages/help + docs in English (default) and zh-CN | ✅ | Additional locales / locale-aware seed packs |
 | MCP lifecycle | Built-in schema 2 catalog (4 servers), `.agents/mcp.json` schema 2 selection/overrides/custom entries, `mcp list/status/enable/disable` with fetch mode, `init --mcp`, launcher dispatch (default fetches pinned npm/pixi servers; `allow_fetch: false`/`AGENTS_KIT_MCP_OFFLINE=1` explicit offline preflight), `.mcp.json` + opencode `mcp` rendering, `mcp` gate; legacy schema 1 read/migration | ✅ | MSRCS `mcp-cli` setup/sync/index equivalents; richer probes |
@@ -42,7 +42,7 @@ English | [简体中文](zh-CN/03-features.md)
 
 - `workspace init/adopt`, `packs list/info`; `claude`/`cursor`/`codex` contract adapters if needed; remote signed packs.
 - `upgrade` 3-way merge and `.rej` output.
-- `check --staged` using git index snapshot; `--worktrees`.
+- `--worktrees` snapshots for check/sync.
 - Extended MCP pin/launcher probes and setup helpers (from MSRCS `scripts/gate-mcp.py`, `scripts/mcp-cli.py`), keeping kit out of the MCP gateway/install business.
 - Personal/global skill install (Superpowers-style `agents-kit user install`, optional).
 - Orca plugin read-only status panel (reads `status --json`).
