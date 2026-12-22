@@ -5,6 +5,11 @@
 ## [Unreleased]
 
 ### Fixed
+- 多维度自审加固（架构/可用性/可维护性/适配/移植/文档，2026-12-22）：
+  - P-mode `check` 的根 marker/lock/pack 账本改按 `--target-root` 校验、规则链接 containment 使用仓库根；`apply_plan` 预检拒绝目录目标（无部分写入）并跳过未变文件，二次 `sync` 不再重写无变化产物；CLI 边界捕获 `OSError` 并输出退出 2 + JSON 错误对象。
+  - 严格校验 `.agents/mcp.json` 字段类型（command/url/args/provider_path/env/environment/requires），修复非法条目静默丢弃/崩溃；`mcp list/status/enable/disable` 对非法 targets fail-closed；`packs install` 读取 targets 前走完整校验；`adopt --write` 对非法 targets fail-closed；`init --hosts` 拒绝未知宿主；`doctor` 增加 `targets_valid`/`lock_valid`/`mcp_config_valid` 并将非法配置从 memory 误报中分离；`status` 未初始化 MCP 显示未配置并输出 errors。
+  - 修复 OpenCode 显式 skills copy/symlink 投递源路径/目标目录（`.opencode/skills`）；workspace 拒绝盘符/冒号成员路径并在 `workspace check` 透传 adapter warning；`AGENTS_KIT_BIN` 正确进入 CLI dev 身份；重复未知 locale warning 去重；`kit.lock` schema 拒绝布尔值；memory sidecar MCP 行大小边界 off-by-one；`build_release.py` 校验 `--version` 并精确保留 `SHA256SUMS` 其他条目；ecosystem 扫描支持 PEP 621 `license = { text = ... }`；`verify.sh` 支持在任意 cwd 运行。
+  - 文档治理：`check-doc-links.py` 增加 EN/zh-CN 镜像结构与链接检查（`DOC_PARITY_OK`，CI/verify/pre-commit 自动执行），补齐中文场景 9/功能表/FAQ 行，修正 ADR-0007/0008/0010/0011 实现状态与 0009/0014/0015 更新、`--nested`/保留参数/占位说明、README TOC/锚点/ADR 镜像链接与架构源码清单，更新 maintainer 角色；新增回归测试（总计 167 tests）。
 - 代码评审修复批次（`review-change` 双轴评审 Standards + Spec，覆盖 `2dfa27a..HEAD`，2026-12-22）：
   - 修复 workspace 继承场景下 workflow `requires` 被误报 `SKILL_REQUIRES_UNKNOWN`；skills 门禁正确接受 `extra_skills` 并补充回归测试。
   - 修复 `scripts/ecosystem_scan.py`：`.`/`..` cache slug 越界（slug 归一化 + `repos/` commonpath containment）、`--cache-dir` 被默认输出忽略、风险 finding 达到 200 上限后计数截断、声明式 BSD 许可证（如 `BSD-3-Clause`）误报 review、docs 风险范围被路径子串抢先、外部来源 Markdown 值未清理、LF/可复现输出（`--generated-at`）；`parse_aliases` 现可解析全部 `skill-router` 别名（映射移入 `## Aliases`）；修复 Windows 可执行位断言测试。
@@ -12,6 +17,11 @@
   - 补充测试：profile 全工作流与 ADR-0034 技能矩阵、中文 AGENTS 分组顺序、workflow Phase Flow/fallback/无反引号畸形、门禁 self/dup/empty/invalid requires、workspace 继承 requires、ecosystem cache 输出/确定性/strict/BSD/风险上限；`ecosystem_scan.py` 拆分作为维护性后续记入 backlog。总计 150 tests。
 
 ### Changed
+- 文档信息架构与 CLI 帮助契约（ADR-0038，2026-12-22，自审后续）：
+  - README 从 1185 行精简为首页（概览、安装、快速开始、常用命令、文档地图、贡献入口），完整参考拆分到 `docs/12-cli-reference.md`、`docs/13-configuration-reference.md`，流程/排障拆分到 `docs/14-recipes-and-troubleshooting.md`（均含 zh-CN 镜像）；`docs/README.md` 按 Diátaxis（教程/How-to/参考/解释/治理）重组。
+  - 新增 `docs/15-docs-and-cli-style.md`（中英镜像，参考 Diátaxis、clig.dev、Standard Readme、Keep a Changelog、Conventional Commits）、`CONTRIBUTING.md`（中英镜像）与 ADR-0038；更新 ADR/docs 索引、README 文档地图与仓库结构。
+  - CLI 帮助重构：本地化 `Options/Commands/Actions/Arguments` 与 `-h/--help` 文本；主帮助提供 `Examples`/`Layered workflow model`/`Documentation`/`Exit codes` 区块（约 100 列 RawDescription 格式）；子命令使用精简全局参数并附示例 + 文档链接；`upgrade` 明确标注未实现；新增 `-V` 别名；所有子命令/动作帮助统一格式。
+  - 文档门禁扩展：`scripts/check-doc-links.py` 增加本地锚点、裸围栏代码块、表格行内代码未转义管道符、行尾空白检查，输出 `DOC_STYLE_OK`；修复全仓 5 处裸围栏与 10 处表格管道符，更新测试；总计 168 tests。
 - 分层工作流入口技能（ADR-0037，2026-12-22，owner 批准分层混合模型：“小前台、深后台”）：
   - 新增 8 个薄工作流入口技能（`tier: workflow`）：`deliver-feature`、`review-change`、`debug-fix`、`refactor-architecture`、`ui-delivery`、`security-release`、`research-decide`、`docs-governance`，每个包含用户可见计划、阶段流程、加载契约、回退与停止条件，按阶段按需加载现有 48 个专项技能（专项技能保持可直接调用、不声明 `requires`）。
   - 技能元数据新增可选 `tier: workflow|specialist` 与工作流 `requires`（仅允许两层、引用必须存在/不可自引用/只依赖专项技能）；skills 门禁校验层级/引用/分层；`packs/index.json` 镜像工作流 `tier` 与 `requires`（pack id 形式），`packs install` 递归展开工作流依赖自动安装必需专项包；6 个 profiles 均加入 8 个工作流并保持工作流 requires 引用闭合。

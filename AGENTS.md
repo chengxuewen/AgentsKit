@@ -11,6 +11,7 @@ This repository is **AgentsKit** itself: a Python 3.8+ stdlib CLI that renders a
 - [docs/commit-conventions.md](docs/commit-conventions.md): mandatory commit message rules and research sources
 - [docs/04-architecture.md](docs/04-architecture.md): module boundaries
 - [docs/06-dev-workflow.md](docs/06-dev-workflow.md): development, installed-version override, release
+- [docs/15-docs-and-cli-style.md](docs/15-docs-and-cli-style.md): documentation roles, Markdown rules and CLI help contract
 - [.agents/rules/agentskit/](.agents/rules/agentskit/constraints.md): project-specific rules (constraints, security, coding style, commit messages, code review, self-governance); `.agents/rules/common/` and all other installed pack directories hold pristine pack baseline
 - [.agents/memorys/status.md](.agents/memorys/status.md): current state and known placeholders
 - [packs/README.md](packs/README.md), [docs/09-preset-landscape.md](docs/09-preset-landscape.md) and [docs/11-workflow-layering.md](docs/11-workflow-layering.md): built-in preset catalog, research and two-layer workflow architecture

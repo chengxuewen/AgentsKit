@@ -117,7 +117,7 @@ fun `delete item emits updated list without deleted item`() = runTest { }
 
 ## Test Organization
 
-```
+```text
 src/
 ├── commonTest/kotlin/     # Shared tests (ViewModel, UseCase, Repository)
 ├── androidUnitTest/kotlin/ # Android unit tests (JUnit)

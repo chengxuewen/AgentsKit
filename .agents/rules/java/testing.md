@@ -15,7 +15,7 @@ paths:
 
 ## Test Organization
 
-```
+```text
 src/test/java/com/example/app/
   service/           # Unit tests for service layer
   controller/        # Web layer / API tests

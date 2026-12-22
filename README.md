@@ -6,7 +6,7 @@ English | [简体中文](README.zh-CN.md)
 
 > Repo / package name: `agents-kit`; Python package: `agents_kit`; CLI: `agents-kit`; display name: **AgentsKit**.
 > Repository: <https://gitee.com/chengxuewen/AgentsKit.git>
-> Current version: `0.1.0` (MCP lifecycle, `packs install`, OpenCode/CodeBuddy/Qoder adapters, generated root AGENTS markers, stale detection/`--prune`, and explicit multi-workspace manifest commands implemented; `upgrade`, Claude/Cursor/Codex contract adapters, and public release upload are still in progress — see [Implementation Status](#implementation-status)).
+> Current version: `0.1.0` (MCP lifecycle, `packs install`, OpenCode/CodeBuddy/Qoder adapters, generated root AGENTS markers, stale detection/`--prune`, and explicit multi-workspace manifest commands implemented; `upgrade`, Claude/Cursor/Codex contract adapters, and public release upload are not yet implemented — see [Implementation Status](#implementation-status)).
 
 ## Table of Contents
 
@@ -21,28 +21,12 @@ English | [简体中文](README.zh-CN.md)
   - [Project Shim, `kit.lock` and Cache](#project-shim-kitlock-and-cache)
   - [How Target Projects Can Depend on AgentsKit](#how-target-projects-can-depend-on-agentskit)
 - [3. Quick Start](#3-quick-start)
-- [4. Complete CLI Reference](#4-complete-cli-reference)
-  - [Global Options and Exit Codes](#global-options-and-exit-codes)
-  - [init](#init)
-  - [adopt](#adopt)
-  - [sync](#sync)
-  - [check](#check)
-  - [status](#status)
-  - [mcp](#mcp)
-  - [doctor](#doctor)
-  - [upgrade](#upgrade)
-  - [dev](#dev)
-  - [JSON Output and Findings](#json-output-and-findings)
-- [5. Configuration Reference](#5-configuration-reference)
-  - [Built-in MCP Catalog](#built-in-mcp-catalog)
-  - [`.agents/mcp.json` (schema 2)](#agentsmcpjson-schema-2)
-  - [Generated `.mcp.json` and `.opencode/opencode.json`](#generated-mcpjson-and-opencodeopencodejson)
-  - [`.agents/mcp.local.json` (runtime-only)](#agentsmcplocaljson-runtime-only)
-  - [`.agents/targets.json` (schema 3)](#agentstargetsjson-schema-3)
-  - [`.agents/kit.lock` (schema 1)](#agentskitlock-schema-1)
-- [6. Workflows and Recipes](#6-workflows-and-recipes)
-- [7. Troubleshooting](#7-troubleshooting)
-- [8. Documentation Map, Contributing and Development](#8-documentation-map-contributing-and-development)
+- [4. Common Commands and Documentation](#4-common-commands-and-documentation)
+- [5. Documentation Map, Contributing and Development](#5-documentation-map-contributing-and-development)
+  - [Documentation Map](#documentation-map)
+  - [Repository Layout](#repository-layout)
+  - [Development and Contribution](#development-and-contribution)
+  - [License](#license)
 
 ---
 
@@ -72,25 +56,25 @@ Everything in this README is labeled by what exists in v0.1.0:
 
 | Area | Status in v0.1.0 | Notes |
 |---|---|---|
-| CLI/runtime/i18n | ✅ Implemented | Python 3.8+ stdlib, `--lang en|zh-CN`, `AGENTS_KIT_LANG`, `--repo` validation |
+| CLI/runtime/i18n | ✅ Implemented | Python 3.8+ stdlib, `--lang en\|zh-CN`, `AGENTS_KIT_LANG`, `--repo` validation |
 | `init` (MCP skeleton + initial rule packs) | ✅ Implemented | Writes `.agents/targets.json`, `.agents/mcp.json`, `.agents/mcp.local.json.example`, cross-platform launcher files (`scripts/agents/mcp-launch.py` core + executable `.sh` and Windows `.cmd` wrappers), and materializes declared initial rule packs (`rules/common` + `--languages rules/<lang>`); other presets are installed with `packs install`; `--with-hooks` is reserved and exits 2 (not implemented) |
 | `packs install` | ✅ Implemented | Installs profiles/pack ids (or `--declared` for every id in `targets.json.packs`; selecting a workflow skill transitively installs its required specialist skill packs) from logical `packs/` assets (checkout `.agents/` authoring source; assembled embedded `packs/` tree in releases) into `.agents/` with `--only`/`--dry-run`/`--diff`/`--force`/`--adopt`; validates kind destination prefixes/reserved files; updates `targets.json.packs` and `.agents/kit.lock` `packs` ledger (drift-checked by `check`, including `PACK_SOURCE_UPDATED` freshness warnings); conflicts fail closed with no writes (`--force` never overrides symlink/directory or cross-pack conflicts); `--adopt` records existing differing files as explicit local overrides while installing missing pack files; `--dry-run --diff` shows override-vs-upstream diffs; `status --json.lock.packs_health` reports clean/stale/modified/missing/overridden/override_source_updated/source_unavailable health; dev mode never writes `kit.lock`. This repository self-hosts the full capability profile from single-source `.agents/` with a tracked `.agents/kit.lock`, local project rules under `.agents/rules/agentskit/`, and a thin metadata/template `packs/` layer (ADR-0024/ADR-0028/ADR-0029/ADR-0030) |
 | `workspace` commands | ✅ Implemented | Explicit `.agents/workspace.json` schema 1 (`members[]` root + parent + `inherit`); `workspace list/validate/check/sync`; root owns aggregated generated layer (deeper wins, MCP root override highest), child member subtrees (including `.agents/`) never written, memory local-writable + ancestor read-only excerpts, fail-closed cycles/paths/conflicts/depth/symlink sources, inheritance-aware member checks and list validity, root marker/lock/secret/legacy/stale check parity, `--prune`; `--node` list/check diagnostics |
 | `adopt` | ✅ MCP/targets migration subset | Detects/migrates legacy targets paths/schema 3 and MCP schema 1 → schema 2; no legacy script cleanup |
-| `sync` (MCP + adapters + markers) | ✅ Implemented | Renders `.mcp.json` and `.opencode/opencode.json` `mcp` (preserving non-MCP keys), enabled-host adapters: OpenCode v2 agents (`.opencode/agents` with `permissions` array, skills native), CodeBuddy rules `.md` + block-list `paths:`/skills/agents (`.codebuddy/*`), Qoder rules/skills/agents (`.qoder/*`), plus root AGENTS `agents-skills`/`agents-memory` markers; configurable `delivery` (`native|copy|symlink`, default copy); binary/executable skill assets preserved; source symlinks rejected; stale generated outputs flagged (`ADAPTER_STALE`) and removed via `--prune`; idempotent; `--dry-run`/`--diff`; P-mode; guard. `claude`/`cursor`/`codex` remain placeholders |
+| `sync` (MCP + adapters + markers) | ✅ Implemented | Renders `.mcp.json` and `.opencode/opencode.json` `mcp` (preserving non-MCP keys), enabled-host adapters: OpenCode v2 agents (`.opencode/agents` with `permissions` array, skills native), CodeBuddy rules `.md` + block-list `paths:`/skills/agents (`.codebuddy/*`), Qoder rules/skills/agents (`.qoder/*`), plus root AGENTS `agents-skills`/`agents-memory` markers; configurable `delivery` (`native\|copy\|symlink`, default copy); binary/executable skill assets preserved; source symlinks rejected; stale generated outputs flagged (`ADAPTER_STALE`) and removed via `--prune`; idempotent; `--dry-run`/`--diff`; P-mode; guard. `claude`/`cursor`/`codex` remain placeholders |
 | `check` (gates) | ✅ Implemented (lightweight) | Read-only MCP gate plus lightweight `skills`/`rules`/`memory`/`drift` gates (drift includes root marker content, lock/pack ledger, adapter outputs/symlink targets, stale outputs) and opt-in `--nested` read-only nested report; exit 0/1/2; `--json` (fatal errors also emit a JSON error object). `--staged`/`--worktrees` are reserved and exit 2 |
 | `mcp` commands | ✅ Implemented | `list`, `status`, `enable`, `disable` |
 | Launcher | ✅ Implemented | Cross-platform `scripts/agents/mcp-launch.py` core generated by `init` with POSIX `.sh` / Windows `.cmd` wrappers; resolves catalog/project/local config and execs/spawns; no gateway |
 | `status` / `doctor` | ✅ Implemented | Read-only project/lock/MCP summary and env/MCP dependency checks |
 | `upgrade` | ❌ Placeholder | Accepted by CLI but exits 2 with “not implemented” |
 | `dev install-cache` | ✅ Implemented | Verifies `agents-kit-<version>.pyz` name and requires sibling `SHA256SUMS` (unless `--allow-unverified` for dev), copies atomically into `AGENTS_KIT_CACHE` / `~/.cache/agents-kit/<version>/`, idempotent |
-| Standalone packaging | ✅ Implemented (local build) | `scripts/build_release.py` / `scripts/build-release.sh|.cmd` build self-contained `.pyz` embedding the assembled logical `packs/` tree + `templates/` under `agents_kit/_assets`; `setup.py` embeds the same assembled assets into wheels; `agents_kit/resources.py` resolves env → package → checkout (checkout maps logical pack content to `.agents/`); no public release feed yet |
+| Standalone packaging | ✅ Implemented (local build) | `scripts/build_release.py` / `scripts/build-release.sh\|.cmd` build self-contained `.pyz` embedding the assembled logical `packs/` tree + `templates/` under `agents_kit/_assets`; `setup.py` embeds the same assembled assets into wheels; `agents_kit/resources.py` resolves env → package → checkout (checkout maps logical pack content to `.agents/`); no public release feed yet |
 | Host adapters | ✅ Implemented (3 hosts) | OpenCode (native skills, v2 `permissions` agents), CodeBuddy (`.md` rules with `paths:` block lists, copied skills, rendered agents), Qoder (copied rules/skills, rendered agents); all enforce read-only permission downgrade and reject symlink sources. `claude`/`cursor`/`codex` remain disabled interfaces only |
 | Memory architecture | ✅ Minimal backend selection | `.agents/memorys/*.md` stays canonical; `targets.json.memory` selects `basic-memory` (default), `reme`, `sqlite-fts5`, `markdown`, or `none`; `init --memory` + existing `sync` generate the derived MCP server entry, a tiny `AGENTS.md` memory router (no digest by default), and cache assets under git-ignored `.cache/agents-kit/memory/<backend>/`; switching is one config edit + `sync`; no `memory` subcommand tree and no memory engine in core (ADR-0027, [docs/10-memory-architecture.md](docs/10-memory-architecture.md)) |
 | Self-governance and commit lint | ✅ Implemented | Repository `.agents/` tree (targets/MCP/rules/skills/roles/memorys), `docs/commit-conventions.*`, `scripts/commit-lint.py`, `.commitlint.json`, `.githooks` and `scripts/install-hooks.sh`; AGENTS marker regions are generated/drift-checked by `sync`/`check` |
-| External ecosystem scan | ✅ Implemented (repo tooling) | `scripts/ecosystem_scan.py` + `ecosystem-scan.sh|.cmd` + `.agents/ecosystem-sources.json` watchlist: deterministic local/cached scan of external skill/agent repos (revision/license/plugin signals/skills/agents/teams/rules/scripts/docs/risk patterns/skill overlap via this repo catalog+aliases) into JSON/Markdown reports under git-ignored `.cache/agents-kit/ecosystem-scan/`; `--offline`, `--strict`; no fetched-code execution, no core CLI/network/daemon; `ecosystem-scan` skill handles triage/adoption and external cron/automation handles periodic runs (ADR-0035) |
+| External ecosystem scan | ✅ Implemented (repo tooling) | `scripts/ecosystem_scan.py` + `ecosystem-scan.sh\|.cmd` + `.agents/ecosystem-sources.json` watchlist: deterministic local/cached scan of external skill/agent repos (revision/license/plugin signals/skills/agents/teams/rules/scripts/docs/risk patterns/skill overlap via this repo catalog+aliases) into JSON/Markdown reports under git-ignored `.cache/agents-kit/ecosystem-scan/`; `--offline`, `--strict`; no fetched-code execution, no core CLI/network/daemon; `ecosystem-scan` skill handles triage/adoption and external cron/automation handles periodic runs (ADR-0035) |
 
-Decision records run from [ADR-0007](docs/adr/0007-opencode-mcp-format-compatibility.md) through [ADR-0037](docs/adr/0037-layered-workflow-entry-skills.md) (covering post-review hardening, audit/adjudication skills, MIT license adoption, self-hosting pack lifecycle/single-source authoring, layered/minimal memory integration, MCP launcher fetch-policy default with offline opt-out, the solo product-delivery workflow presets, the anti-AI-template visual design loop, the mattpocock/skills engineering-disciplines port, the external ecosystem scan workflow, the first ecosystem-scan adoption batch and the layered workflow-entry skill model), with remaining work tracked in [.agents/memorys/backlog.md](.agents/memorys/backlog.md). The status table above describes current v0.1.0 code behavior only.
+Decision records run from [ADR-0007](docs/adr/0007-opencode-mcp-format-compatibility.md) through [ADR-0038](docs/adr/0038-docs-and-cli-help-ia.md) (covering post-review hardening, audit/adjudication skills, MIT license adoption, self-hosting pack lifecycle/single-source authoring, layered/minimal memory integration, MCP launcher fetch-policy default with offline opt-out, the solo product-delivery workflow presets, the anti-AI-template visual design loop, the mattpocock/skills engineering-disciplines port, the external ecosystem scan workflow, the first ecosystem-scan adoption batch, the layered workflow-entry skill model and the documentation/CLI-help information architecture), with remaining work tracked in [.agents/memorys/backlog.md](.agents/memorys/backlog.md). The status table above describes current v0.1.0 code behavior only.
 
 Built-in presets are authored once under [`.agents/`](.agents/targets.json) (rules/skills/agents/teams content; [ADR-0029](docs/adr/0029-single-source-preset-authoring-under-dot-agents.md)); [`packs/`](packs/README.md) is the thin catalog/distribution layer with 5 memory templates, [`index.json`](packs/index.json), 6 [`profiles`](packs/profiles/full.json), [`optional/`](packs/optional/README.md), metadata and category docs. The skill library is layered ([docs/11-workflow-layering.md](docs/11-workflow-layering.md), [ADR-0037](docs/adr/0037-layered-workflow-entry-skills.md)): 8 thin workflow entry skills (`deliver-feature`, `review-change`, `debug-fix`, `refactor-architecture`, `ui-delivery`, `security-release`, `research-decide`, `docs-governance`) orchestrate 48 directly callable specialist skills on demand; installing a workflow pack automatically installs its required specialist skill packs. Release builds assemble the complete logical `packs/` asset tree from `.agents/` per index entries, so consumers keep the stable embedded packs layout and install them with `agents-kit packs install <profile|pack-id...>` (profiles are reference-closed across workflow `requires` and roles/teams/skills). Research is in [docs/09-preset-landscape.md](docs/09-preset-landscape.md), evaluation guidance in [packs/EVALUATION.md](packs/EVALUATION.md), and attribution in [packs/NOTICE.md](packs/NOTICE.md).
 
@@ -436,662 +420,37 @@ scripts/agents/mcp-launch.cmd     # Windows wrapper
 
 ---
 
-## 4. Complete CLI Reference
-
-### Global Options and Exit Codes
-
-Global options can be placed before or after a subcommand:
-
-```text
---repo PATH       target project root directory (default: cwd; absolute or relative path, must be an
-                  existing directory). Selects the project operated on. Distinct from sync/check
-                  P-mode overrides --source/--target-root/--targets (relative to --repo) and from
-                  AGENTS_KIT_DEV (selects which kit implementation runs). Invalid path exits 2.
---kit-bin PATH    override kit executable/path for dev/debug identity; refused when
-                  AGENTS_KIT_FORBID_DEV=1
---lang LOCALE     UI locale: en (default) | zh-CN; also AGENTS_KIT_LANG; --lang wins;
-                  unknown locale warns and falls back to en (exit 0)
--v, --verbose     reserved (not implemented); exits 2
---version         print agents-kit version and exit 0
--h, --help        localized help (English or zh-CN); also works per subcommand/action
-```
-
-Environment variables used by the current implementation/template:
-
-| Variable | Effect |
-|---|---|
-| `AGENTS_KIT_LANG` | CLI locale (`en` default, `zh-CN`); overridden by `--lang` |
-| `AGENTS_KIT_DEV` | Path to AgentsKit checkout; printed as dev banner and shown as `tool.source="dev"` in `status --json`; shim runs from it |
-| `AGENTS_KIT_BIN` | Shim/hook executable override; refused with `AGENTS_KIT_DEV` when `AGENTS_KIT_FORBID_DEV=1` |
-| `AGENTS_KIT_FORBID_DEV` | When `1`, forbids `AGENTS_KIT_DEV`/`AGENTS_KIT_BIN`/`--kit-bin`; exit 2 |
-| `AGENTS_KIT_CACHE` | Cache directory used by the shim template (default `~/.cache/agents-kit`) |
-| `AGENTS_KIT_PYTHON` | Interpreter override for sh/cmd wrappers, project shim and MCP launcher wrappers (must be Python >=3.8; checked before running) |
-| `AGENTS_KIT_ASSETS` | Override asset root containing the complete logical `packs/` tree and `templates/` (default: embedded package resources, then checkout mapping `.agents/` authoring content under `packs/`) |
-| `AGENTS_KIT_MCP_OFFLINE` | Set `1` (or `true`/`yes`/`on`) to force MCP launcher offline mode (disables fetch/install; offline npm cache preflight + `npx --offline` / `pixi --as-is`) |
-| `AGENTS_KIT_MCP_CATALOG` | Optional internal override for the MCP catalog JSON path (default `packs/mcp/servers.json` from resources/checkout) |
-
-Exit codes:
-
-| Code | Meaning |
-|---|---|
-| `0` | Success; `check` clean (or only warnings) |
-| `1` | `check` found at least one `error` finding |
-| `2` | Usage/config error, invalid `--repo`, unsupported schema, uninitialized project, unknown MCP name, guard violation, refused dev override, or unimplemented placeholder command |
-
-### init
-
-```text
-agents-kit init [--languages LANG[,LANG...]]... [--hosts opencode,project]
-                [--with-hooks] [--mcp [<comma-list>|none|all]]
-                [--memory [basic-memory|reme|sqlite-fts5|markdown|none]] [--repo PATH]
-```
-
-- Creates `.agents/targets.json` schema 3 from `packs/targets/default.json`, enabling only labels listed in `--hosts` (default `opencode,project`).
-- `--languages` is repeatable and splits comma values; each adds `rules/<lang>` to `targets.json.packs` and materializes the corresponding rule files under `.agents/rules/<lang>/` (unknown language pack exits 2 before any write).
-- `--mcp`: omitted or `--mcp` alone uses catalog `default_enabled` (explicit 4 entries: codegraph/serena enabled, playwright/mcap disabled); `all` enables all 4; `none` disables all 4; comma list enables exactly those built-ins. Unknown name exits 2 before writing.
-- `--memory`: omitted = no memory field (legacy behavior); bare `--memory` = `basic-memory`; other values `reme`, `sqlite-fts5`, `markdown`, `none`. Non-`none` backends write `targets.json.memory` and append the five `memorys/*` packs + `skills/memory-curation` to initial packs. Unknown backend exits 2 before writing; run `sync` next to render the derived MCP entry/router/cache assets.
-- Writes `.agents/mcp.json` schema 2, `.agents/mcp.local.json.example`, `.agents/targets.json`, and launcher files `scripts/agents/mcp-launch.py` (shared core), `scripts/agents/mcp-launch.sh` (executable POSIX wrapper), and `scripts/agents/mcp-launch.cmd` (Windows wrapper). All targets are guard-checked before any write.
-- `--with-hooks` is reserved (not implemented) and exits 2 before writing anything.
-- Refuses and exits 2 if `.agents/targets.json` or `.agents/mcp.json` already exists.
-
-### adopt
-
-```text
-agents-kit adopt [--check|--write] [--repo PATH]
-```
-
-- Default / `--check`: read-only report of targets path/schema and MCP schema (`mcp: .agents/mcp.json [schema 2]` or `[legacy schema 1; migratable to schema 2]`).
-- `--write`: migrates legacy targets locations (`scripts/agent-targets.json`, `.agents/agents/targets.json`, `scripts/agents/agent-targets.json`) / `targets[]` shape to `.agents/targets.json` schema 3, and migrates legacy `.agents/mcp.json` schema 1 (`mcpServers`) to schema 2 (`servers`), preserving explicit enabled/disabled selection (built-ins absent from schema 1 are written disabled).
-- Only performs migration when `--write` is passed without `--check`; writes are guarded/atomic. Does not yet clean up legacy scripts or rewrite non-MCP files.
-
-### packs install
-
-```text
-agents-kit packs install <profile|pack-id...> [--only rules,skills,agents,teams,memorys] [--adopt]
-                         [--dry-run] [--diff] [--force] [--repo PATH]
-agents-kit packs install --declared [--only rules,skills,agents,teams,memorys] [--adopt]
-                         [--dry-run] [--diff] [--force] [--repo PATH]
-```
-
-- Requires an initialized project (`.agents/targets.json` exists); selectors are built-in profile names (`minimal`, `standard`, `product-delivery`, `frontend`, `backend-security`, `full`) or `packs/index.json` ids (`rules/<pack>`, `skills/<name>`, `agents/<role>`, `teams/<team>`, `memorys/<name>`); `--only` filters by kind. `--declared` selects the pack ids already listed in `.agents/targets.json.packs` (mutually exclusive with positional selectors; exits 2 if none are declared).
-- Copies selected files from embedded `packs/` into `<repo>/.agents/` (`rules/<pack>/**`, `skills/<name>/**`, `agents/*.md`, `teams/*.md`, `memorys/*.md`) byte-safely (binary assets and executable modes preserved when backed by filesystem resources), deduplicates/appends installed ids to `targets.json.packs`, and records `.agents/kit.lock` `packs` (`selected[]` + per-file `{sha256, pack}`; local overrides add `"overridden": true` with the pack baseline hash).
-- `--adopt` bootstraps an existing customized project: differing regular files are recorded as explicit local overrides and preserved, missing pack files are installed, and `--force` resets an override to upstream pack content. Prefer project-owned rule dirs/files (e.g. `.agents/rules/agentskit/`) over whole-file overrides of pack-managed files; this repository keeps zero pack overrides. Self-hosting in this repository is single-source: edit built-in content once under `.agents/` (rules/skills/agents/teams); `packs/` holds only catalog/profiles/templates/metadata, and the embedded logical `packs/` tree is assembled at release build (ADR-0029). Refresh ledger/metadata with `PYTHONPATH=. python3 -m agents_kit --repo . packs install --declared` (idempotent for same-path single source).
-- Conflict policy: identical files are skipped; files whose on-disk hash matches the previous lock hash and belongs to the same pack are safely updated; differing/unknown/cross-pack files and symlink/directory targets are reported as conflicts (exit 1, fail-closed with no writes; symlink/directory and cross-pack conflicts are not forceable) unless `--adopt` records differing regular files as explicit local overrides. Recorded overrides are preserved on later installs and checked out of pack-hash drift; `--force` resets them to upstream. `--dry-run`/`--diff` preview without writing; for overridden files whose upstream pack changed since the recorded baseline, `--diff` also prints an informational unified diff from the local override (`a/... (local override)`) to current upstream (`b/... (upstream <pack>)`) without merging or overwriting. Dev mode never modifies `kit.lock` (prints a warning) and still installs files/targets.
-- Unknown selectors, missing initialization, empty filtered selections, `--declared` with positional selectors, and `--declared` with no declared packs exit 2 with localized errors.
-- `check` reports `PACK_SOURCE_UPDATED` warnings when current pack content differs from an unmodified managed file or recorded override baseline (warnings do not fail `check`); refresh with `packs install --declared`.
-
-### workspace
-
-```text
-agents-kit workspace list     [--node ID] [--json] [--repo PATH]
-agents-kit workspace validate [--json] [--repo PATH]
-agents-kit workspace check    [--node ID] [--json] [--repo PATH]
-agents-kit workspace sync     [--node ID] [--dry-run] [--diff] [--json] [--repo PATH]
-```
-
-- Explicit multi-level manifest: `<root>/.agents/workspace.json` schema 1 with a single root member (`path: "."`, `parent: null`, `inherit: []`) and child/grandchild members `{id, path, parent, inherit}`; `inherit` is an explicit subset of `mcp,rules,skills,agents,teams` (default none, propagated edge-by-edge).
-- Validation enforces unique ids/paths, workspace-contained paths, existing member `.agents/` (targets/mcp optional for source nodes), parent links reaching the root, no cycles, depth <= 16, and same-depth aggregate conflicts; failures are fail-closed (`validate`/`check` exit 1, `sync` exit 2 without writes).
-- `workspace list` shows members, inheritance, resolved surface origins and read-only ancestor memory excerpts (`--node` filters); `workspace check` runs per-member skills/rules/memory gates plus root generated-layer adapter/MCP drift (`--node` scopes member diagnostics).
-- `workspace sync` aggregates all member rules/skills/agents/teams (deeper/more-specific member wins; equal-depth differing content is `WORKSPACE_CONFLICT`) and MCP (non-root merged in depth order, root `.agents/mcp.json` applied last as highest host override) into the root shell's generated layer; child `.agents/` and child host layers are never written. Symlink delivery is rejected for aggregated sources.
-- Memory stays local-writable per node; ancestor memory is shown read-only in JSON summaries, never copied/auto-merged. Existing single-project `sync`/`check` do not auto-detect the manifest.
-
-### sync
-
-```text
-agents-kit sync [--dry-run] [--prune] [--diff] [--worktrees]
-                [--source PATH] [--target-root PATH] [--targets PATH] [--repo PATH]
-```
-
-- Requires an initialized repo (`.agents/targets.json` and effective `.agents/mcp.json`); otherwise exits 2.
-- Renders the Generated Layer for all enabled hosts:
-  - `.mcp.json` with top-level `$comment` and `mcpServers`; `.opencode/opencode.json` `mcp` block (preserving non-`mcp` keys, local/stdio style, and host-owned `instructions[]`).
-  - OpenCode agents: `.agents/agents/*.md` → `.opencode/agents/*.md` in v2 native frontmatter (`permissions` array for read-only roles; `model: inherit` omitted; no v1 `permission`/`tools` passthrough); skills stay native under `.agents/skills` (no copy).
-  - CodeBuddy: `.agents/rules/**/*.md` → `.codebuddy/rules/**/*.md` (with `description`/`alwaysApply` and block-list `paths:` frontmatter), skills copied to `.codebuddy/skills/<name>/` (with `.agents-kit-generated` marker), agents rendered to `.codebuddy/agents/`.
-  - Qoder: rules copied to `.qoder/rules/`, skills copied to `.qoder/skills/<name>/`, agents rendered to `.qoder/agents/`.
-  - Root AGENTS `agents-skills`/`agents-memory` marker regions are rendered deterministically from `.agents/` and drift-checked (`DRIFT_MARKER_CONTENT`); content outside markers is preserved.
-  - Host paths and `delivery` (`native|copy|symlink`) are configurable in `targets.json` (`agents_source`/`agents_target`, `skills_source`/`skills_target`, `rules_source`/`rules_target` or `constraints_target`); defaults: OpenCode skills native, other assets copy. Config types are strict; symlink delivery is explicit opt-in and rejected for agents and rule frontmatter conversion.
-  - Read-only roles (`read_only: true`) are downgraded: OpenCode emits v2 `permissions` (`edit`/`shell` deny), CodeBuddy/Qoder strip write/exec tools and add `permission` deny fields (`edit`/`write`/`shell`/`bash`). Generated cards/rules carry the stable header after frontmatter (or at top) and never embed the kit version; binary/executable skill assets are preserved.
-  - Source trees containing symlinks are rejected (never followed/copied). Unsupported surfaces/deliveries produce warnings (`ADAPTER_SURFACE_UNSUPPORTED`, `ADAPTER_DELIVERY_UNSUPPORTED`); missing literal OpenCode `instructions[]` entries produce `ADAPTER_INSTRUCTIONS_MISSING`; unknown enabled host kinds produce `ADAPTER_UNKNOWN_HOST`; stale kit-generated host outputs (header-marked files, marker-owned copied skill dirs, `.agents`-targeted managed links) produce `ADAPTER_STALE` in `check` and are removed only with `--prune`; unmarked host-only skills/foreign symlinks are preserved.
-- Disabled MCP entries are omitted; output is deterministic and idempotent; two consecutive syncs are byte-identical.
-- Built-ins dispatch via the platform launcher wrapper unless an explicit `command` override is configured (then the resolved command is rendered directly). POSIX renders `scripts/agents/mcp-launch.sh <name>`; Windows renders `cmd /c scripts\agents\mcp-launch.cmd <name>`; both call the shared `scripts/agents/mcp-launch.py` core. Custom stdio/remote entries render directly.
-- `--dry-run` computes the plan without writing; `--diff` prints a unified diff. Both can be combined.
-- P-mode flags (resolved relative to `--repo`):
-  - `--source PATH`: canonical source directory (e.g. submodule `.agents`); MCP project config is `<source>/mcp.json`.
-  - `--target-root PATH`: generated layer root (default `--repo`).
-  - `--targets PATH`: targets config path override.
-  - When `--source` differs from `<target-root>/.agents`, parent `.agents/mcp.json` overrides project config per field (`env` merges per key). Adapter sources resolve relative to `--source` and outputs relative to `--target-root`, leaving submodule `.agents/` untouched.
-- Guard: pre-validates all targets before writing; refuses canonical `.agents/` writes, path traversal, symlinked targets/parents, and `forbidden_paths`; exit 2 on refusal. `--worktrees` is reserved (not implemented) and exits 2.
-
-### check
-
-```text
-agents-kit check [--staged] [--worktrees] [--nested] [--json]
-                 [--source PATH] [--target-root PATH] [--targets PATH] [--repo PATH]
-```
-
-- Strictly read-only; requires `.agents/targets.json` (or `--targets`) and exits 2 on uninitialized repo or invalid JSON/unsupported schema.
-- Runs `mcp`, `skills`, `rules`, `memory` and `drift` gates; `--nested` additionally runs the read-only nested-project report (warnings only). `--staged` and `--worktrees` are reserved (not implemented) and exit 2.
-- Validates: `.agents/mcp.json` schema/fields (legacy schema 1 emits a warning), built-in/custom selection validity, enabled launcher existence, `local-mcap` has provider or explicit command, generated `.mcp.json` and opencode `mcp` match selection, no disabled residue, no `.agents/mcp.local.json`/secret-like leakage into generated files, and adapter output/link drift (`ADAPTER_GENERATED_MISSING`, `ADAPTER_DRIFT`, `ADAPTER_CONFIG_INVALID`, plus `ADAPTER_SURFACE_UNSUPPORTED`/`ADAPTER_UNKNOWN_HOST` warnings).
-- Human output prints `check: ok` (zh: `check：通过`) or finding lines; `--json` prints structured findings.
-- Exit `0` clean or warnings only; `1` error findings; `2` usage/config/guard error.
-
-Finding codes:
-
-| Code | Severity | Meaning |
-|---|---|---|
-| `MCP_CONFIG_MISSING` | error | `.agents/mcp.json` missing |
-| `MCP_LEGACY_SCHEMA` | warning | schema 1 `mcpServers`; run `adopt --write` |
-| `MCP_UNKNOWN_SERVER` | error | unknown entry without command/url or invalid custom server |
-| `MCP_PROVIDER_MISSING` | error | `local-mcap` enabled without provider implementation or explicit `command` |
-| `MCP_LAUNCHER_MISSING` | error | enabled launcher-backed server but launcher file missing |
-| `MCP_GENERATED_MISSING` | error | `.mcp.json` or `.opencode/opencode.json` missing |
-| `MCP_DRIFT` | error | generated MCP block differs from selection (run `sync`) or generated JSON invalid |
-| `MCP_DISABLED_RESIDUE` | error | disabled server still present in generated layer |
-| `MCP_LOCAL_SECRET_LEAK` | error | generated file contains local override value/reference or secret-like env value |
-| `ADAPTER_GENERATED_MISSING` | error | expected adapter output file/link is missing; run `sync` |
-| `ADAPTER_DRIFT` | error | adapter output content/link differs from plan; run `sync` |
-| `ADAPTER_CONFIG_INVALID` | error | host path escapes target root or `delivery` mode is invalid/unsupported |
-| `ADAPTER_SURFACE_UNSUPPORTED` | warning | declared host surface is not implemented; skipped |
-| `ADAPTER_UNKNOWN_HOST` | warning | enabled host kind unknown; skipped |
-
-### status
-
-```text
-agents-kit status [--json] [--repo PATH]
-```
-
-- Read-only project summary. Human lines: tool/version/source, repo, initialized, hosts on/off, MCP enabled count/names, memory backend/MCP availability, lock version.
-- `--json` keys include `tool` (`name/version/source/path/dirty`), `repo`, `initialized`, `config` (`schema/kit_version/source/locale/packs/hosts/forbidden_paths/memory`), `config_path`/`legacy_targets_path` when initialized, `memory` (`backend`, `configured`, `mcp_enabled`, `mcp_server`, `digest`, `workspace`, `available`, `install_hint`, `description`, plus backend-specific `script`/`script_present`/`note`), `mcp` (`config_path`, `config_present`, `schema`, `legacy_schema`, `migration_needed`, `launcher`, `total`, `enabled`, `disabled`, `custom`, `generated`), `lock` (`schema`, `kit_version`, `artifact`, `sha256`, `file_count`, `packs_selected`, `packs_file_count`, `packs_overridden`, `packs_health`: `{total, clean, stale[], modified[], missing[], overridden[], override_source_updated[], source_unavailable[]}`) and `errors`. Uninitialized projects still return exit 0 with `initialized: false`. `packs_health` is read-only: `stale` means an unmodified managed file older than current pack source, `modified` an unrecorded local edit, `overridden` all recorded overrides, `override_source_updated` the subset whose upstream changed, and `source_unavailable` non-overridden files whose pack source cannot be resolved.
-
-### mcp
-
-```text
-agents-kit mcp list    [--json] [--source PATH] [--target-root PATH] [--targets PATH] [--repo PATH]
-agents-kit mcp status  [--json] [--source PATH] [--target-root PATH] [--targets PATH] [--repo PATH]
-agents-kit mcp enable  <name> [--repo PATH]
-agents-kit mcp disable <name> [--repo PATH]
-```
-
-- `mcp list`: shows built-in catalog servers + custom entries, selection, source (`default`/`project`/`parent`/`custom`/`legacy`), requires, dependency availability and resolved command. Works even before `.agents/mcp.json` exists (catalog defaults shown). `--json` returns `repo`, `catalog_schema`, `config_path`, `config_present`, `legacy_schema`, `launcher`, `servers[]` (name/builtin/kind/enabled/default_enabled/source/type/requires/dependencies/available/explicit_command/command/url/version/provider/env_keys/valid/error).
-- `mcp status`: adds initialized flag, config summary, generated-layer existence/consistency for `.mcp.json` and `.opencode/opencode.json`, `findings`, `consistent`/`ok`. `--json` exposes the full structure; human output prints server lines, generated status and findings.
-- `mcp enable <name>` / `mcp disable <name>`: modify **only** `<repo>/.agents/mcp.json`; never touch generated files. Works for built-ins (added explicitly if omitted) and custom entries already declared in the file. Unknown name, uninitialized repo (missing targets or mcp config), or legacy schema 1 exits 2. On success prints `sync`/`check` next steps.
-- Schema 1 cannot be edited directly by `enable`/`disable`; run `adopt --write` first.
-
-### doctor
-
-```text
-agents-kit doctor [--json] [--repo PATH]
-```
-
-- Read-only checks: `python>=3.8`, `repo_exists`, `git_repo`, `targets_present`, `kit_lock_present`, `dev_override`, `forbid_dev`, plus optional tool availability `node`, `pixi`, `chromium`, `provider` (looks for `scripts/agents/mcp-mcap.py` / MediaServo path) and optional `memory` backend availability/install hint/script presence (`note` for advanced ReMe). Never installs or downloads anything.
-- Top-level `ok` ignores `targets_present` and optional dependency checks; invalid memory config is reported as a non-optional failed `memory` check. Each check has `ok` and `detail`. Exit 0 (diagnostic; missing optional tools are reported as `WARN`, not a failure).
-
-### upgrade
-
-```text
-agents-kit upgrade [--to VERSION] [--dry-run] [--repo PATH]
-```
-
-- Placeholder in v0.1.0: exits 2 with a localized “not implemented” message. Keep for forward compatibility; do not rely on it yet.
-
-### dev
-
-```text
-agents-kit dev install-cache [artifact] [--allow-unverified]
-```
-
-- Developer-only helper namespace. `install-cache <artifact>` validates `agents-kit-<version>.pyz` + required sibling `SHA256SUMS` (unless `--allow-unverified`), copies it atomically to `AGENTS_KIT_CACHE` (default `~/.cache/agents-kit/<version>/`) and is idempotent. `scripts/build_release.py` / `scripts/dev.py` remain usable developer scripts; see also `scripts/verify.sh|.cmd` and `scripts/build-release.sh|.cmd`.
-
-### JSON Output and Findings
-
-- `--json` is supported on `check`, `status`, `doctor`, `mcp list`, and `mcp status`. JSON keys/identifiers remain stable English across locales; output is indented and sorted by key.
-- `check --json` shape: `repo`, `target_root`, `targets_path`, `legacy_targets`, `findings[]` (`code`, `severity`, `path`, `message`), `gates: {"mcp": [...], "skills": [...], "rules": [...], "memory": [...], "drift": [...]}` (plus `nested` when `--nested`), `errors`, `warnings`, `ok`. Exit status still follows findings (`1` on errors).
-- `check` warnings (`MCP_LEGACY_SCHEMA`) do not fail the command; errors do.
 
 ---
 
-## 5. Configuration Reference
+## 4. Common Commands and Documentation
 
-### Built-in MCP Catalog
-
-Catalog: [`packs/mcp/servers.json`](packs/mcp/servers.json) schema 2 (no secrets, no machine paths). Four built-ins:
-
-| Name | Kind / pin | Requires | Default (`default_enabled`) | Launch behavior |
-|---|---|---|---|---|
-| `local-codegraph` | npm `@colbymchenry/codegraph` `1.6.7`, args `serve --mcp` | `node` (and `npx`) | enabled | launcher runs `npx --yes @colbymchenry/codegraph@1.6.7 serve --mcp` (fetch allowed by default; offline: `npm exec --offline` preflight + `npx --offline --yes`) |
-| `local-playwright` | npm `@playwright/mcp` `0.0.82` | `node`, `chromium` (Playwright browser) | disabled | launcher runs `npx --yes @playwright/mcp@0.0.82` (plus overridden args if any; fetch allowed by default/offline `--offline`) |
-| `local-serena` | pixi env `serena`, task `mcp-serena` `2.1.0` | `pixi` | enabled | launcher runs `pixi run -e serena mcp-serena` (fetch allowed by default; offline: `pixi run --as-is`) |
-| `local-mcap` | kind `project`, provider `MediaServo` | `python3` + project provider (or explicit `command`) | disabled | launcher runs `python3 <provider>`; default candidates `scripts/agents/mcp-mcap.py` and `3rdparty/MediaServo/scripts/agents/mcp-mcap.py` |
-
-Notes:
-
-- The launcher is a thin dispatcher (not a gateway). Pinned npm/pixi built-ins may fetch/install on launch by default for out-of-box use; disable with top-level or per-server `allow_fetch: false` in `.agents/mcp.json`/`.agents/mcp.local.json` or `AGENTS_KIT_MCP_OFFLINE=1`, which preflights local npm cache offline and uses `npx --offline --yes`/`pixi run --as-is`, failing clearly without network when missing. `mcp list`/`mcp status` / doctor expose fetch mode (`fetch=allowed|disabled` / `mcp_fetch`) without downloading; explicit `command`/`args` overrides remain user-owned.
-- The launcher has a cross-platform Python core (`mcp-launch.py`) plus thin POSIX `.sh` and Windows `.cmd` wrappers. POSIX uses `exec` (stdio inherited); Windows uses `subprocess` with inherited stdio and `cmd /c` for `.cmd`/`.bat` commands. `mcp list`/`doctor` accept the local Python executable on Windows.
-- `local-mcap` provider code is project-owned; AgentsKit never vendors MediaServo code. If enabled without a provider file and without an explicit `command`, `check` reports `MCP_PROVIDER_MISSING` (exit 1) and the launcher exits 2 with a clear error.
-- `mcp list`/`doctor` probe availability without installing or downloading: node executable, `pixi`, Chromium/Playwright browser locations, `python3`, provider file; output includes fetch mode (`allow_fetch`/`mcp_fetch`).
-
-### `.agents/mcp.json` (schema 2)
-
-Default output of `init --mcp` (explicit four entries, catalog defaults):
-
-```json
-{
-  "schema": 2,
-  "launcher": "scripts/agents/mcp-launch.sh",
-  "servers": {
-    "local-codegraph": {"enabled": true},
-    "local-playwright": {"enabled": false},
-    "local-serena": {"enabled": true},
-    "local-mcap": {"enabled": false}
-  }
-}
+```bash
+agents-kit init --hosts opencode,project       # scaffold .agents/ + launchers
+agents-kit packs install standard              # install curated presets / workflow packs
+agents-kit sync --dry-run --diff               # preview generated-layer changes
+agents-kit sync && agents-kit check --json     # render and validate
+agents-kit status && agents-kit doctor         # inspect project/environment
+agents-kit --lang zh-CN -h                     # localized offline help
 ```
 
-Built-ins may be omitted; omitted entries use catalog `default_enabled`. For example, this enables `local-playwright` while leaving codegraph/serena enabled and mcap disabled:
+- Full CLI and option reference: [docs/12-cli-reference.md](docs/12-cli-reference.md)
+- Configuration reference (MCP, targets, lock): [docs/13-configuration-reference.md](docs/13-configuration-reference.md)
+- Task recipes and troubleshooting: [docs/14-recipes-and-troubleshooting.md](docs/14-recipes-and-troubleshooting.md)
+- Operator quick reference: [MANUAL.md](MANUAL.md) · Normative protocol: [PROTOCOL.md](PROTOCOL.md)
+- Documentation and CLI style conventions: [docs/15-docs-and-cli-style.md](docs/15-docs-and-cli-style.md) · Full map: [docs/README.md](docs/README.md)
 
-```json
-{
-  "schema": 2,
-  "launcher": "scripts/agents/mcp-launch.sh",
-  "servers": {
-    "local-playwright": {"enabled": true}
-  }
-}
-```
-
-Project overrides (merge priority: catalog defaults < project `.agents/mcp.json` < parent P-mode override when applicable; `env` maps merge per key, other fields replace):
-
-```json
-{
-  "schema": 2,
-  "launcher": "scripts/agents/mcp-launch.sh",
-  "servers": {
-    "local-codegraph": {
-      "enabled": true,
-      "version": "1.6.7",
-      "args": ["serve", "--mcp"],
-      "env": {"LOG_LEVEL": "info"}
-    },
-    "local-playwright": {"enabled": false},
-    "local-serena": {"enabled": true},
-    "local-mcap": {
-      "enabled": false,
-      "provider_path": "scripts/agents/mcp-mcap.py"
-    },
-    "custom-stdio": {
-      "enabled": true,
-      "type": "stdio",
-      "command": "my-mcp",
-      "args": ["--serve"]
-    },
-    "qt-docs": {
-      "enabled": true,
-      "type": "remote",
-      "url": "https://qt-docs-mcp.qt.io/mcp"
-    }
-  }
-}
-```
-
-Supported fields:
-
-- Built-ins: `enabled`, `command`, `args`, `version` (npm package version), `env`, and for `local-mcap`: `provider_path`/`provider_script`/`script`/`provider` (path) or `provider_paths`; `type: "remote"` + `url` can convert an entry to remote.
-- Custom entries (names not in catalog): `enabled` (default `true`), `type` (`stdio`/`local`/`remote`/`http`), `command` (string or list), `args`, `env`, `url` for remote. Enabled custom stdio requires `command`; enabled remote requires `url`; unknown catalog-less entries with neither are errors.
-- Explicit `command` override renders the resolved command directly instead of dispatching through the launcher (and satisfies `local-mcap` provider requirement).
-- Disabled entries are never rendered.
-- Legacy schema 1 is still readable: `{"schema": 1, "mcpServers": {"name": {"command": "...", "args": [...], "env": {...}}}}`. It is reported as `MCP_LEGACY_SCHEMA` (warning) by `check`, shown as `legacy_schema: true`/`migration_needed: true` by `status`, and migrated by `adopt --write`. Schema 1 behaves as the explicit server set (no implicit catalog defaults are injected).
-
-### Generated `.mcp.json` and `.opencode/opencode.json`
-
-`sync` writes two files under the target root (default `--repo`):
-
-`.mcp.json` (explicit four default selection with playwright/mcap disabled):
-
-```json
-{
-  "$comment": "Generated by agents-kit; do not hand-edit.",
-  "mcpServers": {
-    "local-codegraph": {
-      "type": "stdio",
-      "command": "scripts/agents/mcp-launch.sh",
-      "args": ["local-codegraph"]
-    },
-    "local-serena": {
-      "type": "stdio",
-      "command": "scripts/agents/mcp-launch.sh",
-      "args": ["local-serena"]
-    }
-  }
-}
-```
-
-`.opencode/opencode.json` when creating a new base (`mcp` only, existing non-`mcp` keys are preserved on update; existing `stdio` style is preserved instead of `local`):
-
-```json
-{
-  "$schema": "https://opencode.ai/config.json",
-  "$comment": "Generated by agents-kit; do not hand-edit.",
-  "mcp": {
-    "local-codegraph": {
-      "type": "local",
-      "enabled": true,
-      "command": ["scripts/agents/mcp-launch.sh", "local-codegraph"]
-    },
-    "local-serena": {
-      "type": "local",
-      "enabled": true,
-      "command": ["scripts/agents/mcp-launch.sh", "local-serena"]
-    }
-  }
-}
-```
-
-Generated custom/override examples:
-
-```json
-{
-  "mcpServers": {
-    "custom-stdio": {"type": "stdio", "command": "my-mcp", "args": ["--serve"], "env": {"LOG_LEVEL": "info"}},
-    "qt-docs": {"type": "remote", "url": "https://qt-docs-mcp.qt.io/mcp"}
-  }
-}
-```
-
-Opencode equivalent entries use `command` as an argv array for stdio/local entries, `environment` instead of `env`, and `{"type": "remote", "enabled": true, "url": "..."}` for remote entries. On Windows the default generated entries use `cmd /c scripts\agents\mcp-launch.cmd <name>` in both `.mcp.json` and opencode `mcp` instead of the `.sh` wrapper; `sync`/`check` resolve the wrapper for the current OS (so run `sync` after switching platforms in a shared checkout).
-
-### `.agents/mcp.local.json` (runtime-only)
-
-- Intended for local env/secret overrides; copy `.agents/mcp.local.json.example` → `.agents/mcp.local.json` (keep untracked).
-- Read at runtime by the launcher core (`scripts/agents/mcp-launch.py`, invoked via the `.sh`/`.cmd` wrappers), merging `servers.<name>` overrides on top of project config (per-key `env` merge). `check` may also read it **read-only** solely to detect leaked values in generated files (it never echoes values); `sync`/renderers/`mcp list`/`status`/`doctor` never read it, and it never appears in `.mcp.json` or `.opencode/opencode.json`.
-- `check` scans generated files for references to `mcp.local.json`, values from the local file, and secret-like env keys (e.g. names containing `token`, `secret`, `password`, `api_key`) and reports `MCP_LOCAL_SECRET_LEAK`.
-- Example (matches the init example):
-
-```json
-{
-  "schema": 2,
-  "servers": {
-    "local-codegraph": {
-      "env": {"EXAMPLE_TOKEN": "replace-locally"}
-    }
-  }
-}
-```
-
-### `.agents/targets.json` (schema 3)
-
-Canonical project declarations. `init` creates a file based on [`packs/targets/default.json`](packs/targets/default.json):
-
-```json
-{
-  "schema": 3,
-  "kit_version": "0.1.0",
-  "source": ".agents",
-  "locale": "en",
-  "packs": ["rules/common", "rules/rust"],
-  "hosts": [
-    {"label": "opencode", "kind": "opencode", "enabled": true, "file": ".opencode/opencode.json"},
-    {"label": "project", "kind": "mcp", "enabled": true, "file": ".mcp.json"},
-    {"label": "codebuddy", "kind": "codebuddy", "enabled": false}
-  ],
-  "forbidden_paths": ["CODEBUDDY.md", ".codebuddy/mcp.json", ".cursor/skills", ".claude/skills"]
-}
-```
-
-- Legacy paths readable for migration: `.agents/agents/targets.json`, `scripts/agent-targets.json`, `scripts/agents/agent-targets.json`; legacy `targets[]` shape is accepted and `adopt --write` migrates to canonical `.agents/targets.json` schema 3.
-- `locale` (`en` default, `zh-CN` supported) is project metadata; `forbidden_paths` is enforced by the write guard.
-- `hosts` declarations drive MCP + adapter rendering: `surfaces`, source/target paths, and `delivery` (`native|copy|symlink`) are honored for OpenCode, CodeBuddy and Qoder; unknown kinds produce warnings. `claude`/`cursor`/`codex` remain disabled. `packs install` appends selected preset ids to `packs`.
-
-### `.agents/kit.lock` (schema 1)
-
-Protocol record for pinned kit version and installed file hashes (full contract in [PROTOCOL.md](PROTOCOL.md)):
-
-```json
-{
-  "schema": 1,
-  "kit_version": "0.1.0",
-  "artifact": "agents-kit-0.1.0.pyz",
-  "sha256": "<64 hex>",
-  "files": {
-    ".agents/rules/common/security.md": "<sha256>"
-  },
-  "packs": {
-    "selected": ["rules/common", "skills/repo-audit"],
-    "files": {
-      ".agents/rules/common/coding-style.md": {
-        "sha256": "<pack baseline sha256>",
-        "pack": "rules/common",
-        "overridden": true
-      },
-      ".agents/skills/repo-audit/SKILL.md": {
-        "sha256": "<64 hex>",
-        "pack": "skills/repo-audit"
-      }
-    }
-  }
-}
-```
-
-Current behavior: `status`/`doctor` read it if present (`lock` summary/file count, `kit_lock_present`); `packs install` (non-dev mode) writes/updates the `packs` ledger (`selected`, per-file `{sha256, pack}` and `"overridden": true` for recorded local overrides); `init`, `adopt` and `sync` do not write it; `upgrade` is not implemented; dev mode must never modify it.
+CLI help works offline: `agents-kit -h`, `agents-kit <command> -h`, and nested actions (for example `agents-kit packs install -h`).
 
 ---
 
-## 6. Workflows and Recipes
-
-### New Project Initialization
-
-```bash
-mkdir -p /path/to/new-project
-cd /path/to/AgentsKit
-
-python3 -m agents_kit --repo /path/to/new-project init --mcp
-python3 -m agents_kit --repo /path/to/new-project sync
-python3 -m agents_kit --repo /path/to/new-project check --json
-```
-
-For a specific MCP set and language metadata:
-
-```bash
-python3 -m agents_kit --repo /path/to/new-project init \
-  --languages rust,cpp --hosts opencode,project --mcp local-codegraph,local-serena
-```
-
-### Adopting or Migrating an Existing Repo
-
-```bash
-# 1. Read-only detection (legacy targets path/schema and MCP schema 1/2)
-python3 -m agents_kit --repo /path/to/existing adopt --check
-
-# 2. Write migration when needed (canonical targets schema 3 + MCP schema 2)
-python3 -m agents_kit --repo /path/to/existing adopt --write
-
-# 3. Render MCP generated layer and validate
-python3 -m agents_kit --repo /path/to/existing sync --dry-run --diff
-python3 -m agents_kit --repo /path/to/existing sync
-python3 -m agents_kit --repo /path/to/existing check --json
-```
-
-If status shows `mcp.legacy_schema: true` / `migration_needed: true`, the legacy file uses `mcpServers`; `adopt --write` converts it to schema 2 and keeps the explicit server set.
-
-### Enabling / Disabling MCP Servers (including `local-mcap`)
-
-```bash
-python3 -m agents_kit --repo /path/to/project mcp list --json
-python3 -m agents_kit --repo /path/to/project mcp disable local-playwright
-python3 -m agents_kit --repo /path/to/project mcp enable local-serena
-python3 -m agents_kit --repo /path/to/project sync --dry-run --diff
-python3 -m agents_kit --repo /path/to/project sync
-python3 -m agents_kit --repo /path/to/project check --json
-```
-
-`local-mcap` requires a project-owned provider or an explicit command:
-
-```bash
-# Option A: provide the project-owned provider at a default candidate path
-# e.g. scripts/agents/mcp-mcap.py or 3rdparty/MediaServo/scripts/agents/mcp-mcap.py
-
-# Option B: point .agents/mcp.json at an existing provider path
-# "local-mcap": {"enabled": true, "provider_path": "3rdparty/MediaServo/scripts/agents/mcp-mcap.py"}
-
-# Option C: give an explicit command override (rendered directly, no launcher needed)
-# "local-mcap": {"enabled": true, "command": "python3", "args": ["scripts/agents/mcp-mcap.py"]}
-
-python3 -m agents_kit --repo /path/to/project mcp enable local-mcap
-python3 -m agents_kit --repo /path/to/project sync
-python3 -m agents_kit --repo /path/to/project check --json
-```
-
-Until provider/command exists, `check` exits 1 with `MCP_PROVIDER_MISSING`; after adding a provider, re-run `check` (no config change needed if using default path; otherwise update `.agents/mcp.json`). `enable` itself only edits `.agents/mcp.json` and succeeds; the finding appears on the next `check`.
-
-```bash
-# Launcher behavior examples (run from the target repo root)
-./scripts/agents/mcp-launch.sh local-codegraph
-./scripts/agents/mcp-launch.sh local-mcap
-# Windows cmd/PowerShell: scripts\agents\mcp-launch.cmd local-codegraph
-# Missing provider/command -> non-zero exit with a clear error
-```
-
-### Custom MCP Servers (stdio / remote, e.g. qt-docs)
-
-Add entries under `servers` in `.agents/mcp.json`, then `sync` and `check`:
-
-```json
-{
-  "schema": 2,
-  "launcher": "scripts/agents/mcp-launch.sh",
-  "servers": {
-    "local-codegraph": {"enabled": true},
-    "local-playwright": {"enabled": false},
-    "local-serena": {"enabled": true},
-    "local-mcap": {"enabled": false},
-    "my-tools": {
-      "enabled": true,
-      "type": "stdio",
-      "command": "npx",
-      "args": ["-y", "some-mcp-server@1.2.3", "--stdio"],
-      "env": {"LOG_LEVEL": "info"}
-    },
-    "qt-docs": {
-      "enabled": true,
-      "type": "remote",
-      "url": "https://qt-docs-mcp.qt.io/mcp"
-    }
-  }
-}
-```
-
-Generated `.mcp.json` gets `my-tools` as `{type: "stdio", command: "npx", args: [...], env: {...}}` and `qt-docs` as `{type: "remote", url: "..."}`; opencode gets the equivalent `mcp` entries. Keep secrets out of tracked config: put local env values in `.agents/mcp.local.json` (launcher runtime) instead of tracked `env`; `check` flags secret-like env values in generated files.
-
-### Daily Development, Pre-commit and CI
-
-Current working read-only check (MCP gate), run from the AgentsKit checkout against a target project:
-
-```bash
-python3 -m agents_kit --repo /path/to/project sync --dry-run --diff
-python3 -m agents_kit --repo /path/to/project check --json
-```
-
-If you are already inside the target project with `PYTHONPATH` pointing at the checkout (or `agents-kit` installed), use `--repo .` instead:
-
-```bash
-PYTHONPATH=/path/to/AgentsKit python3 -m agents_kit --repo . check --json
-```
-
-- Exit 1 means findings (run `sync` for drift, fix config/provider for errors); exit 2 means invalid invocation/config/guard problem.
-- `check` runs the MCP gate plus lightweight `skills`/`rules`/`memory`/`drift` gates (including root marker content, lock/pack ledger, adapter output drift/stale), and `--nested` runs the opt-in nested report; `--staged` and `--worktrees` are reserved and exit 2 (tracked in the backlog). `upgrade` and `claude`/`cursor`/`codex` adapters remain roadmap items.
-- In CI, pin the AgentsKit checkout/commit and call it via `PYTHONPATH`/`scripts/agents-kit` (or a future pinned package); set `AGENTS_KIT_FORBID_DEV=1` if no dev overrides should be allowed. Never hand-edit generated `.mcp.json`/`.opencode/opencode.json`; change `.agents/mcp.json` and run `sync`.
-
-### P-mode: Submodule Parent/Child Layout
-
-Used by e.g. ms_rtc + `3rdparty/MediaServo`:
-
-```bash
-# Source lives in the submodule; generated layer and targets belong to the parent shell
-python3 -m agents_kit --repo /path/to/parent sync \
-  --source 3rdparty/MediaServo/.agents \
-  --target-root . \
-  --targets .agents/targets.json
-
-python3 -m agents_kit --repo /path/to/parent check --json \
-  --source 3rdparty/MediaServo/.agents \
-  --target-root . \
-  --targets .agents/targets.json
-```
-
-- P-mode paths resolve relative to `--repo` (or absolute).
-- MCP merge order: catalog defaults < project `<source>/mcp.json` < parent `<target-root>/.agents/mcp.json` override.
-- Parent owns generated outputs under `--target-root`; never writes into the submodule source `.agents/`.
-- P-mode renders MCP and enabled host adapters into the target root; submodule source `.agents/` stays read-only. For explicit multi-level submodule/nested workspaces, use `agents-kit workspace` with `.agents/workspace.json` instead of chaining P-mode flags.
-
-### Developer Override of an Installed / Project Entry
-
-```bash
-# Run checkout code against a project without changing lock or installed package
-PYTHONPATH=/path/to/AgentsKit python3 -m agents_kit --repo /path/to/project check --json
-
-# Test the project shim (POSIX: copy templates/agents-kit.shim.tmpl -> tools/agents-kit;
-# Windows: copy templates/agents-kit.shim.cmd.tmpl -> tools\agents-kit.cmd)
-cd /path/to/project
-AGENTS_KIT_DEV=/path/to/AgentsKit tools/agents-kit mcp status --json
-
-# Explicit executable/artifact override (shim or CLI dev identity)
-AGENTS_KIT_BIN=/path/to/agents-kit.pyz tools/agents-kit status
-
-# Refuse all dev overrides in CI/production hooks
-AGENTS_KIT_FORBID_DEV=1 tools/agents-kit check --json
-AGENTS_KIT_FORBID_DEV=1 AGENTS_KIT_DEV=/path/to/AgentsKit python3 -m agents_kit --repo . status
-```
-
-Dev mode prints `[agents-kit DEV] <version> (<path>) dirty=<bool>` to stderr and reports `tool.source="dev"`/`dirty` in `status --json`. `--repo` selects the project; `--source/--target-root/--targets` select P-mode paths; `AGENTS_KIT_DEV` selects the implementation — they are different concerns. `AGENTS_KIT_FORBID_DEV=1` blocks `AGENTS_KIT_DEV`, `AGENTS_KIT_BIN`, and `--kit-bin`.
-
-### Language Switching
-
-```bash
-python3 -m agents_kit --lang zh-CN status --repo /path/to/project
-AGENTS_KIT_LANG=zh-CN python3 -m agents_kit mcp list --repo /path/to/project
-python3 -m agents_kit --lang zh-CN --help
-```
-
-Default is English; resolution order is `--lang` > `AGENTS_KIT_LANG` > `en`. JSON keys/identifiers stay English; human messages/help are localized. Docs: root English files and `*.zh-CN.md` mirrors; `docs/` English and `docs/zh-CN/` mirrors.
-
----
-
-## 7. Troubleshooting
-
-| Symptom | Cause / Fix |
-|---|---|
-| `repo path is not a directory` (exit 2) | Create the target directory first; `--repo` must exist and be a directory (absolute or relative to cwd) |
-| `sync: no .agents/targets.json found ...` (exit 2) | Run `init` first or pass `--repo`/`--targets` pointing at an initialized project |
-| `missing .agents/mcp.json` / `MCP_CONFIG_MISSING` | Run `init` or create schema 2 `.agents/mcp.json`; `mcp enable` requires initialized targets + config |
-| `mcp enable/disable` exits 2 | Unknown server name, uninitialized repo, or legacy schema 1 (run `adopt --write` first) |
-| `check` exit 1 with `MCP_DRIFT` | Generated `.mcp.json`/opencode `mcp` differs from `.agents/mcp.json`; run `sync` (never hand-edit generated files) |
-| `MCP_DISABLED_RESIDUE` | A disabled server remains in generated layer; run `sync` to remove it |
-| `MCP_LAUNCHER_MISSING` | Restore the platform launcher wrapper (`scripts/agents/mcp-launch.sh` on POSIX, `scripts/agents/mcp-launch.cmd` on Windows) and its `mcp-launch.py` core (for example re-run `init` on a fresh copy), or configure an explicit `command` |
-| `MCP_PROVIDER_MISSING` | Enable `local-mcap` only after adding a project provider at `scripts/agents/mcp-mcap.py` / `3rdparty/MediaServo/scripts/agents/mcp-mcap.py` (or set `provider_path` / explicit `command`) |
-| Launcher reports missing provider/node/pixi | Install/configure node/npx/pixi or provide provider/command; default fetch only covers pinned npm/pixi packages. For offline hosts set `allow_fetch: false`/`AGENTS_KIT_MCP_OFFLINE=1`, pre-populate caches or use `command`/`args` override |
-| `MCP_LOCAL_SECRET_LEAK` | Remove secrets from tracked config/generated files; move local env overrides to untracked `.agents/mcp.local.json` and run `sync` |
-| `MCP_LEGACY_SCHEMA` warning | `.agents/mcp.json` uses schema 1 `mcpServers`; run `adopt --write` then `sync` |
-| `MCP_UNKNOWN_SERVER` | Custom entry has no command/url, enabled stdio missing command, or remote missing url; check `.agents/mcp.json` |
-| Guard error: forbidden path / symlink / traversal (exit 2) | Remove symlinks along generated paths, avoid writing canonical `.agents/` with `sync`, and check `forbidden_paths` in targets |
-| `check` reports governance findings | Fix per finding code/path; `check` runs MCP + lightweight skills/rules/memory/drift gates (including adapter drift/stale, root marker content and pack ledger) and `--nested` read-only report; `upgrade` remains a placeholder |
-| `packs install` conflict (exit 1) | Existing file differs from pack content or is managed by another pack/symlink/directory; conflicts fail closed with no writes; inspect the reported path (symlink/directory and cross-pack conflicts are not forceable) |
-| `ADAPTER_STALE` | A kit-generated host output no longer matches a `.agents/` source; review then run `sync --prune` or `workspace sync --prune` |
-| `WORKSPACE_*` errors | Fix `.agents/workspace.json` members/paths/parents/cycles/depth or the reported aggregate conflict; `workspace validate` reports the exact code/path; `workspace sync` refuses writes until validation is clean |
-| `ADAPTER_DRIFT` / `ADAPTER_GENERATED_MISSING` | Generated host adapter output differs or is missing; edit sources under `.agents/` (or host paths/delivery in `targets.json`) and run `sync` |
-| `sync`/`check` works in checkout but fails from a copied standalone pyz/wheel | Rebuild with current `scripts/build_release.py`/`pip wheel` (assets embedded); verify `AGENTS_KIT_ASSETS` is not pointing to a stale/partial directory |
-| `AGENTS_KIT_FORBID_DEV=1` error (exit 2) | Unset `AGENTS_KIT_DEV`/`AGENTS_KIT_BIN`/`--kit-bin`; forbidden by policy for CI/production |
-| `--lang fr` warns and falls back to English | Only `en` and `zh-CN` are supported |
-| Windows launcher/shim usage | Use `scripts\agents-kit.cmd` / `tools\agents-kit.cmd` and `py -3 -m agents_kit` (or `python`); generated `sync` uses `cmd /c scripts\agents\mcp-launch.cmd <name>`. Install Python 3.8+; `.cmd` wrappers need no POSIX shell |
-| Shared checkout switched OS shows `MCP_DRIFT` / `MCP_LAUNCHER_MISSING` | Generated launcher wrapper is platform-specific (`.sh` vs `.cmd`); run `sync` on the current OS and ensure both launcher files exist (re-run `init` on a fresh copy if needed) |
-
----
-
-## 8. Documentation Map, Contributing and Development
+## 5. Documentation Map, Contributing and Development
 
 ### Documentation Map
 
 | English | 简体中文 | Content |
 |---|---|---|
-| [README.md](README.md) | [README.zh-CN.md](README.zh-CN.md) | Overview, install/status, CLI reference, config reference, workflows |
+| [README.md](README.md) | [README.zh-CN.md](README.zh-CN.md) | Landing page: overview, install, quick start, common commands, docs map |
 | [PROTOCOL.md](PROTOCOL.md) | [PROTOCOL.zh-CN.md](PROTOCOL.zh-CN.md) | Protocol: layout, targets schema 3, MCP schema 2, `kit.lock`, CLI contract, adapters/gates, distribution |
 | [MANUAL.md](MANUAL.md) | [MANUAL.zh-CN.md](MANUAL.zh-CN.md) | User and developer quick reference |
 | [docs/README.md](docs/README.md) | [docs/zh-CN/README.md](docs/zh-CN/README.md) | Documentation index and reading order |
@@ -1106,8 +465,13 @@ Default is English; resolution order is `--lang` > `AGENTS_KIT_LANG` > `en`. JSO
 | [docs/09-preset-landscape.md](docs/09-preset-landscape.md) | [docs/zh-CN/09-preset-landscape.md](docs/zh-CN/09-preset-landscape.md) | Research behind built-in presets: local workspaces, community projects, curation decisions |
 | [docs/10-memory-architecture.md](docs/10-memory-architecture.md) | [docs/zh-CN/10-memory-architecture.md](docs/zh-CN/10-memory-architecture.md) | Minimal memory backend integration: `targets.json.memory`, `init --memory`, switchable MCP backends and tiny router |
 | [docs/11-workflow-layering.md](docs/11-workflow-layering.md) | [docs/zh-CN/11-workflow-layering.md](docs/zh-CN/11-workflow-layering.md) | Layered skill workflow model: 8 workflow entry skills, 48 specialist skills, metadata/dependency closure, UX and CLI discoverability |
+| [docs/12-cli-reference.md](docs/12-cli-reference.md) | [docs/zh-CN/12-cli-reference.md](docs/zh-CN/12-cli-reference.md) | Complete CLI commands, options, exit codes and JSON output |
+| [docs/13-configuration-reference.md](docs/13-configuration-reference.md) | [docs/zh-CN/13-configuration-reference.md](docs/zh-CN/13-configuration-reference.md) | MCP catalog/config, generated outputs, targets and lock reference |
+| [docs/14-recipes-and-troubleshooting.md](docs/14-recipes-and-troubleshooting.md) | [docs/zh-CN/14-recipes-and-troubleshooting.md](docs/zh-CN/14-recipes-and-troubleshooting.md) | Goal-oriented recipes and troubleshooting |
+| [docs/15-docs-and-cli-style.md](docs/15-docs-and-cli-style.md) | [docs/zh-CN/15-docs-and-cli-style.md](docs/zh-CN/15-docs-and-cli-style.md) | Documentation information architecture, formatting and CLI help contract |
 | [docs/commit-conventions.md](docs/commit-conventions.md) | [docs/zh-CN/commit-conventions.md](docs/zh-CN/commit-conventions.md) | Commit message rules, community research sources, lint/hook usage and AI commit requirements |
 | [docs/adr/README.md](docs/adr/README.md) | [docs/zh-CN/adr/README.md](docs/zh-CN/adr/README.md) | Architecture Decision Records |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | [CONTRIBUTING.zh-CN.md](CONTRIBUTING.zh-CN.md) | Contribution workflow, local checks, review expectations and reporting |
 | [AGENTS.md](AGENTS.md) | [AGENTS.zh-CN.md](AGENTS.zh-CN.md) | Agent working guide for this repository |
 | [CONSTRAINTS.md](CONSTRAINTS.md) | [CONSTRAINTS.zh-CN.md](CONSTRAINTS.zh-CN.md) | Hard repository constraints |
 | [CHANGELOG.md](CHANGELOG.md) | — | Change history (Keep a Changelog style) |
@@ -1131,9 +495,10 @@ agents_kit/             CLI and core Python package (stdlib only)
 .commitlint.json        Commit-lint policy configuration
 packs/                  Thin catalog/distribution layer: targets, MCP catalog (schema 2), memory templates, index/profiles, optional policy, category docs, EVALUATION, NOTICE
 templates/              Templates materialized into target repos (mcp launcher py/sh/cmd, POSIX/Windows shim, docs)
-docs/                   English docs; docs/zh-CN/ Chinese mirrors; docs/adr/; docs/commit-conventions.md
+docs/                   English docs (Diátaxis map in docs/README.md); docs/zh-CN/ mirrors; docs/adr/; docs/12-15 CLI/config/recipes/style
 PROTOCOL.md             External protocol and data contracts (authoritative)
-MANUAL.md               User and developer handbook
+MANUAL.md               User and developer quick reference
+CONTRIBUTING.md         Contribution workflow and review expectations
 tests/                  stdlib unittest suites (CLI, model/guard, MCP, commit-lint)
 scripts/                agents-kit dev launcher, dev.py, build_release.py, commit-lint.py, install-hooks.sh, check-doc-links.py
 ```
@@ -1149,7 +514,7 @@ python3 -m agents_kit --version
 # Run tests / checks / doc links (Python 3.8+; standard library only)
 python3 -m unittest discover -s tests
 PYTHONPATH=. python3 -m agents_kit --repo . check --json
-python3 scripts/check-doc-links.py
+python3 scripts/check-doc-links.py   # relative links + EN/zh-CN mirror parity (RELATIVE_LINKS_OK, DOC_PARITY_OK, DOC_STYLE_OK)
 ./scripts/verify.sh                  # or scripts\verify.cmd on Windows / AGENTS_KIT_PYTHON=...
 
 # Validate a commit message and install local Git hooks (once per clone)
@@ -1179,5 +544,5 @@ Guidelines (details in [AGENTS.md](AGENTS.md) and [CONSTRAINTS.md](CONSTRAINTS.m
 
 ### License
 
-- Status: v0.1.0 with MCP lifecycle, `packs install`, OpenCode/CodeBuddy/Qoder adapters, generated root AGENTS markers, stale detection/`--prune`, explicit multi-workspace manifest commands, lightweight governance gates, curated presets and local self-contained packaging implemented; `upgrade`, Claude/Cursor/Codex contract adapters, and public release feed/upload are in progress.
+- Status: v0.1.0 with MCP lifecycle, `packs install`, OpenCode/CodeBuddy/Qoder adapters, generated root AGENTS markers, stale detection/`--prune`, explicit multi-workspace manifest commands, lightweight governance gates, curated presets and local self-contained packaging implemented; `upgrade`, Claude/Cursor/Codex contract adapters, and public release feed/upload are not yet implemented.
 - License: **MIT** (Copyright (c) 2026 chengxuewen); see [LICENSE](LICENSE). Adopted by [ADR-0023](docs/adr/0023-mit-license-adoption.md); third-party preset attribution remains in [packs/NOTICE.md](packs/NOTICE.md).

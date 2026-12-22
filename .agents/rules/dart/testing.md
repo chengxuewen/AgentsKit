@@ -188,7 +188,7 @@ testWidgets('disables submit button while form is invalid', (tester) async { ...
 
 ## Test Organization
 
-```
+```text
 test/
 ├── unit/
 │   ├── domain/

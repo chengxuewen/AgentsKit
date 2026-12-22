@@ -59,11 +59,11 @@ class CliTest(unittest.TestCase):
         self.assertIn("python>=3.8", names)
         self.assertIn("git_repo", names)
 
-    def test_unimplemented_command_exits_2(self):
+    def test_sync_uninitialized_exits_2(self):
         with tempfile.TemporaryDirectory() as tmp:
             proc = self.run_cli(["sync", "--repo", tmp])
             self.assertEqual(proc.returncode, 2)
-            self.assertIn("not implemented", proc.stderr)
+            self.assertIn("no .agents/targets.json", proc.stderr)
 
     def test_forbid_dev_blocks_override(self):
         proc = self.run_cli(
@@ -130,6 +130,47 @@ class CliTest(unittest.TestCase):
         self.assertIn("分层工作流模型", proc.stdout)
         self.assertIn("deliver-feature", proc.stdout)
 
+    def test_help_sections_examples_compact_options_and_v_alias(self):
+        proc = self.run_cli(["--help"])
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("Commands:", proc.stdout)
+        self.assertIn("Examples:", proc.stdout)
+        self.assertIn("Documentation:", proc.stdout)
+        self.assertIn("Exit codes:", proc.stdout)
+        flat = " ".join(proc.stdout.split())
+        self.assertIn("P-mode source/target/config path overrides used by sync/check", flat)
+        self.assertIn("Layered workflow model:", proc.stdout)
+        self.assertIn("(not implemented yet; exits 2)", proc.stdout)
+        sync_help = self.run_cli(["sync", "--help"])
+        self.assertEqual(sync_help.returncode, 0, sync_help.stderr)
+        sync_flat = " ".join(sync_help.stdout.split())
+        self.assertIn("Examples:", sync_help.stdout)
+        self.assertIn("Docs: docs/12-cli-reference.md#sync", sync_help.stdout)
+        self.assertIn("see `agents-kit -h`", sync_flat)
+        self.assertNotIn("P-mode source/target/config path overrides used by sync/check", sync_flat)
+        packs_help = self.run_cli(["packs", "install", "--help"])
+        self.assertEqual(packs_help.returncode, 0, packs_help.stderr)
+        self.assertIn("Examples:", packs_help.stdout)
+        self.assertIn("Docs: docs/12-cli-reference.md#packs-install", packs_help.stdout)
+        upgrade_help = self.run_cli(["upgrade", "--help"])
+        self.assertEqual(upgrade_help.returncode, 0, upgrade_help.stderr)
+        self.assertIn("not implemented yet; exits 2", upgrade_help.stdout)
+        zh = self.run_cli(["--lang", "zh-CN", "--help"])
+        self.assertEqual(zh.returncode, 0, zh.stderr)
+        for token in ("命令:", "示例：", "文档：", "退出码：", "分层工作流模型"):
+            self.assertIn(token, zh.stdout)
+        zh_sync = self.run_cli(["--lang", "zh-CN", "sync", "--help"])
+        self.assertEqual(zh_sync.returncode, 0, zh_sync.stderr)
+        self.assertIn("示例：", zh_sync.stdout)
+        self.assertIn("文档：docs/zh-CN/12-cli-reference.md#sync", zh_sync.stdout)
+        self.assertIn("显示帮助信息并退出", zh_sync.stdout)
+        zh_upgrade = self.run_cli(["--lang", "zh-CN", "upgrade", "--help"])
+        self.assertEqual(zh_upgrade.returncode, 0, zh_upgrade.stderr)
+        self.assertIn("尚未实现；退出 2", zh_upgrade.stdout)
+        short_version = self.run_cli(["-V"])
+        self.assertEqual(short_version.returncode, 0, short_version.stderr)
+        self.assertIn("agents-kit 0.1.0", short_version.stdout)
+
     def test_help_describes_layered_workflow_model(self):
         proc = self.run_cli(["--help"])
         self.assertEqual(proc.returncode, 0, proc.stderr)
@@ -149,7 +190,7 @@ class CliTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             proc = self.run_cli(["--lang", "zh-CN", "sync", "--repo", tmp])
             self.assertEqual(proc.returncode, 2)
-            self.assertIn("尚未实现", proc.stderr)
+            self.assertIn("请先运行 agents-kit init", proc.stderr)
 
     def test_unimplemented_flags_exit_2_without_side_effects(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -248,6 +289,19 @@ class CliTest(unittest.TestCase):
             checks = {c["name"]: c for c in json.loads(proc.stdout)["checks"]}
             self.assertFalse(checks["lock_valid"]["ok"])
             self.assertIn("invalid kit.lock", checks["lock_valid"]["detail"])
+
+    def test_doc_link_and_mirror_parity_script_passes(self):
+        proc = subprocess.run(
+            [sys.executable, os.path.join(SRC, "scripts", "check-doc-links.py")],
+            cwd=SRC,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("RELATIVE_LINKS_OK", proc.stdout)
+        self.assertIn("DOC_PARITY_OK", proc.stdout)
+        self.assertIn("DOC_STYLE_OK", proc.stdout)
+        self.assertIn("checked_mirrors=", proc.stdout)
 
     def test_mcp_missing_action_is_localized(self):
         with tempfile.TemporaryDirectory() as tmp:

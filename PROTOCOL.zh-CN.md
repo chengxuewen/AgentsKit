@@ -118,7 +118,7 @@
 
 - `schema` 必须为整数；kit 只接受自己支持或可迁移的版本，遇到更高版本报错退出 2。
 - `hosts[]` 是权威宿主声明；未知 `kind` 在 `check` 中报 finding，在 `sync` 中跳过并警告，不得静默写入未知目标。
-- 宿主条目可声明适配路径（`agents_source`/`agents_target`、`skills_source`/`skills_target`、`rules_source`/`rules_target` 或兼容 `constraints_target`，以及 OpenCode 原生 `skills` 路径）与 `delivery: {"skills": "native|copy|symlink", "agents": "...", "rules": "..."}`。source 路径必须相对 source root（`.agents/...` 或仓库相对路径）；绝对路径、盘符与 `..`/逃逸路径 fail closed 退出 2；target 路径必须位于 target root 下且不得含盘符相对/冒号前缀。默认按宿主类型：OpenCode skills=native、其余 agent/rules 输出=copy；CodeBuddy/Qoder 默认 copy。CodeBuddy 的 rules frontmatter 转换不支持 symlink；`agents` symlink 因权限降级必须渲染文件而不支持。配置类型严格校验（`enabled` 布尔；`surfaces`/`packs`/`forbidden_paths` 字符串数组；`delivery` 仅接受已知 surface/mode）；非法类型退出 2。
+- 宿主条目可声明适配路径（`agents_source`/`agents_target`、`skills_source`/`skills_target`、`rules_source`/`rules_target` 或兼容 `constraints_target`，以及 OpenCode 原生 `skills` 路径；OpenCode 显式 copy/symlink skills 默认目标 `.opencode/skills`）与 `delivery: {"skills": "native|copy|symlink", "agents": "...", "rules": "..."}`。source 路径必须相对 source root（`.agents/...` 或仓库相对路径）；绝对路径、盘符与 `..`/逃逸路径 fail closed 退出 2；target 路径必须位于 target root 下且不得含盘符相对/冒号前缀。默认按宿主类型：OpenCode skills=native、其余 agent/rules 输出=copy；CodeBuddy/Qoder 默认 copy。CodeBuddy 的 rules frontmatter 转换不支持 symlink；`agents` symlink 因权限降级必须渲染文件而不支持。配置类型严格校验（`enabled` 布尔；`surfaces`/`packs`/`forbidden_paths` 字符串数组；`delivery` 仅接受已知 surface/mode）；非法类型退出 2。
 - `forbidden_paths` 内的路径禁止被任何 adapter 写入。
 - 渲染不得修改 `targets.json` 中非 kit 管理的字段；`upgrade` 只在显式升级时更新 `kit_version`。
 - `memory` 可选：backend 字符串（`basic-memory`、`reme`、`sqlite-fts5`、`markdown`、`none`）或对象 `{"backend", "digest": "tiny|off|full", "workspace": "relative/path", "mcp_server": "memory"}`（严格类型；`workspace` 必须位于 `.cache/agents-kit/memory/<subdir>/`；默认 `.cache/agents-kit/memory/<backend>`；`mcp_server` 不得与 `.agents/mcp.json` 或 catalog 名称冲突）。省略保留旧版完整记忆摘要；活跃 backend 默认 `digest: "tiny"`；显式 `none` 默认 `"off"`。详见 §2.7 与 ADR-0027。
@@ -250,7 +250,7 @@ AgentsKit 自身 dogfooding 第 2 节的 `.agents/` 布局：`targets.json` sche
 - 节点本地优先级：catalog < 祖先链 < 节点 `.agents/` < 宿主覆盖层。`workspace list --json` 报告各节点解析后的来源；同名覆盖以 `WORKSPACE_SHADOWED` warning 报告。
 - 工作区根拥有宿主声明与生成层；绝不写子成员子树（含 `.agents/` 与子宿主生成层）——workspace sync 拒绝任何落入非 root 成员子树的计划路径。根生成层聚合全部成员的 rules/skills/agents/teams 源，更深/更具体成员覆盖更浅成员；同深度成员对同一相对路径内容不同则 `WORKSPACE_CONFLICT` 失败。MCP 先按深度合并非根成员 `.agents/mcp.json`，最后应用根 `.agents/mcp.json` 作为最高宿主覆盖。`inherit` 控制 edge-local 节点解析视图/查询（含成员门禁的继承技能名与 MCP origin 摘要），不从根聚合中排除成员自身源。工作区源树禁止 symlink；重复路径按大小写不敏感检测；非祖先 parent 路径产生 `WORKSPACE_PARENT_NON_ANCESTOR` warning。
 - 记忆：各节点只写本地 `.agents/memorys/`；祖先记忆仅在 `workspace list`/`workspace check --json` 以只读摘要/引用展示，绝不复制或自动合并。
-- 校验/sync 均 fail-closed：manifest/路径/循环/深度/冲突 error 使 `workspace validate`/`check` 退出 1、`workspace sync` 退出 2 且不写入。`workspace list` 纳入聚合冲突 findings，使 `valid` 与 `validate` 一致。`workspace check` 运行成员级 `skills`/`rules`/`memory` 门禁（继承技能引用按 edge-local 解析），并复用根 marker 内容/配对、lock/pack 账本、MCP secret/legacy、adapter 漂移与陈旧检查。`workspace sync` 支持 `--prune` 清理陈旧根生成宿主产物；聚合工作区源不支持 symlink 投递。
+- 校验/sync 均 fail-closed：缺失/非法 manifest JSON/schema 退出 2；manifest/路径/循环/深度/冲突 findings 使 `workspace validate`/`check` 退出 1、`workspace sync` 退出 2 且不写入。`workspace list` 纳入聚合冲突 findings，使 `valid` 与 `validate` 一致。`workspace check` 运行成员级 `skills`/`rules`/`memory` 门禁（继承技能引用按 edge-local 解析），并复用根 marker 内容/配对、lock/pack 账本、MCP secret/legacy、adapter 漂移与陈旧检查；adapter warning 会透传。`workspace sync` 支持 `--prune` 清理陈旧根生成宿主产物；聚合工作区源不支持 symlink 投递。
 - 工作区 finding 代码：`WORKSPACE_MEMBER_INVALID`、`WORKSPACE_DUPLICATE_ID`、`WORKSPACE_DUPLICATE_PATH`、`WORKSPACE_ROOT_MISSING`、`WORKSPACE_ROOT_MULTIPLE`、`WORKSPACE_ROOT_PATH`、`WORKSPACE_ROOT_INHERIT`、`WORKSPACE_PARENT_MISSING`、`WORKSPACE_PARENT_NON_ANCESTOR`（warning）、`WORKSPACE_CYCLE`、`WORKSPACE_DEPTH_EXCEEDED`、`WORKSPACE_PATH_ESCAPE`、`WORKSPACE_MEMBER_MISSING`、`WORKSPACE_AGENTS_MISSING`、`WORKSPACE_SYMLINK_SOURCE`、`WORKSPACE_FILE_UNREADABLE`、`WORKSPACE_CONFLICT`、`WORKSPACE_SHADOWED`（warning）、`WORKSPACE_MCP_INVALID`、`WORKSPACE_TARGETS_INVALID`、`WORKSPACE_ROOT_TARGETS_MISSING`，以及既有 gate/MCP/`ADAPTER_*` 代码。
 
 ---
@@ -294,6 +294,7 @@ agents-kit mcp enable  <name> [--repo PATH]
 agents-kit mcp disable <name> [--repo PATH]
 agents-kit upgrade [--to VERSION] [--dry-run] [--repo PATH]
 agents-kit doctor  [--json] [--repo PATH]
+agents-kit dev install-cache [artifact] [--allow-unverified] [--repo PATH]
 ```
 
 全局参数（可放在子命令前后；`-h` 以英文和 zh-CN 说明其语义）：
@@ -304,7 +305,7 @@ agents-kit doctor  [--json] [--repo PATH]
                   配置路径），也不同于 AGENTS_KIT_DEV（选择运行哪个 kit 实现）。
 --kit-bin PATH    指定执行体/检查用 kit（开发或排障）
 --lang LOCALE     界面语言：en（默认）或 zh-CN（也支持 AGENTS_KIT_LANG，--lang 优先）
---version         打印版本与 git describe（若可用）
+-V, --version     打印 kit 版本（dev 身份/git 后缀显示在 dev banner 与 status --json 中）
 -v/--verbose
 ```
 

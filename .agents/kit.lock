@@ -295,7 +295,7 @@
         "pack": "rules/dart"
       },
       ".agents/rules/dart/patterns.md": {
-        "sha256": "6fc60f9f286b04f61462e2b9e469a12a715097e71e48c1194e222795fc29160e",
+        "sha256": "3e67eb460b7cf34481f6c9ddd436fc3aafc0959cfc63078b207b01e98fe4d09f",
         "pack": "rules/dart"
       },
       ".agents/rules/dart/security.md": {
@@ -303,7 +303,7 @@
         "pack": "rules/dart"
       },
       ".agents/rules/dart/testing.md": {
-        "sha256": "b2d645c8e6da1958d913c82cf408013ada2ea14962126e1575566cea55465cf2",
+        "sha256": "12451186d79eaaa4834ca21fcec3307a5a94680c58c287b7ae04ee8e58224ead",
         "pack": "rules/dart"
       },
       ".agents/rules/golang/coding-style.md": {
@@ -343,7 +343,7 @@
         "pack": "rules/java"
       },
       ".agents/rules/java/testing.md": {
-        "sha256": "7723d18a6f797a83bba9b492dac55f7e3956a40e4a527c6533aa284d54f14ee0",
+        "sha256": "c735a7f846ec974f632a2be2e50749a50fbd3918f5471b27a8fababb133049e9",
         "pack": "rules/java"
       },
       ".agents/rules/kotlin/coding-style.md": {
@@ -363,11 +363,11 @@
         "pack": "rules/kotlin"
       },
       ".agents/rules/kotlin/testing.md": {
-        "sha256": "441d35861a1297cabd698b7f3886c5f0bdc59727cb99fde135f8ecb06025f6e7",
+        "sha256": "8ba016db610bfd4217eac73a9771ad54684c8ec6407aa467073f482cbaba0e19",
         "pack": "rules/kotlin"
       },
       ".agents/rules/perl/coding-style.md": {
-        "sha256": "4f134e0da0e332280e6c6803c5dec6edb38088c42f4bb6270c27e81f579a853a",
+        "sha256": "a86239fe4bdc18a2d88016d3135c66acae0dee1fcdebc88c03477efb696a78c9",
         "pack": "rules/perl"
       },
       ".agents/rules/perl/hooks.md": {

@@ -206,7 +206,7 @@ class UserState with _$UserState {
 
 ## Clean Architecture Layer Boundaries
 
-```
+```text
 lib/
 ├── domain/              # Pure Dart — no Flutter, no external packages
 │   ├── entities/

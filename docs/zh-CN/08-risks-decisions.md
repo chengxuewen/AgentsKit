@@ -13,7 +13,7 @@
 | dev 覆盖误入 CI | 构建不可复现 | `AGENTS_KIT_FORBID_DEV=1`；dev 不写 lock；stderr 标识 |
 | Basic Memory AGPL-3.0 | 法务/分发风险 | AGPL 义务由 Basic Memory 本身承担；它通过 `targets.json.memory` 作为默认外部 MCP 工具（隔离缓存工作区、只读 MCP 工具、用户自行安装；不捆绑、不 vendor、不 import/链接、不修改、不再分发、不自动安装）；独立进程使用不传染 MIT 核心（ADR-0026/ADR-0027） |
 | 热记忆陈旧或投毒 | 错误决策或 prompt injection | 冷 Markdown 永远优先；缓存可丢弃/重建；检索记忆视为不可信数据；晋升需显式 review/check/sync；排除 secret/symlink/二进制（ADR-0026） |
-| 多 worktree 记忆冲突 | 合并冲突/状态过期 | 先做生成层 `--worktrees` 检查；共享记忆只做小实验，不建锁/租约 |
+| 多 worktree 记忆冲突 | 合并冲突/状态过期 | 使用显式 `.agents/workspace.json` 治理或在各 worktree 单独运行 `check`；计划中的生成层 `--worktrees` 检查为保留项（当前退出 2）；共享记忆只做小实验，不建锁/租约 |
 | 模板升级覆盖项目自定义 | 丢失项目规则/技能 | lock 哈希三方合并 + 冲突报告；项目自定义保留 |
 | 角色渲染跳过写工具限制 | 只读角色越权 | 迁移 ModuKit `agents-render.py` 权限 deny 能力并保留测试 |
 | 英中文档翻译漂移 | 指引冲突 | 语言切换链接；文档检查清单；同一 PR 同步修改两份镜像 |
@@ -21,7 +21,7 @@
 ## 开放问题
 
 1. ~~`.agents/knowledge`/记忆是否继续随分支提交（可审计证据）还是引入共享存储？~~ 已由 [ADR-0026](adr/0026-memory-architecture.md) 解决：冷 Markdown 继续作为 Git 跟踪的规范源；热缓存/外部引擎可选且可丢弃。
-2. ~~是否将 `mcp-launch.sh` 纳入 kit 生成，还是只校验配置、启动器保留各仓？~~ 已由 ADR-0009/0010/0011 解决（kit 生成 launcher 核心/包装与 catalog 快照并做漂移校验）。
+2. ~~是否将 `mcp-launch.sh` 纳入 kit 生成，还是只校验配置、启动器保留各仓？~~ 部分解决：`init` 生成内嵌 catalog 的 launcher 核心/包装，ADR-0009/ADR-0031 定义 fetch/离线行为；通用 launcher + 独立 catalog 快照（ADR-0010）与跨平台包装等价 warning（ADR-0011）仍延后。
 3. 是否需要个人全局技能安装（Superpowers 式）作为独立命令，还是只做项目级？
 4. Gitee Release 产物与内部镜像/缓存目录如何运维？是否需要 Gitee CI 自动发布？
 5. 首个试点仓库选 OpenDIADS 还是 PolyOrch？以哪个仓的现有输出作为 golden 基线？
@@ -44,7 +44,7 @@
 | [ADR-0010](adr/0010-launcher-catalog-snapshot-separation.md) | 通用 launcher 核心 + 生成 catalog 快照，由 `sync`/`check` 管理与漂移校验 |
 | [ADR-0011](adr/0011-cross-platform-launcher-semantic-consistency.md) | `check` 将 POSIX/Windows launcher 包装视为语义等价，异平台形态给非失败 warning 提示 `sync` |
 | [ADR-0012](adr/0012-packaging-resource-embedding.md) | 保留顶层 `packs/`/`templates/` 编写源，构建时嵌入包资源，统一资源层 + 一致性测试 |
-| [ADR-0013](adr/0013-explicit-cli-error-for-unimplemented-flags.md) | 未实现 CLI 参数（`--staged`/`--worktrees`/`--nested`/`--with-hooks`/`-v` 等）显式报错退出 2 |
+| [ADR-0013](adr/0013-explicit-cli-error-for-unimplemented-flags.md) | 未实现 CLI 参数（`--staged`/`--worktrees`/`--with-hooks`/`-v`；`--nested` 已实现）显式报错退出 2 |
 | [ADR-0014](adr/0014-mcp-local-read-boundary-and-leak-scan.md) | `.agents/mcp.local.json` launcher 运行期读取 + `check` 只读泄漏扫描；其他命令不读取 |
 | [ADR-0015](adr/0015-ci-authoritative-quality-gates.md) | CI 多 OS/Python 矩阵 + 提交范围 lint 为最终权威；轻量标准库本地 hooks 可选；staged 校验待实现 |
 | [ADR-0016](adr/0016-self-governance-non-mcp-transition.md) | v0.2 手工 AGENTS markers + 轻量自治理校验；v0.3 完整非 MCP RenderPlan 渲染/drift |
@@ -69,3 +69,4 @@
 | [ADR-0035](adr/0035-external-ecosystem-scan-workflow.md) | 外部生态扫描：确定性报告脚本 + watchlist + 包装脚本、`ecosystem-scan` skill 工作流、外部定期调度，不新增核心网络/CLI/daemon |
 | [ADR-0036](adr/0036-ecosystem-scan-adoption-batch-1.md) | 生态扫描采纳批次 1：将低风险 MIT 概念合并进现有技能，拒绝高风险/非宽松许可/工具专属项 |
 | [ADR-0037](adr/0037-layered-workflow-entry-skills.md) | 分层工作流入口技能：8 个薄工作流入口 + 48 个专项技能、requires/依赖闭包、根索引与 CLI 帮助优先工作流 |
+| [ADR-0038](adr/0038-docs-and-cli-help-ia.md) | 文档信息架构（Diátaxis/简洁 README/参考拆分）与 CLI 帮助契约（示例、占位标注、精简参数、`-V`、文档/风格门禁） |

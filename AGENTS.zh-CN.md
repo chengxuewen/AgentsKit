@@ -11,6 +11,7 @@
 - [docs/zh-CN/commit-conventions.md](docs/zh-CN/commit-conventions.md)：强制提交信息规范与调研来源
 - [docs/zh-CN/04-architecture.md](docs/zh-CN/04-architecture.md)：模块边界
 - [docs/zh-CN/06-dev-workflow.md](docs/zh-CN/06-dev-workflow.md)：开发、覆盖已安装项目与发布流程
+- [docs/zh-CN/15-docs-and-cli-style.md](docs/zh-CN/15-docs-and-cli-style.md)：文档角色、Markdown 规范与 CLI 帮助契约
 - [.agents/rules/agentskit/](.agents/rules/agentskit/constraints.md)：项目专属规则（约束、安全、编码风格、提交信息、代码评审、自治理）；`.agents/rules/common/` 与所有其他已安装 pack 目录保存原样 pack 基线
 - [.agents/memorys/status.md](.agents/memorys/status.md)：当前状态与已知占位
 - [packs/README.md](packs/README.md)、[docs/zh-CN/09-preset-landscape.md](docs/zh-CN/09-preset-landscape.md) 与 [docs/zh-CN/11-workflow-layering.md](docs/zh-CN/11-workflow-layering.md)：内置预设目录、调研与两层工作流架构

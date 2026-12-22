@@ -10,15 +10,15 @@ English | [简体中文](../zh-CN/adr/README.md)
 | [0004](0004-distribution-and-dev-override.md) | Accepted | Immutable artifacts + explicit dev override + forbid dev in CI |
 | [0005](0005-localization-default-english.md) | Accepted | Localization: English default, Simplified Chinese switchable |
 | [0006](0006-commit-conventions-and-self-governance.md) | Accepted | Commit conventions enforced by hooks + repository self-governance `.agents/` |
-| [0007](0007-opencode-mcp-format-compatibility.md) | Accepted | Dual OpenCode MCP V1/V2 support with `auto`/explicit profile and fail-closed JSONC handling |
-| [0008](0008-safe-mcp-migration-on-sync.md) | Accepted | Fail-closed sync on unmanaged MCP entries + explicit import; `sync --force` only override |
-| [0009](0009-offline-fail-closed-mcp-launcher.md) | Accepted (amended by ADR-0031) | Offline fail-closed launcher preflight by default; explicit opt-in for fetch/install behavior (superseded by ADR-0031 default fetch + offline opt-out) |
-| [0010](0010-launcher-catalog-snapshot-separation.md) | Accepted | Generic launcher core + generated catalog snapshot, both managed and drift-checked by `sync`/`check` |
-| [0011](0011-cross-platform-launcher-semantic-consistency.md) | Accepted | POSIX/Windows launcher wrapper semantic equivalence in check + non-failing platform warning to run `sync` |
+| [0007](0007-opencode-mcp-format-compatibility.md) | Accepted (implementation deferred) | Dual OpenCode MCP V1/V2 support with `auto`/explicit profile and fail-closed JSONC handling |
+| [0008](0008-safe-mcp-migration-on-sync.md) | Accepted (implementation deferred) | Fail-closed sync on unmanaged MCP entries + explicit import; `sync --force` only override |
+| [0009](0009-offline-fail-closed-mcp-launcher.md) | Accepted (amended/implemented via ADR-0031) | Offline fail-closed launcher preflight by default; explicit opt-in for fetch/install behavior (superseded by ADR-0031 default fetch + offline opt-out) |
+| [0010](0010-launcher-catalog-snapshot-separation.md) | Accepted (implementation deferred) | Generic launcher core + generated catalog snapshot, both managed and drift-checked by `sync`/`check` |
+| [0011](0011-cross-platform-launcher-semantic-consistency.md) | Accepted (implementation deferred) | POSIX/Windows launcher wrapper semantic equivalence in check + non-failing platform warning to run `sync` |
 | [0012](0012-packaging-resource-embedding.md) | Accepted | Keep top-level `packs/`/`templates/` authoring source; embed at build time; unified resource loader + parity test |
-| [0013](0013-explicit-cli-error-for-unimplemented-flags.md) | Accepted | Unimplemented CLI flags (`--staged`/`--worktrees`/`--nested`/`--with-hooks`/`-v` until implemented) fail explicitly with exit 2 |
-| [0014](0014-mcp-local-read-boundary-and-leak-scan.md) | Accepted | `.agents/mcp.local.json` read at launcher runtime + read-only leak scan in `check`; other commands never read it |
-| [0015](0015-ci-authoritative-quality-gates.md) | Accepted | CI multi-OS/Python matrix + commit-range lint is final authority; lightweight stdlib local hooks stay optional; staged check once available |
+| [0013](0013-explicit-cli-error-for-unimplemented-flags.md) | Accepted (implemented) | Unimplemented CLI flags (`--staged`/`--worktrees`/`--with-hooks`/`-v`; `--nested` implemented) fail explicitly with exit 2 |
+| [0014](0014-mcp-local-read-boundary-and-leak-scan.md) | Accepted (implemented) | `.agents/mcp.local.json` read at launcher runtime + read-only leak scan in `check`; other commands never read it |
+| [0015](0015-ci-authoritative-quality-gates.md) | Accepted (partially implemented) | CI multi-OS/Python matrix + commit-range lint is final authority; lightweight stdlib local hooks stay optional; staged check once available |
 | [0016](0016-self-governance-non-mcp-transition.md) | Accepted | v0.2 manual AGENTS markers + lightweight self-governance validation; v0.3 full non-MCP RenderPlan rendering/drift |
 | [0017](0017-built-in-preset-library.md) | Accepted | Curated built-in preset library: layered rules, workflow/engineering/governance skills, expert roles, declarative teams, memory templates, provenance and validation |
 | [0018](0018-preset-expansion-phase-two.md) | Accepted | Preset phase two: 12 more skills, expanded rules/languages, role output/stop contracts, team metadata + 3 teams, index/profiles, optional namespace and quality gates |
@@ -41,5 +41,6 @@ English | [简体中文](../zh-CN/adr/README.md)
 | [0035](0035-external-ecosystem-scan-workflow.md) | Accepted (owner-requested periodic self-improvement feature) | External ecosystem scan: deterministic stdlib report script + watchlist + wrappers; `ecosystem-scan` skill workflow; no core CLI/daemon/network; periodic external scheduling |
 | [0036](0036-ecosystem-scan-adoption-batch-1.md) | Accepted (owner approved scan results: "采纳。ok") | Adopt MIT low-risk concepts into existing skills (evidence path, step-back, anti-anchoring, diagnosis evidence, docs-site model, isolated artifact smoke, fidelity passes/estimates, questionnaire/re-pitch, simplification scope); reject oh-my-openagent/risky/tool-specific items |
 | [0037](0037-layered-workflow-entry-skills.md) | Accepted (owner approved layered hybrid model) | Layered workflow entry skills: 8 thin `tier: workflow` entries orchestrating 48 specialist skills on demand; `requires` metadata + index mirror + pack/profile closure; workflow-first generated index and CLI help; 56 skills |
+| [0038](0038-docs-and-cli-help-ia.md) | Accepted (self-audit follow-up) | Diátaxis-oriented docs roles and concise README; detailed CLI/config/recipe docs split; CLI help contract with compact subcommand options, examples, exit codes, labeled placeholders and `-V`; doc link/anchor/parity/style gate |
 
 New ADRs use `NNNN-title.md` with: Status, Context, Decision, Consequences.

@@ -1,0 +1,213 @@
+# 14 · Recipes and Troubleshooting
+
+English | [简体中文](zh-CN/14-recipes-and-troubleshooting.md)
+
+> Goal-oriented recipes and common failure fixes. Command/option lookup is in [12-cli-reference.md](12-cli-reference.md); configuration details are in [13-configuration-reference.md](13-configuration-reference.md).
+
+### New Project Initialization
+
+```bash
+mkdir -p /path/to/new-project
+cd /path/to/AgentsKit
+
+python3 -m agents_kit --repo /path/to/new-project init --mcp
+python3 -m agents_kit --repo /path/to/new-project sync
+python3 -m agents_kit --repo /path/to/new-project check --json
+```
+
+For a specific MCP set and language metadata:
+
+```bash
+python3 -m agents_kit --repo /path/to/new-project init \
+  --languages rust,cpp --hosts opencode,project --mcp local-codegraph,local-serena
+```
+
+### Adopting or Migrating an Existing Repo
+
+```bash
+# 1. Read-only detection (legacy targets path/schema and MCP schema 1/2)
+python3 -m agents_kit --repo /path/to/existing adopt --check
+
+# 2. Write migration when needed (canonical targets schema 3 + MCP schema 2)
+python3 -m agents_kit --repo /path/to/existing adopt --write
+
+# 3. Render MCP generated layer and validate
+python3 -m agents_kit --repo /path/to/existing sync --dry-run --diff
+python3 -m agents_kit --repo /path/to/existing sync
+python3 -m agents_kit --repo /path/to/existing check --json
+```
+
+If status shows `mcp.legacy_schema: true` / `migration_needed: true`, the legacy file uses `mcpServers`; `adopt --write` converts it to schema 2 and keeps the explicit server set.
+
+### Enabling / Disabling MCP Servers (including `local-mcap`)
+
+```bash
+python3 -m agents_kit --repo /path/to/project mcp list --json
+python3 -m agents_kit --repo /path/to/project mcp disable local-playwright
+python3 -m agents_kit --repo /path/to/project mcp enable local-serena
+python3 -m agents_kit --repo /path/to/project sync --dry-run --diff
+python3 -m agents_kit --repo /path/to/project sync
+python3 -m agents_kit --repo /path/to/project check --json
+```
+
+`local-mcap` requires a project-owned provider or an explicit command:
+
+```bash
+# Option A: provide the project-owned provider at a default candidate path
+# e.g. scripts/agents/mcp-mcap.py or 3rdparty/MediaServo/scripts/agents/mcp-mcap.py
+
+# Option B: point .agents/mcp.json at an existing provider path
+# "local-mcap": {"enabled": true, "provider_path": "3rdparty/MediaServo/scripts/agents/mcp-mcap.py"}
+
+# Option C: give an explicit command override (rendered directly, no launcher needed)
+# "local-mcap": {"enabled": true, "command": "python3", "args": ["scripts/agents/mcp-mcap.py"]}
+
+python3 -m agents_kit --repo /path/to/project mcp enable local-mcap
+python3 -m agents_kit --repo /path/to/project sync
+python3 -m agents_kit --repo /path/to/project check --json
+```
+
+Until provider/command exists, `check` exits 1 with `MCP_PROVIDER_MISSING`; after adding a provider, re-run `check` (no config change needed if using default path; otherwise update `.agents/mcp.json`). `enable` itself only edits `.agents/mcp.json` and succeeds; the finding appears on the next `check`.
+
+```bash
+# Launcher behavior examples (run from the target repo root)
+./scripts/agents/mcp-launch.sh local-codegraph
+./scripts/agents/mcp-launch.sh local-mcap
+# Windows cmd/PowerShell: scripts\agents\mcp-launch.cmd local-codegraph
+# Missing provider/command -> non-zero exit with a clear error
+```
+
+### Custom MCP Servers (stdio / remote, e.g. qt-docs)
+
+Add entries under `servers` in `.agents/mcp.json`, then `sync` and `check`:
+
+```json
+{
+  "schema": 2,
+  "launcher": "scripts/agents/mcp-launch.sh",
+  "servers": {
+    "local-codegraph": {"enabled": true},
+    "local-playwright": {"enabled": false},
+    "local-serena": {"enabled": true},
+    "local-mcap": {"enabled": false},
+    "my-tools": {
+      "enabled": true,
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "some-mcp-server@1.2.3", "--stdio"],
+      "env": {"LOG_LEVEL": "info"}
+    },
+    "qt-docs": {
+      "enabled": true,
+      "type": "remote",
+      "url": "https://qt-docs-mcp.qt.io/mcp"
+    }
+  }
+}
+```
+
+Generated `.mcp.json` gets `my-tools` as `{type: "stdio", command: "npx", args: [...], env: {...}}` and `qt-docs` as `{type: "remote", url: "..."}`; opencode gets the equivalent `mcp` entries. Keep secrets out of tracked config: put local env values in `.agents/mcp.local.json` (launcher runtime) instead of tracked `env`; `check` flags secret-like env values in generated files.
+
+### Daily Development, Pre-commit and CI
+
+Current working read-only check (MCP gate), run from the AgentsKit checkout against a target project:
+
+```bash
+python3 -m agents_kit --repo /path/to/project sync --dry-run --diff
+python3 -m agents_kit --repo /path/to/project check --json
+```
+
+If you are already inside the target project with `PYTHONPATH` pointing at the checkout (or `agents-kit` installed), use `--repo .` instead:
+
+```bash
+PYTHONPATH=/path/to/AgentsKit python3 -m agents_kit --repo . check --json
+```
+
+- Exit 1 means findings (run `sync` for drift, fix config/provider for errors); exit 2 means invalid invocation/config/guard problem.
+- `check` runs the MCP gate plus lightweight `skills`/`rules`/`memory`/`drift` gates (including root marker content, lock/pack ledger, adapter output drift/stale), and `--nested` runs the opt-in nested report; `--staged` and `--worktrees` are reserved and exit 2 (tracked in the backlog). `upgrade` and `claude`/`cursor`/`codex` adapters remain roadmap items.
+- In CI, pin the AgentsKit checkout/commit and call it via `PYTHONPATH`/`scripts/agents-kit` (or a future pinned package); set `AGENTS_KIT_FORBID_DEV=1` if no dev overrides should be allowed. Never hand-edit generated `.mcp.json`/`.opencode/opencode.json`; change `.agents/mcp.json` and run `sync`.
+
+### P-mode: Submodule Parent/Child Layout
+
+Used by e.g. ms_rtc + `3rdparty/MediaServo`:
+
+```bash
+# Source lives in the submodule; generated layer and targets belong to the parent shell
+python3 -m agents_kit --repo /path/to/parent sync \
+  --source 3rdparty/MediaServo/.agents \
+  --target-root . \
+  --targets .agents/targets.json
+
+python3 -m agents_kit --repo /path/to/parent check --json \
+  --source 3rdparty/MediaServo/.agents \
+  --target-root . \
+  --targets .agents/targets.json
+```
+
+- P-mode paths resolve relative to `--repo` (or absolute).
+- MCP merge order: catalog defaults < project `<source>/mcp.json` < parent `<target-root>/.agents/mcp.json` override.
+- Parent owns generated outputs under `--target-root`; never writes into the submodule source `.agents/`.
+- P-mode renders MCP and enabled host adapters into the target root; submodule source `.agents/` stays read-only. For explicit multi-level submodule/nested workspaces, use `agents-kit workspace` with `.agents/workspace.json` instead of chaining P-mode flags.
+
+### Developer Override of an Installed / Project Entry
+
+```bash
+# Run checkout code against a project without changing lock or installed package
+PYTHONPATH=/path/to/AgentsKit python3 -m agents_kit --repo /path/to/project check --json
+
+# Test the project shim (POSIX: copy templates/agents-kit.shim.tmpl -> tools/agents-kit;
+# Windows: copy templates/agents-kit.shim.cmd.tmpl -> tools\agents-kit.cmd)
+cd /path/to/project
+AGENTS_KIT_DEV=/path/to/AgentsKit tools/agents-kit mcp status --json
+
+# Explicit executable/artifact override (shim or CLI dev identity)
+AGENTS_KIT_BIN=/path/to/agents-kit.pyz tools/agents-kit status
+
+# Refuse all dev overrides in CI/production hooks
+AGENTS_KIT_FORBID_DEV=1 tools/agents-kit check --json
+AGENTS_KIT_FORBID_DEV=1 AGENTS_KIT_DEV=/path/to/AgentsKit python3 -m agents_kit --repo . status
+```
+
+Dev mode prints `[agents-kit DEV] <version> (<path>) dirty=<bool>` to stderr and reports `tool.source="dev"`/`dirty` in `status --json`. `--repo` selects the project; `--source/--target-root/--targets` select P-mode paths; `AGENTS_KIT_DEV` selects the implementation — they are different concerns. `AGENTS_KIT_FORBID_DEV=1` blocks `AGENTS_KIT_DEV`, `AGENTS_KIT_BIN`, and `--kit-bin`.
+
+### Language Switching
+
+```bash
+python3 -m agents_kit --lang zh-CN status --repo /path/to/project
+AGENTS_KIT_LANG=zh-CN python3 -m agents_kit mcp list --repo /path/to/project
+python3 -m agents_kit --lang zh-CN --help
+```
+
+Default is English; resolution order is `--lang` > `AGENTS_KIT_LANG` > `en`. JSON keys/identifiers stay English; human messages/help are localized. Docs: root English files and `*.zh-CN.md` mirrors; `docs/` English and `docs/zh-CN/` mirrors.
+
+---
+
+## Troubleshooting
+
+| Symptom | Cause / Fix |
+|---|---|
+| `repo path is not a directory` (exit 2) | Create the target directory first; `--repo` must exist and be a directory (absolute or relative to cwd) |
+| `sync: no .agents/targets.json found ...` (exit 2) | Run `init` first or pass `--repo`/`--targets` pointing at an initialized project |
+| `missing .agents/mcp.json` / `MCP_CONFIG_MISSING` | Run `init` or create schema 2 `.agents/mcp.json`; `mcp enable` requires initialized targets + config |
+| `mcp enable/disable` exits 2 | Unknown server name, uninitialized repo, or legacy schema 1 (run `adopt --write` first) |
+| `check` exit 1 with `MCP_DRIFT` | Generated `.mcp.json`/opencode `mcp` differs from `.agents/mcp.json`; run `sync` (never hand-edit generated files) |
+| `MCP_DISABLED_RESIDUE` | A disabled server remains in generated layer; run `sync` to remove it |
+| `MCP_LAUNCHER_MISSING` | Restore the platform launcher wrapper (`scripts/agents/mcp-launch.sh` on POSIX, `scripts/agents/mcp-launch.cmd` on Windows) and its `mcp-launch.py` core (for example re-run `init` on a fresh copy), or configure an explicit `command` |
+| `MCP_PROVIDER_MISSING` | Enable `local-mcap` only after adding a project provider at `scripts/agents/mcp-mcap.py` / `3rdparty/MediaServo/scripts/agents/mcp-mcap.py` (or set `provider_path` / explicit `command`) |
+| Launcher reports missing provider/node/pixi | Install/configure node/npx/pixi or provide provider/command; default fetch only covers pinned npm/pixi packages. For offline hosts set `allow_fetch: false`/`AGENTS_KIT_MCP_OFFLINE=1`, pre-populate caches or use `command`/`args` override |
+| `MCP_LOCAL_SECRET_LEAK` | Remove secrets from tracked config/generated files; move local env overrides to untracked `.agents/mcp.local.json` and run `sync` |
+| `MCP_LEGACY_SCHEMA` warning | `.agents/mcp.json` uses schema 1 `mcpServers`; run `adopt --write` then `sync` |
+| `MCP_UNKNOWN_SERVER` | Custom entry has no command/url, enabled stdio missing command, or remote missing url; check `.agents/mcp.json` |
+| Guard error: forbidden path / symlink / traversal (exit 2) | Remove symlinks along generated paths, avoid writing canonical `.agents/` with `sync`, and check `forbidden_paths` in targets |
+| `check` reports governance findings | Fix per finding code/path; `check` runs MCP + lightweight skills/rules/memory/drift gates (including adapter drift/stale, root marker content and pack ledger) and `--nested` read-only report; `upgrade` remains a placeholder |
+| `packs install` conflict (exit 1) | Existing file differs from pack content or is managed by another pack/symlink/directory; conflicts fail closed with no writes; inspect the reported path (symlink/directory and cross-pack conflicts are not forceable) |
+| `ADAPTER_STALE` | A kit-generated host output no longer matches a `.agents/` source; review then run `sync --prune` or `workspace sync --prune` |
+| `WORKSPACE_*` errors | Fix `.agents/workspace.json` members/paths/parents/cycles/depth or the reported aggregate conflict; `workspace validate` reports the exact code/path; `workspace sync` refuses writes until validation is clean |
+| `ADAPTER_DRIFT` / `ADAPTER_GENERATED_MISSING` | Generated host adapter output differs or is missing; edit sources under `.agents/` (or host paths/delivery in `targets.json`) and run `sync` |
+| `sync`/`check` works in checkout but fails from a copied standalone pyz/wheel | Rebuild with current `scripts/build_release.py`/`pip wheel` (assets embedded); verify `AGENTS_KIT_ASSETS` is not pointing to a stale/partial directory |
+| `AGENTS_KIT_FORBID_DEV=1` error (exit 2) | Unset `AGENTS_KIT_DEV`/`AGENTS_KIT_BIN`/`--kit-bin`; forbidden by policy for CI/production |
+| `--lang fr` warns and falls back to English | Only `en` and `zh-CN` are supported |
+| Windows launcher/shim usage | Use `scripts\agents-kit.cmd` / `tools\agents-kit.cmd` and `py -3 -m agents_kit` (or `python`); generated `sync` uses `cmd /c scripts\agents\mcp-launch.cmd <name>`. Install Python 3.8+; `.cmd` wrappers need no POSIX shell |
+| Shared checkout switched OS shows `MCP_DRIFT` / `MCP_LAUNCHER_MISSING` | Generated launcher wrapper is platform-specific (`.sh` vs `.cmd`); run `sync` on the current OS and ensure both launcher files exist (re-run `init` on a fresh copy if needed) |
+
+---

@@ -26,7 +26,7 @@ paths:
 
 Use **perltidy** with these settings:
 
-```
+```text
 -i=4    # 4-space indent
 -l=100  # 100 char line length
 -ce     # cuddled else

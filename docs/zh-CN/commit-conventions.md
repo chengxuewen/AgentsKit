@@ -99,7 +99,7 @@ docs(cli): Update docs
 ```text
 Validation:
 - python3 -m unittest discover -s tests (<N> tests pass)
-- python3 scripts/check-doc-links.py (RELATIVE_LINKS_OK)
+- python3 scripts/check-doc-links.py (RELATIVE_LINKS_OK + DOC_PARITY_OK + DOC_STYLE_OK)
 ```
 
 ### 2.5 footer
