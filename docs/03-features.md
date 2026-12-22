@@ -7,7 +7,7 @@ English | [简体中文](zh-CN/03-features.md)
 | Module | Responsibility | MVP | Later |
 |---|---|---|---|
 | Packs | Curated built-in presets: 22 common rules + 16 language/domain rule packs (105 rule files), 56 skills (8 thin workflow entry skills + 48 specialist skills, ADR-0037), 27 expert roles with output/stop contracts, 10 declarative teams with stop/handoff metadata, 5 memory templates, `index.json`, 6 reference-closed profiles (including `product-delivery` for the solo six-phase workflow), optional namespace policy, MCP pin catalog and default targets (see [packs/README.md](../packs/README.md)); `packs list`/`packs info` provide read-only catalog/closure/file inspection; `packs install` materializes profiles/packs into `.agents/` with conflict-safe lock bookkeeping and workflow dependency closure; `--declared` refreshes packs declared in `targets.json`; `--adopt` records explicit local overrides; `--dry-run --diff` shows upstream changes versus overrides; `check` warns `PACK_SOURCE_UPDATED` when pack sources outpace materialized copies/override baselines; `status --json.lock.packs_health` classifies clean/stale/modified/missing/overridden/override_source_updated/source_unavailable; project-specific rules live in `.agents/rules/agentskit/`; this repo authors built-in rule/skill/role/team content once under `.agents/`, keeps `packs/` thin (catalog/profiles/templates/metadata), and release builds assemble complete logical `packs/` assets with fail-closed source/symlink/index checks (ADR-0024/ADR-0028/ADR-0029/ADR-0030) | ✅ | Independent pack versions / pack upgrade / optional/domain pack content |
-| Scaffolding | `init` creates `.agents/` config (`targets.json`, `mcp.json`, local override example), launcher files and declared initial rule packs; root docs/host configs are generated/updated by `sync`, and hook flags remain reserved (not implemented) | ✅ | More language packs |
+| Scaffolding | `init` creates `.agents/` config (`targets.json`, `mcp.json`, local override example), launcher files and declared initial rule packs; `--with-hooks` writes executable `.githooks/pre-commit` (refuses overwrite); root docs/host configs are generated/updated by `sync` | ✅ | More language packs |
 | Migration | `adopt --check/--write` detects legacy target paths/schemas | ✅ | Legacy script cleanup guidance |
 | Multi-workspace | Explicit `.agents/workspace.json` manifest (`members/parent/inherit`), fail-closed validation, aggregated root-owned generated layer, local memory + read-only ancestor summaries, inheritance-aware `workspace list/validate/check/sync`, child-write containment, symlink-source rejection, `sync/workspace sync --prune` | ✅ | `workspace init/adopt`, shared-memory promotion, workspace-level upgrade/lock |
 | Renderer | `.agents/` → Generated Layer per host + root AGENTS marker regions, stale detection/`--prune`, idempotent deterministic | ✅ | More adapters |
@@ -15,7 +15,7 @@ English | [简体中文](zh-CN/03-features.md)
 | Gates | drift, skills, rules, memory, mcp, nested | ✅ | `--strict`, extended reports |
 | Status/doctor | `status --json`, `doctor` | ✅ | Orca read-only panel consuming status |
 | Upgrade | `upgrade --to VERSION`, lock-hash 3-way merge, conflict report | ⚠️ placeholder (exit 2) | Pack 3-way upgrade, remote packs |
-| Git integration | `check --staged`, `--worktrees`, submodule P-mode | ⚠️ `--nested`/P-mode/`--staged` implemented (`--staged` exports the Git index snapshot to a temp dir, read-only); `--worktrees` reserved (exit 2) | Worktrees snapshots |
+| Git integration | `check --staged`, `check/sync --worktrees`, submodule P-mode | ✅ `--nested`/P-mode/`--staged` (temp index snapshot) and `check/sync --worktrees` implemented; `-v/--verbose` diagnostics | Deeper worktree orchestration |
 | Distribution/override | Versioned artifacts, cache, offline wheel/vendor, dev override, `FORBID_DEV` | ✅ | `dev-remote` helper, auto release CI |
 | Localization | CLI messages/help + docs in English (default) and zh-CN | ✅ | Additional locales / locale-aware seed packs |
 | MCP lifecycle | Built-in schema 2 catalog (4 servers), `.agents/mcp.json` schema 2 selection/overrides/custom entries, `mcp list/status/enable/disable` with fetch mode, `init --mcp`, launcher dispatch (default fetches pinned npm/pixi servers; `allow_fetch: false`/`AGENTS_KIT_MCP_OFFLINE=1` explicit offline preflight), `.mcp.json` + opencode `mcp` rendering, `mcp` gate; legacy schema 1 read/migration | ✅ | MSRCS `mcp-cli` setup/sync/index equivalents; richer probes |
@@ -42,7 +42,6 @@ English | [简体中文](zh-CN/03-features.md)
 
 - `workspace init/adopt`; `claude`/`cursor`/`codex` contract adapters if needed; remote signed packs.
 - `upgrade` 3-way merge and `.rej` output.
-- `--worktrees` snapshots for check/sync.
 - Extended MCP pin/launcher probes and setup helpers (from MSRCS `scripts/gate-mcp.py`, `scripts/mcp-cli.py`), keeping kit out of the MCP gateway/install business.
 - Personal/global skill install (Superpowers-style `agents-kit user install`, optional).
 - Orca plugin read-only status panel (reads `status --json`).

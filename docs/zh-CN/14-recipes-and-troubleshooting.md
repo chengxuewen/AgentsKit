@@ -124,7 +124,7 @@ PYTHONPATH=/path/to/AgentsKit python3 -m agents_kit --repo . check --json
 ```
 
 - 退出 1 表示存在 findings（漂移运行 `sync`，其他按配置/provider 修复）；退出 2 表示调用/配置/guard 错误。
-- `check` 运行 MCP 门禁 + 轻量 `skills`/`rules`/`memory`/`drift` 门禁（含根 marker 内容、lock/pack 账本、adapter 输出漂移/陈旧），`--nested` 启用嵌套报告；`--staged` 校验暂存区 Git 索引快照且不触碰工作树（非 Git/索引非法退出 2）；`--worktrees` 为保留参数并退出 2（已记入 backlog）。`upgrade` 与 `claude`/`cursor`/`codex` adapter 仍属路线图。
+- `check` 运行 MCP 门禁 + 轻量 `skills`/`rules`/`memory`/`drift` 门禁（含根 marker 内容、lock/pack 账本、adapter 输出漂移/陈旧），`--nested` 启用嵌套报告；`--staged` 校验暂存区 Git 索引快照且不触碰工作树（非 Git/索引非法退出 2）；`--worktrees` 校验/同步所有已注册 Git worktree（逐 worktree 结果；`--staged` 与 `--worktrees` 不能同时使用）。`upgrade` 与 `claude`/`cursor`/`codex` adapter 仍属路线图。
 - CI 中请固定 AgentsKit checkout/commit，通过 `PYTHONPATH`/`scripts/agents-kit` 调用（或未来固定包）；不希望允许 dev 覆盖时设置 `AGENTS_KIT_FORBID_DEV=1`。不要手改生成的 `.mcp.json`/`.opencode/opencode.json`，改 `.agents/mcp.json` 后运行 `sync`。
 
 ### P-mode：子模块父子仓布局

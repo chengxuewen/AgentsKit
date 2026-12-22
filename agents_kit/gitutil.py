@@ -81,3 +81,40 @@ def index_snapshot(repo: str) -> Iterator[str]:
         if not os.path.isdir(snapshot):
             raise GitError("staged snapshot is missing repository directory: %s" % rel)
         yield snapshot
+
+
+def worktree_project_roots(repo: str) -> List[str]:
+    """Return the project root path inside every registered Git worktree."""
+    repo_abs = os.path.abspath(repo)
+    if not is_git_repo(repo_abs):
+        raise GitError("not a git repository: %s" % repo_abs)
+    try:
+        top_proc = run_git(repo_abs, ["rev-parse", "--show-toplevel"], timeout=15)
+        wt_proc = run_git(repo_abs, ["worktree", "list", "--porcelain"], timeout=15)
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise GitError("cannot read git worktrees: %s" % exc)
+    if top_proc.returncode != 0 or not top_proc.stdout.strip():
+        raise GitError(top_proc.stderr.strip() or "cannot resolve git worktree root")
+    if wt_proc.returncode != 0:
+        raise GitError(wt_proc.stderr.strip() or "cannot list git worktrees")
+    top = os.path.realpath(top_proc.stdout.strip())
+    repo_real = os.path.realpath(repo_abs)
+    rel = os.path.relpath(repo_real, top)
+    if rel == ".." or rel.startswith(".." + os.sep):
+        raise GitError("repository is outside the git worktree: %s" % repo_abs)
+    roots: List[str] = []
+    for line in wt_proc.stdout.splitlines():
+        if not line.startswith("worktree "):
+            continue
+        wt_path = line[len("worktree "):].strip()
+        if not wt_path:
+            continue
+        candidate = wt_path if rel == "." else os.path.join(wt_path, rel)
+        if not os.path.isdir(candidate):
+            continue
+        canonical = os.path.realpath(candidate)
+        if canonical not in roots:
+            roots.append(canonical)
+    if not roots:
+        raise GitError("no git worktrees found for %s" % repo_abs)
+    return roots

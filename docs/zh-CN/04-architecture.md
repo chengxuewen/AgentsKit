@@ -41,7 +41,7 @@ AgentsKit/
     workspace.py        显式工作区 manifest 校验、聚合与记忆摘要
     plan.py             RenderPlan 生成与统一写入
     guard.py            写入路径/symlink/forbidden_paths 守卫
-    gitutil.py          git 只读封装（is_git_repo/head_sha/worktrees）
+    gitutil.py          git 只读封装（is_git_repo/head_sha/worktrees/index_snapshot/worktree_project_roots）
     adapters/
       base.py           Adapter 抽象与能力集合
       common.py         共享 adapter 计划（路径、投递、角色降级、rules/skills/agents）

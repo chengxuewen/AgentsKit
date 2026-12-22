@@ -17,7 +17,7 @@ Global options can be placed before or after a subcommand:
                   AGENTS_KIT_FORBID_DEV=1
 --lang LOCALE     UI locale: en (default) | zh-CN; also AGENTS_KIT_LANG; --lang wins;
                   unknown locale warns and falls back to en (exit 0)
--v, --verbose     reserved (not implemented); exits 2
+-v, --verbose     write verbose tool/repo/command diagnostics to stderr (safe with --json); exits 0/2 per command
 -V, --version     print agents-kit version and exit 0
 -h, --help        localized help (English or zh-CN); also works per subcommand/action
 ```
@@ -57,7 +57,7 @@ agents-kit init [--languages LANG[,LANG...]]... [--hosts opencode,project]
 - `--mcp`: omitted or `--mcp` alone uses catalog `default_enabled` (explicit 4 entries: codegraph/serena enabled, playwright/mcap disabled); `all` enables all 4; `none` disables all 4; comma list enables exactly those built-ins. Unknown name exits 2 before writing.
 - `--memory`: omitted = no memory field (legacy behavior); bare `--memory` = `basic-memory`; other values `reme`, `sqlite-fts5`, `markdown`, `none`. Non-`none` backends write `targets.json.memory` and append the five `memorys/*` packs + `skills/memory-curation` to initial packs. Unknown backend exits 2 before writing; run `sync` next to render the derived MCP entry/router/cache assets.
 - Writes `.agents/mcp.json` schema 2, `.agents/mcp.local.json.example`, `.agents/targets.json`, and launcher files `scripts/agents/mcp-launch.py` (shared core), `scripts/agents/mcp-launch.sh` (executable POSIX wrapper), and `scripts/agents/mcp-launch.cmd` (Windows wrapper). All targets are guard-checked before any write.
-- `--with-hooks` is reserved (not implemented) and exits 2 before writing anything.
+- `--with-hooks` writes executable `.githooks/pre-commit` (a POSIX shell hook running `agents-kit --repo "$ROOT" check --staged`, or `python3 -m agents_kit` with `AGENTS_KIT_DEV` fallback) and prints the `git config core.hooksPath .githooks` hint. It refuses to overwrite an existing `.githooks/pre-commit` (exits 2 before any writes).
 - Refuses and exits 2 if `.agents/targets.json` or `.agents/mcp.json` already exists.
 
 ## adopt
@@ -144,7 +144,8 @@ agents-kit sync [--dry-run] [--prune] [--diff] [--worktrees]
   - `--target-root PATH`: generated layer root (default `--repo`).
   - `--targets PATH`: targets config path override.
   - When `--source` differs from `<target-root>/.agents`, parent `.agents/mcp.json` overrides project config per field (`env` merges per key). Adapter sources resolve relative to `--source` and outputs relative to `--target-root`, leaving submodule `.agents/` untouched.
-- Guard: pre-validates all targets before writing; refuses canonical `.agents/` writes, path traversal, symlinked targets/parents, and `forbidden_paths`; exit 2 on refusal. `--worktrees` is reserved (not implemented) and exits 2.
+- Guard: pre-validates all targets before writing; refuses canonical `.agents/` writes, path traversal, symlinked targets/parents, and `forbidden_paths`; exit 2 on refusal.
+- `--worktrees` resolves the linked Git worktrees (project subdirectory mapping preserved) and runs sync sequentially in each, printing a `worktree:` header per result; exit 2 when the repository/worktree list is unreadable.
 
 ## check
 
@@ -154,7 +155,7 @@ agents-kit check [--staged] [--worktrees] [--nested] [--json]
 ```
 
 - Strictly read-only; requires `.agents/targets.json` (or `--targets`) and exits 2 on uninitialized repo or invalid JSON/unsupported schema.
-- Runs `mcp`, `skills`, `rules`, `memory` and `drift` gates; `--nested` additionally runs the read-only nested-project report (warnings only). `--staged` validates a temporary export of the Git index snapshot without touching the working tree (read-only git export; exit 2 outside Git or on an unreadable index; `--source`/`--target-root`/`--targets` must be repo-relative and stay inside the snapshot; JSON adds `"staged": true` and maps resulting paths back to `--repo`). `--worktrees` is reserved (not implemented) and exits 2.
+- Runs `mcp`, `skills`, `rules`, `memory` and `drift` gates; `--nested` additionally runs the read-only nested-project report (warnings only). `--staged` validates a temporary export of the Git index snapshot without touching the working tree (read-only git export; exit 2 outside Git or on an unreadable index; `--source`/`--target-root`/`--targets` must be repo-relative and stay inside the snapshot; JSON adds `"staged": true` and maps resulting paths back to `--repo`). `--worktrees` validates every registered Git worktree (project subdirectory mapping preserved), returns `worktrees[]` per-worktree results and top-level flattened `findings` carrying `worktree`; it cannot be combined with `--staged` (exit 2) and exits 2 outside Git or on an unreadable worktree list.
 - Validates: `.agents/mcp.json` schema/fields (legacy schema 1 emits a warning), built-in/custom selection validity, enabled launcher existence, `local-mcap` has provider or explicit command, generated `.mcp.json` and opencode `mcp` match selection, no disabled residue, no `.agents/mcp.local.json`/secret-like leakage into generated files, and adapter output/link drift (`ADAPTER_GENERATED_MISSING`, `ADAPTER_DRIFT`, `ADAPTER_CONFIG_INVALID`, plus `ADAPTER_SURFACE_UNSUPPORTED`/`ADAPTER_UNKNOWN_HOST` warnings).
 - Human output prints `check: ok` (zh: `check：通过`) or finding lines; `--json` prints structured findings.
 - Exit `0` clean or warnings only; `1` error findings; `2` usage/config/guard error.

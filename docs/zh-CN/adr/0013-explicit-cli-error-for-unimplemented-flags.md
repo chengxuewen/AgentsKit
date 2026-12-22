@@ -27,3 +27,7 @@ CLI 会解析 `check --staged/--worktrees/--nested`、`sync --worktrees`、`init
 ## 实现更新（2026-12-21）
 
 上述保留参数现均在产生副作用前显式失败并退出 2（本地化消息）。`--nested` 已不再是保留参数：它运行只读嵌套项目报告门禁。`--staged` 也不再是保留参数：它将 Git 索引快照导出到临时目录并对其运行只读门禁（非 Git 或索引不可读退出 2）。`--worktrees`/`sync --worktrees`/`init --with-hooks`/`-v/--verbose` 在实现前仍显式拒绝。
+
+## 实现更新（2026-12-22，其余参数）
+
+此前所有保留参数现均具备真实行为与测试：`--staged`（Git 索引快照）、`check/sync --worktrees`（所有已注册 Git worktree）、`init --with-hooks`（写入可执行 `.githooks/pre-commit`，已存在则拒绝）与 `-v/--verbose`（stderr 诊断，与 `--json` 兼容）。CLI 不再有静默占位参数；未知参数仍按 argparse 正常退出 2。

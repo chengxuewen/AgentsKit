@@ -214,7 +214,7 @@ Kit 目录：**`packs/mcp/servers.json`** schema 2（4 个内置项、固定版�
 - 当 `targets.json` 启用 MCP 记忆后端（`basic-memory`、`reme`、`sqlite-fts5`）时，`sync`/`check` 会在生成的 MCP 输出中额外派生 `memory` 服务器条目（名称取 `memory.mcp_server`），无需也不会改写 `.agents/mcp.json`。若 `.agents/mcp.json` 存在同名服务器则 fail-closed（退出 2）。
 - 启用的内置项通过生成的薄 launcher 分发。`init` 生成跨平台 Python 核心（`scripts/agents/mcp-launch.py`）以及 POSIX（`scripts/agents/mcp-launch.sh`）与 Windows（`scripts/agents/mcp-launch.cmd`）包装脚本；POSIX 渲染 `.sh <server-name>`，Windows 渲染 `cmd /c ...\mcp-launch.cmd <server-name>`（显式 command 覆盖可直接渲染）。launcher 解析 catalog/项目/本地配置，不做网关；`local-mcap` 无 provider 且无显式 command 时明确报错。内置固定版本 npm/pixi 服务器在启动时默认允许拉取/安装（`npx --yes <pkg>@<version>`、`pixi run ...`）；设置 `allow_fetch: false` 或 `AGENTS_KIT_MCP_OFFLINE=1` 时，npm 先离线预检本地缓存（`npm exec --offline ...`）再 `npx --offline --yes`，pixi 使用 `pixi run --as-is`，缺失缓存/环境退出 2 并给出提示且不发起网络请求（ADR-0031）。`check`/`status`/`doctor`/`init`/`sync` 保持离线只读；`mcp list`/`status` 条目暴露 `allow_fetch`，doctor 以信息性 `mcp_fetch` 检查报告模式。kit 不复制 MediaServo provider 代码。
 - 支持平台为 Linux、macOS 与 Windows（Python 3.8+）；所有 CLI 契约/JSON/退出码与平台无关。项目 shim 模板提供 POSIX（`templates/agents-kit.shim.tmpl`）与 Windows（`templates/agents-kit.shim.cmd.tmpl`）版本。
-- `check` 运行 `mcp` 门禁（配置合法、内置项与 launcher 存在、生成层 `.mcp.json`/opencode 与选择一致、禁用项无残留、`local-mcap` provider 可用、生成层无本地 secret）以及轻量 `skills`/`rules`/`memory`/`drift` 门禁；`--nested` 额外运行只读嵌套项目报告。`check --staged` 临时导出 Git 索引快照校验且不触碰工作树（只读；非 Git 或索引不可读退出 2；P-mode 覆盖必须为仓库相对路径且不得越出快照；JSON 增加 `"staged": true`）。保留参数（`check --worktrees`、`sync --worktrees`、`init --with-hooks`、`-v/--verbose`）显式退出 2。`mcp enable/disable` 只修改 `<repo>/.agents/mcp.json`。
+- `check` 运行 `mcp` 门禁（配置合法、内置项与 launcher 存在、生成层 `.mcp.json`/opencode 与选择一致、禁用项无残留、`local-mcap` provider 可用、生成层无本地 secret）以及轻量 `skills`/`rules`/`memory`/`drift` 门禁；`--nested` 额外运行只读嵌套项目报告。`check --staged` 临时导出 Git 索引快照校验且不触碰工作树（只读；非 Git 或索引不可读退出 2；P-mode 覆盖必须为仓库相对路径且不得越出快照；JSON 增加 `"staged": true`）。`check --worktrees` 校验所有已注册 Git worktree（非 Git 或 worktree 列表不可读退出 2；不能与 `--staged` 同时使用；JSON 返回 `worktrees[]` 逐 worktree 结果以及带 `worktree` 的扁平 `findings`）。`sync --worktrees` 逐个同步已注册 Git worktree，并为每个结果打印 `worktree:` 标题。`init --with-hooks` 写入可执行 `.githooks/pre-commit`（运行 `agents-kit --repo "$ROOT" check --staged`，支持 `AGENTS_KIT_DEV` 回退），已存在 hook 时在任何写入前拒绝并打印 `core.hooksPath` 提示。`-v/--verbose` 向 stderr 输出工具/仓库/命令诊断且不破坏 JSON stdout。`mcp enable/disable` 只修改 `<repo>/.agents/mcp.json`。
 
 ### 2.5 仓库自治理与提交契约
 
@@ -222,7 +222,7 @@ AgentsKit 自身 dogfooding 第 2 节的 `.agents/` 布局：`targets.json` sche
 
 2026-12-21 逐项裁决的决策记录见 ADR-0007 至 ADR-0031（索引见 `docs/zh-CN/adr/README.md`），剩余工作跟踪于 `.agents/memorys/backlog.md`；本协议描述当前已实现行为并明确标注未完成项。
 
-提交信息遵循 `docs/commit-conventions.md`（中文镜像 `docs/zh-CN/commit-conventions.md`），其中总结了 Conventional Commits 1.0.0、Angular 提交规范、commitlint、gitlint、Kubernetes 指南与 Pro Git：格式 `<type>(<scope>): <subject>`（scope 可选；type 枚举 `feat/fix/docs/refactor/test/chore/build/ci/perf/revert/style`），英文小写祈使句 subject <= 72 字符且无结尾句号，body 说明 what/why 与实际验证（默认必填，可通过 `.commitlint.json` 配置），支持 footer（`BREAKING CHANGE:`/`BREAKING-CHANGE:`、`Refs:`、`Closes:`、`Fixes:`、可选 trailer），原子提交，不强制 AI/工具署名。`scripts/commit-lint.py`（标准库 Python 3.8+，`--message-file`、`--stdin`、`--json`，退出码 0/1/2）负责校验；`.githooks/commit-msg` 调用 linter，`.githooks/pre-commit` 运行 `agents-kit check`、文档链接检查与完整标准库测试套件，`scripts/install-hooks.sh` 设置 `core.hooksPath=.githooks`。禁止 `--no-verify` 绕过 hooks；未推送提交允许在代码树不变前提下重写消息，已推送历史不得重写。
+提交信息遵循 `docs/commit-conventions.md`（中文镜像 `docs/zh-CN/commit-conventions.md`），其中总结了 Conventional Commits 1.0.0、Angular 提交规范、commitlint、gitlint、Kubernetes 指南与 Pro Git：格式 `<type>(<scope>): <subject>`（scope 可选；type 枚举 `feat/fix/docs/refactor/test/chore/build/ci/perf/revert/style`），英文小写祈使句 subject <= 72 字符且无结尾句号，body 说明 what/why 与实际验证（默认必填，可通过 `.commitlint.json` 配置），支持 footer（`BREAKING CHANGE:`/`BREAKING-CHANGE:`、`Refs:`、`Closes:`、`Fixes:`、可选 trailer），原子提交，不强制 AI/工具署名。`scripts/commit-lint.py`（标准库 Python 3.8+，`--message-file`、`--stdin`、`--json`，退出码 0/1/2）负责校验；`.githooks/commit-msg` 调用 linter，`.githooks/pre-commit` 运行 `agents-kit check --staged`、文档链接检查与完整标准库测试套件，`scripts/install-hooks.sh` 设置 `core.hooksPath=.githooks`。禁止 `--no-verify` 绕过 hooks；未推送提交允许在代码树不变前提下重写消息，已推送历史不得重写。
 
 ---
 
@@ -308,7 +308,7 @@ agents-kit dev install-cache [artifact] [--allow-unverified] [--repo PATH]
 --kit-bin PATH    指定执行体/检查用 kit（开发或排障）
 --lang LOCALE     界面语言：en（默认）或 zh-CN（也支持 AGENTS_KIT_LANG，--lang 优先）
 -V, --version     打印 kit 版本（dev 身份/git 后缀显示在 dev banner 与 status --json 中）
--v/--verbose
+-v, --verbose     向 stderr 输出详细工具/仓库/命令诊断（与 --json 兼容）
 ```
 
 说明：`--lang` 是全局界面语言（`en` 默认，`zh-CN` 支持）；`init --languages` 选择并物化语言规则包（如 `rust,cpp`）到 `.agents/rules/<lang>/`，同时物化已声明的默认规则包（`rules/common`）；未知包在任何写入前退出 2。`init --mcp` 默认生成显式 4 项（按 catalog 默认：codegraph/serena 启用，playwright/mcap 禁用）并生成可执行 launcher 模板。`init --memory [BACKEND]` 选择记忆后端（只写参数时默认 `basic-memory`，可选 `reme`、`sqlite-fts5`、`markdown`、`none`），写入 `targets.json.memory`，并对非 `none` 后端通过初始 packs 物化五个记忆模板与 `skills/memory-curation`；未知后端在任何写入前退出 2。`mcp enable/disable` 只修改 `<repo>/.agents/mcp.json`，成功后提示 `sync`/`check` 下一步；未知名称或未初始化仓库退出 2；派生 memory 服务器名由 `targets.json.memory` 管理，不能在此切换。`--repo` 不合法退出 2。

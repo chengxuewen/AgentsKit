@@ -43,7 +43,7 @@ AgentsKit/
     workspace.py         explicit workspace manifest validation, aggregation and memory summaries
     plan.py              RenderPlan computation and guarded writes
     guard.py             path/symlink/forbidden_paths guard
-    gitutil.py           read-only git wrappers (is_git_repo/head_sha/worktrees)
+    gitutil.py           read-only git wrappers (is_git_repo/head_sha/worktrees/index_snapshot/worktree_project_roots)
     adapters/
       base.py            Adapter abstraction and capability set
       common.py          shared adapter planning (paths, delivery, role downgrade, rules/skills/agents)

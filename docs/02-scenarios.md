@@ -96,7 +96,7 @@ Constraints: submodule owns its source; parent owns its host declarations and ge
 
 ## Scenario 6: Worktrees and Nested Projects
 
-- **Worktrees**: planned `agents-kit check --worktrees` / `sync --worktrees` will check/sync generated layers across Git worktrees of the same repo, catching cases like missing `.mcp.json` in ms_rtc `deck`; both flags are reserved and exit 2 today, so run `check` per worktree or use explicit `.agents/workspace.json` governance. Memory stays committed as today, no lock service.
+- **Worktrees**: `agents-kit check --worktrees` validates generated layers across all registered Git worktrees of the repo (JSON returns per-worktree results and flattened findings), catching cases like missing `.mcp.json` in ms_rtc `deck`; `sync --worktrees` runs sync sequentially in each worktree (preview with `--dry-run --diff`). Memory stays committed as today, no lock service.
 - **Nested projects (MSRCS)**: `agents-kit check --nested` remains the lightweight read-only report; explicit multi-level collaboration uses `.agents/workspace.json` plus `agents-kit workspace validate/check/sync` (root owns aggregated generated layer, children stay read-only).
 
 ## Scenario 7: Offline / Intranet Hosts

@@ -8,7 +8,7 @@ from typing import Any, Dict, List, Optional
 from ..config import ConfigError, find_targets_path, load_targets_from_path
 from ..gates import GATES
 from ..gates.base import GateContext
-from ..gitutil import GitError, index_snapshot
+from ..gitutil import GitError, index_snapshot, worktree_project_roots
 from ..i18n import Translator
 from ..mcp import resolve_path_context
 
@@ -82,8 +82,45 @@ def run_check(
     targets: Optional[str] = None,
     nested: bool = False,
     staged: bool = False,
+    worktrees: bool = False,
 ) -> Dict[str, Any]:
     repo_abs = os.path.abspath(repo)
+    if staged and worktrees:
+        raise ConfigError(tr.t("err.check_staged_worktrees"))
+    if worktrees:
+        try:
+            roots = worktree_project_roots(repo_abs)
+        except GitError as exc:
+            raise ConfigError(tr.t("err.worktrees_unavailable", detail=str(exc)))
+        results: List[Dict[str, Any]] = []
+        flat_findings: List[Dict[str, Any]] = []
+        for root in roots:
+            result = _run_check_at(
+                root,
+                tr,
+                source=source,
+                target_root=target_root,
+                targets=targets,
+                nested=nested,
+            )
+            result["staged"] = False
+            result["worktree"] = root
+            results.append(result)
+            for finding in result["findings"]:
+                item = dict(finding)
+                item["worktree"] = root
+                flat_findings.append(item)
+        errors = sum(int(item.get("errors") or 0) for item in results)
+        warnings = sum(int(item.get("warnings") or 0) for item in results)
+        return {
+            "repo": repo_abs,
+            "staged": False,
+            "worktrees": results,
+            "findings": flat_findings,
+            "errors": errors,
+            "warnings": warnings,
+            "ok": errors == 0,
+        }
     if not staged:
         data = _run_check_at(repo_abs, tr, source=source, target_root=target_root, targets=targets, nested=nested)
         data["staged"] = False

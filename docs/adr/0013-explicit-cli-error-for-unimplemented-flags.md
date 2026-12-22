@@ -27,3 +27,7 @@ Implementation and tests are tracked in the accepted v0.2 hardening batch; curre
 ## Implementation update (2026-12-21)
 
 All reserved flags listed above now fail explicitly with localized exit 2 before side effects. `--nested` is no longer reserved: it runs the read-only nested-project report gate. `--staged` is no longer reserved either: it exports the Git index snapshot to a temporary directory and runs the read-only gates against it (exit 2 outside Git or on an unreadable index). `--worktrees`/`sync --worktrees`/`init --with-hooks`/`-v/--verbose` remain rejected until implemented.
+
+## Implementation update (2026-12-22, remaining flags)
+
+All previously reserved flags now have real behavior and tests: `--staged` (Git index snapshot), `check/sync --worktrees` (all registered Git worktrees), `init --with-hooks` (writes executable `.githooks/pre-commit` unless it already exists) and `-v/--verbose` (stderr diagnostics safe with `--json`). No CLI flag remains a silent placeholder; unknown flags keep normal argparse exit 2 errors.

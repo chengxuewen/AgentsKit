@@ -44,7 +44,7 @@ English | [简体中文](zh-CN/08-risks-decisions.md)
 | [ADR-0010](adr/0010-launcher-catalog-snapshot-separation.md) | Generic launcher core + generated catalog snapshot, both managed and drift-checked by `sync`/`check` |
 | [ADR-0011](adr/0011-cross-platform-launcher-semantic-consistency.md) | POSIX/Windows launcher wrapper semantic equivalence in check + non-failing platform warning to run `sync` |
 | [ADR-0012](adr/0012-packaging-resource-embedding.md) | Keep top-level `packs/`/`templates/` authoring source; embed at build time; unified resource loader + parity test |
-| [ADR-0013](adr/0013-explicit-cli-error-for-unimplemented-flags.md) | Unimplemented CLI flags (`--worktrees`/`--with-hooks`/`-v`; `--nested` and `--staged` are implemented) fail explicitly with exit 2 |
+| [ADR-0013](adr/0013-explicit-cli-error-for-unimplemented-flags.md) | Reserved CLI flags now have real behavior and tests (`--nested`, `--staged`, `--worktrees`, `--with-hooks`, `-v/--verbose`); no silent placeholders remain |
 | [ADR-0014](adr/0014-mcp-local-read-boundary-and-leak-scan.md) | `.agents/mcp.local.json` read at launcher runtime + read-only leak scan in `check`; other commands never read it |
 | [ADR-0015](adr/0015-ci-authoritative-quality-gates.md) | CI multi-OS/Python matrix + commit-range lint + staged-snapshot pre-commit implemented as final authority; lightweight stdlib local hooks stay optional; release upload pending |
 | [ADR-0016](adr/0016-self-governance-non-mcp-transition.md) | v0.2 manual AGENTS markers + lightweight self-governance validation; v0.3 full non-MCP RenderPlan rendering/drift |

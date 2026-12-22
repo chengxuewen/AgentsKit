@@ -299,6 +299,37 @@ def _human_findings(findings, tr: Translator) -> List[str]:
     return lines
 
 
+def _emit_sync_result(data, tr: Translator, show_diff: bool = False, prune: bool = False) -> None:
+    if show_diff and data.get("diff"):
+        sys.stdout.write(data["diff"])
+        if not data["diff"].endswith("\n"):
+            sys.stdout.write("\n")
+    for warning in data.get("warnings") or []:
+        sys.stderr.write(
+            "agents-kit: warning: %s %s: %s\n"
+            % (warning.get("code", "WARNING"), warning.get("path", "-"), warning.get("message", ""))
+        )
+    if not prune:
+        for stale in data.get("stale") or []:
+            sys.stderr.write(
+                "agents-kit: warning: %s %s: %s\n"
+                % (stale.get("code", "ADAPTER_STALE"), stale.get("path", "-"), stale.get("message", ""))
+            )
+    for path in data.get("written") or []:
+        if data.get("dry_run"):
+            sys.stdout.write(tr.t("msg.would_write", path=path) + "\n")
+        else:
+            sys.stdout.write(tr.t("msg.wrote", path=path) + "\n")
+    for path in data.get("pruned") or []:
+        sys.stdout.write(tr.t("msg.pruned", path=path) + "\n")
+    for path in data.get("would_prune") or []:
+        sys.stdout.write(tr.t("msg.would_prune", path=path) + "\n")
+    for path in data.get("cache_pruned") or []:
+        sys.stdout.write(tr.t("msg.cache_pruned", path=path) + "\n")
+    for path in data.get("cache_would_prune") or []:
+        sys.stdout.write(tr.t("msg.cache_would_prune", path=path) + "\n")
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     raw_argv = list(sys.argv[1:] if argv is None else argv)
     pre_locale, pre_warning = resolve_locale(pre_scan_locale(raw_argv))
@@ -331,19 +362,14 @@ def main(argv: Optional[List[str]] = None) -> int:
         sys.stderr.write(banner + "\n")
 
     command = args.command
-    rejected_flags = []
     if getattr(args, "verbose", False):
-        rejected_flags.append("--verbose")
-    if command == "init" and getattr(args, "with_hooks", False):
-        rejected_flags.append("--with-hooks")
-    if command == "sync" and getattr(args, "worktrees", False):
-        rejected_flags.append("--worktrees")
-    if command == "check":
-        if getattr(args, "worktrees", False):
-            rejected_flags.append("--worktrees")
-    if rejected_flags:
-        sys.stderr.write("agents-kit: %s\n" % tr.t("err.flag_not_implemented", flag=", ".join(rejected_flags)))
-        return 2
+        sys.stderr.write(
+            "agents-kit: %s\n"
+            % tr.t("verbose.tool", version=info.version, source=info.source, path=info.path or "-")
+        )
+        sys.stderr.write(
+            "agents-kit: %s\n" % tr.t("verbose.repo", repo=repo, command=command or "-")
+        )
     if command is None:
         parser.print_help()
         return 0
@@ -416,9 +442,12 @@ def main(argv: Optional[List[str]] = None) -> int:
                 hosts=args.hosts,
                 mcp=args.mcp,
                 memory=getattr(args, "memory", None),
+                with_hooks=bool(getattr(args, "with_hooks", False)),
             )
             for path in data.get("written") or []:
                 sys.stdout.write(tr.t("msg.wrote", path=path) + "\n")
+            if data.get("hook_path"):
+                sys.stdout.write(tr.t("msg.init_hook", path=data["hook_path"]) + "\n")
             if data.get("memory_backend"):
                 sys.stdout.write(tr.t("msg.memory_backend", backend=data["memory_backend"]) + "\n")
                 if data.get("memory_install_hint"):
@@ -467,35 +496,16 @@ def main(argv: Optional[List[str]] = None) -> int:
                 target_root=args.target_root,
                 targets=args.targets,
                 prune=bool(args.prune),
+                worktrees=bool(getattr(args, "worktrees", False)),
             )
-            if args.diff and data.get("diff"):
-                sys.stdout.write(data["diff"])
-                if not data["diff"].endswith("\n"):
-                    sys.stdout.write("\n")
-            for warning in data.get("warnings") or []:
-                sys.stderr.write(
-                    "agents-kit: warning: %s %s: %s\n"
-                    % (warning.get("code", "WARNING"), warning.get("path", "-"), warning.get("message", ""))
-                )
-            if not args.prune:
-                for stale in data.get("stale") or []:
-                    sys.stderr.write(
-                        "agents-kit: warning: %s %s: %s\n"
-                        % (stale.get("code", "ADAPTER_STALE"), stale.get("path", "-"), stale.get("message", ""))
+            if data.get("worktrees") is not None:
+                for item in data["worktrees"]:
+                    sys.stdout.write(
+                        tr.t("worktree.header", path=item.get("worktree") or item.get("repo", "")) + "\n"
                     )
-            for path in data.get("written") or []:
-                if data.get("dry_run"):
-                    sys.stdout.write(tr.t("msg.would_write", path=path) + "\n")
-                else:
-                    sys.stdout.write(tr.t("msg.wrote", path=path) + "\n")
-            for path in data.get("pruned") or []:
-                sys.stdout.write(tr.t("msg.pruned", path=path) + "\n")
-            for path in data.get("would_prune") or []:
-                sys.stdout.write(tr.t("msg.would_prune", path=path) + "\n")
-            for path in data.get("cache_pruned") or []:
-                sys.stdout.write(tr.t("msg.cache_pruned", path=path) + "\n")
-            for path in data.get("cache_would_prune") or []:
-                sys.stdout.write(tr.t("msg.cache_would_prune", path=path) + "\n")
+                    _emit_sync_result(item, tr, show_diff=bool(args.diff), prune=bool(args.prune))
+            else:
+                _emit_sync_result(data, tr, show_diff=bool(args.diff), prune=bool(args.prune))
             return 0
 
         if command == "workspace":
@@ -697,9 +707,21 @@ def main(argv: Optional[List[str]] = None) -> int:
                 targets=args.targets,
                 nested=bool(args.nested),
                 staged=bool(getattr(args, "staged", False)),
+                worktrees=bool(getattr(args, "worktrees", False)),
             )
             if args.as_json:
                 _print_json(data)
+            elif data.get("worktrees") is not None:
+                for item in data["worktrees"]:
+                    sys.stdout.write(
+                        tr.t("worktree.header", path=item.get("worktree") or item.get("repo", "")) + "\n"
+                    )
+                    findings = item.get("findings") or []
+                    if not findings:
+                        sys.stdout.write(tr.t("msg.check_ok") + "\n")
+                    else:
+                        for line in _human_findings(findings, tr):
+                            sys.stdout.write(line + "\n")
             else:
                 findings = data.get("findings") or []
                 if not findings:

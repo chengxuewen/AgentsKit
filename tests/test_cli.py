@@ -192,24 +192,125 @@ class CliTest(unittest.TestCase):
             self.assertEqual(proc.returncode, 2)
             self.assertIn("请先运行 agents-kit init", proc.stderr)
 
-    def test_unimplemented_flags_exit_2_without_side_effects(self):
+    def test_verbose_and_init_with_hooks(self):
+        proc = self.run_cli(["--repo", ROOT, "-v", "status", "--json"])
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("verbose: tool=", proc.stderr)
+        self.assertIn("verbose: repo=", proc.stderr)
+        self.assertIn("command=status", proc.stderr)
+        json.loads(proc.stdout)
+        proc = self.run_cli(["--lang", "zh-CN", "--repo", ROOT, "status", "-v"])
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("详细：工具=", proc.stderr)
+
         with tempfile.TemporaryDirectory() as tmp:
-            cases = [
-                (["--repo", tmp, "init", "--with-hooks"], "--with-hooks"),
-                (["--repo", tmp, "sync", "--worktrees"], "--worktrees"),
-                (["--repo", tmp, "check", "--worktrees"], "--worktrees"),
-                (["--repo", tmp, "status", "-v"], "--verbose"),
-                (["-v", "--repo", tmp, "status"], "--verbose"),
-            ]
-            for args, flag in cases:
-                proc = self.run_cli(args)
-                self.assertEqual(proc.returncode, 2, (args, proc.stdout, proc.stderr))
-                self.assertIn("not implemented", proc.stderr.lower(), args)
-                self.assertIn(flag, proc.stderr, args)
+            proc = self.run_cli(["--repo", tmp, "init", "--with-hooks"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertIn("hook: .githooks/pre-commit", proc.stdout)
+            hook_path = os.path.join(tmp, ".githooks", "pre-commit")
+            self.assertTrue(os.path.isfile(hook_path))
+            with open(hook_path, encoding="utf-8") as handle:
+                hook = handle.read()
+            self.assertIn("check --staged", hook)
+            self.assertIn("AGENTS_KIT_DEV", hook)
+            if os.name != "nt":
+                self.assertTrue(os.stat(hook_path).st_mode & 0o100)
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, ".githooks"))
+            with open(os.path.join(tmp, ".githooks", "pre-commit"), "w", encoding="utf-8") as handle:
+                handle.write("existing hook\n")
+            proc = self.run_cli(["--repo", tmp, "init", "--with-hooks"])
+            self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+            self.assertIn("refusing to overwrite", proc.stderr)
             self.assertFalse(os.path.exists(os.path.join(tmp, ".agents")))
-            proc = self.run_cli(["--lang", "zh-CN", "--repo", tmp, "check", "--worktrees"])
+
+    def test_check_and_sync_worktrees(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            proc = self.run_cli(["--repo", tmp, "check", "--worktrees"])
             self.assertEqual(proc.returncode, 2)
-            self.assertIn("尚未实现", proc.stderr)
+            self.assertIn("worktree list", proc.stderr)
+            proc = self.run_cli(["--lang", "zh-CN", "--repo", tmp, "sync", "--worktrees"])
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("worktree 列表", proc.stderr)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            init = subprocess.run(["git", "init", "-q", tmp], capture_output=True, text=True)
+            if init.returncode != 0:
+                self.skipTest("git not available")
+            proc = self.run_cli(["--repo", tmp, "init"])
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            proc = self.run_cli(["--repo", tmp, "sync"])
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            hooks = os.path.join(tmp, "no-hooks")
+            os.makedirs(hooks, exist_ok=True)
+
+            def git(*args, cwd=None):
+                return subprocess.run(
+                    [
+                        "git", "-C", cwd or tmp,
+                        "-c", "user.name=Test", "-c", "user.email=test@example.com",
+                        "-c", "core.hooksPath=" + hooks,
+                    ] + list(args),
+                    capture_output=True,
+                    text=True,
+                )
+
+            self.assertEqual(git("add", "-A").returncode, 0)
+            commit = git("commit", "-q", "-m", "chore(test): seed worktree fixture")
+            self.assertEqual(commit.returncode, 0, commit.stderr)
+            linked = os.path.join(tmp, "linked")
+            add = git("worktree", "add", "-q", "-b", "linked-branch", linked, "HEAD")
+            if add.returncode != 0:
+                self.skipTest("git worktree unavailable: %s" % add.stderr)
+
+            proc = self.run_cli(["--repo", tmp, "check", "--worktrees", "--staged"])
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("cannot be combined", proc.stderr)
+
+            proc = self.run_cli(["--repo", tmp, "check", "--worktrees", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            data = json.loads(proc.stdout)
+            self.assertTrue(data["ok"])
+            self.assertEqual(len(data["worktrees"]), 2)
+            paths = {os.path.realpath(item["worktree"]) for item in data["worktrees"]}
+            self.assertIn(os.path.realpath(tmp), paths)
+            self.assertIn(os.path.realpath(linked), paths)
+
+            linked_mcp = os.path.join(linked, ".mcp.json")
+            with open(linked_mcp, encoding="utf-8") as handle:
+                mcp = json.load(handle)
+            mcp["mcpServers"]["local-codegraph"]["args"] = ["linked-tampered"]
+            with open(linked_mcp, "w", encoding="utf-8") as handle:
+                json.dump(mcp, handle, indent=2)
+                handle.write("\n")
+
+            proc = self.run_cli(["--repo", tmp, "check", "--worktrees", "--json"])
+            self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+            data = json.loads(proc.stdout)
+            self.assertFalse(data["ok"])
+            by_wt = {os.path.realpath(item["worktree"]): item for item in data["worktrees"]}
+            self.assertTrue(by_wt[os.path.realpath(tmp)]["ok"])
+            self.assertFalse(by_wt[os.path.realpath(linked)]["ok"])
+            self.assertIn("MCP_DRIFT", [f["code"] for f in by_wt[os.path.realpath(linked)]["findings"]])
+            self.assertTrue(all("worktree" in f for f in data["findings"]))
+
+            proc = self.run_cli(["--repo", tmp, "sync", "--worktrees", "--dry-run"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertEqual(proc.stdout.count("worktree:"), 2)
+            self.assertIn("would write .mcp.json", proc.stdout)
+            with open(linked_mcp, encoding="utf-8") as handle:
+                self.assertIn("linked-tampered", handle.read())
+
+            proc = self.run_cli(["--repo", tmp, "sync", "--worktrees"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertEqual(proc.stdout.count("worktree:"), 2)
+            self.assertIn("wrote .mcp.json", proc.stdout)
+            proc = self.run_cli(["--repo", tmp, "check", "--worktrees", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            human = self.run_cli(["--repo", tmp, "check", "--worktrees"])
+            self.assertEqual(human.returncode, 0, human.stdout + human.stderr)
+            self.assertEqual(human.stdout.count("worktree:"), 2)
+            self.assertIn("check: ok", human.stdout)
 
     def test_adopt_conflict_and_placeholder_commands_exit_2(self):
         with tempfile.TemporaryDirectory() as tmp:

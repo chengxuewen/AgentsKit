@@ -7,6 +7,7 @@ from typing import Any, Dict, List, Optional
 
 from ..adapters.render import expected_adapter_plan, prune_stale_entries, stale_adapter_outputs
 from ..config import ConfigError, find_targets_path, load_targets_from_path
+from ..gitutil import GitError, worktree_project_roots
 from ..guard import GuardError
 from ..i18n import Translator
 from ..mcp import (
@@ -34,7 +35,7 @@ def _load_targets_for_sync(repo_abs: str, targets_path: Optional[str], tr: Trans
     return load_targets_from_path(path)
 
 
-def run_sync(
+def _run_sync_at(
     repo: str,
     tr: Translator,
     dry_run: bool = False,
@@ -153,3 +154,47 @@ def run_sync(
         "planned": [item.path for item in plan.files],
         "warnings": [f.to_dict() for f in adapter_warnings] + list(memory_warnings),
     }
+
+
+def run_sync(
+    repo: str,
+    tr: Translator,
+    dry_run: bool = False,
+    show_diff: bool = False,
+    source: Optional[str] = None,
+    target_root: Optional[str] = None,
+    targets: Optional[str] = None,
+    prune: bool = False,
+    worktrees: bool = False,
+) -> Dict[str, Any]:
+    repo_abs = os.path.abspath(repo)
+    if not worktrees:
+        return _run_sync_at(
+            repo_abs,
+            tr,
+            dry_run=dry_run,
+            show_diff=show_diff,
+            source=source,
+            target_root=target_root,
+            targets=targets,
+            prune=prune,
+        )
+    try:
+        roots = worktree_project_roots(repo_abs)
+    except GitError as exc:
+        raise ConfigError(tr.t("err.worktrees_unavailable", detail=str(exc)))
+    results: List[Dict[str, Any]] = []
+    for root in roots:
+        result = _run_sync_at(
+            root,
+            tr,
+            dry_run=dry_run,
+            show_diff=show_diff,
+            source=source,
+            target_root=target_root,
+            targets=targets,
+            prune=prune,
+        )
+        result["worktree"] = root
+        results.append(result)
+    return {"repo": repo_abs, "worktrees": results, "dry_run": bool(dry_run)}

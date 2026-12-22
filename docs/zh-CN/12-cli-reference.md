@@ -16,7 +16,7 @@
 --kit-bin PATH    指定 kit 可执行文件/路径（开发/排障身份覆盖）；AGENTS_KIT_FORBID_DEV=1 时拒绝
 --lang LOCALE     界面语言：en（默认）| zh-CN；也支持 AGENTS_KIT_LANG，--lang 优先；
                   未知语言打印警告并回退 en（退出 0）
--v, --verbose     保留（尚未实现）；使用即退出 2
+-v, --verbose     向 stderr 输出详细工具/仓库/命令诊断（与 --json 兼容）；按命令返回 0/2
 -V, --version     打印 agents-kit 版本并退出 0
 -h, --help        本地化帮助（英文或 zh-CN）；子命令/动作同样支持
 ```
@@ -56,7 +56,7 @@ agents-kit init [--languages LANG[,LANG...]]... [--hosts opencode,project]
 - `--mcp`：省略或只写 `--mcp` 时按 catalog `default_enabled` 生成显式 4 项（codegraph/serena 启用，playwright/mcap 禁用）；`all` 全启用；`none` 全禁用；逗号列表仅启用指定内置项。未知名称在写入前退出 2。
 - `--memory`：省略 = 不写 memory 字段（保留旧行为）；只写 `--memory` = `basic-memory`；其他值 `reme`、`sqlite-fts5`、`markdown`、`none`。非 `none` 后端写入 `targets.json.memory`，并向初始 packs 追加五个 `memorys/*` 与 `skills/memory-curation`。未知后端在任何写入前退出 2；随后运行 `sync` 渲染派生 MCP 条目/router/缓存资产。
 - 写入 `.agents/mcp.json` schema 2、`.agents/mcp.local.json.example`、`.agents/targets.json` 以及 launcher 文件 `scripts/agents/mcp-launch.py`（共享核心）、`scripts/agents/mcp-launch.sh`（可执行 POSIX 包装）与 `scripts/agents/mcp-launch.cmd`（Windows 包装）。所有写入目标先过 guard 再统一落盘。
-- `--with-hooks` 为保留参数（尚未实现），使用即退出 2 且不写入文件。
+- `--with-hooks` 写入可执行 `.githooks/pre-commit`（POSIX shell hook，运行 `agents-kit --repo "$ROOT" check --staged`，或通过 `AGENTS_KIT_DEV` 回退到 `python3 -m agents_kit`）并打印 `git config core.hooksPath .githooks` 提示。若 `.githooks/pre-commit` 已存在则拒绝覆盖（写入任何文件前退出 2）。
 - `.agents/targets.json` 或 `.agents/mcp.json` 已存在时拒绝并退出 2。
 
 ## adopt
@@ -143,7 +143,8 @@ agents-kit sync [--dry-run] [--prune] [--diff] [--worktrees]
   - `--target-root PATH`：生成层根目录（默认 `--repo`）。
   - `--targets PATH`：targets 配置路径覆盖。
   - 当 `--source` 与 `<target-root>/.agents` 不同时，父仓 `.agents/mcp.json` 按字段覆盖项目配置（`env` 按 key 合并）。adapter 源相对 `--source` 解析、输出相对 `--target-root` 解析，子模块 `.agents/` 不被修改。
-- Guard：落盘前校验全部目标；拒绝写 canonical `.agents/`、路径穿越、符号链接目标/父目录与 `forbidden_paths`，拒绝时退出 2。`--worktrees` 为保留参数（尚未实现），使用即退出 2。
+- Guard：落盘前校验全部目标；拒绝写 canonical `.agents/`、路径穿越、符号链接目标/父目录与 `forbidden_paths`，拒绝时退出 2。
+- `--worktrees` 解析已关联 Git worktree（保留仓库子目录映射）并逐个顺序运行 sync，每个结果打印 `worktree:` 标题；仓库/worktree 列表不可读时退出 2。
 
 ## check
 
@@ -153,7 +154,7 @@ agents-kit check [--staged] [--worktrees] [--nested] [--json]
 ```
 
 - 严格只读；需要 `.agents/targets.json`（或 `--targets`），未初始化/JSON 非法/不支持 schema 退出 2。
-- 运行 `mcp`、`skills`、`rules`、`memory`、`drift` 门禁；`--nested` 额外运行只读嵌套项目报告（仅 warning）。`--staged` 临时导出 Git 索引快照校验且不触碰工作树（只读 git 导出；非 Git 或索引不可读退出 2；`--source`/`--target-root`/`--targets` 必须为仓库相对路径且不得越出快照；JSON 增加 `"staged": true` 并将结果路径映射回 `--repo`）。`--worktrees` 为保留参数（尚未实现），使用即退出 2。
+- 运行 `mcp`、`skills`、`rules`、`memory`、`drift` 门禁；`--nested` 额外运行只读嵌套项目报告（仅 warning）。`--staged` 临时导出 Git 索引快照校验且不触碰工作树（只读 git 导出；非 Git 或索引不可读退出 2；`--source`/`--target-root`/`--targets` 必须为仓库相对路径且不得越出快照；JSON 增加 `"staged": true` 并将结果路径映射回 `--repo`）。`--worktrees` 校验所有已注册 Git worktree（保留仓库子目录映射），返回 `worktrees[]` 逐 worktree 结果与带 `worktree` 的顶层扁平 `findings`；不能与 `--staged` 同时使用（退出 2），非 Git 或 worktree 列表不可读时退出 2。
 - 校验内容：`.agents/mcp.json` schema/字段（旧 schema 1 给 warning）、内置/自定义选择合法、启用项 launcher 存在、`local-mcap` 有 provider 或显式 command、生成层 `.mcp.json` 与 opencode `mcp` 与选择一致、禁用项无残留、生成层无 `.agents/mcp.local.json`/secret 类泄漏，以及 adapter 输出/软链漂移（`ADAPTER_GENERATED_MISSING`、`ADAPTER_DRIFT`、`ADAPTER_CONFIG_INVALID` 与 `ADAPTER_SURFACE_UNSUPPORTED`/`ADAPTER_UNKNOWN_HOST` 警告）。
 - 人类输出打印 `check: ok`（中文 `check：通过`）或 finding 行；`--json` 输出结构化 findings。
 - 退出 `0` 无问题或仅 warning；`1` 存在 error finding；`2` 用法/配置/guard 错误。

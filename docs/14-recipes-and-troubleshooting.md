@@ -124,7 +124,7 @@ PYTHONPATH=/path/to/AgentsKit python3 -m agents_kit --repo . check --json
 ```
 
 - Exit 1 means findings (run `sync` for drift, fix config/provider for errors); exit 2 means invalid invocation/config/guard problem.
-- `check` runs the MCP gate plus lightweight `skills`/`rules`/`memory`/`drift` gates (including root marker content, lock/pack ledger, adapter output drift/stale), and `--nested` runs the opt-in nested report; `--staged` validates the staged Git index snapshot without touching the worktree (exit 2 outside Git/invalid index); `--worktrees` is reserved and exits 2 (tracked in the backlog). `upgrade` and `claude`/`cursor`/`codex` adapters remain roadmap items.
+- `check` runs the MCP gate plus lightweight `skills`/`rules`/`memory`/`drift` gates (including root marker content, lock/pack ledger, adapter output drift/stale), and `--nested` runs the opt-in nested report; `--staged` validates the staged Git index snapshot without touching the worktree (exit 2 outside Git/invalid index); `--worktrees` validates/syncs all registered Git worktrees (per-worktree results; cannot combine `--staged` and `--worktrees`). `upgrade` and `claude`/`cursor`/`codex` adapters remain roadmap items.
 - In CI, pin the AgentsKit checkout/commit and call it via `PYTHONPATH`/`scripts/agents-kit` (or a future pinned package); set `AGENTS_KIT_FORBID_DEV=1` if no dev overrides should be allowed. Never hand-edit generated `.mcp.json`/`.opencode/opencode.json`; change `.agents/mcp.json` and run `sync`.
 
 ### P-mode: Submodule Parent/Child Layout

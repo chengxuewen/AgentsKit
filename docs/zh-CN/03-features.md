@@ -7,7 +7,7 @@
 | 模块 | 职责 | MVP | 后续 |
 |---|---|---|---|
 | 模板包（packs） | 精选内置预设：22 个通用规则 + 16 个语言/领域规则包（105 个规则文件）、56 个技能（8 个薄工作流入口技能 + 48 个专项技能，ADR-0037）、27 个带输出/停止契约的专家角色、10 个带停止/交接元数据的声明式专家团、5 个记忆模板、`index.json`、6 个引用闭合 profiles（含面向单人六阶段流程的 `product-delivery`）、optional 命名空间策略、MCP pin 目录与默认 targets（见 [packs/README.md](../../packs/README.md)）；`packs list`/`packs info` 提供只读目录/闭包/文件查看；`packs install` 可把 profile/pack 物化到 `.agents/` 并维护冲突安全账本，同时传递展开工作流 `requires` 专项包；`--declared` 刷新 `targets.json` 中声明的 packs；`--adopt` 记录显式本地覆盖；`--dry-run --diff` 展示覆盖与上游变化差异；pack 源新于物化副本/覆盖基线时 `check` 报 `PACK_SOURCE_UPDATED` warning；`status --json.lock.packs_health` 分类 clean/stale/modified/missing/overridden/override_source_updated/source_unavailable；项目专属规则位于 `.agents/rules/agentskit/`；本仓库在 `.agents/` 单源编写内置规则/技能/角色/专家团内容，`packs/` 保持薄目录/profiles/模板/元数据，发布构建以 fail-closed 源/symlink/index 校验组装完整逻辑 `packs/` 资产（ADR-0024/ADR-0028/ADR-0029/ADR-0030） | ✅ | pack 独立版本/pack 升级/optional 与领域包内容 |
-| 脚手架 | `init` 生成 `.agents/` 配置（`targets.json`、`mcp.json`、本地覆盖示例）、launcher 文件与已声明的初始规则包；根文档/宿主配置由 `sync` 生成或更新，hook 参数仍为保留项（尚未实现） | ✅ | 更多语言包 |
+| 脚手架 | `init` 生成 `.agents/` 配置（`targets.json`、`mcp.json`、本地覆盖示例）、launcher 文件与已声明的初始规则包；`--with-hooks` 写入可执行 `.githooks/pre-commit`（已存在时拒绝覆盖）；根文档/宿主配置由 `sync` 生成或更新 | ✅ | 更多语言包 |
 | 迁移 | `adopt --check/--write` 识别旧 targets 路径与 schema | ✅ | 旧脚本清理建议 |
 | 多工作区 | 显式 `.agents/workspace.json` manifest（`members/parent/inherit`）、fail-closed 校验、根拥有的聚合生成层、本地记忆 + 只读祖先摘要、继承感知 `workspace list/validate/check/sync`、子成员写入隔离、源 symlink 拒绝、`sync/workspace sync --prune` | ✅ | `workspace init/adopt`、共享记忆 promote、工作区级 upgrade/lock |
 | 渲染引擎 | `.agents/` → 各宿主 Generated Layer，幂等确定性 | ✅ | 更多 adapter |
@@ -15,7 +15,7 @@
 | 门禁 | drift、skills、rules、memory、mcp、nested | ✅ | `--strict`、报告格式扩展 |
 | 状态/诊断 | `status --json`、`doctor` | ✅ | Orca 只读面板消费 |
 | 升级 | `upgrade --to VERSION`、lock 哈希三方合并、冲突报告 | ⚠️ 占位（退出 2） | Pack 三方升级、远程 packs |
-| Git 集成 | `check --staged`、`--worktrees`、子模块 P-mode | ⚠️ `--nested`/P-mode/`--staged` 已实现（`--staged` 只读导出 Git 索引快照到临时目录）；`--worktrees` 保留（退出 2） | worktrees 快照 |
+| Git 集成 | `check --staged`、`check/sync --worktrees`、子模块 P-mode | ✅ `--nested`/P-mode/`--staged`（临时索引快照）与 `check/sync --worktrees` 已实现；`-v/--verbose` 诊断 | 更深入 worktree 编排 |
 | 分发/覆盖 | 版本产物、缓存、离线 wheel/vendor、dev 覆盖、`FORBID_DEV` | ✅ | `dev-remote.sh`、自动发布 |
 | 本地化 | CLI 消息/帮助 + 文档支持英文（默认）与 zh-CN | ✅ | 更多语言 / locale 感知种子包 |
 | MCP 生命周期 | schema 2 内置目录（4 项）、`.agents/mcp.json` schema 2 选择/覆盖/自定义条目、带 fetch 模式的 `mcp list/status/enable/disable`、`init --mcp`、launcher 分发（固定 npm/pixi 默认允许拉取；`allow_fetch: false`/`AGENTS_KIT_MCP_OFFLINE=1` 显式离线预检）、`.mcp.json` + opencode `mcp` 渲染、`mcp` 门禁；兼容读取与迁移旧 schema 1 | ✅ | 参考 MSRCS `mcp-cli` 的 setup/sync/index；更丰富探测 |
@@ -43,7 +43,6 @@
 
 - `workspace init/adopt`；按需接入 `claude`/`cursor`/`codex` 契约 adapter；远程签名 packs。
 - `upgrade` 三方合并与 `.rej` 输出。
-- `check --worktrees`/`sync --worktrees` 快照。
 - MCP pin/launcher 探测与 setup 扩展（参考 MSRCS `scripts/gate-mcp.py`、`scripts/mcp-cli.py`），kit 不做 MCP 网关或自动安装。
 - 个人全局技能安装（Superpowers 式 `agents-kit user install`，可选）。
 - Orca 插件只读状态面板（读取 `status --json`）。
