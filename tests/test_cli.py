@@ -20,6 +20,9 @@ class CliTest(unittest.TestCase):
         env.pop("AGENTS_KIT_DEV", None)
         env.pop("AGENTS_KIT_BIN", None)
         env.pop("AGENTS_KIT_FORBID_DEV", None)
+        for key in list(env.keys()):
+            if key.startswith("GIT_"):
+                env.pop(key, None)
         if env_extra:
             env.update(env_extra)
         return subprocess.run(
@@ -244,6 +247,8 @@ class CliTest(unittest.TestCase):
             hooks = os.path.join(tmp, "no-hooks")
             os.makedirs(hooks, exist_ok=True)
 
+            clean_env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+
             def git(*args, cwd=None):
                 return subprocess.run(
                     [
@@ -253,6 +258,7 @@ class CliTest(unittest.TestCase):
                     ] + list(args),
                     capture_output=True,
                     text=True,
+                    env=clean_env,
                 )
 
             self.assertEqual(git("add", "-A").returncode, 0)

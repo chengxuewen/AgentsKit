@@ -158,8 +158,9 @@ class CommitLintTest(unittest.TestCase):
         git = subprocess.run(["git", "--version"], capture_output=True, text=True)
         if git.returncode != 0:
             self.skipTest("git not available")
+        clean_env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
         with tempfile.TemporaryDirectory() as tmp:
-            init = subprocess.run(["git", "init", "-q", tmp], capture_output=True, text=True)
+            init = subprocess.run(["git", "init", "-q", tmp], capture_output=True, text=True, env=clean_env)
             if init.returncode != 0:
                 self.skipTest("git init not available")
 
@@ -175,12 +176,14 @@ class CommitLintTest(unittest.TestCase):
                     ],
                     capture_output=True,
                     text=True,
+                    env=clean_env,
                 )
                 self.assertEqual(proc.returncode, 0, proc.stderr)
                 return subprocess.run(
                     ["git", "-C", tmp, "rev-parse", "HEAD"],
                     capture_output=True,
                     text=True,
+                    env=clean_env,
                 ).stdout.strip()
 
             good = commit("docs(cli): document range lint\n\nExplain the range mode.\n")
