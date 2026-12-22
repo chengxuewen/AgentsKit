@@ -104,7 +104,18 @@
       "teams/migration-team",
       "teams/release-readiness-team",
       "teams/security-audit-team",
-      "teams/ui-design-team"
+      "teams/ui-design-team",
+      "agents/design-reviewer",
+      "skills/codebase-design",
+      "skills/prototype",
+      "skills/deliver-feature",
+      "skills/review-change",
+      "skills/debug-fix",
+      "skills/refactor-architecture",
+      "skills/ui-delivery",
+      "skills/security-release",
+      "skills/research-decide",
+      "skills/docs-governance"
     ],
     "files": {
       ".agents/rules/common/accessibility.md": {
@@ -124,7 +135,7 @@
         "pack": "rules/common"
       },
       ".agents/rules/common/communication.md": {
-        "sha256": "97a8d16c5f0812a76f3e4cecd3aed062b734cbdb1c50b0e075b81c75b5c0a0e3",
+        "sha256": "19adaf7eb7643f38d4c1c5d0859f6e2e80c773776f102fa410721e9290d817c8",
         "pack": "rules/common"
       },
       ".agents/rules/common/constraints.md": {
@@ -184,7 +195,7 @@
         "pack": "rules/common"
       },
       ".agents/rules/common/skill-guide.md": {
-        "sha256": "765fbb79d02da2da0ecfbba9a735004697abfc8259934d68697ca7c0698b7a64",
+        "sha256": "752e3530380af64c1cfffec10e07578bab705ad683684a52d3a91d89722872f0",
         "pack": "rules/common"
       },
       ".agents/rules/common/testing.md": {
@@ -524,7 +535,7 @@
         "pack": "rules/web"
       },
       ".agents/rules/web/design-quality.md": {
-        "sha256": "c4288c0c2c832422a59a1208ac9695125d405cff32335dfa423513d661521622",
+        "sha256": "6bb239d2d2c4c46f624e453298d07279f1feef31809425e1a2bf7b82fa59d84f",
         "pack": "rules/web"
       },
       ".agents/rules/web/hooks.md": {
@@ -552,15 +563,15 @@
         "pack": "skills/accessibility-engineering"
       },
       ".agents/skills/api-interface-design/SKILL.md": {
-        "sha256": "aab9bd86ebc2cf35079b81a7ee7a7b93ef0aa8eb5feabf20a8505f01daaa1c7f",
+        "sha256": "c51e3c4b1946c9643517e9c4a74e6c76598dd77c3304cd5fd0d487320da186a2",
         "pack": "skills/api-interface-design"
       },
       ".agents/skills/brainstorming/SKILL.md": {
-        "sha256": "0e761dd9869e6baa8ba073c34c7dffd87753bf5ef8c8fac2acf880408b9d8e6e",
+        "sha256": "63d4a7696eefe588da244cf13099577e50267fa915b057f2512df6986d4bd6c4",
         "pack": "skills/brainstorming"
       },
       ".agents/skills/browser-testing/SKILL.md": {
-        "sha256": "920a68a7a34ceb46b9b2ebe428ad08921b19747eeee58a69041bee27b38670b9",
+        "sha256": "8c61a1a136896b94fdbea219fa78ff3c7803e0319d119e3980e0e075d6cc27bf",
         "pack": "skills/browser-testing"
       },
       ".agents/skills/ci-cd-automation/SKILL.md": {
@@ -568,11 +579,11 @@
         "pack": "skills/ci-cd-automation"
       },
       ".agents/skills/code-simplification/SKILL.md": {
-        "sha256": "841886c263846944b0d01be93fa6159c9101b13c33f29abd105104c923dddf95",
+        "sha256": "e1c7df1219887444b5ef48a936494549cb1fa005c804e7a2bd5cc34e8e27894d",
         "pack": "skills/code-simplification"
       },
       ".agents/skills/context-engineering/SKILL.md": {
-        "sha256": "95dbe074661d5763f7c820d1f13be0d0c4afbad3068000e14e7cf686d462f935",
+        "sha256": "c77a0be27835058869724374ee9142362b49eb084b1dc2a59718f102c9368289",
         "pack": "skills/context-engineering"
       },
       ".agents/skills/deprecation-and-migration/SKILL.md": {
@@ -584,43 +595,43 @@
         "pack": "skills/dispatching-parallel-agents"
       },
       ".agents/skills/documentation-and-adrs/SKILL.md": {
-        "sha256": "730fd1ec40fbfefa5d6c6db9f05121312cc7f7eb680c3e12ba5c9b36fc5c0c54",
+        "sha256": "ca094f3c9ef6c0ec70302946a279b55653c5c06c328b15cefe283bdc9b510373",
         "pack": "skills/documentation-and-adrs"
       },
       ".agents/skills/domain-modeling/SKILL.md": {
-        "sha256": "d5c2081a9d7be4e2abf40002e885c1eaea154e31cc454072a577a4cb5369a46e",
+        "sha256": "ab898eb3ccc23aff57f4257147ca4bb4b61e06d59c58394375fc7cc1027a2b06",
         "pack": "skills/domain-modeling"
       },
       ".agents/skills/doubt-driven-development/SKILL.md": {
-        "sha256": "f3966de627e386c43f197e4991d3f73282a39e9eea648a0fe47c835ea2d099d4",
+        "sha256": "9566d7487caea38ed618bf4e233075f5d786bc0f6625c3061f2c2ed12267b491",
         "pack": "skills/doubt-driven-development"
       },
       ".agents/skills/ecosystem-scan/SKILL.md": {
-        "sha256": "d19dcb728b6f0c6b79f444a8ae1cb0ca78aba718965e0dc4f6dce171a2ff360a",
+        "sha256": "48480fac5c663e50b6a9d94142da13c647c2bb4f56f2adbd8f5f309e4c1ecb81",
         "pack": "skills/ecosystem-scan"
       },
       ".agents/skills/executing-plans/SKILL.md": {
-        "sha256": "568c46e49cad2ba8c71d25766fc9d1fc27376f0239833df0f8588bc6edf70c41",
+        "sha256": "be5d38ecd8015797b587807a4dd4265a4d6d13970880553b8d9dfbda02d1e996",
         "pack": "skills/executing-plans"
       },
       ".agents/skills/finishing-a-development-branch/SKILL.md": {
-        "sha256": "96ceee47c7ce868d199aab5cc1479ad4084a2b4054d092a3b6fc69c6bef4520f",
+        "sha256": "b85ddef934b41a9d1b3d488f0497f2500c3a4ead1ac0b4462d2a4629f6de201c",
         "pack": "skills/finishing-a-development-branch"
       },
       ".agents/skills/frontend-design/SKILL.md": {
-        "sha256": "dd4a68fafb5f9d9315c1ffb1d9e7437b67812c91ff7c3e4fdf597b5aef68ca00",
+        "sha256": "aec7059063b91a5a7d3ee2db55fb276e9b3115bbfdba1002b3c312ca4642ade1",
         "pack": "skills/frontend-design"
       },
       ".agents/skills/handoff/SKILL.md": {
-        "sha256": "ed86572d29577b20080c7513d1d240bcb0125bd4d7a252507846d49b1ba4569a",
+        "sha256": "894e578b85537f0e1cfbc6b2c46593a99deb73b0c2c8a6448529af822be06a3b",
         "pack": "skills/handoff"
       },
       ".agents/skills/incremental-implementation/SKILL.md": {
-        "sha256": "ebc79c06d4cb32f915d551070d94ff635790855cf9463e97f81b970fff149562",
+        "sha256": "87e26da759cc64b9be96ce60a7b7e5c55d1daca2855c72290159ac8b77c9ba72",
         "pack": "skills/incremental-implementation"
       },
       ".agents/skills/lesson-review/SKILL.md": {
-        "sha256": "2e9cb087654dd1e4d348dc0170c8639a113018d42e085d77c645010611152e43",
+        "sha256": "a8c752afbe91a1a81ab1ab06ee765fd0dfe8347cb52aae967dbf52c294f776e2",
         "pack": "skills/lesson-review"
       },
       ".agents/skills/mcp-server-builder/SKILL.md": {
@@ -640,11 +651,11 @@
         "pack": "skills/receiving-code-review"
       },
       ".agents/skills/requesting-code-review/SKILL.md": {
-        "sha256": "debe841f8c7e8db53349fe1793e03b852878923a86a9f1b94256a359d299e05c",
+        "sha256": "9836f4269f481bc69cfeaafaaee16cfe489a8c682d36d066370207d6aaaf0b7f",
         "pack": "skills/requesting-code-review"
       },
       ".agents/skills/research/SKILL.md": {
-        "sha256": "82215be5bc9e99541ad4409fa68a03c455fc5b08593505431a0df8fa751b4311",
+        "sha256": "613fc098e291c3b7da3447f57207739123cf570ffa5bfda3cbe7d1b9a46aa920",
         "pack": "skills/research"
       },
       ".agents/skills/security-hardening/SKILL.md": {
@@ -652,15 +663,15 @@
         "pack": "skills/security-hardening"
       },
       ".agents/skills/session-diagnosis/SKILL.md": {
-        "sha256": "57b54aee149e2881829f56bba7fb064250251c5b7b33755964a543f56bbae310",
+        "sha256": "a18fc9af54fd6d21eb47216af4a40a9bc8d45844a64b55bcaac24dd5dc4d87b6",
         "pack": "skills/session-diagnosis"
       },
       ".agents/skills/shipping-and-launch/SKILL.md": {
-        "sha256": "36f950840498a73c1349e9f1db9797745fbe1a626a0cd2415740dbf6a78a2527",
+        "sha256": "786f6f3ce20cbd62191327445d075cefa0cc4af10808cf12a3ea76167fec3bb3",
         "pack": "skills/shipping-and-launch"
       },
       ".agents/skills/skill-router/SKILL.md": {
-        "sha256": "0aec57118bb056014f13b56fcb224e3ba1f4ba1d7c884e2e8861500afccb7fe0",
+        "sha256": "1ad080c1e6afb16a4eff488c18d0f665ef51cf7d519d190696d6536ca9a89a08",
         "pack": "skills/skill-router"
       },
       ".agents/skills/source-driven-development/SKILL.md": {
@@ -668,19 +679,19 @@
         "pack": "skills/source-driven-development"
       },
       ".agents/skills/spec-driven-development/SKILL.md": {
-        "sha256": "a9130a520acd5c8ce1e9600aa40720d7a1cc05faefa20e543d69a4c671b7469e",
+        "sha256": "95a3d3396171e91ad134331fdf8a5ae973fbf26a8c3cfdc494932c1793d504a2",
         "pack": "skills/spec-driven-development"
       },
       ".agents/skills/subagent-driven-development/SKILL.md": {
-        "sha256": "b17a4a85b5f84e78af6dcbb1e0de3516fce2e2bc53cda64ae02a475c2e139947",
+        "sha256": "7662cf59406ffb682b6103321c659cbbe25704cbc91f7bbe2adf582832fa82f4",
         "pack": "skills/subagent-driven-development"
       },
       ".agents/skills/systematic-debugging/SKILL.md": {
-        "sha256": "977b660b4216732e048ab0e4cfa985e8473c6a6ab3c1d5a346b91c54c85ebed9",
+        "sha256": "3c352273f32118ddd4504cbba709275fa085acb07b27ae16839b7f764f83c985",
         "pack": "skills/systematic-debugging"
       },
       ".agents/skills/test-driven-development/SKILL.md": {
-        "sha256": "e2fb638e4c143e3684b583d230b2b3ddb4adab3b0157a8372d4da1881bd81344",
+        "sha256": "eb4920ac67ab0e187e9238827aec0b0f2e621ec4b421d5095a40f7cb8ac1a193",
         "pack": "skills/test-driven-development"
       },
       ".agents/skills/test-harness/SKILL.md": {
@@ -696,19 +707,19 @@
         "pack": "skills/using-git-worktrees"
       },
       ".agents/skills/using-skills/SKILL.md": {
-        "sha256": "4b340e884c82821e2ee90b9f5b3d4c1c0cfb9b34667f80ea0d809ce7649771f8",
+        "sha256": "a891cfc7733549095c6983e196b71961242ecff7267c7309e6c197309855ec56",
         "pack": "skills/using-skills"
       },
       ".agents/skills/verification-before-completion/SKILL.md": {
-        "sha256": "5e063ecf248e7f55336d52e43e27b5ca2bf50882ccd7a07bb797a06cba0e7ce4",
+        "sha256": "faa80e73a8d8cbd37b57d7e6f130ce2597584ca5284183e938b8adce97e8d7bd",
         "pack": "skills/verification-before-completion"
       },
       ".agents/skills/writing-plans/SKILL.md": {
-        "sha256": "4c9217b90246ab94275464df29ee0ddc5196d4fa7a9172742332f6f8b096254d",
+        "sha256": "26921b7afd867a9d3677ce9d807b4140972cef4a3a31c86cb9d0e7d30e84e29b",
         "pack": "skills/writing-plans"
       },
       ".agents/skills/writing-skills/SKILL.md": {
-        "sha256": "583360e4ad1778b0c4d0f185a5b52843092ffaef4eda9c804bd0f55a17943374",
+        "sha256": "cd7877ba7c6f24d4421df275a195e112166ed1e69f4bb0ae45bff31b0abb102f",
         "pack": "skills/writing-skills"
       },
       ".agents/agents/accessibility-reviewer.md": {
@@ -736,7 +747,7 @@
         "pack": "agents/cpp-reviewer"
       },
       ".agents/agents/design-lead.md": {
-        "sha256": "44d46bc16c1a31d07dcb33de2c6da30c2d2ffe8c1bb8055068f83d54203d4cd7",
+        "sha256": "0e603c75947d7bca653e76f6adbbeb5e33c8a2c93d2cb20284527907d1037236",
         "pack": "agents/design-lead"
       },
       ".agents/agents/doc-reviewer.md": {
@@ -752,7 +763,7 @@
         "pack": "agents/e2e-runner"
       },
       ".agents/agents/frontend-engineer.md": {
-        "sha256": "862620d72c1d83871697c8329c98a0ab0b5897a9ddb36b7b2799086d2d35f6bf",
+        "sha256": "9ce7265dd17e2d4641531d7adf57d3f59184179c5064f63387f9ca2500306cd2",
         "pack": "agents/frontend-engineer"
       },
       ".agents/agents/go-reviewer.md": {
@@ -832,7 +843,7 @@
         "pack": "teams/docs-governance-team"
       },
       ".agents/teams/feature-delivery-team.md": {
-        "sha256": "4a140ecbc0e04697847f6395efbab6cd5dded6a890725154b8065eef3f3b5174",
+        "sha256": "42e664284cc48e27c05601b4fa0d6865be11f623bde16dd1b4de62591a52d2f7",
         "pack": "teams/feature-delivery-team"
       },
       ".agents/teams/incident-postmortem-team.md": {
@@ -852,8 +863,52 @@
         "pack": "teams/security-audit-team"
       },
       ".agents/teams/ui-design-team.md": {
-        "sha256": "0a352fcb43e519535f40c1d9417cc7da5fe07d837811baf928783778e61c5455",
+        "sha256": "774d1746344ed104a8aacaada6b0c3f9f116d0f597fc2f3da98e9d1f2a3ad050",
         "pack": "teams/ui-design-team"
+      },
+      ".agents/agents/design-reviewer.md": {
+        "sha256": "27e84d502a394f5d0c91002c2e313e8db7b3577d1589fa63dfa60e08f78733f8",
+        "pack": "agents/design-reviewer"
+      },
+      ".agents/skills/codebase-design/SKILL.md": {
+        "sha256": "bd53cea23869c1dd13b118be2157331a2b8b40239afb2941a5cdac3553bbee32",
+        "pack": "skills/codebase-design"
+      },
+      ".agents/skills/prototype/SKILL.md": {
+        "sha256": "e56d2d3f84c75faceb5f1081cae8c7acfcbf09315804d329d68474dcd8e92818",
+        "pack": "skills/prototype"
+      },
+      ".agents/skills/deliver-feature/SKILL.md": {
+        "sha256": "336bcf0f16923a5c62f60a9d9ac7f6847c8346dae30cb309da75e6891b2ea05f",
+        "pack": "skills/deliver-feature"
+      },
+      ".agents/skills/review-change/SKILL.md": {
+        "sha256": "c60d27f9629f69ae16481e506e780111e8c4e4a2baac744780c118f3db3c66e8",
+        "pack": "skills/review-change"
+      },
+      ".agents/skills/debug-fix/SKILL.md": {
+        "sha256": "12bdd9de2aea4d3bfc1f5ce1cf2168cace4c1ecb78cff49731af9cc4cf1616c2",
+        "pack": "skills/debug-fix"
+      },
+      ".agents/skills/refactor-architecture/SKILL.md": {
+        "sha256": "bba04058af250a0ab9d3be7738690b528ba944c6cbc201159ace2d3fc9987a4f",
+        "pack": "skills/refactor-architecture"
+      },
+      ".agents/skills/ui-delivery/SKILL.md": {
+        "sha256": "27b02f0e971760147d2987ecf785b1fe439fcd75aafaeb69bd3a778274d2a05e",
+        "pack": "skills/ui-delivery"
+      },
+      ".agents/skills/security-release/SKILL.md": {
+        "sha256": "9bd74db705ed567bdfffd8e12ecc3e7125289b1e34d5b7a78a78328794ad0664",
+        "pack": "skills/security-release"
+      },
+      ".agents/skills/research-decide/SKILL.md": {
+        "sha256": "a34a55561c287ab5d06a594df7ae7a791c26a0a467671955f93668fa029a26a6",
+        "pack": "skills/research-decide"
+      },
+      ".agents/skills/docs-governance/SKILL.md": {
+        "sha256": "6ca88fba7be7498de6b5fc3d11341b48ec1879789e61200cabd797b18c7c46a0",
+        "pack": "skills/docs-governance"
       }
     }
   }

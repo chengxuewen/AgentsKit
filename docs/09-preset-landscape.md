@@ -36,13 +36,51 @@ This document records the research behind the built-in preset library in [`packs
 | Area | Location | Contents |
 |---|---|---|
 | Rules | [`packs/rules/`](../packs/rules/README.md) | 22 common rules + 16 language/domain packs (83 language/domain files; 105 rule files total) |
-| Skills | [`packs/skills/`](../packs/skills/README.md) | 46 curated skills across workflow, quality, engineering, operations, design and governance |
-| Experts / roles | [`packs/agents/`](../packs/agents/README.md) | 26 role cards (3 leads + 23 specialists/reviewers) with Output format / Stop / When-not-to-use contracts; read-only roles deny edit/write/shell |
+| Skills | [`packs/skills/`](../packs/skills/README.md) | 56 skills: 8 thin workflow entry skills ([11-workflow-layering.md](11-workflow-layering.md), ADR-0037) + 48 specialist skills across quality, engineering, operations, design and governance; aligned with mattpocock/skills engineering disciplines (ADR-0034) |
+| Experts / roles | [`packs/agents/`](../packs/agents/README.md) | 27 role cards (3 leads + 24 specialists/reviewers) with Output format / Stop / When-not-to-use contracts; read-only roles deny edit/write/shell |
 | Expert teams | [`packs/teams/`](../packs/teams/README.md) | 10 teams: feature delivery, debugging response, code review board, security audit, release readiness, docs/governance, UI design, architecture review, migration, incident postmortem; all expose stop/round/handoff/deliverable metadata |
-| Metadata/selection | [`packs/index.json`](../packs/index.json), [`packs/profiles/`](../packs/profiles/full.json), [`packs/optional/`](../packs/optional/README.md), [`packs/EVALUATION.md`](../packs/EVALUATION.md) | Machine-readable catalog; minimal/standard/frontend/backend-security/full profiles; optional namespace policy/template; offline evaluation guidance |
+| Metadata/selection | [`packs/index.json`](../packs/index.json), [`packs/profiles/`](../packs/profiles/full.json), [`packs/optional/`](../packs/optional/README.md), [`packs/EVALUATION.md`](../packs/EVALUATION.md) | Machine-readable catalog; minimal/standard/product-delivery/frontend/backend-security/full profiles; optional namespace policy/template; offline evaluation guidance |
 | Memory templates | [`packs/memorys/`](../packs/memorys/README.md) | status, conventions, decisions, pitfalls, backlog templates |
 | Validation | [`tests/test_presets.py`](../tests/test_presets.py) | Frontmatter/uniqueness/reference/read-only/output-stop contracts/team metadata/budgets/similarity/index-profiles/optional isolation checks (stdlib unittest) |
 | Protocol | [`PROTOCOL.md`](../PROTOCOL.md) | Optional `.agents/teams/<team>.md` and packs/teams/index/profile/optional documentation |
+
+### Layered Workflow Entry Skills
+
+To keep the deep specialist library approachable, [ADR-0037](adr/0037-layered-workflow-entry-skills.md) adds a small front door of 8 thin workflow entry skills (`tier: workflow`): `deliver-feature`, `review-change`, `debug-fix`, `refactor-architecture`, `ui-delivery`, `security-release`, `research-decide` and `docs-governance`. Each entry declares `requires` specialist skills, shows a user-visible plan, loads specialists only when phases start, allows skip/override and falls back to `skill-router`/`using-skills`. Specialist skills remain directly callable. `packs install` transitively installs required specialist skill packs for a selected workflow; profiles are reference-closed across workflow requires; generated root skill markers list entry workflows first. See [11-workflow-layering.md](11-workflow-layering.md).
+
+### Single-Developer Product Delivery Pipeline
+
+A single developer can cover a complete product lifecycle with six core skills, in order:
+
+1. `spec-driven-development`: turn an idea into `requirements.md`, `design.md` and `tasks.md`.
+2. `api-interface-design`: map module/data/call boundaries and fix contracts before implementation.
+3. `frontend-design`: run a double-diamond-inspired explore/define/deliver UI loop with human-owned taste/direction, independent screenshot-only `design-reviewer` scoring and purposeful imagery/motion rather than a fixed template.
+4. `incremental-implementation`: implement and verify small vertical slices immediately.
+5. `browser-testing`: drive a real browser/DevTools flow for clicks, console/network evidence and failure logs/screenshots.
+6. `shipping-and-launch`: verify environment variables, build artifacts, rollback plan and release evidence.
+
+`feature-delivery-team` shares this six-skill sequence for multi-step work, and [`packs/profiles/product-delivery.json`](../packs/profiles/product-delivery.json) bundles the pipeline with supporting quality/safety skills, `rules/common` + `rules/web` and memory templates for solo projects. Common workflow aliases map to canonical skill names: `api-and-interface-design` -> `api-interface-design`, `frontend-ui-engineering` -> `frontend-design`, `browser-testing-with-devtools` -> `browser-testing`.
+
+### Anti-AI-Template Visual Design Loop
+
+Because models predict common token-safe choices, the UI presets explicitly counter homogenization (`frontend-design`, `rules/web/design-quality.md`, `ui-design-team`):
+
+1. **Explore (diverge)**: gather references/moodboard, declare style constraints and anti-patterns, produce three genuinely distinct style territories and let the human choose the direction/taste.
+2. **Define (converge)**: turn the chosen direction into tokens/typography/layout/component states; implement in slices, capture desktop/mobile/key-state screenshots and run independent screenshot-only `design-reviewer` scoring (average >= 4, no dimension <= 2, max three rounds).
+3. **Deliver (polish)**: subtract redundant elements, add only purposeful product-specific imagery/3D/texture or motion, remove known AI-generated tells (purple gradient heroes, glowing blobs, uniform card grids, stock icon rows, random glassmorphism), then verify browser/accessibility/performance with before/after evidence.
+
+The human owns brand direction and taste; AI explores options and implements quickly. `design-reviewer` is a read-only subagent that evaluates only the brief and screenshots, never implementation code.
+
+### mattpocock/skills Engineering Disciplines (ADR-0034)
+
+Analysis of [mattpocock/skills](https://github.com/mattpocock/skills) at commit `6634aff` led to strengthening existing skills and adding two new skills without duplicating names:
+
+- **Grilling/domain**: `brainstorming` works a design tree in rounds over the frontier with recommended answers (facts are the agent's job, decisions the user's); `domain-modeling` adopts `GLOSSARY.md`/`GLOSSARY-MAP.md` format rules and a three-part ADR bar.
+- **Spec/plan/implementation**: `spec-driven-development` adds user stories/test seams/testing decisions; `writing-plans` and `incremental-implementation` add tracer-bullet slices, blocking edges/frontier and expand-contract wide refactors; `subagent-driven-development` emphasizes fresh context and context pointers.
+- **Debugging/TDD**: `systematic-debugging` requires a tight red-capable feedback loop before hypotheses, minimises repro, ranks falsifiable hypotheses, instruments one variable and fixes at a correct regression seam; `test-driven-development` adds pre-agreed seams and rejects tautological/implementation-coupled/mock-drift/horizontal-slicing tests.
+- **Review/codebase**: `requesting-code-review` runs parallel Standards (repo standards + Fowler smell baseline) and Spec subagents; new `codebase-design` defines deep modules/seams/adapters/leverage/locality with deepening surveys and design-it-twice; `code-simplification` applies the deletion test.
+- **Prototype/docs/retro**: new `prototype` covers shareable HTML logic demos and switchable UI variants; `writing-skills`/`context-engineering` adopt context pointers, context vs cognitive load, completion criteria, leading words, pruning and phase boundaries; `handoff`, `finishing-a-development-branch` (PR shape) and `lesson-review` (environment retro) are refreshed.
+- **Excluded**: issue-tracker/triage/wayfinder/wizard/teach/software-factory/plugin implementations need external tracker/harness integrations or broader scope; no upstream scripts/text are bundled. Attribution stays in `packs/NOTICE.md`.
 
 ### Deliberately Excluded From Default Built-ins
 
@@ -64,5 +102,5 @@ This document records the research behind the built-in preset library in [`packs
 ## 5. Sources and Evidence
 
 - Local survey commands: filesystem inventory of `~/.agents`, `~/.codebuddy`, `~/.workbuddy`, `~/.qoder-cn`, `~/.cache/opencode` and workspace `.agents/` trees on 2026-12-21.
-- Community references: Superpowers (`https://github.com/obra/superpowers`), Anthropic Agent Skills (`https://github.com/anthropics/skills`), addyosmani/agent-skills (`https://github.com/addyosmani/agent-skills`), mattpocock/skills (`https://github.com/mattpocock/skills`), EveryInc/compound-engineering-plugin (`https://github.com/EveryInc/compound-engineering-plugin`), agency-agents (`https://github.com/msitarzewski/agency-agents`), wshobson/agents (`https://github.com/wshobson/agents`), VoltAgent/awesome-claude-code-subagents (`https://github.com/VoltAgent/awesome-claude-code-subagents`), Trail of Bits skills (`https://github.com/trailofbits/skills`).
+- Community references: Superpowers (`https://github.com/obra/superpowers`), Anthropic Agent Skills (`https://github.com/anthropics/skills`), addyosmani/agent-skills (`https://github.com/addyosmani/agent-skills`), mattpocock/skills (`https://github.com/mattpocock/skills`, analyzed at commit `6634aff` on 2026-12-22), EveryInc/compound-engineering-plugin (`https://github.com/EveryInc/compound-engineering-plugin`), agency-agents (`https://github.com/msitarzewski/agency-agents`), wshobson/agents (`https://github.com/wshobson/agents`), VoltAgent/awesome-claude-code-subagents (`https://github.com/VoltAgent/awesome-claude-code-subagents`), Trail of Bits skills (`https://github.com/trailofbits/skills`).
 - Preset inventory/attribution: [`packs/README.md`](../packs/README.md), [`packs/NOTICE.md`](../packs/NOTICE.md).

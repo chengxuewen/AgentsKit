@@ -1,6 +1,6 @@
 # Agent Role Packs
 
-Role card presets (`.agents/agents/<role>.md`, 26 core roles; single authoring source, assembled into logical `packs/agents/` assets at release build). Teams under `.agents/teams/` compose these roles via `lead` and `members`. Each role body includes `Output format`, `Stop conditions and obstacles` and `When not to use` sections.
+Role card presets (`.agents/agents/<role>.md`, 27 core roles; single authoring source, assembled into logical `packs/agents/` assets at release build). Teams under `.agents/teams/` compose these roles via `lead` and `members`. Each role body includes `Output format`, `Stop conditions and obstacles` and `When not to use` sections.
 
 ## Frontmatter
 
@@ -24,7 +24,8 @@ AgentsKit maps tools/permissions per host during rendering. Read-only roles must
 |---|---|---|---|
 | `tech-lead` | primary | write | Orchestrate feature delivery from plan to verification |
 | `review-lead` | primary | read-only | Consolidate multi-perspective review verdicts |
-| `design-lead` | primary | write | Orchestrate UI direction, UX and frontend delivery |
+| `design-lead` | primary | write | Own UI direction/taste and orchestrate explore/define/deliver |
+| `design-reviewer` | subagent | read-only | Screenshot-only independent visual review/scoring |
 | `planner` | subagent | read-only | Produce bite-sized implementation plans |
 | `architect` | subagent | read-only | Architecture/system design and trade-offs |
 | `researcher` | subagent | read-only | Evidence gathering and source comparison |

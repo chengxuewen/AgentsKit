@@ -32,13 +32,13 @@ Rules:
 
 | Team | Lead | Members | Use for |
 |---|---|---|---|
-| `feature-delivery-team` | `tech-lead` | planner, architect, tdd-guide, code-reviewer, security-reviewer, e2e-runner, doc-updater | Multi-step features/fixes with design, review and verification |
+| `feature-delivery-team` | `tech-lead` | planner, architect, tdd-guide, code-reviewer, security-reviewer, e2e-runner, doc-updater | End-to-end feature/product delivery: spec, API/UI boundaries, incremental slices, review, browser checks and release readiness |
 | `debugging-response-team` | `tech-lead` | researcher, build-error-resolver, code-reviewer, e2e-runner, security-reviewer | Complex bugs/outages and repeated fix failures |
 | `code-review-board` | `review-lead` | architect, code-reviewer, security-reviewer, performance-reviewer, doc-reviewer | Multi-perspective pre-merge review |
 | `security-audit-team` | `security-reviewer` | researcher, code-reviewer, api-designer, e2e-runner, release-reviewer | Release/diff security audit with exploitability focus |
 | `release-readiness-team` | `release-reviewer` | code-reviewer, security-reviewer, e2e-runner, performance-reviewer, doc-reviewer | Go/no-go release assessment |
 | `docs-governance-team` | `doc-reviewer` | architect, researcher, doc-updater, code-reviewer | Docs/decisions/memory/agent-system consistency audit |
-| `ui-design-team` | `design-lead` | architect, frontend-engineer, accessibility-reviewer, performance-reviewer, code-reviewer | UI direction, accessibility, implementation and browser verification |
+| `ui-design-team` | `design-lead` | architect, frontend-engineer, design-reviewer, accessibility-reviewer, performance-reviewer, code-reviewer | Anti-template UI: explore/define/deliver, screenshot-only review/scoring and browser verification |
 | `architecture-review-team` | `review-lead` | architect, api-designer, code-reviewer, security-reviewer, doc-reviewer, performance-reviewer | Architecture/ADR/design review before major implementation |
 | `migration-team` | `tech-lead` | architect, planner, tdd-guide, code-reviewer, e2e-runner, release-reviewer, doc-updater | Deprecation, schema, dependency or system migrations |
 | `incident-postmortem-team` | `tech-lead` | researcher, sre-reviewer, build-error-resolver, code-reviewer, security-reviewer, e2e-runner, doc-updater | Incident and failed-session postmortems with preventive actions |

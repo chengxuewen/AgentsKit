@@ -12,6 +12,7 @@ from ..model import Finding
 from .base import Gate, GateContext
 
 SKILL_NAME_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+SKILL_TIERS = ("workflow", "specialist")
 
 
 def _read_text(path: str) -> str:
@@ -38,6 +39,9 @@ class SkillsGate(Gate):
         findings: List[Finding] = []
         skills_dir = os.path.join(source_dir, "skills")
         names: Dict[str, str] = {}
+        displays: Dict[str, str] = {}
+        skill_tiers: Dict[str, str] = {}
+        skill_requires: Dict[str, List[str]] = {}
         extra_skills = set(str(x) for x in (options.get("extra_skills") or []))
         if os.path.isdir(skills_dir):
             for entry in sorted(os.listdir(skills_dir)):
@@ -67,6 +71,7 @@ class SkillsGate(Gate):
                         findings.append(Finding("SKILL_DUPLICATE", "error", display, "duplicate skill name %r (also %s)" % (name, names[name])))
                     else:
                         names[name] = display
+                        displays[name] = display
                 if not description:
                     findings.append(Finding("SKILL_DESCRIPTION_MISSING", "error", display, "SKILL.md frontmatter requires description"))
                 elif len(description) > 1024:
@@ -76,6 +81,43 @@ class SkillsGate(Gate):
                 elif len(body.splitlines()) > 500:
                     findings.append(
                         Finding("SKILL_BODY_TOO_LONG", "warning", display, "SKILL.md body exceeds 500 lines; consider references/")
+                    )
+                tier_raw = meta.get("tier", "specialist")
+                tier = str(tier_raw).strip() if isinstance(tier_raw, str) else ""
+                if tier not in SKILL_TIERS:
+                    findings.append(
+                        Finding("SKILL_TIER_INVALID", "error", display, "tier must be workflow or specialist: %r" % tier_raw)
+                    )
+                    tier = "specialist"
+                elif name:
+                    skill_tiers[name] = tier
+                requires_raw = meta.get("requires")
+                if requires_raw is not None:
+                    if not isinstance(requires_raw, list) or not all(
+                        isinstance(item, str) and item.strip() for item in requires_raw
+                    ):
+                        findings.append(
+                            Finding("SKILL_REQUIRES_INVALID", "error", display, "requires must be a list of skill names")
+                        )
+                    else:
+                        requires = [item.strip() for item in requires_raw]
+                        if len(requires) != len(set(requires)):
+                            findings.append(
+                                Finding("SKILL_REQUIRES_INVALID", "error", display, "requires contains duplicate skill names")
+                            )
+                        if tier != "workflow":
+                            findings.append(
+                                Finding("SKILL_REQUIRES_ON_NON_WORKFLOW", "error", display, "only workflow skills may declare requires")
+                            )
+                        elif not requires:
+                            findings.append(
+                                Finding("SKILL_REQUIRES_EMPTY", "error", display, "workflow skills must declare at least one required specialist skill")
+                            )
+                        if name:
+                            skill_requires[name] = requires
+                elif tier == "workflow":
+                    findings.append(
+                        Finding("SKILL_REQUIRES_MISSING", "error", display, "workflow skills must declare requires")
                     )
                 if "compatibility" in meta and meta.get("compatibility") is not None:
                     compat = meta.get("compatibility")
@@ -116,6 +158,24 @@ class SkillsGate(Gate):
                                 "allowed-tools pre-approves write/exec tools: %s" % ", ".join(risky),
                             )
                         )
+        for owner, requires in sorted(skill_requires.items()):
+            owner_display = displays.get(owner, owner)
+            for req in requires:
+                if req == owner:
+                    findings.append(Finding("SKILL_REQUIRES_SELF", "error", owner_display, "skill %r requires itself" % owner))
+                elif req not in names:
+                    findings.append(
+                        Finding("SKILL_REQUIRES_UNKNOWN", "error", owner_display, "skill %r requires unknown skill %r" % (owner, req))
+                    )
+                elif skill_tiers.get(req, "specialist") == "workflow":
+                    findings.append(
+                        Finding(
+                            "SKILL_WORKFLOW_DEPTH",
+                            "error",
+                            owner_display,
+                            "workflow %r must require specialist skills only (found workflow %r)" % (owner, req),
+                        )
+                    )
         # Validate role and team skill references when those directories exist.
         for kind, folder, label in (("agent", "agents", "AGENT"), ("team", "teams", "TEAM")):
             directory = os.path.join(source_dir, folder)

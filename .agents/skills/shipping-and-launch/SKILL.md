@@ -1,22 +1,21 @@
 ---
 name: shipping-and-launch
-description: "Use before deploying a release or enabling a user-facing feature in production. Verifies pre-launch checks, feature flag lifecycle, staged rollout, monitoring, rollback and post-launch validation with evidence."
+description: "Use before deploying a release or enabling a user-facing feature in production. Runs a release preflight checklist for environment variables, reproducible build, tests, feature flags, migrations, observability, staged rollout, rollback plan and post-launch verification with evidence."
 ---
 
 # Shipping and Launch
 
-Faster is safer when every launch is reversible and observable.
+Faster is safer when every launch is reversible and observable. Ship only when every checklist item has recorded evidence.
 
 ## Pre-Launch Checklist
 
-- [ ] CI/checks green: tests, lint/typecheck, security scan, build, artifact smoke test
-- [ ] Version/changelog/docs/migration notes updated; generated artifacts from source
-- [ ] Feature flags/config defaults reviewed; secrets not committed; environment readiness verified
-- [ ] Database migrations compatible/rollback-ready; backups considered for destructive changes
-- [ ] Observability in place: logs/metrics/traces/alerts for new paths
-- [ ] Rollback/disable plan documented with owner and trigger conditions
-- [ ] Accessibility/performance/security checks recorded where relevant
-- [ ] Explicit owner authorization to deploy/publish
+- [ ] **Environment/config**: required environment variables and defaults compared with `.env.example`/deployment config; secrets present in the target environment but never committed; feature flags/permissions/network/DNS/TLS/quota checked.
+- [ ] **Build/artifacts**: CI checks green (tests, lint/typecheck, security scan, build, artifact smoke test); test the **packed/released artifact** (not source or `@latest`) in an isolated throwaway environment (`env -i`, clean HOME/XDG/temp dirs) where practical; record exact artifact/version/model/runtime/command/result and limitations; reproducible build/artifact checksum recorded; version/changelog/docs/migration notes updated; generated artifacts come from source.
+- [ ] **Data/migrations**: database/schema migrations compatible or rollback-ready; backups considered for destructive changes.
+- [ ] **Observability**: logs/metrics/traces/alerts cover new paths; dashboards/health checks ready.
+- [ ] **Rollback/disable**: rollback or feature-disable procedure documented with command/steps, owner, trigger conditions/thresholds and previous artifact/flag availability; kill switch works independently of deployment.
+- [ ] **Quality evidence**: accessibility/performance/security checks and browser/DevTools journeys recorded where relevant.
+- [ ] **Authorization**: explicit owner approval to deploy/publish; do not push/publish/deploy without it.
 
 ## Rollout
 
@@ -29,6 +28,6 @@ Faster is safer when every launch is reversible and observable.
 
 Verify critical user journeys with fresh evidence, confirm dashboards/alerts, watch support/error reports, and remove temporary flags/dead code after rollout. Record incidents/lessons in memory and update docs.
 
-## Guardrails
+## Release Record
 
-Never claim "shipped" without deployment/verification evidence; do not push/publish/deploy without authorization; avoid big-bang changes when a reversible staged path exists.
+List each checklist item with its evidence (command, result, link/screenshot/checksum), the owner/approver, rollout stages and rollback decision point. Never claim "shipped" without deployment/verification evidence; avoid big-bang changes when a reversible staged path exists.

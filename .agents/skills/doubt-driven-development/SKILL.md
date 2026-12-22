@@ -19,6 +19,10 @@ Treat your own confident conclusions as hypotheses to attack before irreversible
 4. **RECONCILE**: test the strongest objections with the cheapest checks (focused tests, reproduction, docs lookup, prototype, dry run). Update the claim or choose an alternative. Record unresolved uncertainty.
 5. **STOP**: proceed only when evidence supports the decision or the owner explicitly accepts residual risk. Document the decision and follow-up checks.
 
+## Step-Back Trigger
+
+When patches/fixes keep stacking (repeated fixes, workarounds, compatibility shims, a new path built beside an old one), stop and reassess before continuing. Restate the goal and ask: with what we know now, would we build it this way starting fresh? If no, explain in a few lines where it is drifting, the cleaner alternative and your recommendation, and let the user decide. If yes, proceed with confidence; do not second-guess every step.
+
 ## When to Use
 
 Production-impacting changes, security/auth/permissions, data migrations, public contracts, concurrency/performance claims, unfamiliar code, and whenever "it looks obviously correct" without direct evidence.

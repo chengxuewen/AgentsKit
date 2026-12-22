@@ -14,6 +14,7 @@ English | [简体中文](zh-CN/README.md)
 | [08-risks-decisions.md](08-risks-decisions.md) | Risks, open questions, ADR index |
 | [09-preset-landscape.md](09-preset-landscape.md) | Research behind built-in presets: local workspace survey, community projects, curation decisions |
 | [10-memory-architecture.md](10-memory-architecture.md) | Minimal memory backend integration: `targets.json.memory`, `init --memory`, switchable MCP backends and tiny router |
+| [11-workflow-layering.md](11-workflow-layering.md) | Two-layer skill model: workflow entry skills, specialist library, metadata/dependency closure, UX and CLI discoverability (ADR-0037) |
 | [commit-conventions.md](commit-conventions.md) | Commit message format, research sources, lint/hook usage, AI commit rules |
 | [adr/](adr/) | Architecture Decision Records |
 

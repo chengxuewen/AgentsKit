@@ -103,6 +103,28 @@ class PacksAndAdaptersTest(unittest.TestCase):
             self.assertTrue(data["ok"])
             self.assertEqual(data["findings"], [])
 
+    def test_packs_install_workflow_closure(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.init(tmp)
+            proc = self.run_cli(["--repo", tmp, "packs", "install", "skills/review-change"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            expected = {
+                "skills/review-change",
+                "skills/requesting-code-review",
+                "skills/receiving-code-review",
+                "skills/code-simplification",
+                "skills/verification-before-completion",
+            }
+            targets = self.read_json(os.path.join(tmp, ".agents", "targets.json"))
+            lock = self.read_json(os.path.join(tmp, ".agents", "kit.lock"))
+            self.assertTrue(expected <= set(targets["packs"]))
+            self.assertTrue(expected <= set(lock["packs"]["selected"]))
+            for skill in expected:
+                self.assertTrue(
+                    os.path.isfile(os.path.join(tmp, ".agents", "skills", skill.split("/", 1)[1], "SKILL.md")),
+                    skill,
+                )
+
     def test_packs_install_only_filter_and_unknown_selector(self):
         with tempfile.TemporaryDirectory() as tmp:
             self.init(tmp)

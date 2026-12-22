@@ -4,6 +4,14 @@
   "description": "Recommended default: common rules, all core skills/roles/teams and memory templates (no language-specific rule packs).",
   "packs": [
     "rules/common",
+    "skills/deliver-feature",
+    "skills/review-change",
+    "skills/debug-fix",
+    "skills/refactor-architecture",
+    "skills/ui-delivery",
+    "skills/security-release",
+    "skills/research-decide",
+    "skills/docs-governance",
     "skills/memory-curation",
     "skills/adjudication-walkthrough",
     "skills/accessibility-engineering",
@@ -57,6 +65,7 @@
     "agents/code-reviewer",
     "agents/cpp-reviewer",
     "agents/design-lead",
+    "agents/design-reviewer",
     "agents/doc-reviewer",
     "agents/doc-updater",
     "agents/e2e-runner",
@@ -90,6 +99,8 @@
     "memorys/conventions",
     "memorys/decisions",
     "memorys/pitfalls",
-    "memorys/status"
+    "memorys/status",
+    "skills/codebase-design",
+    "skills/prototype"
   ]
 }

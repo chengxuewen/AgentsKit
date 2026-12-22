@@ -35,5 +35,11 @@
 | [0029](0029-single-source-preset-authoring-under-dot-agents.md) | Accepted（owner 指示；修订 ADR-0028） | 单源预设编写：`.agents/` 保存全部规则/技能/角色/专家团内容（含完整内置能力 profile）；`packs/` 为薄目录/profiles/模板/元数据；发布构建从 `.agents/` 组装逻辑嵌入 `packs/` 资产 |
 | [0030](0030-audit-remediation-asset-and-path-hardening.md) | Accepted（owner 指示；审计修复） | 资产完整性 + 路径边界加固：技能资产递归/fail-closed 组装/sdist 资产/权限一致、checkout 按索引映射、guard/lock/link 边界、packs 遵循 forbidden_paths、`source_unavailable` 健康度、sidecar stale-lock 回收 |
 | [0031](0031-mcp-launcher-default-fetch-with-offline-opt-out.md) | Accepted（owner 裁决 D-01 方案 A；修订 ADR-0009） | MCP launcher 默认允许固定 npm/pixi 内置项拉取，提供 `allow_fetch` 配置 + `AGENTS_KIT_MCP_OFFLINE` 离线关闭、`fetch=allowed/disabled` 可见性与离线预检 |
+| [0032](0032-solo-product-delivery-workflow-presets.md) | Accepted（owner 需求驱动的预设完善；扩展 ADR-0018 profiles） | 单人完整产品交付流程：增强 6 个规范技能、记录别名、在 skill-router/feature-delivery-team 路由六阶段，并新增 `product-delivery` profile |
+| [0033](0033-anti-ai-template-visual-design-workflow.md) | Accepted（owner 需求驱动的预设完善；扩展 ADR-0032） | 反 AI 同质化视觉设计闭环：frontend-design/web 规则/ui-design-team 的探索/定义/交付、只看截图打分的 `design-reviewer` 角色、人主导审美与删减式打磨 |
+| [0034](0034-mattpocock-skills-engineering-disciplines-port.md) | Accepted（owner 需求驱动的调研；来源 commit 6634aff） | 将 mattpocock/skills 工程纪律移植到现有技能，新增 `codebase-design` 与 `prototype`；grilling/调试回路/双轴评审/writing-for-agents；48 技能 |
+| [0035](0035-external-ecosystem-scan-workflow.md) | Accepted（owner 需求驱动的定期自我完善功能） | 外部生态扫描：确定性标准库报告脚本 + watchlist + 包装脚本；`ecosystem-scan` skill 工作流；不新增核心 CLI/daemon/网络；外部定期调度 |
+| [0036](0036-ecosystem-scan-adoption-batch-1.md) | Accepted（owner 批准采纳扫描结果：“采纳。ok”） | 将低风险 MIT 概念合并进现有技能（证据路径、step-back、反锚定、诊断证据标准、文档站模型、隔离产物发布 smoke、保真度/估算、问卷/re-pitch、简化范围）；拒绝 oh-my-openagent/高风险/工具专属项 |
+| [0037](0037-layered-workflow-entry-skills.md) | Accepted（owner 批准分层混合模型） | 分层工作流入口技能：8 个薄 `tier: workflow` 入口按需编排 48 个专项技能；`requires` 元数据 + index 镜像 + pack/profile 闭包；根索引与 CLI 帮助优先工作流；56 技能 |
 
 新增 ADR 使用 `NNNN-title.md`，包含：状态、背景、决策、后果。

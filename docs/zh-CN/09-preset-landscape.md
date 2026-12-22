@@ -36,13 +36,51 @@
 | 类别 | 位置 | 内容 |
 |---|---|---|
 | 规则 | [`packs/rules/`](../../packs/rules/README.md) | 22 个通用规则 + 16 个语言/领域包（83 个语言/领域规则文件；共 105 个规则文件） |
-| 技能 | [`packs/skills/`](../../packs/skills/README.md) | 46 个精选技能，覆盖流程、质量、工程、运维、设计与治理 |
-| 专家/角色 | [`packs/agents/`](../../packs/agents/README.md) | 26 张角色卡（3 lead + 23 专家/评审），带 Output format / Stop / When-not-to-use 契约；只读角色禁用 edit/write/shell |
+| 技能 | [`packs/skills/`](../../packs/skills/README.md) | 56 个技能：8 个薄工作流入口技能（[11-workflow-layering.md](11-workflow-layering.md)，ADR-0037）+ 48 个专项技能，覆盖质量、工程、运维、设计与治理；吸收 mattpocock/skills 工程纪律（ADR-0034） |
+| 专家/角色 | [`packs/agents/`](../../packs/agents/README.md) | 27 张角色卡（3 lead + 24 专家/评审），带 Output format / Stop / When-not-to-use 契约；只读角色禁用 edit/write/shell |
 | 专家团 | [`packs/teams/`](../../packs/teams/README.md) | 10 个团队：功能交付、调试响应、代码评审委员会、安全审计、发布就绪、文档治理、UI 设计、架构评审、迁移、事故复盘；均暴露停止/轮次/交接/交付物元数据 |
-| 元数据/选择 | [`packs/index.json`](../../packs/index.json)、[`packs/profiles/`](../../packs/profiles/full.json)、[`packs/optional/`](../../packs/optional/README.md)、[`packs/EVALUATION.md`](../../packs/EVALUATION.md) | 机器可读目录；minimal/standard/frontend/backend-security/full profiles；optional 命名空间策略/模板；离线评测指引 |
+| 元数据/选择 | [`packs/index.json`](../../packs/index.json)、[`packs/profiles/`](../../packs/profiles/full.json)、[`packs/optional/`](../../packs/optional/README.md)、[`packs/EVALUATION.md`](../../packs/EVALUATION.md) | 机器可读目录；minimal/standard/product-delivery/frontend/backend-security/full profiles；optional 命名空间策略/模板；离线评测指引 |
 | 记忆模板 | [`packs/memorys/`](../../packs/memorys/README.md) | status、conventions、decisions、pitfalls、backlog 模板 |
 | 校验 | [`tests/test_presets.py`](../../tests/test_presets.py) | frontmatter/唯一性/引用/只读/输出与停止契约/团队元数据/预算/相似度/index-profile/optional 隔离校验（纯标准库 unittest） |
 | 协议 | [`PROTOCOL.zh-CN.md`](../../PROTOCOL.zh-CN.md) | 可选 `.agents/teams/<team>.md` 与 packs/teams/index/profile/optional 说明 |
+
+### 分层工作流入口技能
+
+为了让深度专项库更易用，[ADR-0037](adr/0037-layered-workflow-entry-skills.md) 增加 8 个薄工作流入口技能（`tier: workflow`）作为小前台：`deliver-feature`、`review-change`、`debug-fix`、`refactor-architecture`、`ui-delivery`、`security-release`、`research-decide` 与 `docs-governance`。每个入口声明 `requires` 专项技能、展示用户可见计划、仅在阶段开始时加载专项技能、允许跳过/覆盖，并可回退到 `skill-router`/`using-skills`。专项技能仍可直接调用。`packs install` 对所选工作流传递安装必需的专项技能包；profiles 对工作流 requires 引用闭合；生成的根技能 marker 先列入口工作流。详见 [11-workflow-layering.md](11-workflow-layering.md)。
+
+### 单人完整产品交付流程
+
+单人可依次使用 6 个核心技能覆盖完整产品生命周期：
+
+1. `spec-driven-development`：把想法整理为 `requirements.md`、`design.md` 与 `tasks.md`。
+2. `api-interface-design`：先梳理模块/数据/调用边界并固定契约，再开始实现。
+3. `frontend-design`：以双钻石启发的探索/定义/交付流程，由人掌控审美方向、独立截图评审 `design-reviewer` 打分迭代并加入有目的的图像/动效，而不是套用固定模板。
+4. `incremental-implementation`：小块增量实现，每完成一块立即验证。
+5. `browser-testing`：用真实浏览器/DevTools 模拟点击，采集控制台/网络证据与失败日志/截图。
+6. `shipping-and-launch`：核对环境变量、构建产物、回滚方案与上线证据。
+
+`feature-delivery-team` 共享同一套六技能流程用于多步骤交付；[`packs/profiles/product-delivery.json`](../../packs/profiles/product-delivery.json) 将主流程与质量/安全支持技能、`rules/common` + `rules/web` 及记忆模板打包为单人 profile。常见工作流别名对应规范技能名：`api-and-interface-design` -> `api-interface-design`，`frontend-ui-engineering` -> `frontend-design`，`browser-testing-with-devtools` -> `browser-testing`。
+
+### 反 AI 同质化视觉设计流程
+
+由于模型倾向预测大众稳妥的 token 选择，UI 预设显式对抗同质化（`frontend-design`、`rules/web/design-quality.md`、`ui-design-team`）：
+
+1. **探索（发散）**：收集参考/情绪板，声明风格约束与反模式，产出 3 个真正不同的风格方向，由人选择方向与审美取舍。
+2. **定义（收敛）**：将选定方向落地为 token/字体/布局/组件状态；增量实现，截取桌面/移动端/关键状态截图，由独立截图评审 `design-reviewer` 按 1-5 分打分（平均 >=4、无单项 <=2，最多 3 轮）。
+3. **交付（打磨）**：删减冗余元素，只添加有目的的产品专属图像/3D/纹理或动效，移除常见 AI 生成痕迹（紫渐变 hero、发光 blob、均匀卡片网格、库存图标行、随机玻璃拟态），最后以浏览器/无障碍/性能检查与前后对比证据验收。
+
+人类负责把控设计方向与审美取舍，AI 负责创意探索与快速落地。`design-reviewer` 是只读子 Agent，只依据 brief 与截图评分，不读取实现代码。
+
+### mattpocock/skills 工程纪律移植（ADR-0034）
+
+对 [mattpocock/skills](https://github.com/mattpocock/skills) commit `6634aff` 的分析促成对现有技能的增强与两个新技能（不重复命名）：
+
+- **Grilling/领域**：`brainstorming` 按轮次处理设计树 frontier 并附推荐答案（事实由 Agent 查、决策由人定）；`domain-modeling` 采用 `GLOSSARY.md`/`GLOSSARY-MAP.md` 格式规则与三条件 ADR 门槛。
+- **规格/计划/实现**：`spec-driven-development` 增加用户故事/测试 seam/测试决策；`writing-plans` 与 `incremental-implementation` 增加 tracer-bullet 切片、阻塞边/frontier 与 expand-contract 宽重构；`subagent-driven-development` 强调 fresh context 与 context pointer。
+- **调试/TDD**：`systematic-debugging` 要求先建立紧凑 red-capable 反馈回路再提假设、最小化复现、排序可证伪假设、单变量插桩并在正确回归 seam 修复；`test-driven-development` 增加预约定 seam，拒绝同义反复/实现耦合/mock drift/水平切片测试。
+- **评审/代码库**：`requesting-code-review` 并行运行 Standards（仓库标准 + Fowler smell baseline）与 Spec 子 Agent；新增 `codebase-design` 定义深模块/seam/adapter/leverage/locality 及 deepening 调研与 design-it-twice；`code-simplification` 应用删除测试。
+- **原型/文档/复盘**：新增 `prototype` 覆盖可分享 HTML 逻辑演示与可切换 UI 变体；`writing-skills`/`context-engineering` 引入 context pointer、上下文/认知负载、完成标准、leading word、裁剪与阶段边界；`handoff`、`finishing-a-development-branch`（PR 体）与 `lesson-review`（环境复盘）同步增强。
+- **未纳入**：issue tracker/triage/wayfinder/wizard/teach/software-factory/插件实现需要外部 tracker/harness 集成或范围更大；不打包上游脚本/文本。来源署名保留在 `packs/NOTICE.md`。
 
 ### 默认内置刻意排除
 
@@ -64,5 +102,5 @@
 ## 5. 来源与证据
 
 - 本地调研命令：2026-12-21 对 `~/.agents`、`~/.codebuddy`、`~/.workbuddy`、`~/.qoder-cn`、`~/.cache/opencode` 及各工作区 `.agents/` 树做文件系统盘点。
-- 社区参考：Superpowers（`https://github.com/obra/superpowers`）、Anthropic Agent Skills（`https://github.com/anthropics/skills`）、addyosmani/agent-skills（`https://github.com/addyosmani/agent-skills`）、mattpocock/skills（`https://github.com/mattpocock/skills`）、EveryInc/compound-engineering-plugin（`https://github.com/EveryInc/compound-engineering-plugin`）、agency-agents（`https://github.com/msitarzewski/agency-agents`）、wshobson/agents（`https://github.com/wshobson/agents`）、VoltAgent/awesome-claude-code-subagents（`https://github.com/VoltAgent/awesome-claude-code-subagents`）、Trail of Bits skills（`https://github.com/trailofbits/skills`）。
+- 社区参考：Superpowers（`https://github.com/obra/superpowers`）、Anthropic Agent Skills（`https://github.com/anthropics/skills`）、addyosmani/agent-skills（`https://github.com/addyosmani/agent-skills`）、mattpocock/skills（`https://github.com/mattpocock/skills`，2026-12-22 分析 commit `6634aff`）、EveryInc/compound-engineering-plugin（`https://github.com/EveryInc/compound-engineering-plugin`）、agency-agents（`https://github.com/msitarzewski/agency-agents`）、wshobson/agents（`https://github.com/wshobson/agents`）、VoltAgent/awesome-claude-code-subagents（`https://github.com/VoltAgent/awesome-claude-code-subagents`）、Trail of Bits skills（`https://github.com/trailofbits/skills`）。
 - 预设清单/署名：[`packs/README.md`](../../packs/README.md)、[`packs/NOTICE.md`](../../packs/NOTICE.md)。

@@ -1,6 +1,6 @@
 # ADR-0018: Preset Expansion Phase Two (Metadata, Optional Namespace and Quality Gates)
 
-- Status: Accepted (2026-12-21, user-adjudicated item by item; implemented)
+- Status: Accepted (2026-12-21, user-adjudicated item by item; implemented; profile selection extended by ADR-0032)
 - Related: [packs/README.md](../../packs/README.md), [packs/EVALUATION.md](../../packs/EVALUATION.md), [packs/optional/README.md](../../packs/optional/README.md), [docs/09-preset-landscape.md](../09-preset-landscape.md), [PROTOCOL.md](../../PROTOCOL.md), [ADR-0017](0017-built-in-preset-library.md), [ADR-0016](0016-self-governance-non-mcp-transition.md)
 
 ## Context

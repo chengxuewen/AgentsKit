@@ -67,14 +67,15 @@ AgentsKit/
     mcp-launch.py.tmpl    跨平台 MCP launcher 核心（init 时嵌入 catalog）
     mcp-launch.sh.tmpl  mcp-launch.cmd.tmpl   POSIX / Windows launcher 包装
     memory-cache.py.tmpl  可选独立 FTS5 sidecar（sqlite-fts5 后端由 sync 物化）
-  .agents/                单源编写树 + 仓库自治理（targets、mcp、`rules/agentskit/` 项目规则、全部内置规则/技能/角色/专家团内容、本地 maintainer 角色、memorys）。逻辑 `packs/{rules,skills,agents,teams}/...` 在 checkout 解析到此处；发布构建从此外加薄 `packs/` 元数据/模板组装完整逻辑 `packs/` 资产（ADR-0029）。
+  .agents/                单源编写树 + 仓库自治理；`.agents/ecosystem-sources.json` 为外部扫描 watchlist（targets、mcp、`rules/agentskit/` 项目规则、全部内置规则/技能/角色/专家团内容、本地 maintainer 角色、memorys）。逻辑 `packs/{rules,skills,agents,teams}/...` 在 checkout 解析到此处；发布构建从此外加薄 `packs/` 元数据/模板组装完整逻辑 `packs/` 资产（ADR-0029）。
   .githooks/              commit-msg（commit-lint）与 pre-commit 本地门禁
   .commitlint.json        提交 lint 策略
   tests/
-    test_cli.py test_model_guard.py test_mcp.py test_commit_lint.py test_presets.py test_governance_gates.py test_packaging.py test_packs_adapters.py test_workspace.py test_frontmatter.py test_memory_cache.py test_memory_integration.py
+    test_cli.py test_model_guard.py test_mcp.py test_commit_lint.py test_presets.py test_governance_gates.py test_packaging.py test_packs_adapters.py test_workspace.py test_frontmatter.py test_memory_cache.py test_memory_integration.py test_ecosystem_scan.py
   scripts/
     agents-kit(.sh)  agents-kit.cmd  verify.sh|.cmd  build-release.sh|.cmd
     build_release.py  dev.py  commit-lint.py  install-hooks.sh|.cmd  check-doc-links.py
+    ecosystem_scan.py  ecosystem-scan.sh|.cmd   确定性标准库外部仓库扫描工具（仅报告；不执行抓取代码）
     agents/memory-cache.py            可选独立 FTS5 热缓存 sidecar（仓库工具；模板资产仅 sqlite-fts5 时物化）
   docs/
     ... 本目录  adr/
@@ -104,9 +105,9 @@ AgentsKit/
 - `check` 与 `sync` 共用同一份 `RenderPlan`，避免“检查通过但同步写出别的内容”。
 - 适配器纯函数化：只读上下文、返回计划，不直接写盘、不联网、不执行命令。
 - 每个生成文件带 `policy`（`replace` / `markers` / `skip-if-exists`），由 core 统一处理后缀与原子写。
-- 根文档只替换 markers 区域；其余文件完整生成。
+- 根文档只替换 markers 区域；其余文件完整生成。根技能 marker 先列 `tier: workflow` 入口技能，再列专项技能（ADR-0037；[11-workflow-layering.md](11-workflow-layering.md)）。
 - 所有路径解析相对 `--repo`，支持 `--source/--target-root/--targets` 覆盖 P-mode；显式多工作区命令解析 `.agents/workspace.json` 成员，聚合全部成员 rules/skills/agents/teams（更深优先、同深度冲突失败）与根 MCP 覆盖，只渲染到根生成层，并以只读方式提供祖先记忆摘要。
-- MCP 解析：catalog 默认 < 项目 `.agents/mcp.json` < 父仓 P-mode 覆盖。`sync` 渲染 `.mcp.json`（`mcpServers`）与 `.opencode/opencode.json` 的 `mcp`（保留非 MCP 键及 local/stdio 风格），绝不读取 `.agents/mcp.local.json`（launcher 运行期读取，`check` 可只读扫描泄漏且绝不回显）。禁用项不输出；guard 写入前先校验全部目标再落盘。`drift` 门禁同时校验 OpenCode/CodeBuddy/Qoder adapter 输出与软链目标；`packs install` 位于 `services/packs.py`，解析 `packs/index.json`/profiles（或 `--declared` 使用 `targets.json.packs`；编写 checkout 内容严格按索引解析到 `.agents/`，发布产物解析到组装嵌入的 `packs/` 资产，并遵循 `forbidden_paths`），执行冲突安全账本并经同一 `RenderPlan`/guard 写入；`--dry-run --diff` 额外输出上游与覆盖差异，共享 `pack_health` 为 `status --json.lock.packs_health` 分类 clean/stale/modified/missing/overridden/override_source_updated。
+- MCP 解析：catalog 默认 < 项目 `.agents/mcp.json` < 父仓 P-mode 覆盖。`sync` 渲染 `.mcp.json`（`mcpServers`）与 `.opencode/opencode.json` 的 `mcp`（保留非 MCP 键及 local/stdio 风格），绝不读取 `.agents/mcp.local.json`（launcher 运行期读取，`check` 可只读扫描泄漏且绝不回显）。禁用项不输出；guard 写入前先校验全部目标再落盘。`drift` 门禁同时校验 OpenCode/CodeBuddy/Qoder adapter 输出与软链目标；`packs install` 位于 `services/packs.py`，解析 `packs/index.json`/profiles（或 `--declared` 使用 `targets.json.packs`；工作流技能包会传递展开 `requires` 并安装必需专项包；编写 checkout 内容严格按索引解析到 `.agents/`，发布产物解析到组装嵌入的 `packs/` 资产，并遵循 `forbidden_paths`），执行冲突安全账本并经同一 `RenderPlan`/guard 写入；`--dry-run --diff` 额外输出上游与覆盖差异，共享 `pack_health` 为 `status --json.lock.packs_health` 分类 clean/stale/modified/missing/overridden/override_source_updated。
 - `check` 运行 `mcp` 门禁：配置合法/旧 schema 告警、内置项存在、launcher 存在、生成层漂移/禁用残留、`local-mcap` provider/command 要求与本地 secret 泄漏；`drift` 门禁同时校验根 AGENTS marker（配对+内容）、lock/pack 账本哈希、adapter 输出与陈旧生成产物。`sync`/`workspace sync` 通过 `render_docs.py` 渲染根 AGENTS marker 并支持 `--prune`；`packs install` 校验目标前缀/保留文件并执行 fail-closed 冲突安全账本；`--declared` 选择 `targets.json.packs` 中声明的全部 pack id；`--adopt` 将已有差异普通文件记录为显式 `overridden: true`（pack 基线哈希）；存在账本时 `drift` 门禁对未入账本的 `targets.json.packs` 声明报 `PACK_DECLARATION_MISSING` warning，当前 pack 源与物化副本或覆盖基线不同时报 `PACK_SOURCE_UPDATED` warning，受管理文件无法解析 pack 源时报 `PACK_SOURCE_UNAVAILABLE` warning（ADR-0028/ADR-0029/ADR-0030）。项目专属规则使用本地目录 `.agents/rules/agentskit/`，pack 目录保持原样。
 
 ## 错误处理与退出码

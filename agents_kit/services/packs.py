@@ -89,6 +89,32 @@ def _entry_map(index: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
     return entries
 
 
+def _expand_requires(
+    selected: "OrderedDict[str, Dict[str, Any]]",
+    entries: Dict[str, Dict[str, Any]],
+) -> None:
+    queue = list(selected.keys())
+    while queue:
+        pack_id = queue.pop(0)
+        raw_requires = selected[pack_id].get("requires")
+        if raw_requires is None:
+            continue
+        if not isinstance(raw_requires, list) or not all(
+            isinstance(item, str) and item.strip() for item in raw_requires
+        ):
+            raise ConfigError("pack %s requires must be a list of pack ids" % pack_id)
+        for item in raw_requires:
+            required_id = item.strip()
+            if required_id == pack_id:
+                raise ConfigError("pack %s requires itself" % pack_id)
+            required_entry = entries.get(required_id)
+            if required_entry is None:
+                raise ConfigError("pack %s requires unknown pack %s" % (pack_id, required_id))
+            if required_id not in selected:
+                selected[required_id] = required_entry
+                queue.append(required_id)
+
+
 def resolve_selectors(
     selectors: List[str],
     index: Dict[str, Any],
@@ -121,6 +147,7 @@ def resolve_selectors(
         if entry is None:
             raise ConfigError(tr.t("err.packs_unknown_selector", selector=value))
         selected[value] = entry
+    _expand_requires(selected, entries)
     return list(selected.values()), profiles
 
 

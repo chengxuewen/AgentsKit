@@ -7,6 +7,12 @@ description: "Use after a failed, looping, over-budget or disappointing agent se
 
 Treat a bad session like a production incident: collect evidence, find root causes, prevent recurrence.
 
+## Evidence Standard
+
+- Every finding cites `path:line`, command output or transcript excerpt; no citation, no finding. Never invent numbers (tokens/time/counts) — compute them from the transcript or a command you ran.
+- Treat session transcripts as read-only evidence: never modify, move or delete them. Distinguish actual human prompts from tool results/system reminders/compacted summaries; in subagent transcripts the "user" may be the parent agent.
+- Redact secrets/PII before sharing or attaching artifacts; get approval for the exact redacted text/archive before posting externally.
+
 ## Process
 
 1. **Scope and evidence**: identify the session/task, expected outcome, constraints and transcript/tool logs available. Do not rely only on the agent's own summary; inspect actual commands, diffs and outputs.

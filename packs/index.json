@@ -4,8 +4,8 @@
   "description": "Machine-readable catalog of built-in presets. Optional packs under packs/optional are excluded until explicitly promoted.",
   "counts": {
     "rules": 17,
-    "skill": 46,
-    "agent": 26,
+    "skill": 56,
+    "agent": 27,
     "team": 10,
     "memory": 5,
     "config": 2
@@ -86,7 +86,18 @@
         "primary",
         "write"
       ],
-      "summary": "Coordinates UI design work across visual, UX/accessibility and frontend engineering roles and assembles the final design/code deliverable."
+      "summary": "Owns UI design direction and taste, runs a double-diamond-inspired explore/define/deliver loop, delegates independent screenshot-only visual review an..."
+    },
+    {
+      "id": "agents/design-reviewer",
+      "kind": "agent",
+      "path": "agents/design-reviewer.md",
+      "category": "specialist",
+      "tags": [
+        "subagent",
+        "read-only"
+      ],
+      "summary": "Independently reviews UI screenshots against the design brief and visual rubric without reading implementation code, scores iterations and recommends ..."
     },
     {
       "id": "agents/doc-reviewer",
@@ -130,7 +141,7 @@
         "subagent",
         "write"
       ],
-      "summary": "Implements accessible, performant frontend components and verifies them in a real browser with visual, console and interaction evidence."
+      "summary": "Implements accessible, distinct, performant frontend components with reusable tokens/states, captures browser screenshots for visual review and applie..."
     },
     {
       "id": "agents/go-reviewer",
@@ -547,7 +558,7 @@
       "tags": [
         "governance"
       ],
-      "summary": "Use when multiple design, governance or process choices need explicit owner adjudication one decision at a time before implementation. Walks each decision wi..."
+      "summary": "Use when multiple design, governance or process choices need explicit owner adjudication one decision at a time before implementation. Walks each deci..."
     },
     {
       "id": "skills/api-interface-design",
@@ -557,7 +568,7 @@
       "tags": [
         "engineering"
       ],
-      "summary": "Use before adding or changing public APIs, module traits/interfaces, RPC or WebSocket message types or REST endpoints. Defines the contract first, che..."
+      "summary": "Use before adding or changing public APIs, module contracts, data structures, RPC/WebSocket message types or REST endpoints. Maps call boundaries and ..."
     },
     {
       "id": "skills/brainstorming",
@@ -577,7 +588,7 @@
       "tags": [
         "engineering"
       ],
-      "summary": "Use when building or verifying browser-facing UI, dashboards, forms, WebSocket/real-time state or media playback. Drives a real browser via Playwright..."
+      "summary": "Use when building or verifying browser-facing UI, dashboards, forms, WebSocket/real-time state or media playback (browser testing with DevTools). Open..."
     },
     {
       "id": "skills/ci-cd-automation",
@@ -600,6 +611,16 @@
       "summary": "Use when code is hard to understand, files/functions exceed size thresholds, duplication or dead code is suspected, or before refactoring. Applies Che..."
     },
     {
+      "id": "skills/codebase-design",
+      "kind": "skill",
+      "path": "skills/codebase-design/SKILL.md",
+      "category": "engineering",
+      "tags": [
+        "engineering"
+      ],
+      "summary": "Use when designing or improving a module's interface, finding deepening opportunities, deciding where a seam goes, making code more testable or AI-nav..."
+    },
+    {
       "id": "skills/context-engineering",
       "kind": "skill",
       "path": "skills/context-engineering/SKILL.md",
@@ -607,7 +628,7 @@
       "tags": [
         "engineering"
       ],
-      "summary": "Use when working in a multi-language or multi-module repository, or when rules/skills from many packs could apply. Maps the task and changed files to ..."
+      "summary": "Use when working in a multi-language or multi-module repository, or when rules/skills from many packs could apply, or when deciding whether to continu..."
     },
     {
       "id": "skills/deprecation-and-migration",
@@ -657,7 +678,7 @@
       "tags": [
         "workflow"
       ],
-      "summary": "Use when a project has ambiguous or inconsistent terminology, complex business rules or shallow modules that are hard to change. Builds and sharpens a..."
+      "summary": "Use when a project has ambiguous or inconsistent terminology, complex business rules or shallow module boundaries that are hard to change. Actively sh..."
     },
     {
       "id": "skills/doubt-driven-development",
@@ -677,7 +698,7 @@
       "tags": [
         "governance"
       ],
-      "summary": "Use when asked to audit the .agents governance system or scan local workspaces and community projects for adoptable skills, rules, roles, teams or MCP..."
+      "summary": "Use when asked to audit the .agents governance system, scan external skill/agent repositories (for example mattpocock/skills, oh-my-openagent, oh-my-o..."
     },
     {
       "id": "skills/executing-plans",
@@ -697,7 +718,7 @@
       "tags": [
         "git"
       ],
-      "summary": "Use when implementation is complete and tests pass, before deciding how to integrate the work. Verifies tests, identifies the base branch and presents..."
+      "summary": "Use when implementation is complete and tests pass, before deciding how to integrate the work. Verifies tests, identifies the base branch, presents st..."
     },
     {
       "id": "skills/frontend-design",
@@ -707,7 +728,7 @@
       "tags": [
         "design"
       ],
-      "summary": "Use before creating or restyling user interfaces, landing pages, dashboards or components. Establishes a deliberate visual direction, design tokens, t..."
+      "summary": "Use before creating or restyling user interfaces, landing pages, dashboards or components (frontend UI engineering, anti-AI-template design). Runs a d..."
     },
     {
       "id": "skills/handoff",
@@ -717,7 +738,7 @@
       "tags": [
         "workflow"
       ],
-      "summary": "Use when ending a session, switching agents or pausing long-running work and another person/agent must continue. Produces a concise handoff document w..."
+      "summary": "Use when ending a session, switching agents, moving to another directory/harness or pausing long-running work and another person/agent must continue. ..."
     },
     {
       "id": "skills/incremental-implementation",
@@ -737,7 +758,7 @@
       "tags": [
         "governance"
       ],
-      "summary": "Use at the end of a long or difficult debugging/implementation session, after repeated failures or user corrections, or when asked to update memory. S..."
+      "summary": "Use at the end of a long or difficult debugging/implementation session, after repeated failures or user corrections, when asked for a retrospective/re..."
     },
     {
       "id": "skills/mcp-server-builder",
@@ -770,6 +791,16 @@
       "summary": "Use when latency, throughput, memory, rendering or bundle size regresses or is a stated requirement. Measures a baseline, profiles bottlenecks, change..."
     },
     {
+      "id": "skills/prototype",
+      "kind": "skill",
+      "path": "skills/prototype/SKILL.md",
+      "category": "engineering",
+      "tags": [
+        "engineering"
+      ],
+      "summary": "Use when a design question needs a runnable throwaway answer: sanity-check a state/logic model, API/data shape, or explore what a UI should look like ..."
+    },
+    {
       "id": "skills/memory-curation",
       "kind": "skill",
       "path": "skills/memory-curation/SKILL.md",
@@ -777,7 +808,7 @@
       "tags": [
         "governance"
       ],
-      "summary": "Use when writing, promoting, consolidating or querying project memory across cold Markdown storage and an optional hot cache or external memory backend. Pres..."
+      "summary": "Use when writing, promoting, consolidating or querying project memory across cold Markdown storage and an optional hot cache or external memory backen..."
     },
     {
       "id": "skills/receiving-code-review",
@@ -807,7 +838,7 @@
       "tags": [
         "quality"
       ],
-      "summary": "Use after completing a task, feature or bug fix, and before merging or completing a branch. Prepares a focused review brief with requirements, base/he..."
+      "summary": "Use after completing a task, feature or bug fix, and before merging or completing a branch. Runs a two-axis review of the diff since a fixed point — S..."
     },
     {
       "id": "skills/research",
@@ -857,7 +888,7 @@
       "tags": [
         "operations"
       ],
-      "summary": "Use before deploying a release or enabling a user-facing feature in production. Verifies pre-launch checks, feature flag lifecycle, staged rollout, mo..."
+      "summary": "Use before deploying a release or enabling a user-facing feature in production. Runs a release preflight checklist for environment variables, reproduc..."
     },
     {
       "id": "skills/skill-router",
@@ -907,7 +938,7 @@
       "tags": [
         "quality"
       ],
-      "summary": "Use when encountering any bug, test failure, crash, unexpected behavior or performance regression before proposing fixes. Follows four phases to find ..."
+      "summary": "Use when encountering any bug, test failure, crash, unexpected behavior or performance regression before proposing fixes. Follows a disciplined diagno..."
     },
     {
       "id": "skills/test-driven-development",
@@ -917,7 +948,7 @@
       "tags": [
         "quality"
       ],
-      "summary": "Use before writing or changing behavior in any feature, bug fix or refactor. Enforces red-green-refactor: write a failing test, watch it fail, write t..."
+      "summary": "Use before writing or changing behavior in any feature, bug fix or refactor. Enforces red-green through pre-agreed seams, vertical slices, good-test c..."
     },
     {
       "id": "skills/test-harness",
@@ -967,7 +998,7 @@
       "tags": [
         "quality"
       ],
-      "summary": "Use before claiming work is complete, fixed, passing or ready to commit or merge. Requires running fresh verification commands and reading their outpu..."
+      "summary": "Use before planning or claiming work is complete, fixed, passing or ready to commit or merge. Plans a credible evidence path (claim, uncertainty, fail..."
     },
     {
       "id": "skills/writing-plans",
@@ -977,7 +1008,7 @@
       "tags": [
         "workflow"
       ],
-      "summary": "Use when an approved design or requirement needs a concrete multi-step implementation plan before touching code. Produces bite-sized, verifiable tasks..."
+      "summary": "Use when an approved design or requirement needs a concrete multi-step implementation plan before touching code. Produces bite-sized, verifiable trace..."
     },
     {
       "id": "skills/writing-skills",
@@ -987,7 +1018,7 @@
       "tags": [
         "meta"
       ],
-      "summary": "Use when creating, editing or reviewing an agent skill. Guides concise skill structure, trigger-rich descriptions, progressive disclosure, validation ..."
+      "summary": "Use when creating, editing or reviewing an agent skill or any agent-consumed document (AGENTS.md, rules, pointers). Applies context pointers, context ..."
     },
     {
       "id": "targets/default",
@@ -1053,7 +1084,7 @@
         "team",
         "orchestration"
       ],
-      "summary": "Coordinates a feature or fix from approved design through planning, implementation, review, E2E checks and docs. Use for multi-step changes that need ..."
+      "summary": "Coordinates end-to-end feature or product delivery from requirements/spec and API/interface boundaries through UI work, incremental implementation, re..."
     },
     {
       "id": "teams/incident-postmortem-team",
@@ -1108,7 +1139,153 @@
         "team",
         "orchestration"
       ],
-      "summary": "Collaborates on interface design from visual direction and UX/accessibility to frontend implementation and browser verification. Use for new UI surfac..."
+      "summary": "Collaborates on anti-template UI design through divergent style exploration, screenshot-only independent review/scoring, frontend implementation and b..."
+    },
+    {
+      "id": "skills/deliver-feature",
+      "kind": "skill",
+      "path": "skills/deliver-feature/SKILL.md",
+      "category": "workflow",
+      "tags": [
+        "entry",
+        "workflow"
+      ],
+      "tier": "workflow",
+      "requires": [
+        "skills/brainstorming",
+        "skills/spec-driven-development",
+        "skills/writing-plans",
+        "skills/incremental-implementation",
+        "skills/test-driven-development",
+        "skills/verification-before-completion",
+        "skills/shipping-and-launch"
+      ],
+      "summary": "Use as the default entry workflow for delivering a feature or product change end to end, from design/spec and plan through small verified implementati..."
+    },
+    {
+      "id": "skills/review-change",
+      "kind": "skill",
+      "path": "skills/review-change/SKILL.md",
+      "category": "workflow",
+      "tags": [
+        "entry",
+        "workflow"
+      ],
+      "tier": "workflow",
+      "requires": [
+        "skills/requesting-code-review",
+        "skills/receiving-code-review",
+        "skills/code-simplification",
+        "skills/verification-before-completion"
+      ],
+      "summary": "Use as the default entry workflow for reviewing a code change or branch before merge, combining two-axis review, feedback verification, simplification..."
+    },
+    {
+      "id": "skills/debug-fix",
+      "kind": "skill",
+      "path": "skills/debug-fix/SKILL.md",
+      "category": "workflow",
+      "tags": [
+        "entry",
+        "workflow"
+      ],
+      "tier": "workflow",
+      "requires": [
+        "skills/systematic-debugging",
+        "skills/test-driven-development",
+        "skills/verification-before-completion"
+      ],
+      "summary": "Use as the default entry workflow for diagnosing and fixing a bug, test failure, crash or regression with a tight red-capable diagnosis loop, regressi..."
+    },
+    {
+      "id": "skills/refactor-architecture",
+      "kind": "skill",
+      "path": "skills/refactor-architecture/SKILL.md",
+      "category": "workflow",
+      "tags": [
+        "entry",
+        "workflow"
+      ],
+      "tier": "workflow",
+      "requires": [
+        "skills/codebase-design",
+        "skills/code-simplification",
+        "skills/incremental-implementation",
+        "skills/verification-before-completion"
+      ],
+      "summary": "Use as the default entry workflow for simplifying code or reshaping module boundaries, combining deepening surveys, behavior-preserving slices and ver..."
+    },
+    {
+      "id": "skills/ui-delivery",
+      "kind": "skill",
+      "path": "skills/ui-delivery/SKILL.md",
+      "category": "workflow",
+      "tags": [
+        "entry",
+        "workflow"
+      ],
+      "tier": "workflow",
+      "requires": [
+        "skills/frontend-design",
+        "skills/accessibility-engineering",
+        "skills/browser-testing",
+        "skills/verification-before-completion",
+        "skills/shipping-and-launch"
+      ],
+      "summary": "Use as the default entry workflow for building or polishing a user interface, combining anti-template visual design, accessibility, real browser evide..."
+    },
+    {
+      "id": "skills/security-release",
+      "kind": "skill",
+      "path": "skills/security-release/SKILL.md",
+      "category": "workflow",
+      "tags": [
+        "entry",
+        "workflow"
+      ],
+      "tier": "workflow",
+      "requires": [
+        "skills/security-hardening",
+        "skills/verification-before-completion",
+        "skills/shipping-and-launch"
+      ],
+      "summary": "Use as the default entry workflow for security review or release preparation, combining threat/secret checks, release preflight and fresh verification..."
+    },
+    {
+      "id": "skills/research-decide",
+      "kind": "skill",
+      "path": "skills/research-decide/SKILL.md",
+      "category": "workflow",
+      "tags": [
+        "entry",
+        "workflow"
+      ],
+      "tier": "workflow",
+      "requires": [
+        "skills/research",
+        "skills/brainstorming",
+        "skills/domain-modeling",
+        "skills/documentation-and-adrs"
+      ],
+      "summary": "Use as the default entry workflow for technical/product research that leads to a decision or design, combining cited research, design-tree questioning..."
+    },
+    {
+      "id": "skills/docs-governance",
+      "kind": "skill",
+      "path": "skills/docs-governance/SKILL.md",
+      "category": "workflow",
+      "tags": [
+        "entry",
+        "workflow"
+      ],
+      "tier": "workflow",
+      "requires": [
+        "skills/documentation-and-adrs",
+        "skills/doc-audit",
+        "skills/repo-audit",
+        "skills/self-governance"
+      ],
+      "summary": "Use as the default entry workflow for auditing or evolving project docs, ADRs, memory and agent governance, combining doc/repo audits, documentation r..."
     }
   ]
 }

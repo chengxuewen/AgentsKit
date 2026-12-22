@@ -14,6 +14,7 @@
 | [08-risks-decisions.md](08-risks-decisions.md) | 风险、开放问题、ADR 索引 |
 | [09-preset-landscape.md](09-preset-landscape.md) | 内置预设调研：本地工作区盘点、社区项目、精选决策 |
 | [10-memory-architecture.md](10-memory-architecture.md) | 最小记忆后端集成：`targets.json.memory`、`init --memory`、可切换 MCP 后端与极短 router |
+| [11-workflow-layering.md](11-workflow-layering.md) | 两层技能模型：工作流入口技能、专项技能库、元数据/依赖闭包、体验与 CLI 可发现性（ADR-0037） |
 | [commit-conventions.md](commit-conventions.md) | 提交信息格式、调研来源、lint/hook 用法、AI 提交规则 |
 | [adr/](adr/) | 架构决策记录 |
 

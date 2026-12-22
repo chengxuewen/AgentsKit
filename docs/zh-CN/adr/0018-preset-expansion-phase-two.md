@@ -1,6 +1,6 @@
 # ADR-0018：预设扩展第二阶段（元数据、可选命名空间与质量门禁）
 
-- 状态：Accepted (2026-12-21，用户逐项裁决；已实现)
+- 状态：Accepted (2026-12-21，用户逐项裁决；已实现；profile 选择由 ADR-0032 扩展)
 - 相关：[packs/README.md](../../../packs/README.md)、[packs/EVALUATION.md](../../../packs/EVALUATION.md)、[packs/optional/README.md](../../../packs/optional/README.md)、[docs/zh-CN/09-preset-landscape.md](../09-preset-landscape.md)、[PROTOCOL.zh-CN.md](../../../PROTOCOL.zh-CN.md)、[ADR-0017](0017-built-in-preset-library.md)、[ADR-0016](0016-self-governance-non-mcp-transition.md)
 
 ## 背景

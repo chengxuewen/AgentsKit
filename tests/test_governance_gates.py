@@ -116,8 +116,8 @@ class GovernanceGateTest(unittest.TestCase):
         agent_ids = [e["id"] for e in entries if e["kind"] == "agent"]
         team_ids = [e["id"] for e in entries if e["kind"] == "team"]
         rule_ids = [e["id"] for e in entries if e["kind"] == "rules"]
-        self.assertEqual(len(skill_ids), 46)
-        self.assertEqual(len(agent_ids), 26)
+        self.assertEqual(len(skill_ids), 56)
+        self.assertEqual(len(agent_ids), 27)
         self.assertEqual(len(team_ids), 10)
         self.assertEqual(len(rule_ids), 17)
 
@@ -133,7 +133,7 @@ class GovernanceGateTest(unittest.TestCase):
             name for name in os.listdir(os.path.join(ROOT, ".agents", "skills"))
             if os.path.isfile(os.path.join(ROOT, ".agents", "skills", name, "SKILL.md"))
         )
-        self.assertEqual(len(agent_skills), 46)
+        self.assertEqual(len(agent_skills), 56)
         local_agents = set(os.listdir(os.path.join(ROOT, ".agents", "agents")))
         for entry in entries:
             if entry["kind"] == "agent":
@@ -215,6 +215,41 @@ class GovernanceGateTest(unittest.TestCase):
             self.assertIn("SKILL_FRONTMATTER_MISSING", codes)
             self.assertIn("AGENT_SKILL_REF_MISSING", codes)
             self.assertEqual(data["gates"]["mcp"], [])
+
+    def test_skill_gate_validates_workflow_tier_and_requires(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.init_project(tmp)
+            def skill(name, frontmatter):
+                return "---\nname: %s\ndescription: %s skill\n%s---\n\n# %s\n" % (name, name, frontmatter, name)
+            self.write(tmp, ".agents/skills/base/SKILL.md", skill("base", ""))
+            self.write(
+                tmp,
+                ".agents/skills/wf-unknown/SKILL.md",
+                skill("wf-unknown", "tier: workflow\nrequires: [base, missing]\n"),
+            )
+            self.write(
+                tmp,
+                ".agents/skills/wf-depth/SKILL.md",
+                skill("wf-depth", "tier: workflow\nrequires: [wf-unknown]\n"),
+            )
+            self.write(tmp, ".agents/skills/wf-empty/SKILL.md", skill("wf-empty", "tier: workflow\n"))
+            self.write(tmp, ".agents/skills/bad-tier/SKILL.md", skill("bad-tier", "tier: team\n"))
+            self.write(
+                tmp,
+                ".agents/skills/bad-requires/SKILL.md",
+                skill("bad-requires", "requires: [base]\n"),
+            )
+            proc = self.run_cli(["--repo", tmp, "check", "--json"])
+            self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+            codes = [f["code"] for f in self.read_json(proc)["findings"]]
+            for code in (
+                "SKILL_REQUIRES_UNKNOWN",
+                "SKILL_WORKFLOW_DEPTH",
+                "SKILL_REQUIRES_MISSING",
+                "SKILL_TIER_INVALID",
+                "SKILL_REQUIRES_ON_NON_WORKFLOW",
+            ):
+                self.assertIn(code, codes)
 
     def test_rules_gate_detects_broken_relative_link(self):
         with tempfile.TemporaryDirectory() as tmp:

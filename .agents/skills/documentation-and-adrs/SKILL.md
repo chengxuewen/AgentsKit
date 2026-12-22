@@ -30,6 +30,12 @@ Keep ADRs immutable once accepted; supersede rather than rewrite history. Update
 - **Architecture/module docs**: boundaries, data flow, failure handling, ownership.
 - **Inline comments**: explain non-obvious *why*, invariants and workarounds; do not narrate obvious code.
 
+## Docs-Site Model (when a project has a documentation site)
+
+- **Sections own kinds of facts**: `Quick start` gets a reader from install to working code for each mode; `Learn` teaches concepts in learning-graph order (A before B when B depends on A); `Guides` cover one task; `Reference` has one entry per public export. Each fact has one **home**; other pages link to it with a one-line gloss.
+- Check code examples against the current source, cover every public export, link export mentions to Reference and entries back to Learn, resolve internal links/anchors and provide redirects/aliases for moved pages. Prefer automated checks where practical.
+- Keep prose problem-first and low-load; avoid forward mentions of concepts before their home in reading order; reserve asides/folds for optional depth.
+
 ## Rules
 
 - Prefer single source of truth; link instead of duplicating; update English primary and localized mirrors together.

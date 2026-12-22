@@ -1,26 +1,27 @@
 ---
 name: api-interface-design
-description: "Use before adding or changing public APIs, module traits/interfaces, RPC or WebSocket message types or REST endpoints. Defines the contract first, checks backward compatibility and specifies contract tests before implementation."
+description: "Use before adding or changing public APIs, module contracts, data structures, RPC/WebSocket message types or REST endpoints. Maps call boundaries and data models first, defines the contract, checks backward compatibility and specifies contract tests before implementation."
 ---
 
-# API Interface Design
+# API and Interface Design
 
-Define the contract before implementation; code is decoration around boundaries.
+Define module boundaries, data shapes and contracts before implementation; avoid mid-project rewrites. Use `codebase-design` for the deep-module/seam/adapter vocabulary.
 
-## Identify the Boundary
+## Map Boundaries and Data First
 
-- Internal module trait/interface (signature stability, ownership/lifetimes, error types)
-- RPC/WebSocket message protocol (tagged unions, field names, additive evolution)
-- REST/HTTP API (OpenAPI/JSON Schema, status codes, pagination, error format)
-- CLI/config/file format (flags, schema versioning, defaults, migration)
+- List callers/callees and dependency direction; flag cycles, unclear ownership and cross-layer leakage.
+- Identify the boundary kind: internal module trait/interface (signature stability, ownership/lifetimes, error types), RPC/WebSocket message protocol (tagged unions, field names, additive evolution), REST/HTTP API (OpenAPI/JSON Schema, status codes, pagination, error format), or CLI/config/file format (flags, schema versioning, defaults, migration).
+- Define data structures/entities, IDs, units, nullability/optionality, invariants, validation limits, serialization format and persistence/migration impact.
+- Decide what stays internal and which types are shared; keep interfaces small and cohesive. Split or document shallow/ambiguous modules before writing adapters.
+- If the boundary map changes the specification, update `design.md`/requirements before coding and record significant decisions in an ADR.
 
 ## Write the Contract First
 
-- Keep interfaces small and cohesive; avoid leaking implementation types or exposing internal errors.
-- Use explicit typed error models (`Result`/typed exceptions/problem details); reserve error code ranges and document them.
-- Use stable wire conventions (for example snake_case JSON tags with an explicit tag field) and keep client/server in sync.
-- Add `#[non_exhaustive]`/default implementations/extensible enums where future growth is expected.
-- Validate at boundaries with schemas; never trust external payloads.
+- Write signatures/types or the schema/OpenAPI/JSON Schema first, including request, response and typed error models (`Result`/typed exceptions/problem details) with reserved error-code ranges.
+- Specify timeout, retry/idempotency, auth/permissions, pagination and ordering/consistency behavior where applicable.
+- Use stable wire conventions (for example snake_case JSON tags with an explicit tag field) and keep client/server generated types in sync.
+- Validate at boundaries with schemas; never trust external payloads or expose internal implementation errors.
+- Add extensible defaults/variants/optional fields where future growth is expected, and document migration/versioning for breaking changes.
 
 ## Backward Compatibility
 
@@ -30,12 +31,12 @@ Define the contract before implementation; code is decoration around boundaries.
 | Rename/remove field or variant, change type/tag | Breaking; require versioning/deprecation/migration |
 | Change semantics/order/timing | Potentially breaking; document and test observable behavior |
 
-Remember Hyrum's Law: observable behavior becomes a de facto contract. For unavoidable breaking changes, version the endpoint/schema, provide a deprecation window and migration guide.
+Remember Hyrum's Law: observable behavior becomes a de facto contract. For unavoidable breaking changes, version the endpoint/schema, provide a deprecation window and a migration guide.
 
 ## Verification
 
-- Contract/round-trip tests (serialize/deserialize, schema validation, error cases).
-- End-to-end test across client/server or boundary.
-- Docs/OpenAPI/spec updated; generated types refreshed from source.
+- Contract/round-trip tests (serialize/deserialize, schema validation, validation/error cases).
+- Integration/E2E test across client/server or the module boundary.
+- Docs/OpenAPI/spec updated; generated types or clients refreshed from source.
 
-Use with `source-driven-development` for external API/dependency conventions and `test-harness` for contract test skeletons.
+Use with `source-driven-development` for external API/dependency conventions, `test-harness` for contract test skeletons and `frontend-design`/`browser-testing` when the contract crosses into UI state.

@@ -68,6 +68,8 @@
     "skills/verification-before-completion",
     "skills/writing-plans",
     "skills/writing-skills",
+    "skills/codebase-design",
+    "skills/prototype",
     "agents/accessibility-reviewer",
     "agents/api-designer",
     "agents/architect",
@@ -75,6 +77,7 @@
     "agents/code-reviewer",
     "agents/cpp-reviewer",
     "agents/design-lead",
+    "agents/design-reviewer",
     "agents/doc-reviewer",
     "agents/doc-updater",
     "agents/e2e-runner",
@@ -103,7 +106,15 @@
     "teams/migration-team",
     "teams/release-readiness-team",
     "teams/security-audit-team",
-    "teams/ui-design-team"
+    "teams/ui-design-team",
+    "skills/deliver-feature",
+    "skills/review-change",
+    "skills/debug-fix",
+    "skills/refactor-architecture",
+    "skills/ui-delivery",
+    "skills/security-release",
+    "skills/research-decide",
+    "skills/docs-governance"
   ],
   "hosts": [
     {

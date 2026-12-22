@@ -95,6 +95,23 @@ class CliTest(unittest.TestCase):
         proc = self.run_cli(["--lang", "zh-CN", "--help"])
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertIn("仓库内 Agent 治理单源工具包", proc.stdout)
+        self.assertIn("分层工作流模型", proc.stdout)
+        self.assertIn("deliver-feature", proc.stdout)
+
+    def test_help_describes_layered_workflow_model(self):
+        proc = self.run_cli(["--help"])
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("Layered workflow model", proc.stdout)
+        normalized = " ".join(re.sub(r"-\s*\n\s*", "-", proc.stdout).split())
+        for workflow in (
+            "deliver-feature", "review-change", "debug-fix", "refactor-architecture",
+            "ui-delivery", "security-release", "research-decide", "docs-governance",
+        ):
+            self.assertIn(workflow, normalized)
+        self.assertIn("automatically installs its required specialist skill packs", normalized)
+        proc = self.run_cli(["packs", "install", "--help"])
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("workflow skill packs also install required specialist skill packs", proc.stdout)
 
     def test_chinese_error_message(self):
         with tempfile.TemporaryDirectory() as tmp:

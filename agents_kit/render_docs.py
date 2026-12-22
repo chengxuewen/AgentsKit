@@ -21,16 +21,20 @@ def _decode(value: Any) -> str:
     return str(value)
 
 
-def _description_of(text: str) -> str:
+def _description_and_tier_of(text: str) -> Tuple[str, str]:
     meta, _ = parse_frontmatter(text)
     if not isinstance(meta, dict):
-        return ""
-    return str(meta.get("description") or "").strip()
+        return "", "specialist"
+    description = str(meta.get("description") or "").strip()
+    tier = str(meta.get("tier") or "specialist").strip()
+    if tier not in ("workflow", "specialist"):
+        tier = "specialist"
+    return description, tier
 
 
-def skill_entries_from_source(source_dir: str) -> List[Tuple[str, str]]:
+def skill_entries_from_source(source_dir: str) -> List[Tuple[str, str, str]]:
     skills_dir = os.path.join(source_dir, "skills")
-    entries: List[Tuple[str, str]] = []
+    entries: List[Tuple[str, str, str]] = []
     if not os.path.isdir(skills_dir) or os.path.islink(skills_dir):
         return entries
     for name in sorted(os.listdir(skills_dir)):
@@ -45,18 +49,19 @@ def skill_entries_from_source(source_dir: str) -> List[Tuple[str, str]]:
                 text = handle.read()
         except (OSError, UnicodeDecodeError):
             continue
-        entries.append((name, _description_of(text)))
+        description, tier = _description_and_tier_of(text)
+        entries.append((name, description, tier))
     return entries
 
 
-def skill_entries_from_files(files: Dict[str, Any]) -> List[Tuple[str, str]]:
-    entries: List[Tuple[str, str]] = []
+def skill_entries_from_files(files: Dict[str, Any]) -> List[Tuple[str, str, str]]:
+    entries: List[Tuple[str, str, str]] = []
     for rel in sorted(files):
         parts = rel.split("/")
         if len(parts) != 3 or parts[0] != "skills" or parts[2] != "SKILL.md":
             continue
-        text = _decode(files[rel])
-        entries.append((parts[1], _description_of(text)))
+        description, tier = _description_and_tier_of(_decode(files[rel]))
+        entries.append((parts[1], description, tier))
     return entries
 
 
@@ -109,16 +114,39 @@ def _escape_cell(text: str) -> str:
     return " ".join(str(text).split()).replace("|", "\\|")
 
 
-def render_skills_section(skills: List[Tuple[str, str]], lang: str) -> str:
+def _render_skill_table(skills: List[Tuple[str, str]], lang: str) -> List[str]:
     zh = lang == "zh-CN"
-    heading = "### 技能索引" if zh else "### Skills Index"
     header = "| 技能 | 用途 |" if zh else "| Skill | Purpose |"
-    lines = [heading, "", header, "|---|---|"]
+    lines = [header, "|---|---|"]
     for name, description in skills:
-        purpose = _escape_cell(description) or "(no description)" if not zh else (_escape_cell(description) or "（无描述）")
+        purpose = _escape_cell(description) or ("（无描述）" if zh else "(no description)")
         lines.append("| [`%s`](.agents/skills/%s/SKILL.md) | %s |" % (name, name, purpose))
     if not skills:
         lines.append("| %s | %s |" % (("（无）" if zh else "(none)"), ("暂无技能" if zh else "No skills installed")))
+    return lines
+
+
+def render_skills_section(skills: List[Tuple[str, str, str]], lang: str) -> str:
+    zh = lang == "zh-CN"
+    normalized: List[Tuple[str, str, str]] = []
+    for item in skills:
+        if len(item) >= 3:
+            normalized.append((str(item[0]), str(item[1]), str(item[2])))
+        else:
+            normalized.append((str(item[0]), str(item[1]), "specialist"))
+    workflows = [(name, description) for name, description, tier in normalized if tier == "workflow"]
+    specialists = [(name, description) for name, description, tier in normalized if tier != "workflow"]
+    if not workflows:
+        lines = ["### 技能索引" if zh else "### Skills Index", ""]
+        lines.extend(_render_skill_table(specialists, lang))
+        return "\n".join(lines)
+    lines = [
+        "### 工作流入口技能" if zh else "### Workflow Entry Skills",
+        "",
+    ]
+    lines.extend(_render_skill_table(workflows, lang))
+    lines.extend(["", "### 专项技能" if zh else "### Specialist Skills", ""])
+    lines.extend(_render_skill_table(specialists, lang))
     return "\n".join(lines)
 
 

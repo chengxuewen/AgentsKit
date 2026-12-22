@@ -4,6 +4,14 @@
   "description": "Small core for a new or lightweight repository: common rules, core workflow skills, lead/planning roles, feature-delivery team and memory templates.",
   "packs": [
     "rules/common",
+    "skills/deliver-feature",
+    "skills/review-change",
+    "skills/debug-fix",
+    "skills/refactor-architecture",
+    "skills/ui-delivery",
+    "skills/security-release",
+    "skills/research-decide",
+    "skills/docs-governance",
     "skills/using-skills",
     "skills/brainstorming",
     "skills/writing-plans",
@@ -39,12 +47,17 @@
     "agents/e2e-runner",
     "agents/doc-updater",
     "skills/api-interface-design",
+    "skills/frontend-design",
+    "skills/shipping-and-launch",
     "skills/source-driven-development",
     "skills/domain-modeling",
     "skills/documentation-and-adrs",
     "skills/mcp-server-builder",
     "skills/browser-testing",
     "skills/accessibility-engineering",
-    "skills/doc-audit"
+    "skills/doc-audit",
+    "skills/codebase-design",
+    "skills/research",
+    "skills/self-governance"
   ]
 }

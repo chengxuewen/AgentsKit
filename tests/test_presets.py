@@ -24,7 +24,7 @@ PACK_ROLE_FILES = {"%s.md" % name for name in (
     "api-designer", "frontend-engineer", "accessibility-reviewer", "researcher",
     "release-reviewer", "review-lead", "design-lead", "python-reviewer",
     "rust-reviewer", "typescript-reviewer", "cpp-reviewer", "go-reviewer",
-    "test-engineer", "sre-reviewer",
+    "test-engineer", "sre-reviewer", "design-reviewer",
 )}
 
 
@@ -70,8 +70,44 @@ EXPECTED_SKILLS = [
     "accessibility-engineering", "observability-and-instrumentation",
     "documentation-and-adrs", "deprecation-and-migration",
     "shipping-and-launch", "mcp-server-builder", "handoff",
-    "session-diagnosis", "research",
+    "session-diagnosis", "research", "codebase-design", "prototype",
+    "deliver-feature", "review-change", "debug-fix", "refactor-architecture",
+    "ui-delivery", "security-release", "research-decide", "docs-governance",
 ]
+WORKFLOW_REQUIRES = {
+    "deliver-feature": [
+        "brainstorming", "spec-driven-development", "writing-plans",
+        "incremental-implementation", "test-driven-development",
+        "verification-before-completion", "shipping-and-launch",
+    ],
+    "review-change": [
+        "requesting-code-review", "receiving-code-review",
+        "code-simplification", "verification-before-completion",
+    ],
+    "debug-fix": [
+        "systematic-debugging", "test-driven-development",
+        "verification-before-completion",
+    ],
+    "refactor-architecture": [
+        "codebase-design", "code-simplification",
+        "incremental-implementation", "verification-before-completion",
+    ],
+    "ui-delivery": [
+        "frontend-design", "accessibility-engineering", "browser-testing",
+        "verification-before-completion", "shipping-and-launch",
+    ],
+    "security-release": [
+        "security-hardening", "verification-before-completion",
+        "shipping-and-launch",
+    ],
+    "research-decide": [
+        "research", "brainstorming", "domain-modeling",
+        "documentation-and-adrs",
+    ],
+    "docs-governance": [
+        "documentation-and-adrs", "doc-audit", "repo-audit", "self-governance",
+    ],
+}
 EXPECTED_ROLES = [
     "tech-lead", "planner", "architect", "tdd-guide", "code-reviewer",
     "security-reviewer", "build-error-resolver", "e2e-runner",
@@ -79,7 +115,7 @@ EXPECTED_ROLES = [
     "api-designer", "frontend-engineer", "accessibility-reviewer", "researcher",
     "release-reviewer", "review-lead", "design-lead", "python-reviewer",
     "rust-reviewer", "typescript-reviewer", "cpp-reviewer", "go-reviewer",
-    "test-engineer", "sre-reviewer",
+    "test-engineer", "sre-reviewer", "design-reviewer",
 ]
 EXPECTED_TEAMS = [
     "feature-delivery-team", "debugging-response-team", "code-review-board",
@@ -88,7 +124,15 @@ EXPECTED_TEAMS = [
     "incident-postmortem-team",
 ]
 MEMORY_FILES = ["status.md", "conventions.md", "decisions.md", "pitfalls.md", "backlog.md"]
-EXPECTED_PROFILES = ["minimal", "standard", "frontend", "backend-security", "full"]
+EXPECTED_PROFILES = ["minimal", "standard", "product-delivery", "frontend", "backend-security", "full"]
+PIPELINE_SKILLS = [
+    "spec-driven-development",
+    "api-interface-design",
+    "frontend-design",
+    "incremental-implementation",
+    "browser-testing",
+    "shipping-and-launch",
+]
 READ_ONLY_TOOLS = {"read", "grep", "glob"}
 FORBIDDEN_DEFAULT_EXTENSIONS = {".py", ".sh", ".bash", ".cmd", ".bat", ".js", ".ts", ".ps1", ".rb", ".pl"}
 
@@ -224,7 +268,7 @@ class PresetPacksTest(unittest.TestCase):
 
     def test_skills_frontmatter_uniqueness_catalog_and_budget(self):
         dirs = sorted(d for d in os.listdir(SKILLS_DIR) if os.path.isdir(os.path.join(SKILLS_DIR, d)))
-        self.assertEqual(len(dirs), 46)
+        self.assertEqual(len(dirs), 56)
         names = []
         total_chars = 0
         for dirname in dirs:
@@ -243,6 +287,16 @@ class PresetPacksTest(unittest.TestCase):
             total_chars += len(description)
             self.assertTrue(body.strip(), "%s empty body" % dirname)
             self.assertLessEqual(len(text.splitlines()), MAX_SKILL_LINES, "%s body too long" % dirname)
+            tier = str(meta.get("tier") or "specialist").strip()
+            if name in WORKFLOW_REQUIRES:
+                self.assertEqual(tier, "workflow", name)
+                self.assertEqual(meta.get("requires"), WORKFLOW_REQUIRES[name], name)
+                for required in WORKFLOW_REQUIRES[name]:
+                    self.assertIn(required, EXPECTED_SKILLS, name)
+                    self.assertNotIn(required, WORKFLOW_REQUIRES, name)
+            else:
+                self.assertEqual(tier, "specialist", name)
+                self.assertNotIn("requires", meta, name)
             names.append(name)
         self.assertEqual(len(names), len(set(names)), "duplicate skill names")
         self.assertEqual(set(names), set(EXPECTED_SKILLS))
@@ -257,7 +311,7 @@ class PresetPacksTest(unittest.TestCase):
     def test_agents_frontmatter_references_contracts_and_budget(self):
         skill_names = set(_skill_meta().keys())
         files = sorted(f for f in os.listdir(AGENTS_DIR) if f in PACK_ROLE_FILES)
-        self.assertEqual(len(files), 26)
+        self.assertEqual(len(files), 27)
         roles = []
         total_chars = 0
         for filename in files:
@@ -346,6 +400,34 @@ class PresetPacksTest(unittest.TestCase):
         for name in teams:
             self.assertIn("`%s`" % name, catalog, name)
 
+    def test_layered_workflow_entry_skills(self):
+        meta_by_name = _skill_meta()
+        index = json.loads(_read(os.path.join(PACKS, "index.json")))
+        entries = {e["id"]: e for e in index["entries"]}
+        for name, requires in WORKFLOW_REQUIRES.items():
+            meta = meta_by_name[name]
+            self.assertEqual(meta.get("tier"), "workflow", name)
+            self.assertEqual(meta.get("requires"), requires, name)
+            body = _read(os.path.join(SKILLS_DIR, name, "SKILL.md"))
+            for marker in ("## User-Visible Plan", "## Loading Contract", "## Stop / Escalate"):
+                self.assertIn(marker, body, "%s missing %s" % (name, marker))
+            for required in requires:
+                self.assertIn(required, body, "%s does not mention required skill %s" % (name, required))
+            entry = entries["skills/" + name]
+            self.assertEqual(entry.get("tier"), "workflow", name)
+            self.assertEqual(entry.get("requires"), ["skills/" + r for r in requires], name)
+        for name in EXPECTED_SKILLS:
+            if name in WORKFLOW_REQUIRES:
+                continue
+            self.assertNotIn("requires", meta_by_name[name], name)
+            self.assertNotEqual(entries["skills/" + name].get("tier"), "workflow", name)
+        root_agents = _read(os.path.join(ROOT, "AGENTS.md"))
+        self.assertIn("### Workflow Entry Skills", root_agents)
+        self.assertIn("### Specialist Skills", root_agents)
+        self.assertLess(root_agents.index("### Workflow Entry Skills"), root_agents.index("### Specialist Skills"))
+        for name in WORKFLOW_REQUIRES:
+            self.assertLess(root_agents.index("`%s`" % name), root_agents.index("### Specialist Skills"))
+
     def test_description_similarity_guard(self):
         groups = [
             [str(m.get("description", "")) for m in _skill_meta().values()],
@@ -369,10 +451,14 @@ class PresetPacksTest(unittest.TestCase):
             selected = set(data["packs"])
             for pack_id in sorted(selected):
                 entry = entries[pack_id]
-                if entry["kind"] not in ("agent", "team"):
+                if entry["kind"] not in ("skill", "agent", "team"):
                     continue
                 meta, _ = parse_frontmatter(_read(_pack_content_path(entry["path"])))
                 self.assertIsNotNone(meta, pack_id)
+                if entry["kind"] == "skill":
+                    for required in meta.get("requires") or []:
+                        self.assertIn("skills/" + required, selected, "%s: %s requires missing skill %s" % (name, pack_id, required))
+                    continue
                 for skill in meta.get("skills") or []:
                     self.assertIn("skills/" + skill, selected, "%s: %s references missing skill %s" % (name, pack_id, skill))
                 if entry["kind"] == "team":
@@ -458,10 +544,116 @@ class PresetPacksTest(unittest.TestCase):
         self.assertEqual(profiles["full"], all_rules | all_skills | all_agents | all_teams | all_memory)
         self.assertIn("rules/web", profiles["frontend"])
         self.assertIn("skills/frontend-design", profiles["frontend"])
+        self.assertIn("agents/design-reviewer", profiles["frontend"])
         self.assertIn("teams/ui-design-team", profiles["frontend"])
         self.assertIn("rules/sql", profiles["backend-security"])
         self.assertIn("skills/security-hardening", profiles["backend-security"])
         self.assertIn("teams/security-audit-team", profiles["backend-security"])
+        self.assertIn("rules/common", profiles["product-delivery"])
+        self.assertIn("rules/web", profiles["product-delivery"])
+        self.assertTrue(profiles["product-delivery"] <= profiles["full"])
+        for skill in PIPELINE_SKILLS:
+            self.assertIn("skills/" + skill, profiles["product-delivery"])
+
+    def test_solo_product_delivery_pipeline_presets(self):
+        team_meta, _ = parse_frontmatter(
+            _read(os.path.join(TEAMS_DIR, "feature-delivery-team.md"))
+        )
+        for skill in PIPELINE_SKILLS:
+            self.assertIn(skill, team_meta.get("skills") or [], "feature-delivery-team")
+        router = _read(os.path.join(SKILLS_DIR, "skill-router", "SKILL.md"))
+        for alias in (
+            "api-and-interface-design",
+            "frontend-ui-engineering",
+            "browser-testing-with-devtools",
+        ):
+            self.assertIn(alias, router)
+        expected_markers = {
+            "spec-driven-development": ("requirements.md", "design.md", "tasks.md"),
+            "api-interface-design": ("boundary", "contract", "backward compatibility"),
+            "frontend-design": ("component", "token", "browser"),
+            "incremental-implementation": ("slice", "verify", "stop"),
+            "browser-testing": ("console", "network", "screenshot"),
+            "shipping-and-launch": ("environment", "build", "rollback"),
+        }
+        for skill, markers in expected_markers.items():
+            body = _read(os.path.join(SKILLS_DIR, skill, "SKILL.md")).lower()
+            for marker in markers:
+                self.assertIn(marker, body, "%s missing %s" % (skill, marker))
+
+    def test_anti_template_visual_design_workflow(self):
+        ui_team_meta, ui_team_body = parse_frontmatter(
+            _read(os.path.join(TEAMS_DIR, "ui-design-team.md"))
+        )
+        self.assertIn("design-reviewer", ui_team_meta.get("members") or [])
+        self.assertIn("design-reviewer", ui_team_body)
+        role_text = _read(os.path.join(AGENTS_DIR, "design-reviewer.md"))
+        role_meta, role_body = parse_frontmatter(role_text)
+        self.assertTrue(role_meta.get("read_only"))
+        self.assertEqual(set(role_meta.get("tools") or []), {"read", "grep", "glob"})
+        lowered_role = role_text.lower()
+        for marker in ("screenshot", "score", "without reading implementation code", "stagnates"):
+            self.assertIn(marker, lowered_role)
+        frontend = _read(os.path.join(SKILLS_DIR, "frontend-design", "SKILL.md")).lower()
+        for marker in (
+            "explore (diverge)",
+            "define and review",
+            "deliver (subtract and polish)",
+            "screenshot-only",
+            "score",
+            "human owns",
+            "ai-generated tells",
+        ):
+            self.assertIn(marker, frontend, marker)
+        design_quality = _read(os.path.join(RULES_DIR, "web", "design-quality.md")).lower()
+        for marker in ("ai-generated tells", "explore (diverge)", "define (converge)", "deliver (polish)"):
+            self.assertIn(marker, design_quality, marker)
+
+    def test_mattpocock_engineering_disciplines_presets(self):
+        marker_map = {
+            "brainstorming": ("design tree", "frontier", "recommended answer", "facts"),
+            "domain-modeling": ("_avoid_", "glossary-map.md", "hard to reverse", "surprising without context"),
+            "spec-driven-development": ("user-story", "test seams", "testing decisions", "out of scope"),
+            "writing-plans": ("tracer-bullet", "blocking edges", "frontier", "expand -> migrate batches -> contract"),
+            "incremental-implementation": ("tracer-bullet", "expand-contract", "fresh context window"),
+            "systematic-debugging": ("red-capable", "minimis", "falsifiable", "hypothes", "debug-a4f2"),
+            "test-driven-development": ("pre-agreed seams", "tautological", "mock drift", "implementation-coupled"),
+            "requesting-code-review": ("two-axis", "standards", "spec", "smell baseline", "parallel"),
+            "codebase-design": ("deep module", "seam", "adapter", "deletion test", "design it twice"),
+            "prototype": ("throwaway code", "logic prototype", "ui prototype", "?variant=", "primary source"),
+            "writing-skills": ("context pointer", "context load", "cognitive load", "leading word", "completion criteria"),
+            "lesson-review": ("navigation", "automated checks", "coding standards", "tool economy", "information access"),
+            "handoff": ("date/time", "suggested skills", "redact"),
+            "finishing-a-development-branch": ("merge danger", "one-way", "two-way", "blast radius"),
+            "context-engineering": ("continue", "handoff", "subagent", "compact", "primary source"),
+            "ecosystem-scan": ("ecosystem_scan.py", "ecosystem-sources.json", "--strict", "periodic", "repo-audit"),
+        }
+        for skill, markers in marker_map.items():
+            body = _read(os.path.join(SKILLS_DIR, skill, "SKILL.md")).lower()
+            for marker in markers:
+                self.assertIn(marker, body, "%s missing %s" % (skill, marker))
+
+    def test_ecosystem_adoption_batch_presets(self):
+        marker_map = {
+            "verification-before-completion": ("evidence path", "frame the claim", "verification affordance", "budget"),
+            "doubt-driven-development": ("step-back trigger", "starting fresh", "workarounds", "compatibility shims"),
+            "writing-skills": ("anti-anchoring", "evidence of intent", "lightly reworded"),
+            "frontend-design": ("evidence of intent", "reference"),
+            "session-diagnosis": ("path:line", "read-only evidence", "redact", "human prompts"),
+            "documentation-and-adrs": ("learning-graph", "one **home**", "quick start", "redirects"),
+            "using-skills": ("process skills come before implementation skills",),
+            "shipping-and-launch": ("packed/released artifact", "env -i", "clean home/xdg"),
+            "writing-plans": ("fidelity passes", "human/external bottlenecks", "known-issues"),
+            "brainstorming": ("discovery questionnaire", "answer stubs", "catch-all"),
+            "code-simplification": ("new team member", "scope to recently changed code"),
+        }
+        for skill, markers in marker_map.items():
+            body = _read(os.path.join(SKILLS_DIR, skill, "SKILL.md")).lower()
+            for marker in markers:
+                self.assertIn(marker, body, "%s missing %s" % (skill, marker))
+        communication = _read(os.path.join(RULES_DIR, "common", "communication.md")).lower()
+        for marker in ("re-pitch", "wait, what?", "glossary.md"):
+            self.assertIn(marker, communication, marker)
 
     def test_optional_namespace_and_evaluation_docs(self):
         optional_readme = _read(os.path.join(PACKS, "optional", "README.md"))

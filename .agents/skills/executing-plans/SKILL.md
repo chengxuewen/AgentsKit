@@ -10,7 +10,7 @@ Execute an approved plan in small, verified batches rather than rushing through 
 ## Process
 
 1. **Load and review**: read the full plan; check assumptions, dependencies and missing details. Raise concerns before starting if something is unclear or unsafe.
-2. **Track tasks**: mark each task in progress/completed in the plan or task list.
+2. **Track tasks**: mark each task in progress/completed in the plan or task list. When tasks declare blocking edges, work the **frontier** (tasks whose blockers are done) and keep dependency order honest.
 3. **Execute a batch** (default first 3 tasks):
    - follow each step in order;
    - run the specified verification after every change;
@@ -25,4 +25,5 @@ Execute an approved plan in small, verified batches rather than rushing through 
 - Do not skip tests because "the code looks right".
 - Do not expand scope beyond the approved plan without confirmation.
 - Do not claim completion without fresh command output (`verification-before-completion`).
-- Record deviations and decisions in `.agents/memorys/` or the plan when they affect future work.
+- Record deviations and decisions in `.agents/memorys/` or the plan when they affect future work. Use fresh-context subagents when tasks are independent, and context pointers to plans/specs/commits instead of duplicating them.
+- For wide mechanical refactors, execute expand -> migrate batches -> contract with green checkpoints rather than one giant change.

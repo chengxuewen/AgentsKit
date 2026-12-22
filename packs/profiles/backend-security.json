@@ -7,6 +7,14 @@
     "rules/python",
     "rules/sql",
     "rules/shell",
+    "skills/deliver-feature",
+    "skills/review-change",
+    "skills/debug-fix",
+    "skills/refactor-architecture",
+    "skills/ui-delivery",
+    "skills/security-release",
+    "skills/research-decide",
+    "skills/docs-governance",
     "skills/using-skills",
     "skills/brainstorming",
     "skills/writing-plans",
@@ -69,7 +77,10 @@
     "skills/session-diagnosis",
     "skills/lesson-review",
     "skills/browser-testing",
+    "skills/frontend-design",
     "skills/ecosystem-scan",
-    "skills/research"
+    "skills/research",
+    "skills/codebase-design",
+    "skills/self-governance"
   ]
 }

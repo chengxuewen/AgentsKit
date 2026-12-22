@@ -52,6 +52,7 @@ def build_parser(tr: Translator) -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog=TOOL_NAME,
         description=tr.t("app.description"),
+        epilog=tr.t("app.epilog"),
         formatter_class=_formatter,
     )
     parser.add_argument("--version", action="version", version="%s %s" % (TOOL_NAME, __version__))

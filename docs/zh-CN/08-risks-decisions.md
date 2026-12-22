@@ -63,3 +63,9 @@
 | [ADR-0029](adr/0029-single-source-preset-authoring-under-dot-agents.md) | `.agents/` 单源编写：`packs/` 不再重复内容，仅保留薄目录/模板；发布构建嵌入完整逻辑 `packs/` 树 |
 | [ADR-0030](adr/0030-audit-remediation-asset-and-path-hardening.md) | 审计修复：精确 fail-closed 资产组装/sdist/权限、checkout 按索引映射、guard/lock containment、packs forbidden_paths、source_unavailable 健康度、sidecar stale-lock 回收 |
 | [ADR-0031](adr/0031-mcp-launcher-default-fetch-with-offline-opt-out.md) | MCP launcher 默认允许固定 npm/pixi 内置项拉取；`allow_fetch` 配置 + `AGENTS_KIT_MCP_OFFLINE` 离线关闭；fetch 可见性与离线预检 |
+| [ADR-0032](adr/0032-solo-product-delivery-workflow-presets.md) | 单人完整产品交付流程：增强 6 个规范技能、映射别名、在 skill-router/feature-delivery-team 路由六阶段，新增 `product-delivery` profile |
+| [ADR-0033](adr/0033-anti-ai-template-visual-design-workflow.md) | 反 AI 同质化视觉设计闭环：探索/定义/交付、只看截图打分的 `design-reviewer` 角色、人主导审美与删减式打磨 |
+| [ADR-0034](adr/0034-mattpocock-skills-engineering-disciplines-port.md) | 移植 mattpocock/skills 工程纪律到现有技能，新增 `codebase-design` 与 `prototype`；grilling、紧凑调试回路、双轴评审、writing-for-agents |
+| [ADR-0035](adr/0035-external-ecosystem-scan-workflow.md) | 外部生态扫描：确定性报告脚本 + watchlist + 包装脚本、`ecosystem-scan` skill 工作流、外部定期调度，不新增核心网络/CLI/daemon |
+| [ADR-0036](adr/0036-ecosystem-scan-adoption-batch-1.md) | 生态扫描采纳批次 1：将低风险 MIT 概念合并进现有技能，拒绝高风险/非宽松许可/工具专属项 |
+| [ADR-0037](adr/0037-layered-workflow-entry-skills.md) | 分层工作流入口技能：8 个薄工作流入口 + 48 个专项技能、requires/依赖闭包、根索引与 CLI 帮助优先工作流 |

@@ -1,11 +1,22 @@
 ---
 name: verification-before-completion
-description: "Use before claiming work is complete, fixed, passing or ready to commit or merge. Requires running fresh verification commands and reading their output instead of relying on assumptions or previous runs."
+description: "Use before planning or claiming work is complete, fixed, passing or ready to commit or merge. Plans a credible evidence path (claim, uncertainty, failure modes, verification affordance/budget) and requires running fresh verification commands and reading their output instead of assumptions or previous runs."
 ---
 
 # Verification Before Completion
 
 **Iron law:** no completion claim without fresh verification evidence from the current state.
+
+## Verification Planning: Build the Evidence Path
+
+Before non-trivial implementation, decide how this system can reveal the truth of this particular change:
+
+1. **Frame the claim**: state the behavior that must become true, conditions that could make a confident conclusion wrong, what must change/remain true, boundary crossings and the most important failure modes.
+2. **Design the evidence path**: derive alternatives from the system itself (inputs, observable effects, state transitions, invariants, artifacts, repeatability); choose the trustworthy path with proportionate cost/safety, and note a weaker/stronger fallback.
+3. **Budget**: list distinct claims, one owner per claim, minimum non-duplicative evidence covering boundaries; reuse evidence only while code/inputs/environment/state remain valid; broaden only when justified.
+4. **Affordance**: when truth is too indirect/ambiguous, add the smallest verification affordance that makes state controllable, observable, repeatable and diagnosable (temporary vs durable lifecycle explicit); ask before persistent diagnostics/dependencies.
+5. **Research unknown paths**: verify unfamiliar dependency/framework facilities against primary docs/experiments instead of assuming.
+6. **Close the path**: report whether the claim was established/limited/refuted, distinguish facts from remaining uncertainty.
 
 ## Gate
 
