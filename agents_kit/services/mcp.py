@@ -15,6 +15,7 @@ from ..mcp import (
     MCP_CONFIG_REL,
     MCP_PROJECT_REL,
     OPENCODE_CONFIG_REL,
+    apply_memory_config,
     dump_json,
     load_catalog,
     load_effective_mcp,
@@ -23,8 +24,19 @@ from ..mcp import (
     resolve_path_context,
     resolve_servers,
 )
-from ..model import PlannedFile, RenderPlan
+from ..model import PlannedFile, ProjectConfig, RenderPlan
 from ..plan import apply_plan
+
+
+def _load_target_config(pathctx: Dict[str, Any], repo_abs: str):
+    target_path = pathctx.get("targets_path") or find_targets_path(repo_abs)
+    if not target_path:
+        return None
+    try:
+        cfg, _, _ = load_targets_from_path(target_path)
+        return cfg
+    except ConfigError:
+        return None
 
 
 def _public_entry(entry: Dict[str, Any]) -> Dict[str, Any]:
@@ -79,6 +91,9 @@ def collect_mcp_list(
     pathctx = resolve_path_context(repo, source=source, target_root=target_root, targets=targets)
     catalog = load_catalog()
     config = load_effective_mcp(pathctx)
+    target_cfg = _load_target_config(pathctx, pathctx["repo_abs"])
+    if target_cfg is not None:
+        config = apply_memory_config(config, target_cfg.memory)
     resolved = resolve_servers(catalog, config, pathctx["target_root"])
     config_info = _config_summary(config, pathctx, resolved)
     return {
@@ -102,17 +117,14 @@ def collect_mcp_status(
     pathctx = resolve_path_context(repo_abs, source=source, target_root=target_root, targets=targets)
     catalog = load_catalog()
     config = load_effective_mcp(pathctx)
+    target_cfg = _load_target_config(pathctx, repo_abs)
+    if target_cfg is not None:
+        config = apply_memory_config(config, target_cfg.memory)
     resolved = resolve_servers(catalog, config, pathctx["target_root"])
     initialized = find_targets_path(repo_abs) is not None
-    target_cfg = None
-    if initialized:
-        try:
-            target_cfg, _, _ = load_targets_from_path(find_targets_path(repo_abs))
-        except ConfigError:
-            target_cfg = None
     gate_ctx = GateContext(
         repo=repo_abs,
-        config=target_cfg,
+        config=target_cfg or ProjectConfig(),
         options={"source": source, "target_root": target_root, "targets": targets},
     )
     findings = McpGate().validate(gate_ctx)
@@ -159,6 +171,7 @@ def set_mcp_enabled(repo: str, name: str, enabled: bool, tr: Translator) -> Dict
     if targets_file is None or not os.path.isfile(config_path):
         raise ConfigError(tr.t("err.mcp_uninitialized", repo=repo_abs))
     forbidden: List[str] = []
+    targets_cfg = None
     try:
         targets_cfg, _, _ = load_targets_from_path(targets_file)
         forbidden = list(targets_cfg.forbidden_paths)
@@ -168,6 +181,15 @@ def set_mcp_enabled(repo: str, name: str, enabled: bool, tr: Translator) -> Dict
     config = load_mcp_config(config_path)
     if config.legacy:
         raise ConfigError(tr.t("err.mcp_legacy_write"))
+    if (
+        targets_cfg is not None
+        and targets_cfg.memory.mcp_enabled
+        and name == targets_cfg.memory.mcp_server
+    ):
+        raise ConfigError(
+            "MCP server %r is generated from targets.json memory; change the memory backend or mcp_server instead"
+            % name
+        )
     catalog_servers = catalog.get("servers") or {}
     if name not in catalog_servers and name not in config.servers:
         raise ConfigError(tr.t("err.mcp_unknown", name=name))

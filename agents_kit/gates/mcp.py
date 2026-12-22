@@ -13,6 +13,7 @@ from ..mcp import (
     MCP_PROJECT_REL,
     OPENCODE_CONFIG_REL,
     collect_secret_values,
+    apply_memory_config,
     dump_json,
     effective_launcher,
     entry_uses_launcher,
@@ -161,6 +162,12 @@ class McpGate(Gate):
                     "missing .agents/mcp.json (run agents-kit init or create schema 2 config)",
                 )
             )
+        memory = ctx.config.memory if ctx.config is not None else None
+        try:
+            config = apply_memory_config(config, memory)
+        except ConfigError as exc:
+            findings.append(Finding("MEMORY_CONFIG_INVALID", "error", ".agents/targets.json", str(exc)))
+            return findings
         resolved = resolve_servers(catalog, config, target_root)
 
         if config.legacy:

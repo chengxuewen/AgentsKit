@@ -74,6 +74,9 @@ def build_parser(tr: Translator) -> argparse.ArgumentParser:
     p_init.add_argument("--hosts", default="opencode,project", help=tr.t("arg.hosts"))
     p_init.add_argument("--with-hooks", action="store_true", help=tr.t("arg.with_hooks"))
     p_init.add_argument("--mcp", nargs="?", const="", default=None, help=tr.t("arg.mcp_selection"))
+    p_init.add_argument(
+        "--memory", nargs="?", const="basic-memory", default=None, help=tr.t("arg.memory")
+    )
 
     p_adopt = add("adopt", "cmd.adopt")
     p_adopt.add_argument("--check", action="store_true", help=tr.t("arg.adopt_check"))
@@ -297,14 +300,22 @@ def main(argv: Optional[List[str]] = None) -> int:
                     )
                     if mcp.get("legacy_schema"):
                         mcp_value += " [legacy schema 1]"
+                memory = data.get("memory") or {}
+                memory_value = memory.get("backend", "-")
+                if memory.get("mcp_enabled"):
+                    memory_value += " (mcp=%s available=%s)" % (
+                        memory.get("mcp_server"),
+                        tr.t("yes") if memory.get("available") else tr.t("no"),
+                    )
                 sys.stdout.write(
-                    "%s\n%s\n%s\n%s\n%s\n%s\n"
+                    "%s\n%s\n%s\n%s\n%s\n%s\n%s\n"
                     % (
                         tr.t("status.title", version=info.version, source=info.source),
                         tr.t("status.repo", repo=repo),
                         tr.t("status.initialized", value=tr.t("yes") if data["initialized"] else tr.t("no")),
                         tr.t("status.hosts", value=", ".join(hosts) or "-"),
                         tr.t("status.mcp", value=mcp_value),
+                        tr.t("status.memory", value=memory_value),
                         tr.t("status.lock", value=(data.get("lock") or {}).get("kit_version", "-")),
                     )
                 )
@@ -327,9 +338,16 @@ def main(argv: Optional[List[str]] = None) -> int:
                 languages=args.languages,
                 hosts=args.hosts,
                 mcp=args.mcp,
+                memory=getattr(args, "memory", None),
             )
             for path in data.get("written") or []:
                 sys.stdout.write(tr.t("msg.wrote", path=path) + "\n")
+            if data.get("memory_backend"):
+                sys.stdout.write(tr.t("msg.memory_backend", backend=data["memory_backend"]) + "\n")
+                if data.get("memory_install_hint"):
+                    sys.stdout.write(
+                        tr.t("msg.memory_install_hint", hint=data["memory_install_hint"]) + "\n"
+                    )
             sys.stdout.write(tr.t("msg.init_done", repo=data.get("repo", repo)) + "\n")
             return 0
 
@@ -394,6 +412,10 @@ def main(argv: Optional[List[str]] = None) -> int:
                 sys.stdout.write(tr.t("msg.pruned", path=path) + "\n")
             for path in data.get("would_prune") or []:
                 sys.stdout.write(tr.t("msg.would_prune", path=path) + "\n")
+            for path in data.get("cache_pruned") or []:
+                sys.stdout.write(tr.t("msg.cache_pruned", path=path) + "\n")
+            for path in data.get("cache_would_prune") or []:
+                sys.stdout.write(tr.t("msg.cache_would_prune", path=path) + "\n")
             return 0
 
         if command == "workspace":
@@ -484,6 +506,10 @@ def main(argv: Optional[List[str]] = None) -> int:
                         sys.stdout.write(tr.t("msg.pruned", path=path) + "\n")
                     for path in data.get("would_prune") or []:
                         sys.stdout.write(tr.t("msg.would_prune", path=path) + "\n")
+                    for path in data.get("cache_pruned") or []:
+                        sys.stdout.write(tr.t("msg.cache_pruned", path=path) + "\n")
+                    for path in data.get("cache_would_prune") or []:
+                        sys.stdout.write(tr.t("msg.cache_would_prune", path=path) + "\n")
                 return 0
 
         if command == "packs":

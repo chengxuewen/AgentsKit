@@ -22,7 +22,8 @@ from ..mcp import (
     load_catalog,
     render_launchers,
 )
-from ..model import PlannedFile, RenderPlan
+from ..memory import DEFAULT_MEMORY_BACKEND, memory_install_hint, parse_memory_config
+from ..model import MemorySpec, PlannedFile, RenderPlan
 from ..plan import apply_plan
 from .packs import load_index, pack_files, read_pack_file
 
@@ -114,15 +115,39 @@ def run_init(
     languages: Optional[List[str]] = None,
     hosts: str = "opencode,project",
     mcp: Optional[str] = None,
+    memory: Optional[str] = None,
 ) -> Dict[str, Any]:
     repo_abs = os.path.abspath(repo)
     if not os.path.isdir(repo_abs):
         raise ConfigError(tr.t("err.repo_not_dir", path=repo_abs))
     if os.path.isfile(os.path.join(repo_abs, TARGETS_REL)) or os.path.isfile(os.path.join(repo_abs, MCP_CONFIG_REL)):
         raise ConfigError(tr.t("err.init_already", repo=repo_abs))
+    memory_backend: Optional[str] = None
+    memory_spec: Optional[MemorySpec] = None
+    if memory is not None:
+        raw_backend = str(memory).strip().lower() or DEFAULT_MEMORY_BACKEND
+        try:
+            memory_spec = parse_memory_config(raw_backend, present=True)
+        except ValueError:
+            raise ConfigError(tr.t("err.memory_backend_invalid", value=raw_backend))
+        memory_backend = memory_spec.backend
     catalog = load_catalog()
     selection = _parse_mcp_selection(mcp, catalog)
     targets = _default_targets(languages or [], hosts)
+    if memory_backend is not None:
+        targets["memory"] = memory_backend
+        if memory_backend != "none":
+            packs = targets.setdefault("packs", [])
+            for pack_id in (
+                "memorys/status",
+                "memorys/conventions",
+                "memorys/decisions",
+                "memorys/pitfalls",
+                "memorys/backlog",
+                "skills/memory-curation",
+            ):
+                if pack_id not in packs:
+                    packs.append(pack_id)
     initial_pack_files = _initial_pack_plan(list(targets.get("packs") or []))
     launcher = DEFAULT_LAUNCHER
     mcp_data: "OrderedDict[str, Any]" = OrderedDict()
@@ -150,6 +175,26 @@ def run_init(
             PlannedFile(MCP_CONFIG_REL.replace(os.sep, "/"), dump_json(mcp_data), source="init"),
         ]
     )
+    if memory_spec is not None and memory_spec.mcp_enabled:
+        gitignore_path = os.path.join(repo_abs, ".gitignore")
+        existing_ignore = ""
+        if os.path.isfile(gitignore_path):
+            try:
+                with open(gitignore_path, encoding="utf-8") as handle:
+                    existing_ignore = handle.read()
+            except (OSError, UnicodeDecodeError) as exc:
+                raise ConfigError(tr.t("err.gitignore_unreadable", path=gitignore_path, detail=str(exc)))
+        lines = [line.strip() for line in existing_ignore.splitlines()]
+        if ".cache/agents-kit/" not in lines and ".cache/agents-kit" not in lines:
+            prefix = existing_ignore
+            if prefix and not prefix.endswith("\n"):
+                prefix += "\n"
+            if prefix:
+                prefix += "\n"
+            updated_ignore = (
+                prefix + "# agents-kit memory cache (disposable)\n.cache/agents-kit/\n"
+            )
+            plan.files.append(PlannedFile(".gitignore", updated_ignore, source="init"))
     for rel_path, content in launcher_files.items():
         plan.files.append(PlannedFile(rel_path, content, source="init"))
     plan.files.append(
@@ -175,4 +220,6 @@ def run_init(
         "mcp_servers": list(selection.keys()),
         "launcher": launcher,
         "launchers": list(launcher_files.keys()),
+        "memory_backend": memory_backend,
+        "memory_install_hint": memory_install_hint(memory_spec),
     }

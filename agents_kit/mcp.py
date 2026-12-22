@@ -19,6 +19,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from . import resources
 from .config import ConfigError
+from .memory import memory_mcp_entry
 
 MCP_CONFIG_REL = ".agents/mcp.json"
 MCP_LOCAL_REL = ".agents/mcp.local.json"
@@ -540,6 +541,44 @@ def _resolve_entry(
         "valid": error is None,
         "error": error,
     }
+
+
+def apply_memory_config(config: McpConfig, memory: Optional[Any]) -> McpConfig:
+    """Return a copy of McpConfig with a derived memory MCP server (if enabled)."""
+    if memory is None or not getattr(memory, "mcp_enabled", False):
+        return config
+    entry = memory_mcp_entry(memory)
+    if not entry:
+        return config
+    name = str(getattr(memory, "mcp_server", "") or "memory")
+    if name in config.servers:
+        raise ConfigError(
+            "targets memory mcp_server %r collides with a server in .agents/mcp.json; "
+            "remove the custom entry or choose another memory.mcp_server" % name
+        )
+    try:
+        catalog_servers = (load_catalog().get("servers") or {})
+    except ConfigError:
+        catalog_servers = {}
+    if name in catalog_servers:
+        raise ConfigError(
+            "targets memory mcp_server %r collides with a built-in MCP catalog server; choose another memory.mcp_server"
+            % name
+        )
+    cloned = McpConfig(
+        path=config.path,
+        schema=config.schema,
+        launcher=config.launcher,
+        servers=copy.deepcopy(config.servers),
+        sources=dict(config.sources),
+        legacy=config.legacy,
+        found=config.found,
+        raw=copy.deepcopy(config.raw),
+        parent_path=config.parent_path,
+    )
+    cloned.servers[name] = copy.deepcopy(dict(entry))
+    cloned.sources[name] = "memory"
+    return cloned
 
 
 def resolve_servers(catalog: Dict[str, Any], config: McpConfig, repo: str) -> List[Dict[str, Any]]:

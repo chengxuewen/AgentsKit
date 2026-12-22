@@ -20,6 +20,7 @@ from ..i18n import Translator
 from ..mcp import (
     MCP_PROJECT_REL,
     OPENCODE_CONFIG_REL,
+    apply_memory_config,
     effective_launcher,
     entry_uses_launcher,
     load_catalog,
@@ -29,6 +30,7 @@ from ..mcp import (
     render_opencode_config,
     resolve_servers,
 )
+from ..memory import MemoryAssetError, memory_generated_files, prune_memory_cache
 from ..model import Finding, PlannedFile, ProjectConfig, RenderPlan
 from ..plan import apply_plan, plan_diff
 from ..render_docs import (
@@ -135,12 +137,17 @@ def _check_adapter_outputs(root_abs: str, planned) -> List[Finding]:
     return findings
 
 
-def _check_mcp_outputs(root_abs: str, mcp_config, catalog: Dict[str, Any]) -> List[Finding]:
+def _check_mcp_outputs(root_abs: str, mcp_config, catalog: Dict[str, Any], memory=None) -> List[Finding]:
     findings: List[Finding] = []
     if not mcp_config.found:
         findings.append(
             Finding("MCP_CONFIG_MISSING", "error", ".agents/mcp.json", "no .agents/mcp.json found in workspace members")
         )
+        return findings
+    try:
+        mcp_config = apply_memory_config(mcp_config, memory)
+    except ConfigError as exc:
+        findings.append(Finding("MEMORY_CONFIG_INVALID", "error", ".agents/targets.json", str(exc)))
         return findings
     resolved = resolve_servers(catalog, mcp_config, root_abs)
     for entry in resolved:
@@ -272,19 +279,33 @@ def _root_config(model, tr: Translator, required: bool = True):
     if root_member is None:
         if required:
             raise ConfigError(tr.t("err.workspace_invalid", detail="workspace root member is missing"))
-        return None, None
+        return None, None, None
     targets_path = os.path.join(root_member.abs_path, ".agents", "targets.json")
     if not os.path.isfile(targets_path):
         if required:
             raise ConfigError(tr.t("err.workspace_root_targets", repo=model.root))
-        return root_member, None
+        return root_member, None, None
     try:
         config, _, _ = load_targets_from_path(targets_path)
     except ConfigError as exc:
         if required:
             raise
-        return root_member, None
-    return root_member, config
+        return root_member, None, str(exc)
+    return root_member, config, None
+
+
+def _root_memory_findings(root_member, root_error, root_config, tr):
+    findings: List[Finding] = []
+    if root_error:
+        findings.append(
+            Finding(
+                "WORKSPACE_TARGETS_INVALID",
+                "error",
+                _member_display(root_member.path if root_member else ".", ".agents/targets.json"),
+                "cannot load root targets.json: %s" % root_error,
+            )
+        )
+    return findings
 
 
 def workspace_list(repo: str, tr: Translator, node_id: Optional[str] = None) -> Dict[str, Any]:
@@ -296,8 +317,15 @@ def workspace_list(repo: str, tr: Translator, node_id: Optional[str] = None) -> 
         raise ConfigError(tr.t("err.workspace_unknown_node", node=node_id))
     selected = [model.by_id[node_id]] if node_id else model.members
     aggregate = aggregate_files(model)
-    _, mcp_findings = aggregate_mcp(model)
+    mcp_config, mcp_findings = aggregate_mcp(model)
     findings = list(model.findings) + list(aggregate.findings) + list(mcp_findings)
+    root_member, root_config, root_error = _root_config(model, tr, required=False)
+    findings.extend(_root_memory_findings(root_member, root_error, root_config, tr))
+    if root_config is not None:
+        try:
+            apply_memory_config(mcp_config, root_config.memory)
+        except ConfigError as exc:
+            findings.append(Finding("MEMORY_CONFIG_INVALID", "error", ".agents/targets.json", str(exc)))
     errors, warnings = _findings_counts(findings)
     resolve_memo: Dict[str, Any] = {}
     return {
@@ -335,6 +363,13 @@ def workspace_validate(repo: str, tr: Translator) -> Dict[str, Any]:
     aggregate = aggregate_files(model)
     mcp_config, mcp_findings = aggregate_mcp(model)
     findings = list(model.findings) + list(aggregate.findings) + list(mcp_findings)
+    root_member, root_config, root_error = _root_config(model, tr, required=False)
+    findings.extend(_root_memory_findings(root_member, root_error, root_config, tr))
+    if root_config is not None:
+        try:
+            mcp_config = apply_memory_config(mcp_config, root_config.memory)
+        except ConfigError as exc:
+            findings.append(Finding("MEMORY_CONFIG_INVALID", "error", ".agents/targets.json", str(exc)))
     errors, warnings = _findings_counts(findings)
     return {
         "repo": root_abs,
@@ -370,16 +405,18 @@ def workspace_check(
         findings.extend(_member_gate_findings(model, member, resolve_memo))
     check_root = (node_id is None) or (node_id == model.root_id)
     if check_root and model.root_id:
-        root_member, root_config = _root_config(model, tr, required=False)
+        root_member, root_config, root_error = _root_config(model, tr, required=False)
+        findings.extend(_root_memory_findings(root_member, root_error, root_config, tr))
         if root_config is None:
-            findings.append(
-                Finding(
-                    "WORKSPACE_ROOT_TARGETS_MISSING",
-                    "error",
-                    _member_display(root_member.path if root_member else ".", ".agents/targets.json"),
-                    "workspace root requires .agents/targets.json for generated-layer checks",
+            if root_error is None:
+                findings.append(
+                    Finding(
+                        "WORKSPACE_ROOT_TARGETS_MISSING",
+                        "error",
+                        _member_display(root_member.path if root_member else ".", ".agents/targets.json"),
+                        "workspace root requires .agents/targets.json for generated-layer checks",
+                    )
                 )
-            )
         else:
             try:
                 planned, _ = _adapter_plan(root_abs, root_config, aggregate.files, aggregate.modes)
@@ -389,12 +426,26 @@ def workspace_check(
                 stale_findings, _ = stale_adapter_outputs(root_abs, root_config, planned)
                 findings.extend(stale_findings)
                 findings.extend(_check_adapter_outputs(root_abs, planned))
-            findings.extend(_check_mcp_outputs(root_abs, mcp_config, load_catalog()))
+            findings.extend(
+                _check_mcp_outputs(
+                    root_abs,
+                    mcp_config,
+                    load_catalog(),
+                    memory=root_config.memory if root_config is not None else None,
+                )
+            )
         skills = skill_entries_from_files(aggregate.files)
         memories = memory_entries_from_dir(
             os.path.join(root_member.abs_path, ".agents", "memorys") if root_member else os.path.join(root_abs, ".agents", "memorys")
         )
-        findings.extend(marker_findings(root_abs, skills, memories))
+        findings.extend(
+            marker_findings(
+                root_abs,
+                skills,
+                memories,
+                memory=root_config.memory if root_config is not None else None,
+            )
+        )
         findings.extend(lock_findings(root_abs))
         if root_config is not None:
             findings.extend(pack_declaration_findings(root_abs, list(root_config.packs or [])))
@@ -440,10 +491,11 @@ def workspace_sync(
         raise ConfigError(tr.t("err.workspace_invalid", detail="; ".join(f.message for f in mcp_errors)))
     if not mcp_config.found:
         raise ConfigError(tr.t("err.mcp_config_missing", path=os.path.join(root_abs, ".agents", "mcp.json")))
-    root_member, root_config = _root_config(model, tr, required=True)
+    root_member, root_config, _ = _root_config(model, tr, required=True)
     if root_config is None:
         raise ConfigError(tr.t("err.workspace_root_targets", repo=root_abs))
     catalog = load_catalog()
+    mcp_config = apply_memory_config(mcp_config, root_config.memory)
     resolved = resolve_servers(catalog, mcp_config, root_abs)
     invalid = [entry for entry in resolved if entry.get("error")]
     if invalid:
@@ -477,6 +529,31 @@ def workspace_sync(
         _ensure_root_only(normalized)
         plan.files.append(PlannedFile(normalized, content, source="mcp"))
         planned_paths.add(normalized)
+    root_memory_source = os.path.join(
+        root_member.abs_path if root_member else root_abs, ".agents"
+    )
+    memory_warnings: List[Dict[str, Any]] = []
+    try:
+        memory_files = memory_generated_files(
+            root_abs, root_memory_source, root_config.memory, warnings=memory_warnings
+        )
+    except MemoryAssetError as exc:
+        raise ConfigError(tr.t("err.memory_asset_missing", detail=str(exc)))
+    for item in memory_files:
+        normalized = item.path.replace(os.sep, "/")
+        _ensure_root_only(normalized)
+        if normalized in planned_paths:
+            raise ConfigError("memory generated file collides with generated output: %s" % normalized)
+        plan.files.append(
+            PlannedFile(
+                normalized,
+                item.content,
+                policy=item.policy,
+                source=item.source or "memory",
+                mode=item.mode,
+            )
+        )
+        planned_paths.add(normalized)
     for item in planned_adapter:
         normalized = item.path.replace(os.sep, "/")
         _ensure_root_only(normalized)
@@ -496,7 +573,7 @@ def workspace_sync(
     memories = memory_entries_from_dir(
         os.path.join(root_member.abs_path, ".agents", "memorys") if root_member else os.path.join(root_abs, ".agents", "memorys")
     )
-    docs = render_root_docs(root_abs, skills, memories)
+    docs = render_root_docs(root_abs, skills, memories, memory=root_config.memory)
     for filename, (content, _) in docs.items():
         normalized = filename.replace(os.sep, "/")
         _ensure_root_only(normalized)
@@ -509,8 +586,12 @@ def workspace_sync(
     pruned: List[str] = []
     if prune and not dry_run:
         pruned = prune_stale_entries(root_abs, stale_entries)
+    cache_pruned = prune_memory_cache(
+        root_abs, root_config.memory, [item.path for item in plan.files], dry_run=bool(dry_run)
+    )
     warnings = [f.to_dict() for f in list(model.findings) + list(aggregate.findings) + list(mcp_findings) if f.severity == "warning"]
     warnings.extend(f.to_dict() for f in adapter_warnings)
+    warnings.extend(memory_warnings)
     return {
         "repo": root_abs,
         "root": root_member.id if root_member else None,
@@ -519,6 +600,8 @@ def workspace_sync(
         "written": written,
         "planned": [item.path for item in plan.files],
         "pruned": pruned,
+        "cache_pruned": [] if dry_run else cache_pruned,
+        "cache_would_prune": cache_pruned if dry_run else [],
         "stale": [f.to_dict() for f in stale_findings],
         "would_prune": [rel for rel, _ in stale_entries] if prune and dry_run else [],
         "diff": diff_text,

@@ -28,11 +28,37 @@ class MemoryGate(Gate):
         target_root = pathctx["target_root"]
         memory_dir = os.path.join(source_dir, "memorys")
         findings: List[Finding] = []
+        memory = getattr(ctx.config, "memory", None) if ctx.config is not None else None
+        memory_active = bool(
+            memory is not None
+            and getattr(memory, "configured", False)
+            and getattr(memory, "backend", "none") not in ("none", "", None)
+        )
         if not os.path.isdir(memory_dir):
+            if memory_active:
+                findings.append(
+                    Finding(
+                        "MEMORY_DIR_MISSING",
+                        "error",
+                        rel_path(memory_dir, target_root),
+                        "configured memory backend requires canonical memory templates; run agents-kit packs install "
+                        "memorys/status memorys/conventions memorys/decisions memorys/pitfalls memorys/backlog",
+                    )
+                )
+            return findings
+        if os.path.islink(memory_dir):
+            findings.append(
+                Finding("MEMORY_DIR_SYMLINK", "error", rel_path(memory_dir, target_root), "memory directory must not be a symlink")
+            )
             return findings
         for name in REQUIRED_MEMORY_FILES:
             path = os.path.join(memory_dir, name)
             display = rel_path(path, target_root)
+            if os.path.islink(path):
+                findings.append(
+                    Finding("MEMORY_FILE_SYMLINK", "error", display, "memory file must not be a symlink")
+                )
+                continue
             if not os.path.isfile(path):
                 findings.append(Finding("MEMORY_FILE_MISSING", "error", display, "required memory file is missing"))
                 continue

@@ -34,6 +34,31 @@ class TargetSpec:
 
 
 @dataclass
+class MemorySpec:
+    """Optional project memory integration from targets.json (no embedded engine)."""
+
+    backend: str = "none"
+    digest: str = "full"
+    workspace: str = ""
+    mcp_server: str = "memory"
+    configured: bool = False
+
+    @property
+    def mcp_enabled(self) -> bool:
+        return self.backend in ("basic-memory", "reme", "sqlite-fts5")
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "backend": self.backend,
+            "digest": self.digest,
+            "workspace": self.workspace,
+            "mcp_server": self.mcp_server,
+            "configured": bool(self.configured),
+            "mcp_enabled": bool(self.mcp_enabled),
+        }
+
+
+@dataclass
 class ProjectConfig:
     """Parsed .agents/targets.json (schema 3)."""
 
@@ -44,6 +69,7 @@ class ProjectConfig:
     packs: List[str] = field(default_factory=list)
     hosts: List[TargetSpec] = field(default_factory=list)
     forbidden_paths: List[str] = field(default_factory=list)
+    memory: MemorySpec = field(default_factory=MemorySpec)
     raw: Dict[str, Any] = field(default_factory=dict)
 
     def enabled_hosts(self) -> List[TargetSpec]:

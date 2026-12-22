@@ -1,0 +1,412 @@
+"""Optional memory-framework integration helpers.
+
+This module is a thin configuration/launcher adapter only: it never embeds a
+memory database, vector store or memory engine and never imports or runs the
+optional sidecar directly. External frameworks are user-installed MCP servers;
+the sqlite-fts5 fallback is an optional standalone sidecar materialized into
+the git-ignored cache directory when selected.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import shutil
+import sys
+from collections import OrderedDict
+from typing import Any, Dict, List, Optional
+
+from . import resources
+from .guard import has_symlink_component
+from .model import MemorySpec, PlannedFile
+
+MEMORY_BACKENDS = ("basic-memory", "reme", "sqlite-fts5", "markdown", "none")
+MCP_MEMORY_BACKENDS = ("basic-memory", "reme", "sqlite-fts5")
+MEMORY_DIGESTS = ("off", "tiny", "full")
+DEFAULT_MEMORY_BACKEND = "basic-memory"
+DEFAULT_MEMORY_DIGEST = "tiny"
+DEFAULT_MCP_SERVER = "memory"
+SIDECAR_TEMPLATE = "templates/memory-cache.py.tmpl"
+CACHE_PREFIX = ".cache/agents-kit/memory"
+MAX_MIRROR_BYTES = 512 * 1024
+MIRROR_SECRET_PATTERNS = (
+    re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
+    re.compile(r"AKIA[0-9A-Z]{16}"),
+    re.compile(r"ghp_[A-Za-z0-9]{30,}"),
+    re.compile(r"xox[baprs]-[A-Za-z0-9-]{10,}"),
+    re.compile(r"sk-[A-Za-z0-9]{20,}"),
+    re.compile(r"AIza[0-9A-Za-z_-]{30,}"),
+    re.compile(r"(?i)(?:api[_-]?key|secret|token|password)\s*[:=]\s*['\"]?[A-Za-z0-9_\-]{16,}"),
+)
+SERVER_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+
+
+class MemoryAssetError(RuntimeError):
+    """Raised when a configured memory backend asset cannot be materialized."""
+
+INSTALL_HINTS = {
+    "basic-memory": "uv tool install basic-memory",
+    "reme": 'pip install "reme-ai[core]"',
+    "sqlite-fts5": "",
+    "markdown": "",
+    "none": "",
+}
+
+BACKEND_DESCRIPTIONS = {
+    "basic-memory": "Basic Memory (AGPL-3.0, external Markdown+SQLite MCP tool)",
+    "reme": "ReMe (Apache-2.0, external local-first MCP service)",
+    "sqlite-fts5": "AgentsKit reference SQLite FTS5 sidecar (stdlib, offline fallback)",
+    "markdown": "Cold Markdown only (no MCP/index)",
+    "none": "Memory framework disabled",
+}
+
+
+def default_workspace(backend: str) -> str:
+    if backend in MCP_MEMORY_BACKENDS:
+        return ".cache/agents-kit/memory/" + backend
+    return ""
+
+
+def _validate_workspace(value: Any) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError("memory workspace must be a non-empty relative path")
+    text = value.strip().replace("\\", "/")
+    if text.startswith("/") or os.path.isabs(text) or ".." in text.split("/"):
+        raise ValueError("memory workspace must stay inside %s/" % CACHE_PREFIX)
+    if ":" in text or any(ord(ch) < 32 for ch in text):
+        raise ValueError("memory workspace must be a relative path without drive prefixes or control characters")
+    parts = [p for p in text.split("/") if p not in ("", ".")]
+    normalized = "/".join(parts)
+    if not normalized.startswith(CACHE_PREFIX + "/") or normalized == CACHE_PREFIX:
+        raise ValueError(
+            "memory workspace must live under %s/<backend-or-subdir>/ (disposable cache only)" % CACHE_PREFIX
+        )
+    return normalized
+
+
+def parse_memory_config(raw: Any, present: bool = False) -> MemorySpec:
+    """Parse the optional targets.json memory field.
+
+    Absent field preserves legacy full memory-digest rendering with backend
+    ``none``. Explicit ``"none"`` disables memory integration.
+    """
+    if not present:
+        return MemorySpec(backend="none", digest="full", workspace="", mcp_server=DEFAULT_MCP_SERVER, configured=False)
+    if raw is None or raw == "":
+        raise ValueError("targets memory must be a backend string or object (use \"none\" to disable)")
+    if isinstance(raw, str):
+        backend = raw.strip()
+        if backend not in MEMORY_BACKENDS:
+            raise ValueError(
+                "targets memory backend %r is not supported (expected %s)"
+                % (backend, ", ".join(MEMORY_BACKENDS))
+            )
+        if backend == "none":
+            return MemorySpec(backend="none", digest="off", workspace="", mcp_server=DEFAULT_MCP_SERVER, configured=True)
+        digest = DEFAULT_MEMORY_DIGEST
+        return MemorySpec(
+            backend=backend,
+            digest=digest,
+            workspace=default_workspace(backend),
+            mcp_server=DEFAULT_MCP_SERVER,
+            configured=True,
+        )
+    if not isinstance(raw, dict):
+        raise ValueError("targets memory must be a backend string or an object")
+    allowed = {"backend", "digest", "workspace", "mcp_server"}
+    unknown = sorted(set(raw.keys()) - allowed)
+    if unknown:
+        raise ValueError("targets memory has unknown field(s): %s" % ", ".join(unknown))
+    backend = raw.get("backend")
+    if not isinstance(backend, str) or backend.strip() not in MEMORY_BACKENDS:
+        raise ValueError(
+            "targets memory backend must be one of: %s" % ", ".join(MEMORY_BACKENDS)
+        )
+    backend = backend.strip()
+    digest_raw = raw.get("digest")
+    if digest_raw is None:
+        digest = "off" if backend == "none" else DEFAULT_MEMORY_DIGEST
+    elif isinstance(digest_raw, str) and digest_raw.strip() in MEMORY_DIGESTS:
+        digest = digest_raw.strip()
+    else:
+        raise ValueError("targets memory digest must be one of: %s" % ", ".join(MEMORY_DIGESTS))
+    workspace_raw = raw.get("workspace")
+    if workspace_raw is None:
+        workspace = default_workspace(backend)
+    else:
+        workspace = _validate_workspace(workspace_raw)
+    server_raw = raw.get("mcp_server")
+    if server_raw is None:
+        mcp_server = DEFAULT_MCP_SERVER
+    elif isinstance(server_raw, str) and SERVER_NAME_RE.match(server_raw.strip()):
+        mcp_server = server_raw.strip()
+    else:
+        raise ValueError("targets memory mcp_server must be a simple server name")
+    return MemorySpec(
+        backend=backend,
+        digest=digest,
+        workspace=workspace,
+        mcp_server=mcp_server,
+        configured=True,
+    )
+
+
+def memory_install_hint(spec: Optional[MemorySpec]) -> str:
+    if spec is None:
+        return ""
+    return INSTALL_HINTS.get(spec.backend, "")
+
+
+def memory_backend_description(spec: Optional[MemorySpec]) -> str:
+    if spec is None:
+        return ""
+    return BACKEND_DESCRIPTIONS.get(spec.backend, spec.backend)
+
+
+def _command_available(command: str) -> bool:
+    if os.path.isabs(command):
+        return bool(os.path.isfile(command) and os.access(command, os.X_OK))
+    return bool(shutil.which(command))
+
+
+def _python_command_prefix() -> List[str]:
+    if os.name == "nt":
+        if shutil.which("py"):
+            return ["py", "-3"]
+        if shutil.which("python"):
+            return ["python"]
+        return [sys.executable]
+    if shutil.which("python3"):
+        return ["python3"]
+    if shutil.which("python"):
+        return ["python"]
+    return [sys.executable]
+
+
+def _python_requires(prefix: List[str]) -> List[str]:
+    command = prefix[0]
+    if os.path.isabs(command):
+        return ["python3"] if os.name != "nt" else ["python"]
+    return [command]
+
+
+def _python_available() -> bool:
+    return _command_available(_python_command_prefix()[0])
+
+
+def memory_mcp_entry(spec: Optional[MemorySpec]) -> Optional[Dict[str, Any]]:
+    """Return the derived MCP server entry for the configured backend."""
+    if spec is None or not spec.mcp_enabled:
+        return None
+    workspace = spec.workspace or default_workspace(spec.backend)
+    if spec.backend == "basic-memory":
+        return OrderedDict(
+            [
+                ("enabled", True),
+                ("type", "stdio"),
+                ("command", "basic-memory"),
+                ("args", ["mcp"]),
+                ("requires", ["basic-memory"]),
+                (
+                    "env",
+                    OrderedDict(
+                        [
+                            ("BASIC_MEMORY_CONFIG_DIR", workspace + "/state"),
+                            ("BASIC_MEMORY_HOME", workspace + "/notes"),
+                            ("BASIC_MEMORY_DEFAULT_PROJECT", "main"),
+                            ("BASIC_MEMORY_MCP_PROJECT", "main"),
+                            ("BASIC_MEMORY_READ_ONLY", "true"),
+                        ]
+                    ),
+                ),
+            ]
+        )
+    if spec.backend == "reme":
+        return OrderedDict(
+            [
+                ("enabled", True),
+                ("type", "stdio"),
+                ("command", "reme"),
+                (
+                    "args",
+                    [
+                        "start",
+                        "service.backend=mcp",
+                        "service.transport=stdio",
+                        "workspace_dir=" + workspace,
+                    ],
+                ),
+                ("requires", ["reme"]),
+            ]
+        )
+    if spec.backend == "sqlite-fts5":
+        script = workspace.rstrip("/") + "/memory-cache.py"
+        prefix = _python_command_prefix()
+        return OrderedDict(
+            [
+                ("enabled", True),
+                ("type", "stdio"),
+                ("command", prefix[0]),
+                ("args", prefix[1:] + [script, "--root", ".", "--cache-dir", workspace, "serve"]),
+                ("requires", _python_requires(prefix)),
+            ]
+        )
+    return None
+
+
+def _mirror_file_problem(content: bytes) -> Optional[str]:
+    if len(content) > MAX_MIRROR_BYTES:
+        return "oversized"
+    if b"\x00" in content:
+        return "binary"
+    try:
+        text = content.decode("utf-8")
+    except UnicodeDecodeError:
+        return "non-UTF-8"
+    for pattern in MIRROR_SECRET_PATTERNS:
+        if pattern.search(text):
+            return "secret-like"
+    return None
+
+
+def memory_generated_files(
+    target_root: str,
+    source_dir: str,
+    spec: Optional[MemorySpec],
+    warnings: Optional[List[Dict[str, Any]]] = None,
+) -> List[PlannedFile]:
+    """Return derived cache/sidecar files written by sync for the memory backend."""
+    files: List[PlannedFile] = []
+    if spec is None or not spec.mcp_enabled:
+        return files
+    workspace = spec.workspace or default_workspace(spec.backend)
+    if spec.backend == "basic-memory":
+        memory_dir = os.path.join(source_dir, "memorys")
+        if not os.path.isdir(memory_dir) or os.path.islink(memory_dir):
+            return files
+        for name in sorted(os.listdir(memory_dir)):
+            if not name.endswith(".md"):
+                continue
+            source = os.path.join(memory_dir, name)
+            if os.path.islink(source) or not os.path.isfile(source):
+                continue
+            try:
+                with open(source, "rb") as handle:
+                    content = handle.read()
+            except OSError:
+                continue
+            problem = _mirror_file_problem(content)
+            if problem is not None:
+                if warnings is not None:
+                    warnings.append(
+                        {
+                            "code": "MEMORY_MIRROR_SKIPPED",
+                            "severity": "warning",
+                            "path": ".agents/memorys/" + name,
+                            "message": "skipped Basic Memory mirror file (%s)" % problem,
+                        }
+                    )
+                continue
+            rel = workspace.rstrip("/") + "/notes/" + name
+            files.append(PlannedFile(rel, content, source="memory", mode=0o644))
+    elif spec.backend == "sqlite-fts5":
+        try:
+            content = resources.read_bytes(SIDECAR_TEMPLATE)
+        except OSError as exc:
+            raise MemoryAssetError("cannot read sidecar template %s: %s" % (SIDECAR_TEMPLATE, exc))
+        if not content:
+            raise MemoryAssetError("sidecar template %s is empty" % SIDECAR_TEMPLATE)
+        rel = workspace.rstrip("/") + "/memory-cache.py"
+        files.append(PlannedFile(rel, content, source="memory", mode=0o755))
+    return files
+
+
+def prune_memory_cache(
+    target_root: str,
+    spec: Optional[MemorySpec],
+    planned_rel_paths: List[str],
+    dry_run: bool = False,
+) -> List[str]:
+    """Remove stale Basic Memory mirror notes after sync (cache-only, no canonical writes)."""
+    if spec is None or spec.backend != "basic-memory":
+        return []
+    workspace = spec.workspace or default_workspace(spec.backend)
+    if not workspace.startswith(CACHE_PREFIX + "/"):
+        return []
+    notes_rel = workspace.rstrip("/") + "/notes"
+    if has_symlink_component(target_root, workspace) or has_symlink_component(target_root, notes_rel):
+        return []
+    notes_abs = os.path.join(target_root, *notes_rel.split("/"))
+    if not os.path.isdir(notes_abs):
+        return []
+    keep = set(
+        os.path.basename(path)
+        for path in planned_rel_paths
+        if path.replace(os.sep, "/").startswith(notes_rel + "/") and path.endswith(".md")
+    )
+    removed: List[str] = []
+    try:
+        names = sorted(os.listdir(notes_abs))
+    except OSError:
+        return removed
+    for name in names:
+        if not name.endswith(".md") or name in keep:
+            continue
+        full = os.path.join(notes_abs, name)
+        if os.path.islink(full) or not os.path.isfile(full):
+            continue
+        removed.append(notes_rel + "/" + name)
+        if dry_run:
+            continue
+        try:
+            os.unlink(full)
+        except OSError:
+            removed.pop()
+            continue
+    return removed
+
+
+def memory_status_summary(repo_abs: str, spec: Optional[MemorySpec]) -> Dict[str, Any]:
+    """Read-only summary used by status/doctor; probes installed executables only."""
+    if spec is None:
+        spec = MemorySpec()
+    data: Dict[str, Any] = {
+        "backend": spec.backend,
+        "configured": bool(spec.configured),
+        "mcp_enabled": bool(spec.mcp_enabled),
+        "mcp_server": spec.mcp_server,
+        "digest": spec.digest,
+        "workspace": spec.workspace,
+        "available": None,
+        "install_hint": memory_install_hint(spec),
+        "description": memory_backend_description(spec),
+    }
+    if spec.backend == "markdown":
+        data["available"] = True
+        data["mode"] = "cold"
+    elif spec.backend == "none":
+        data["available"] = True
+    elif spec.backend == "basic-memory":
+        command = "basic-memory"
+        data["command"] = command
+        data["available"] = bool(shutil.which(command))
+    elif spec.backend == "reme":
+        command = "reme"
+        data["command"] = command
+        data["available"] = bool(shutil.which(command))
+        data["ready"] = False
+        data["note"] = (
+            "advanced external backend: configure ReMe LLM/embedding/import separately; "
+            "cache workspace is disposable unless you manage it externally"
+        )
+    elif spec.backend == "sqlite-fts5":
+        prefix = _python_command_prefix()
+        command = " ".join(prefix)
+        script_rel = spec.workspace.rstrip("/") + "/memory-cache.py"
+        script_abs = os.path.join(repo_abs, *script_rel.split("/"))
+        data["command"] = command
+        data["script"] = script_rel
+        data["script_present"] = os.path.isfile(script_abs)
+        data["available"] = bool(_python_available() and os.path.isfile(script_abs))
+        data["cache_path"] = os.path.join(repo_abs, *spec.workspace.split("/"), "memory.sqlite")
+    return data

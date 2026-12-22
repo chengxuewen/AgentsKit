@@ -7,20 +7,23 @@ from typing import Any, Dict
 
 from ..config import ConfigError, find_targets_path, load_lock, load_targets
 from ..mcp import (
+    apply_memory_config,
     load_catalog,
     load_effective_mcp,
     mcp_summary,
     resolve_path_context,
     resolve_servers,
 )
+from ..memory import memory_status_summary
 from ..model import KitInfo
 
 
-def _collect_mcp_summary(repo_abs: str) -> Dict[str, Any]:
+def _collect_mcp_summary(repo_abs: str, memory=None) -> Dict[str, Any]:
     try:
         pathctx = resolve_path_context(repo_abs)
         catalog = load_catalog()
         config = load_effective_mcp(pathctx)
+        config = apply_memory_config(config, memory)
         resolved = resolve_servers(catalog, config, pathctx["target_root"])
         summary = mcp_summary(pathctx, catalog, config, resolved)
         summary["migration_needed"] = bool(config.legacy)
@@ -38,8 +41,10 @@ def collect_status(repo: str, info: KitInfo) -> Dict[str, Any]:
         "config": None,
         "lock": None,
         "mcp": None,
+        "memory": None,
         "errors": [],
     }
+    loaded_config = None
     try:
         if find_targets_path(repo_abs) is None:
             raise FileNotFoundError("no targets.json")
@@ -50,6 +55,7 @@ def collect_status(repo: str, info: KitInfo) -> Dict[str, Any]:
         result["errors"].append(str(exc))
     else:
         result["initialized"] = True
+        loaded_config = config
         result["config_path"] = os.path.relpath(target_path, repo_abs)
         result["legacy_targets_path"] = bool(legacy)
         result["config"] = {
@@ -60,8 +66,12 @@ def collect_status(repo: str, info: KitInfo) -> Dict[str, Any]:
             "packs": list(config.packs),
             "hosts": [h.to_dict() for h in config.hosts],
             "forbidden_paths": list(config.forbidden_paths),
+            "memory": config.memory.to_dict(),
         }
-    result["mcp"] = _collect_mcp_summary(repo_abs)
+        result["memory"] = memory_status_summary(repo_abs, config.memory)
+    result["mcp"] = _collect_mcp_summary(
+        repo_abs, loaded_config.memory if loaded_config is not None else None
+    )
     if isinstance(result["mcp"], dict) and result["mcp"].get("error"):
         result["errors"].append(str(result["mcp"]["error"]))
     try:

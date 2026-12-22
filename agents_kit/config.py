@@ -7,7 +7,8 @@ import os
 from typing import Any, Dict, List, Optional, Tuple
 
 from . import LOCK_SCHEMA, PROTOCOL_SCHEMA
-from .model import LockFile, ProjectConfig, TargetSpec
+from .memory import parse_memory_config
+from .model import LockFile, MemorySpec, ProjectConfig, TargetSpec
 
 TARGETS_REL = os.path.join(".agents", "targets.json")
 LOCK_REL = os.path.join(".agents", "kit.lock")
@@ -144,6 +145,12 @@ def load_targets_from_path(path: str) -> Tuple[ProjectConfig, str, bool]:
         raise ConfigError("targets source must be a string")
     if "locale" in data and not isinstance(data.get("locale"), str):
         raise ConfigError("targets locale must be a string")
+    memory = MemorySpec()
+    if "memory" in data:
+        try:
+            memory = parse_memory_config(data.get("memory"), present=True)
+        except ValueError as exc:
+            raise ConfigError(str(exc))
     config = ProjectConfig(
         schema=schema,
         kit_version=str(data.get("kit_version", "")),
@@ -152,6 +159,7 @@ def load_targets_from_path(path: str) -> Tuple[ProjectConfig, str, bool]:
         packs=_string_list(data, "packs"),
         hosts=_parse_hosts(raw_hosts or []),
         forbidden_paths=_string_list(data, "forbidden_paths"),
+        memory=memory,
         raw=data,
     )
     return config, path, legacy

@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import os
 import re
-from typing import List, Tuple
+from typing import Any, List, Tuple
 
 from ..adapters.render import expected_adapter_plan, stale_adapter_outputs
 from ..config import ConfigError, load_lock
@@ -55,19 +55,38 @@ def marker_findings(
     repo: str,
     skills: List[Tuple[str, str]],
     memories: List[Tuple[str, str]],
+    memory: Any = None,
 ) -> List[Finding]:
     findings: List[Finding] = []
     for filename in ROOT_DOCS:
         path = os.path.join(repo, filename)
         if os.path.isfile(path):
             _check_markers(path, filename, findings)
-    planned = render_root_docs(repo, skills, memories)
+    planned = render_root_docs(repo, skills, memories, memory=memory)
     for filename, (expected, _) in planned.items():
         path = os.path.join(repo, filename)
+        if not os.path.isfile(path):
+            findings.append(
+                Finding(
+                    "DRIFT_ROOT_DOC_MISSING",
+                    "error",
+                    filename,
+                    "expected root document with generated markers is missing; run agents-kit sync",
+                )
+            )
+            continue
         try:
             with open(path, encoding="utf-8") as handle:
                 actual = handle.read()
         except (OSError, UnicodeDecodeError):
+            findings.append(
+                Finding(
+                    "DRIFT_MARKER_UNREADABLE",
+                    "error",
+                    filename,
+                    "cannot read root document",
+                )
+            )
             continue
         if actual != expected:
             findings.append(
@@ -164,7 +183,7 @@ class DriftGate(Gate):
         source_dir = pathctx["source_dir"]
         skills = skill_entries_from_source(source_dir)
         memories = memory_entries_from_dir(os.path.join(source_dir, "memorys"))
-        findings: List[Finding] = marker_findings(ctx.repo, skills, memories)
+        findings: List[Finding] = marker_findings(ctx.repo, skills, memories, memory=ctx.config.memory)
         findings.extend(lock_findings(ctx.repo))
         findings.extend(pack_declaration_findings(ctx.repo, list(ctx.config.packs or [])))
         try:

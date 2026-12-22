@@ -7,9 +7,10 @@ import platform
 import sys
 from typing import Any, Dict
 
-from ..config import find_targets_path, LOCK_REL
+from ..config import ConfigError, find_targets_path, load_targets_from_path, LOCK_REL
 from ..gitutil import is_git_repo
 from ..mcp import find_provider_path, load_catalog, probe_dependency
+from ..memory import memory_status_summary
 from ..runner import dev_override_requested, forbid_dev
 
 
@@ -34,6 +35,33 @@ def collect_doctor(repo: str) -> Dict[str, Any]:
     pixi_dep = probe_dependency("pixi", repo_abs)
     chromium_dep = probe_dependency("chromium", repo_abs)
     provider_check = _provider_check(repo_abs)
+    memory_spec = None
+    memory_error = None
+    targets_path = find_targets_path(repo_abs)
+    if targets_path:
+        try:
+            targets_cfg, _, _ = load_targets_from_path(targets_path)
+            memory_spec = targets_cfg.memory
+        except ConfigError as exc:
+            memory_error = str(exc)
+    if memory_error is not None:
+        memory_detail = "invalid memory config: %s" % memory_error
+        memory_ok = False
+        memory_optional = False
+    else:
+        memory = memory_status_summary(repo_abs, memory_spec)
+        memory_detail = "backend=%s available=%s" % (
+            memory.get("backend"),
+            "yes" if memory.get("available") else "no",
+        )
+        if memory.get("script_present") is not None:
+            memory_detail += " script_present=%s" % ("yes" if memory.get("script_present") else "no")
+        if memory.get("install_hint"):
+            memory_detail += " install=%s" % memory.get("install_hint")
+        if memory.get("note"):
+            memory_detail += " note=%s" % memory.get("note")
+        memory_ok = bool(memory.get("available") is not False)
+        memory_optional = True
     checks = [
         {
             "name": "python>=3.8",
@@ -70,6 +98,12 @@ def collect_doctor(repo: str) -> Dict[str, Any]:
             "ok": bool(provider_check["ok"]),
             "detail": provider_check["detail"],
             "optional": True,
+        },
+        {
+            "name": "memory",
+            "ok": bool(memory_ok),
+            "detail": memory_detail,
+            "optional": bool(memory_optional),
         },
     ]
     return {
