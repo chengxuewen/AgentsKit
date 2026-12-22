@@ -33,11 +33,8 @@ def _load_target_config(pathctx: Dict[str, Any], repo_abs: str):
     target_path = pathctx.get("targets_path") or find_targets_path(repo_abs)
     if not target_path:
         return None
-    try:
-        cfg, _, _ = load_targets_from_path(target_path)
-        return cfg
-    except ConfigError:
-        return None
+    cfg, _, _ = load_targets_from_path(target_path)
+    return cfg
 
 
 def _public_entry(entry: Dict[str, Any]) -> Dict[str, Any]:
@@ -176,22 +173,13 @@ def set_mcp_enabled(repo: str, name: str, enabled: bool, tr: Translator) -> Dict
     config_path = os.path.join(repo_abs, MCP_CONFIG_REL)
     if targets_file is None or not os.path.isfile(config_path):
         raise ConfigError(tr.t("err.mcp_uninitialized", repo=repo_abs))
-    forbidden: List[str] = []
-    targets_cfg = None
-    try:
-        targets_cfg, _, _ = load_targets_from_path(targets_file)
-        forbidden = list(targets_cfg.forbidden_paths)
-    except ConfigError:
-        pass
+    targets_cfg, _, _ = load_targets_from_path(targets_file)
+    forbidden = list(targets_cfg.forbidden_paths)
     catalog = load_catalog()
     config = load_mcp_config(config_path)
     if config.legacy:
         raise ConfigError(tr.t("err.mcp_legacy_write"))
-    if (
-        targets_cfg is not None
-        and targets_cfg.memory.mcp_enabled
-        and name == targets_cfg.memory.mcp_server
-    ):
+    if targets_cfg.memory.mcp_enabled and name == targets_cfg.memory.mcp_server:
         raise ConfigError(
             "MCP server %r is generated from targets.json memory; change the memory backend or mcp_server instead"
             % name

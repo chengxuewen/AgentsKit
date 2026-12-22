@@ -47,7 +47,7 @@ class RulesGate(Gate):
                     findings.append(Finding("RULE_EMPTY", "error", display, "rule/source Markdown file is empty"))
                     continue
                 # Check relative Markdown links inside .agents sources (repo-contained).
-                root_abs = os.path.abspath(target_root)
+                root_abs = os.path.abspath(pathctx["repo_abs"])
                 for match in LINK_RE.finditer(text):
                     raw = match.group(1).strip()
                     if raw.startswith("<") and raw.endswith(">"):

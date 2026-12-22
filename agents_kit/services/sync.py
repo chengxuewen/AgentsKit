@@ -10,7 +10,6 @@ from ..config import ConfigError, find_targets_path, load_targets_from_path
 from ..guard import GuardError
 from ..i18n import Translator
 from ..mcp import (
-    MCP_PROJECT_REL,
     OPENCODE_CONFIG_REL,
     apply_memory_config,
     expected_generated_files,

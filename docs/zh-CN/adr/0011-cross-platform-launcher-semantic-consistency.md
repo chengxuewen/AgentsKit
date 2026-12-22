@@ -23,3 +23,7 @@
 - 跨 OS 仓库与 CI 矩阵不再因假漂移失败，同时保留运行时准备状态的可见性。
 - 用户仍可能忽略 warning；文档必须明确 warning 表示“本机启动前请先 `sync`”。
 - 归一化规则要严谨，真正的命令漂移（服务器不对、launcher 路径不对、wrapper 缺失）仍必须报 `MCP_DRIFT`。
+
+## 实现状态（2026-12-22）
+
+延后/尚未实现：生成配置仍渲染当前 OS 的包装形态，`check` 尚未归一化 POSIX/Windows 包装形态或发出 `MCP_WRAPPER_PLATFORM` warning。仍记录在 `.agents/memorys/backlog.md`。

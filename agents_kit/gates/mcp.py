@@ -14,10 +14,8 @@ from ..mcp import (
     OPENCODE_CONFIG_REL,
     collect_secret_values,
     apply_memory_config,
-    dump_json,
     effective_launcher,
     entry_uses_launcher,
-    expected_generated_files,
     has_sensitive_env,
     load_catalog,
     load_effective_mcp,
@@ -29,13 +27,6 @@ from ..mcp import (
 )
 from ..model import Finding
 from .base import Gate, GateContext
-
-
-def _rel(path: str, root: str) -> str:
-    try:
-        return os.path.relpath(path, root).replace(os.sep, "/")
-    except ValueError:
-        return path.replace(os.sep, "/")
 
 
 def _read_json(path: str):

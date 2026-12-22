@@ -23,3 +23,7 @@ Implementation and tests are tracked in the accepted v0.2 hardening batch; curre
 - Cross-OS repos and CI matrices no longer fail on false drift while still making runtime readiness visible.
 - Users may ignore the warning; docs must state clearly that warnings mean "run `sync` on this OS before launching".
 - Requires careful normalization rules so real command drift (wrong server, wrong launcher path, missing wrapper) is still detected as `MCP_DRIFT`.
+
+## Implementation status (2026-12-22)
+
+Deferred/not implemented: generated configs still render the current-OS wrapper form and `check` does not yet normalize POSIX/Windows wrapper forms or emit an `MCP_WRAPPER_PLATFORM` warning. Tracked in `.agents/memorys/backlog.md`.

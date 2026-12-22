@@ -58,12 +58,13 @@ def tool_info(kit_bin: Optional[str] = None) -> KitInfo:
     launcher implementation; this skeleton covers explicit dev overrides.
     """
     check_dev_policy(kit_bin)
+    env_bin = os.environ.get("AGENTS_KIT_BIN")
     dev_path = os.environ.get("AGENTS_KIT_DEV")
-    if kit_bin or dev_path:
-        path = kit_bin or dev_path
+    path = kit_bin or env_bin or dev_path
+    if path:
         version = __version__
         dirty: Optional[bool] = None
-        checkout = dev_path or (os.path.dirname(os.path.dirname(os.path.abspath(path))) if path else None)
+        checkout = dev_path or os.path.dirname(os.path.dirname(os.path.abspath(path)))
         if checkout and os.path.isdir(checkout):
             sha, dirty = _git_state(checkout)
             if sha:

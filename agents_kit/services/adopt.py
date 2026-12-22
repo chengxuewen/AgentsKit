@@ -23,11 +23,11 @@ def _targets_info(repo_abs: str) -> Dict[str, Any]:
     path = find_targets_path(repo_abs)
     if path is None:
         return {"present": False, "path": None, "legacy": False, "schema": None, "migration_needed": False}
+    rel = os.path.relpath(path, repo_abs).replace(os.sep, "/")
     try:
         config, _, legacy = load_targets_from_path(path)
     except ConfigError as exc:
-        return {"present": True, "path": path, "legacy": False, "schema": None, "migration_needed": False, "error": str(exc)}
-    rel = os.path.relpath(path, repo_abs).replace(os.sep, "/")
+        return {"present": True, "path": rel, "legacy": False, "schema": None, "migration_needed": False, "error": str(exc)}
     migration_needed = bool(legacy or config.schema != PROTOCOL_SCHEMA or rel != TARGETS_REL.replace(os.sep, "/"))
     return {
         "present": True,
@@ -59,10 +59,7 @@ def _migrate_targets(repo_abs: str, plan_files: List[PlannedFile]) -> bool:
     path = find_targets_path(repo_abs)
     if path is None:
         return False
-    try:
-        config, _, legacy = load_targets_from_path(path)
-    except ConfigError:
-        return False
+    config, _, legacy = load_targets_from_path(path)
     rel = os.path.relpath(path, repo_abs).replace(os.sep, "/")
     if not legacy and config.schema == PROTOCOL_SCHEMA and rel == TARGETS_REL.replace(os.sep, "/"):
         return False
@@ -121,17 +118,21 @@ def run_adopt(repo: str, check: bool = True, write: bool = False) -> Dict[str, A
         "written": [],
     }
     if write and not check:
+        if targets.get("error"):
+            raise ConfigError("invalid targets config: %s" % targets["error"])
         plan_files: List[PlannedFile] = []
         _migrate_targets(repo_abs, plan_files)
         _migrate_mcp(repo_abs, plan_files)
         if plan_files:
             plan = RenderPlan(files=plan_files)
             forbidden: List[str] = []
-            try:
-                cfg, _, _ = load_targets_from_path(find_targets_path(repo_abs))
-                forbidden = list(cfg.forbidden_paths)
-            except Exception:
-                forbidden = []
+            targets_path = find_targets_path(repo_abs)
+            if targets_path is not None:
+                try:
+                    cfg, _, _ = load_targets_from_path(targets_path)
+                    forbidden = list(cfg.forbidden_paths)
+                except ConfigError:
+                    forbidden = []
             result["written"] = apply_plan(repo_abs, plan, forbidden_paths=forbidden, dry_run=False)
             if result["written"]:
                 result["targets"] = _targets_info(repo_abs)

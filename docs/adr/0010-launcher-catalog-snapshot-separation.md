@@ -24,3 +24,7 @@ Implementation and tests are tracked in the accepted v0.2 hardening batch; curre
 - Catalog pin updates produce small data diffs; launcher template changes produce isolated code diffs; both are drift-checked and reproducible.
 - One extra generated file must be committed/audited and located reliably by the launcher (relative to script directory).
 - Custom launcher paths stay exempt from generation, with existence validation only.
+
+## Implementation status (2026-12-22)
+
+Deferred/not implemented: `init` still embeds the catalog into `scripts/agents/mcp-launch.py`; `sync` does not regenerate launcher code/wrappers or a sibling `scripts/agents/mcp-catalog.json`, and `check` only verifies launcher existence. This remains tracked in `.agents/memorys/backlog.md`.

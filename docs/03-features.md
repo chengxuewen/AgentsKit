@@ -7,11 +7,11 @@ English | [简体中文](zh-CN/03-features.md)
 | Module | Responsibility | MVP | Later |
 |---|---|---|---|
 | Packs | Curated built-in presets: 22 common rules + 16 language/domain rule packs (105 rule files), 56 skills (8 thin workflow entry skills + 48 specialist skills, ADR-0037), 27 expert roles with output/stop contracts, 10 declarative teams with stop/handoff metadata, 5 memory templates, `index.json`, 6 reference-closed profiles (including `product-delivery` for the solo six-phase workflow), optional namespace policy, MCP pin catalog and default targets (see [packs/README.md](../packs/README.md)); `packs install` materializes profiles/packs into `.agents/` with conflict-safe lock bookkeeping and workflow dependency closure; `--declared` refreshes packs declared in `targets.json`; `--adopt` records explicit local overrides; `--dry-run --diff` shows upstream changes versus overrides; `check` warns `PACK_SOURCE_UPDATED` when pack sources outpace materialized copies/override baselines; `status --json.lock.packs_health` classifies clean/stale/modified/missing/overridden/override_source_updated/source_unavailable; project-specific rules live in `.agents/rules/agentskit/`; this repo authors built-in rule/skill/role/team content once under `.agents/`, keeps `packs/` thin (catalog/profiles/templates/metadata), and release builds assemble complete logical `packs/` assets with fail-closed source/symlink/index checks (ADR-0024/ADR-0028/ADR-0029/ADR-0030) | ✅ | Independent pack versions / pack upgrade / optional/domain pack content |
-| Scaffolding | `init` creates `.agents/`, root docs, host base configs, hook hints | ✅ | More language packs |
+| Scaffolding | `init` creates `.agents/` config (`targets.json`, `mcp.json`, local override example), launcher files and declared initial rule packs; root docs/host configs are generated/updated by `sync`, and hook flags remain reserved (not implemented) | ✅ | More language packs |
 | Migration | `adopt --check/--write` detects legacy target paths/schemas | ✅ | Legacy script cleanup guidance |
 | Multi-workspace | Explicit `.agents/workspace.json` manifest (`members/parent/inherit`), fail-closed validation, aggregated root-owned generated layer, local memory + read-only ancestor summaries, inheritance-aware `workspace list/validate/check/sync`, child-write containment, symlink-source rejection, `sync/workspace sync --prune` | ✅ | `workspace init/adopt`, shared-memory promotion, workspace-level upgrade/lock |
 | Renderer | `.agents/` → Generated Layer per host + root AGENTS marker regions, stale detection/`--prune`, idempotent deterministic | ✅ | More adapters |
-| Host adapters | `opencode` (native skills + v2 `permissions` agents), `project` (`.mcp.json`), `codebuddy` (rules `.md` + `paths:`/skills/agents), `qoder` (rules/skills/agents); configurable `delivery` (`native|copy|symlink`); source symlink rejection | ✅ | Claude/Cursor/Codex via rulesync/ruler |
+| Host adapters | `opencode` (native skills + v2 `permissions` agents), `project` (`.mcp.json`), `codebuddy` (rules `.md` + `paths:`/skills/agents), `qoder` (rules/skills/agents); configurable `delivery` (`native\|copy\|symlink`); source symlink rejection | ✅ | Claude/Cursor/Codex via rulesync/ruler |
 | Gates | drift, skills, rules, memory, mcp, nested | ✅ | `--strict`, extended reports |
 | Status/doctor | `status --json`, `doctor` | ✅ | Orca read-only panel consuming status |
 | Upgrade | `upgrade --to VERSION`, lock-hash 3-way merge, conflict report | ⚠️ placeholder (exit 2) | Pack 3-way upgrade, remote packs |
@@ -34,15 +34,15 @@ English | [简体中文](zh-CN/03-features.md)
 4. `agents-kit status --json`, `doctor`.
 5. Unified `.agents/targets.json` schema 3 and `.agents/kit.lock`.
 6. `agents-kit adopt --check` detects 4 legacy target paths and `targets[]`/`hosts[]`.
-7. Distribution/override protocol: dev override env vars, `FORBID_DEV` refusal, cache resolution skeleton, release build script.
+7. Distribution/override protocol: dev override env vars, `FORBID_DEV` refusal, cache install, self-contained release build script.
 8. Localization: `i18n.py` catalog with `en` (default) and `zh-CN`; CLI `--lang` / `AGENTS_KIT_LANG`; English primary docs + zh-CN mirrors.
 9. Tests: stdlib unittest; at least one fixture covering P-mode and drift rejection.
 
 ## Later (On Demand)
 
-- `workspace init/adopt`, `packs list/info`, docs EN/ZH parity check, commit-range lint; `claude`/`cursor`/`codex` contract adapters if needed; remote signed packs.
+- `workspace init/adopt`, `packs list/info`, commit-range lint; `claude`/`cursor`/`codex` contract adapters if needed; remote signed packs.
 - `upgrade` 3-way merge and `.rej` output.
-- `check --staged` using git index snapshot; `--worktrees`; `--nested` report.
+- `check --staged` using git index snapshot; `--worktrees`.
 - Extended MCP pin/launcher probes and setup helpers (from MSRCS `scripts/gate-mcp.py`, `scripts/mcp-cli.py`), keeping kit out of the MCP gateway/install business.
 - Personal/global skill install (Superpowers-style `agents-kit user install`, optional).
 - Orca plugin read-only status panel (reads `status --json`).

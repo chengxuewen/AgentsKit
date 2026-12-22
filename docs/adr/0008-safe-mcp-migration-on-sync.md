@@ -23,3 +23,7 @@ Implementation and tests are tracked in the accepted v0.2 hardening batch; docum
 - No silent deletion of existing custom MCP servers; migration requires a deliberate, reviewable step.
 - Existing repositories may fail their first `sync` once, with clear instructions; stale entries must be removed or explicitly force-overwritten.
 - Import mapping and `--force` behavior need tests for V1/V2 opencode shapes, remote entries, env handling, and legacy schema inputs.
+
+## Implementation status (2026-12-22)
+
+Deferred/not implemented: `sync` currently regenerates the generated `mcp`/`mcpServers` block from `.agents/mcp.json` while preserving non-MCP keys; fail-closed unmanaged-entry detection, `adopt --from-opencode`/`--from-mcp` and `sync --force` remain tracked in `.agents/memorys/backlog.md`.

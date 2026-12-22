@@ -15,7 +15,6 @@ from ..render_docs import (
     ROOT_DOCS,
     memory_entries_from_dir,
     render_root_docs,
-    skill_entries_from_files,
     skill_entries_from_source,
 )
 from .base import Gate, GateContext
@@ -236,9 +235,9 @@ class DriftGate(Gate):
         source_dir = pathctx["source_dir"]
         skills = skill_entries_from_source(source_dir)
         memories = memory_entries_from_dir(os.path.join(source_dir, "memorys"))
-        findings: List[Finding] = marker_findings(ctx.repo, skills, memories, memory=ctx.config.memory)
-        findings.extend(lock_findings(ctx.repo))
-        findings.extend(pack_declaration_findings(ctx.repo, list(ctx.config.packs or [])))
+        findings: List[Finding] = marker_findings(target_root, skills, memories, memory=ctx.config.memory)
+        findings.extend(lock_findings(target_root))
+        findings.extend(pack_declaration_findings(target_root, list(ctx.config.packs or [])))
         try:
             adapter_files, adapter_warnings = expected_adapter_plan(
                 target_root, ctx.config, source_dir

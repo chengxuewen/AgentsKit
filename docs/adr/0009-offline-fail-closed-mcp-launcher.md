@@ -23,3 +23,7 @@ Implementation and tests are tracked in the accepted v0.2 hardening batch; curre
 - Offline/air-gapped/CI environments fail predictably with clear hints instead of hanging or mutating caches.
 - Onboarding convenience is preserved through explicit opt-in configuration rather than hidden network behavior.
 - Preflight logic needs cross-platform checks/tests (npm local/cache availability, pixi environment detection, node/pixi presence) and documented false-negative escape hatches.
+
+## Implementation update (2026-12-22)
+
+The strict offline default was amended by ADR-0031 and is now implemented: pinned npm/pixi built-ins fetch by default, while `allow_fetch: false` or `AGENTS_KIT_MCP_OFFLINE=1` performs offline preflight/`npx --offline`/`pixi --as-is` with exit 2 on missing cache/environment. Tests cover both online-default and offline paths.

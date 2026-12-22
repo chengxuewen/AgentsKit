@@ -5,9 +5,9 @@ from __future__ import annotations
 import os
 import platform
 import sys
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
-from ..config import ConfigError, find_targets_path, load_targets_from_path, LOCK_REL
+from ..config import ConfigError, LOCK_REL, find_targets_path, load_lock, load_targets_from_path
 from ..gitutil import is_git_repo
 from ..mcp import find_provider_path, load_catalog, load_mcp_config, mcp_offline_forced, probe_dependency
 from ..memory import memory_status_summary
@@ -17,7 +17,7 @@ from ..runner import dev_override_requested, forbid_dev
 def _provider_check(repo_abs: str) -> Dict[str, Any]:
     try:
         catalog = load_catalog()
-    except Exception:
+    except ConfigError:
         catalog = {}
     base = (catalog.get("servers") or {}).get("local-mcap") or {}
     provider, detail, found = find_provider_path({}, base, repo_abs)
@@ -35,30 +35,104 @@ def collect_doctor(repo: str) -> Dict[str, Any]:
     pixi_dep = probe_dependency("pixi", repo_abs)
     chromium_dep = probe_dependency("chromium", repo_abs)
     provider_check = _provider_check(repo_abs)
-    mcp_fetch_detail = "allowed (default)"
-    if mcp_offline_forced():
-        mcp_fetch_detail = "disabled (AGENTS_KIT_MCP_OFFLINE=1)"
-    else:
-        mcp_config_path = os.path.join(repo_abs, ".agents", "mcp.json")
-        if os.path.isfile(mcp_config_path):
-            try:
-                mcp_cfg = load_mcp_config(mcp_config_path)
-                mcp_fetch_detail = "allowed (.agents/mcp.json)" if mcp_cfg.allow_fetch else "disabled (.agents/mcp.json allow_fetch=false)"
-            except ConfigError as exc:
-                mcp_fetch_detail = "invalid MCP config: %s" % exc
-    memory_spec = None
-    memory_error = None
+
     targets_path = find_targets_path(repo_abs)
+    targets_error: Optional[str] = None
+    memory_spec = None
     if targets_path:
         try:
             targets_cfg, _, _ = load_targets_from_path(targets_path)
             memory_spec = targets_cfg.memory
         except ConfigError as exc:
-            memory_error = str(exc)
-    if memory_error is not None:
-        memory_detail = "invalid memory config: %s" % memory_error
-        memory_ok = False
-        memory_optional = False
+            targets_error = str(exc)
+    if not targets_path:
+        targets_valid_check: Dict[str, Any] = {
+            "name": "targets_valid",
+            "ok": True,
+            "detail": "not present (optional)",
+            "optional": True,
+        }
+    elif targets_error is not None:
+        targets_valid_check = {
+            "name": "targets_valid",
+            "ok": False,
+            "detail": "invalid targets config: %s" % targets_error,
+        }
+    else:
+        targets_valid_check = {"name": "targets_valid", "ok": True, "detail": "valid"}
+
+    mcp_config_path = os.path.join(repo_abs, ".agents", "mcp.json")
+    mcp_config_present = os.path.isfile(mcp_config_path)
+    mcp_error: Optional[str] = None
+    mcp_cfg = None
+    if mcp_config_present:
+        try:
+            mcp_cfg = load_mcp_config(mcp_config_path)
+        except ConfigError as exc:
+            mcp_error = str(exc)
+    if not mcp_config_present:
+        mcp_config_check: Dict[str, Any] = {
+            "name": "mcp_config_valid",
+            "ok": True,
+            "detail": "not present (optional)",
+            "optional": True,
+        }
+    elif mcp_error is not None:
+        mcp_config_check = {
+            "name": "mcp_config_valid",
+            "ok": False,
+            "detail": "invalid MCP config: %s" % mcp_error,
+        }
+    else:
+        mcp_config_check = {
+            "name": "mcp_config_valid",
+            "ok": True,
+            "detail": "valid (schema %s)" % mcp_cfg.schema,
+        }
+
+    if mcp_offline_forced():
+        mcp_fetch_detail = "disabled (AGENTS_KIT_MCP_OFFLINE=1)"
+        mcp_fetch_ok = True
+    elif mcp_error is not None:
+        mcp_fetch_detail = "invalid MCP config: %s" % mcp_error
+        mcp_fetch_ok = False
+    elif mcp_cfg is not None:
+        mcp_fetch_detail = (
+            "allowed (.agents/mcp.json)" if mcp_cfg.allow_fetch else "disabled (.agents/mcp.json allow_fetch=false)"
+        )
+        mcp_fetch_ok = True
+    else:
+        mcp_fetch_detail = "allowed (default)"
+        mcp_fetch_ok = True
+
+    lock_path = os.path.join(repo_abs, LOCK_REL)
+    lock_present = os.path.isfile(lock_path)
+    lock_error: Optional[str] = None
+    if lock_present:
+        try:
+            load_lock(repo_abs)
+        except ConfigError as exc:
+            lock_error = str(exc)
+    if not lock_present:
+        lock_valid_check: Dict[str, Any] = {
+            "name": "lock_valid",
+            "ok": True,
+            "detail": "not present (optional until packs install)",
+            "optional": True,
+        }
+    elif lock_error is not None:
+        lock_valid_check = {
+            "name": "lock_valid",
+            "ok": False,
+            "detail": "invalid kit.lock: %s" % lock_error,
+        }
+    else:
+        lock_valid_check = {"name": "lock_valid", "ok": True, "detail": "valid"}
+
+    if targets_error is not None:
+        memory_detail = "not checked: invalid targets config"
+        memory_ok = True
+        memory_optional = True
     else:
         memory = memory_status_summary(repo_abs, memory_spec)
         memory_detail = "backend=%s available=%s" % (
@@ -73,6 +147,7 @@ def collect_doctor(repo: str) -> Dict[str, Any]:
             memory_detail += " note=%s" % memory.get("note")
         memory_ok = bool(memory.get("available") is not False)
         memory_optional = True
+
     checks = [
         {
             "name": "python>=3.8",
@@ -83,14 +158,17 @@ def collect_doctor(repo: str) -> Dict[str, Any]:
         {"name": "git_repo", "ok": is_git_repo(repo_abs), "detail": repo_abs},
         {
             "name": "targets_present",
-            "ok": find_targets_path(repo_abs) is not None,
-            "detail": find_targets_path(repo_abs) or "-",
+            "ok": targets_path is not None,
+            "detail": targets_path or "-",
         },
+        targets_valid_check,
         {
             "name": "kit_lock_present",
-            "ok": os.path.isfile(os.path.join(repo_abs, LOCK_REL)),
-            "detail": os.path.join(repo_abs, LOCK_REL),
+            "ok": lock_present,
+            "detail": lock_path if lock_present else "%s (not present; optional)" % lock_path,
+            "optional": True,
         },
+        lock_valid_check,
         {
             "name": "dev_override",
             "ok": not dev_override_requested(),
@@ -110,9 +188,10 @@ def collect_doctor(repo: str) -> Dict[str, Any]:
             "detail": provider_check["detail"],
             "optional": True,
         },
+        mcp_config_check,
         {
             "name": "mcp_fetch",
-            "ok": True,
+            "ok": bool(mcp_fetch_ok),
             "detail": mcp_fetch_detail,
             "optional": True,
         },

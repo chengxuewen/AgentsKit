@@ -21,7 +21,7 @@ import posixpath
 import pkgutil
 import sys
 import zipfile
-from typing import Any, Dict, Iterable, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 PACKAGE_NAME = "agents_kit"
 ASSETS_DIR = "_assets"

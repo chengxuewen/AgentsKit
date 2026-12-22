@@ -24,3 +24,7 @@ OpenCode 当前官方 MCP 文档使用 V2 形态：服务器名在 `mcp.servers.
 - 需在 Linux/macOS/Windows 上测试两套解析/渲染分支与 JSONC fixture。
 - JSONC 注释保留暂不在范围内，但会安全失败而不是破坏用户文件。
 - 不替代任何既有 ADR；它细化了 ADR-0003（`.agents/` 单一真源）对宿主格式演进的约定。
+
+## 实现状态（2026-12-22）
+
+延后/尚未实现：当前 OpenCode 渲染仍为 V1 形态（`mcp.<name>`）且仅读取纯 JSON；`mcp_format`、V2/JSONC 解析与渲染及相关测试仍记录在 `.agents/memorys/backlog.md`。本 ADR 记录已接受的方向，而非当前行为。

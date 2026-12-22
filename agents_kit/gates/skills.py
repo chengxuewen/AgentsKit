@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 import re
-from typing import Dict, List, Set
+from typing import Dict, List
 
 from ..frontmatter import as_list, parse_frontmatter, rel_path
 from ..mcp import resolve_path_context

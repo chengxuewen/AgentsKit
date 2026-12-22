@@ -24,3 +24,7 @@
 - catalog pin 更新产生小而清晰的数据 diff；launcher 模板变化产生独立代码 diff；两者都可 drift 校验且可复现。
 - 多一个生成文件需要提交/审计，并由 launcher 按脚本所在目录可靠定位。
 - 自定义 launcher 路径继续豁免自动生成，只做存在性校验。
+
+## 实现状态（2026-12-22）
+
+延后/尚未实现：`init` 仍把 catalog 嵌入 `scripts/agents/mcp-launch.py`；`sync` 不重新生成 launcher 代码/包装脚本或同级 `scripts/agents/mcp-catalog.json`，`check` 仅校验 launcher 存在性。仍记录在 `.agents/memorys/backlog.md`。

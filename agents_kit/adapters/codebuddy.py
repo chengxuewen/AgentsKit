@@ -1,6 +1,6 @@
 """CodeBuddy adapter (optional; skeleton).
 
-Renders .codebuddy/rules/*.mdc, skills links/copies, agents cards.
+Renders .codebuddy/rules/*.md (with block-list paths), skills links/copies, agents cards.
 Disabled by default until explicitly enabled in targets.json.
 """
 

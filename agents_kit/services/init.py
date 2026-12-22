@@ -5,15 +5,14 @@ from __future__ import annotations
 import json
 import os
 from collections import OrderedDict
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
 from .. import PROTOCOL_SCHEMA, __version__
 from .. import resources
-from ..config import ConfigError, LOCK_REL, TARGETS_REL, load_json
+from ..config import ConfigError, TARGETS_REL
 from ..guard import check_write_target
 from ..i18n import Translator
 from ..mcp import (
-    CATALOG_REL,
     DEFAULT_LAUNCHER,
     LAUNCHER_SH_REL,
     MCP_CONFIG_REL,
@@ -28,7 +27,7 @@ from ..plan import apply_plan
 from .packs import load_index, pack_files, read_pack_file
 
 
-def _default_targets(languages: List[str], hosts_value: str) -> Dict[str, Any]:
+def _default_targets(languages: List[str], hosts_value: str, tr: Translator) -> Dict[str, Any]:
     try:
         data = resources.read_json("packs/targets/default.json")
     except (OSError, ValueError) as exc:
@@ -51,6 +50,16 @@ def _default_targets(languages: List[str], hosts_value: str) -> Dict[str, Any]:
                 packs.append(pack)
     out["packs"] = packs
     requested_hosts = [h.strip() for h in str(hosts_value or "opencode,project").split(",") if h.strip()]
+    known_hosts = [
+        str(host.get("label"))
+        for host in data.get("hosts") or []
+        if isinstance(host, dict) and host.get("label")
+    ]
+    unknown_hosts = [label for label in requested_hosts if label not in known_hosts]
+    if unknown_hosts:
+        raise ConfigError(
+            tr.t("err.init_unknown_host", hosts=", ".join(unknown_hosts), known=", ".join(known_hosts))
+        )
     hosts = []
     for host in data.get("hosts") or []:
         if not isinstance(host, dict):
@@ -133,7 +142,7 @@ def run_init(
         memory_backend = memory_spec.backend
     catalog = load_catalog()
     selection = _parse_mcp_selection(mcp, catalog)
-    targets = _default_targets(languages or [], hosts)
+    targets = _default_targets(languages or [], hosts, tr)
     if memory_backend is not None:
         targets["memory"] = memory_backend
         if memory_backend != "none":

@@ -24,3 +24,7 @@ Implementation/tests are tracked in the accepted v0.2 hardening batch; protocol/
 - Real secret leakage (pasted local values into generated files) remains detectable while keeping a narrow, documented read exception.
 - Tools/tests must guard against leaking secret values through output/logs; CI without local file simply skips value comparison.
 - No file format/CLI breaking change; only documentation accuracy and targeted tests/audit of read sites.
+
+## Implementation update (2026-12-22)
+
+Implemented: the launcher reads `.agents/mcp.local.json` only at runtime; `check` reads it read-only solely for leak detection and never echoes values; `sync`/renderers/`mcp list`/`status`/`doctor` do not read it; tests cover the read boundary and secret-leak behavior.

@@ -288,6 +288,27 @@ class EcosystemScanTest(unittest.TestCase):
             self.assertFalse(escaped_report["sources"][0]["ok"])
             self.assertIn("offline", escaped_report["sources"][0]["error"].lower())
 
+    def test_scan_pep621_inline_license_table(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = os.path.join(tmp, "toml-repo")
+            self.write(repo, "pyproject.toml", '[project]\nname = "fixture"\nlicense = { text = "MIT" }\n')
+            self.write(repo, "skills/demo/SKILL.md", "---\nname: demo\ndescription: \"Demo skill.\"\n---\n\n# Demo\n")
+            output = os.path.join(tmp, "toml.json")
+            proc = self.run_scan(
+                "--project-root", ROOT,
+                "--source", repo,
+                "--cache-dir", os.path.join(tmp, "cache"),
+                "--output", output,
+                "--offline",
+            )
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            with open(output, encoding="utf-8") as handle:
+                report = json.load(handle)
+            license_info = report["sources"][0]["license"]
+            self.assertEqual(license_info["detected"], "MIT")
+            self.assertEqual(license_info["declared_source"], "pyproject.toml")
+            self.assertTrue(license_info["ok"])
+
     def test_scan_risk_cap_counts_all_matches(self):
         with tempfile.TemporaryDirectory() as tmp:
             repo = os.path.join(tmp, "spam-repo")

@@ -150,6 +150,14 @@ class McpConfig:
     parent_path: Optional[str] = None
 
 
+def _validate_string_or_list(value: Any) -> bool:
+    if isinstance(value, str):
+        return bool(value.strip())
+    return bool(value) and isinstance(value, list) and all(
+        isinstance(item, str) and item.strip() for item in value
+    )
+
+
 def _validate_server_entry(name: str, item: Any) -> Dict[str, Any]:
     if not isinstance(item, dict):
         raise ConfigError("MCP server %r must be an object" % (name,))
@@ -160,11 +168,36 @@ def _validate_server_entry(name: str, item: Any) -> Dict[str, Any]:
     if "type" in item and item.get("type") is not None:
         if not isinstance(item.get("type"), str) or item.get("type") not in ALLOWED_TYPES:
             raise ConfigError("MCP server %r has unsupported type %r" % (name, item.get("type")))
+    command = item.get("command")
+    if command is not None and not _validate_string_or_list(command):
+        raise ConfigError("MCP server %r command must be a non-empty string or list of non-empty strings" % (name,))
     for key in ("args", "provider_paths"):
-        if key in item and item.get(key) is not None and not isinstance(item.get(key), list):
-            raise ConfigError("MCP server %r %s must be a list" % (name, key))
-    if "env" in item and item.get("env") is not None and not isinstance(item.get("env"), dict):
-        raise ConfigError("MCP server %r env must be an object" % (name,))
+        value = item.get(key)
+        if value is not None and (
+            not isinstance(value, list) or not all(isinstance(entry, str) for entry in value)
+        ):
+            raise ConfigError("MCP server %r %s must be a list of strings" % (name, key))
+    provider_path = item.get("provider_path")
+    if provider_path is not None and not _validate_string_or_list(provider_path):
+        raise ConfigError(
+            "MCP server %r provider_path must be a non-empty string or list of non-empty strings" % (name,)
+        )
+    url = item.get("url")
+    if url is not None and (not isinstance(url, str) or not url.strip()):
+        raise ConfigError("MCP server %r url must be a non-empty string" % (name,))
+    for key in ("env", "environment"):
+        env = item.get(key)
+        if env is not None:
+            if not isinstance(env, dict):
+                raise ConfigError("MCP server %r %s must be an object" % (name, key))
+            if not all(isinstance(env_key, str) and isinstance(value, str) for env_key, value in env.items()):
+                raise ConfigError("MCP server %r %s must map strings to strings" % (name, key))
+    requires = item.get("requires")
+    if requires is not None and (
+        not isinstance(requires, list)
+        or not all(isinstance(req, str) and req.strip() for req in requires)
+    ):
+        raise ConfigError("MCP server %r requires must be a list of non-empty strings" % (name,))
     return item
 
 

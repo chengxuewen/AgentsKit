@@ -33,6 +33,7 @@ AgentsKit/
     runner.py           dev/已安装/缓存解析与环境护栏
     model.py            dataclass 领域模型
     config.py           targets.json / kit.lock 读取与校验
+    frontmatter.py      skills/roles/teams/rules 的 YAML 子集 frontmatter 解析
     mcp.py              MCP catalog/选择/覆盖解析、渲染、launcher 模板物化
     resources.py        资产解析：AGENTS_KIT_ASSETS -> 包内 _assets -> checkout
     memory.py           可选记忆后端选择/派生（无引擎；MCP 条目、极短 router、缓存资产）
@@ -40,7 +41,7 @@ AgentsKit/
     workspace.py        显式工作区 manifest 校验、聚合与记忆摘要
     plan.py             RenderPlan 生成与统一写入
     guard.py            写入路径/symlink/forbidden_paths 守卫
-    gitutil.py          git 只读封装（staged/worktrees/paths）
+    gitutil.py          git 只读封装（is_git_repo/head_sha/worktrees）
     adapters/
       base.py           Adapter 抽象与能力集合
       common.py         共享 adapter 计划（路径、投递、角色降级、rules/skills/agents）
@@ -53,7 +54,7 @@ AgentsKit/
       base.py           Finding/Gate 基类
       drift.py skills.py rules.py memory.py mcp.py nested.py
     services/
-      init.py adopt.py packs.py workspace.py sync.py check.py upgrade.py status.py doctor.py mcp.py cache.py
+      init.py adopt.py packs.py workspace.py sync.py check.py status.py doctor.py mcp.py cache.py stub.py
   packs/                              薄目录/分发元数据（不再重复内容）
     targets/default.json
     mcp/servers.json      schema 2 内置 MCP 目录（4 个固定版本服务器）
@@ -96,7 +97,7 @@ AgentsKit/
 合并为 RenderPlan（PlannedFile 列表：path/content/source/policy）
         │
         ├─ check: 与磁盘/暂存快照比较 -> Finding[] -> 退出 0/1
-        ├─ sync:  guard 校验 -> 原子写 -> 报告写入/跳过
+        ├─ sync:  guard 校验 -> 预检拒绝目录目标 -> 原子写 -> 跳过未变文件/报告写入
         └─ diff:  输出统一 diff，不落盘
 ```
 

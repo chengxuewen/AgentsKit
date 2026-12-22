@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import os
 from collections import OrderedDict
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
 from ..config import ConfigError
 from ..frontmatter import as_list, parse_frontmatter
@@ -30,6 +30,8 @@ DEFAULT_PATHS: Dict[str, Dict[str, Any]] = {
         "rules_source": ".agents/rules",
         "rules_target": ".opencode/rules",
         "skills": [".agents/skills"],
+        "skills_source": ".agents/skills",
+        "skills_target": ".opencode/skills",
     },
     "codebuddy": {
         "agents_source": ".agents/agents",
@@ -370,12 +372,10 @@ def _add_skills(
 ) -> None:
     if delivery == "native":
         return
-    source = resolve_source_path(
-        ctx.source_dir,
-        _host_value(ctx.target, "skills_source", _host_value(ctx.target, "skills", [".agents/skills"])),
-    )
-    if isinstance(source, (list, tuple)):
-        source = source[0] if source else ".agents/skills"
+    raw_source = _host_value(ctx.target, "skills_source", _host_value(ctx.target, "skills", [".agents/skills"]))
+    if isinstance(raw_source, (list, tuple)):
+        raw_source = raw_source[0] if raw_source else ".agents/skills"
+    source = resolve_source_path(ctx.source_dir, raw_source)
     if os.path.islink(source):
         raise ConfigError("source tree contains symlink directory: %s" % source)
     if not os.path.isdir(source):

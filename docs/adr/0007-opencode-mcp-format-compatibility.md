@@ -24,3 +24,7 @@ Implementation and tests are tracked as part of the accepted v0.2 hardening batc
 - Two render/parse branches and JSONC fixtures must be tested on Linux/macOS/Windows.
 - JSONC comment preservation is explicitly out of scope for now and fails safely instead of corrupting user files.
 - Supersedes no prior ADR; it refines ADR-0003 (`.agents/` single source) for host-format evolution.
+
+## Implementation status (2026-12-22)
+
+Deferred/not implemented: the current OpenCode renderer remains V1-shaped (`mcp.<name>`) and reads pure JSON only; `mcp_format`, V2/JSONC handling and their tests are still tracked in `.agents/memorys/backlog.md`. This ADR records the accepted direction, not current behavior.

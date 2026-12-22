@@ -87,6 +87,23 @@ class PackagingTest(unittest.TestCase):
                 )
                 self.assertEqual(proc.returncode, 2)
                 self.assertIn("Python 3.8+", proc.stderr)
+            with tempfile.TemporaryDirectory() as tmp:
+                log = os.path.join(tmp, "cwd.log")
+                fake = os.path.join(tmp, "fake-python")
+                with open(fake, "w", encoding="utf-8") as handle:
+                    handle.write('#!/bin/sh\npwd >> "$VERIFY_LOG"\nexit 0\n')
+                os.chmod(fake, 0o755)
+                proc = _run(
+                    [os.path.join(ROOT, "scripts", "verify.sh")],
+                    cwd=tmp,
+                    env=_clean_env({"AGENTS_KIT_PYTHON": fake, "VERIFY_LOG": log}),
+                )
+                self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+                with open(log, encoding="utf-8") as handle:
+                    lines = [line.strip() for line in handle if line.strip()]
+                self.assertGreaterEqual(len(lines), 4)
+                for line in lines:
+                    self.assertEqual(os.path.realpath(line), os.path.realpath(ROOT))
 
     def test_license_file_and_metadata(self):
         license_path = os.path.join(ROOT, "LICENSE")
@@ -247,6 +264,28 @@ class PackagingTest(unittest.TestCase):
             self.assertTrue(os.path.isfile(os.path.join(project, "scripts", "agents", "mcp-launch.py")))
             self.assertTrue(os.path.isfile(os.path.join(project, ".agents", "skills", "repo-audit", "SKILL.md")))
             self.assertTrue(os.path.isfile(os.path.join(project, ".agents", "kit.lock")))
+
+    def test_build_release_validates_version_and_preserves_unrelated_sums(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dist = os.path.join(tmp, "dist")
+            script = os.path.join(ROOT, "scripts", "build_release.py")
+            proc = _run([sys.executable, script, "--version", "0.1.0", "--out", dist], cwd=tmp)
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            sums = os.path.join(dist, "SHA256SUMS")
+            with open(sums, "a", encoding="utf-8") as handle:
+                handle.write("deadbeef  other-agents-kit-0.1.0.pyz\n")
+            proc = _run([sys.executable, script, "--version", "0.1.0", "--out", dist], cwd=tmp)
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            with open(sums, encoding="utf-8") as handle:
+                lines = handle.read().splitlines()
+            self.assertIn("deadbeef  other-agents-kit-0.1.0.pyz", lines)
+            current = [line for line in lines if line.endswith("  agents-kit-0.1.0.pyz")]
+            self.assertEqual(len(current), 1, lines)
+            for bad in ("../evil", "0.1.0/../../evil", "0.1.0\\evil"):
+                proc = _run([sys.executable, script, "--version", bad, "--out", dist], cwd=tmp)
+                self.assertNotEqual(proc.returncode, 0, bad)
+                self.assertIn("invalid --version", proc.stderr)
+            self.assertFalse(os.path.exists(os.path.join(tmp, "evil.pyz")))
 
     def test_wheel_embeds_assets_and_runs_outside_checkout(self):
         try:

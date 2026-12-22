@@ -200,7 +200,7 @@ def load_lock(repo: str) -> Optional[LockFile]:
     if not isinstance(data, dict):
         raise ConfigError("kit.lock must contain a JSON object")
     schema = data.get("schema", LOCK_SCHEMA)
-    if schema != LOCK_SCHEMA:
+    if not isinstance(schema, int) or isinstance(schema, bool) or schema != LOCK_SCHEMA:
         raise ConfigError("unsupported kit.lock schema: %r" % (schema,))
     files_raw = data.get("files") or {}
     if not isinstance(files_raw, dict):

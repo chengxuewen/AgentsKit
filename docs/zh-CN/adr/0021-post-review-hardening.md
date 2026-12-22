@@ -18,7 +18,7 @@
 5. **Packs 完整性**：`check` 校验 `kit.lock.packs.files` 哈希（`DRIFT_PACK_FILE_MISSING`/`DRIFT_PACK_MISMATCH`）；拒绝 index 重复 id；pack 目标须匹配 kind 前缀且不能覆盖保留配置/lock 文件；重装同 pack 时清理陈旧账本记录；拒绝跨 pack 覆盖；`--force` 永不覆盖 symlink/目录冲突，存在任何冲突即 fail-closed 不写任何文件；冲突提示不再无条件建议 `--force`。
 6. **根文档渲染**：`sync`/`workspace sync` 从 `.agents/` 确定性渲染已存在 `AGENTS.md`/`AGENTS.zh-CN.md` 的 `agents-skills`/`agents-memory` 区域（技能描述 + 记忆摘要），保留 markers 外内容。`drift` 在内容漂移时报 `DRIFT_MARKER_CONTENT`。
 7. **配置、frontmatter 与工具**：`targets.json` 严格校验布尔 `enabled`、字符串数组 `surfaces`/`packs`/`forbidden_paths` 与合法 `delivery` surface/mode。frontmatter 解析支持块标量与简单嵌套 map；skills 门禁校验可选规范字段并对风险 `allowed-tools`/过长正文告警。`--json` 致命错误输出结构化 JSON 错误对象。`dev install-cache` 除非 `--allow-unverified`，否则要求同级 `SHA256SUMS`。pre-commit 尊重 `AGENTS_KIT_PYTHON` 与 Python >=3.8。`pyproject.toml` 版本取自 `agents_kit.__version__`。
-8. **待 owner 决策与延后项**：根 `LICENSE`/开源策略在裁决时为 owner 决策（已由 ADR-0023 采用个人 MIT）。公共 release/签名/上传、远程共享 packs、`upgrade`/三方合并、`workspace init/adopt`、`packs list/info`、Claude/Cursor/Codex 扩展、文档中英文 parity 检查与提交范围 lint 仍留在 backlog。
+8. **待 owner 决策与延后项**：根 `LICENSE`/开源策略在裁决时为 owner 决策（已由 ADR-0023 采用个人 MIT）。公共 release/签名/上传、远程共享 packs、`upgrade`/三方合并、`workspace init/adopt`、`packs list/info`、Claude/Cursor/Codex 扩展与提交范围 lint 仍留在 backlog（文档中英文 parity 现由 `scripts/check-doc-links.py` 校验）。
 
 ## 后果
 

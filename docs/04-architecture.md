@@ -35,6 +35,7 @@ AgentsKit/
     runner.py            dev/cache/installed resolution and override guardrails
     model.py             dataclass domain models
     config.py            targets.json / kit.lock loading and validation
+    frontmatter.py       YAML-subset frontmatter parser for skills/roles/teams/rules
     mcp.py               MCP catalog/selection/override resolution, rendering, launcher materialization
     resources.py         asset resolution: AGENTS_KIT_ASSETS -> package _assets -> checkout
     memory.py            optional memory backend selection/derivation (no engine; MCP entry, tiny router, cache assets)
@@ -42,7 +43,7 @@ AgentsKit/
     workspace.py         explicit workspace manifest validation, aggregation and memory summaries
     plan.py              RenderPlan computation and guarded writes
     guard.py             path/symlink/forbidden_paths guard
-    gitutil.py           read-only git wrappers (staged/worktrees/paths)
+    gitutil.py           read-only git wrappers (is_git_repo/head_sha/worktrees)
     adapters/
       base.py            Adapter abstraction and capability set
       common.py          shared adapter planning (paths, delivery, role downgrade, rules/skills/agents)
@@ -55,7 +56,7 @@ AgentsKit/
       base.py            Finding/Gate base
       drift.py skills.py rules.py memory.py mcp.py nested.py
     services/
-      init.py adopt.py packs.py workspace.py sync.py check.py upgrade.py status.py doctor.py mcp.py cache.py
+      init.py adopt.py packs.py workspace.py sync.py check.py status.py doctor.py mcp.py cache.py stub.py
   packs/                              thin catalog/distribution metadata (no duplicated content)
     targets/default.json
     mcp/servers.json      schema 2 built-in MCP catalog (4 pinned servers)
@@ -100,7 +101,7 @@ For each enabled hosts[] call Adapter.plan(ctx)
 Merge into RenderPlan (PlannedFile list: path/content/source/policy)
         │
         ├─ check: compare with disk/index snapshot -> Finding[] -> exit 0/1
-        ├─ sync:  guard check -> atomic writes -> report written/skipped
+        ├─ sync:  guard check -> preflight rejects directory targets -> atomic writes -> skip unchanged / report written
         └─ diff:  print unified diff, no writes
 ```
 

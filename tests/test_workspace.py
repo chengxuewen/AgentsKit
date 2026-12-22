@@ -169,7 +169,8 @@ class WorkspaceTest(unittest.TestCase):
             # Workspace sync aggregates all members into root generated layer; children stay untouched.
             proc = self.run_cli(["--repo", tmp, "workspace", "sync"])
             self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
-            self.assertIn("wrote .mcp.json", proc.stdout)
+            self.assertNotIn("wrote .mcp.json", proc.stdout)
+            self.assertIn("wrote .codebuddy/rules/common/security.md", proc.stdout)
             deck_rule = self.read_text(os.path.join(tmp, ".codebuddy", "rules", "common", "security.md"))
             self.assertIn("Deck-specific", deck_rule)
             deck_skill = self.read_text(os.path.join(tmp, ".codebuddy", "skills", "repo-audit", "SKILL.md"))
@@ -239,6 +240,19 @@ class WorkspaceTest(unittest.TestCase):
             )
             proc = self.run_cli(["--repo", tmp, "workspace", "validate", "--json"])
             self.assertEqual(proc.returncode, 1)
+            codes = [f["code"] for f in json.loads(proc.stdout)["findings"]]
+            self.assertIn("WORKSPACE_PATH_ESCAPE", codes)
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, ".agents"))
+            self.manifest(
+                tmp,
+                [
+                    {"id": "root", "path": ".", "parent": None, "inherit": []},
+                    {"id": "drive", "path": "C:/outside", "parent": "root", "inherit": []},
+                ],
+            )
+            proc = self.run_cli(["--repo", tmp, "workspace", "validate", "--json"])
+            self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
             codes = [f["code"] for f in json.loads(proc.stdout)["findings"]]
             self.assertIn("WORKSPACE_PATH_ESCAPE", codes)
         with tempfile.TemporaryDirectory() as tmp:
@@ -516,6 +530,28 @@ class WorkspaceTest(unittest.TestCase):
             self.assertFalse(os.path.exists(os.path.join(tmp, ".codebuddy", "agents", "old.md")))
             proc = self.run_cli(["--repo", tmp, "workspace", "check", "--json"])
             self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
+    def test_workspace_check_propagates_adapter_warnings(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.init_root(tmp, hosts="opencode,project,codebuddy")
+            targets_path = os.path.join(tmp, ".agents", "targets.json")
+            targets = self.read_json(targets_path)
+            for host in targets["hosts"]:
+                if host["label"] == "codebuddy":
+                    host["surfaces"].append("instructions")
+            self.write_json(targets_path, targets)
+            self.manifest(tmp, [{"id": "root", "path": ".", "parent": None, "inherit": []}])
+            proc = self.run_cli(["--repo", tmp, "sync"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            proc = self.run_cli(["--repo", tmp, "check", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            data = json.loads(proc.stdout)
+            self.assertIn("ADAPTER_SURFACE_UNSUPPORTED", [f["code"] for f in data["findings"]])
+            proc = self.run_cli(["--repo", tmp, "workspace", "check", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            data = json.loads(proc.stdout)
+            self.assertIn("ADAPTER_SURFACE_UNSUPPORTED", [f["code"] for f in data["findings"]])
+            self.assertGreaterEqual(data["warnings"], 1)
 
     def test_workspace_check_root_markers_pack_lock_and_path_collisions(self):
         with tempfile.TemporaryDirectory() as tmp:

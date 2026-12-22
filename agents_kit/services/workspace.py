@@ -299,7 +299,7 @@ def _root_config(model, tr: Translator, required: bool = True):
     return root_member, config, None
 
 
-def _root_memory_findings(root_member, root_error, root_config, tr):
+def _root_config_findings(root_member, root_error):
     findings: List[Finding] = []
     if root_error:
         findings.append(
@@ -325,7 +325,7 @@ def workspace_list(repo: str, tr: Translator, node_id: Optional[str] = None) -> 
     mcp_config, mcp_findings = aggregate_mcp(model)
     findings = list(model.findings) + list(aggregate.findings) + list(mcp_findings)
     root_member, root_config, root_error = _root_config(model, tr, required=False)
-    findings.extend(_root_memory_findings(root_member, root_error, root_config, tr))
+    findings.extend(_root_config_findings(root_member, root_error))
     if root_config is not None:
         try:
             apply_memory_config(mcp_config, root_config.memory)
@@ -369,7 +369,7 @@ def workspace_validate(repo: str, tr: Translator) -> Dict[str, Any]:
     mcp_config, mcp_findings = aggregate_mcp(model)
     findings = list(model.findings) + list(aggregate.findings) + list(mcp_findings)
     root_member, root_config, root_error = _root_config(model, tr, required=False)
-    findings.extend(_root_memory_findings(root_member, root_error, root_config, tr))
+    findings.extend(_root_config_findings(root_member, root_error))
     if root_config is not None:
         try:
             mcp_config = apply_memory_config(mcp_config, root_config.memory)
@@ -411,7 +411,7 @@ def workspace_check(
     check_root = (node_id is None) or (node_id == model.root_id)
     if check_root and model.root_id:
         root_member, root_config, root_error = _root_config(model, tr, required=False)
-        findings.extend(_root_memory_findings(root_member, root_error, root_config, tr))
+        findings.extend(_root_config_findings(root_member, root_error))
         if root_config is None:
             if root_error is None:
                 findings.append(
@@ -424,10 +424,11 @@ def workspace_check(
                 )
         else:
             try:
-                planned, _ = _adapter_plan(root_abs, root_config, aggregate.files, aggregate.modes)
+                planned, adapter_warnings = _adapter_plan(root_abs, root_config, aggregate.files, aggregate.modes)
             except ConfigError as exc:
                 findings.append(Finding("ADAPTER_CONFIG_INVALID", "error", ".agents/targets.json", str(exc)))
             else:
+                findings.extend(adapter_warnings)
                 stale_findings, _ = stale_adapter_outputs(root_abs, root_config, planned)
                 findings.extend(stale_findings)
                 findings.extend(_check_adapter_outputs(root_abs, planned))

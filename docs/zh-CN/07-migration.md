@@ -25,7 +25,7 @@
 
 1. **AgentsKit 自身**：完成 `init/sync/check` 与 fixture 测试。
 2. **OpenDIADS 或 PolyOrch（试点）**：`adopt --check` 对比现有生成结果；`sync --dry-run --diff` 对齐；切换入口。
-3. **ms_rtc + MediaServo**：验证 P-mode 与 pre-commit、3 个 worktree 的 `check --worktrees`；确保 `deck` 缺失 `.mcp.json` 被发现。
+3. **ms_rtc + MediaServo**：在各 worktree 单独运行 `check` 验证 P-mode 与 pre-commit（计划中的 `--worktrees` 参数为保留项，当前退出 2）；确保 `deck` 缺失 `.mcp.json` 被发现。
 4. **MSRCS**：验证 codebuddy 渲染、嵌套子项目只读报告、MCP 校验。
 5. **OmniLet**：确认是否启用 `project` 目标；统一 MCP 启动脚本或明确保留差异。
 6. **ModuKit**：最后迁移，验证角色卡渲染、qoder、52 个 skills 的索引与 lint。
@@ -35,7 +35,7 @@
 - 迁移后 `agents-kit check` 与旧门禁等价或更严格，且无意外生成差异。
 - 每个仓库仅保留一份共享实现引用（依赖/缓存/wheel/vendor），旧分叉脚本删除或改为薄入口。
 - `pre-commit` 在 `AGENTS_KIT_FORBID_DEV=1` 下通过。
-- worktree 场景：`check --worktrees` 能报告生成层不一致。
+- worktree 场景：各 worktree 的 `check` 能报告生成层不一致（计划中的 `check --worktrees` 参数仍为保留项，当前退出 2）。
 - 文档更新：各仓 `AGENTS.md`/入口帮助说明改为新的统一命令。
 
 ## 回滚策略

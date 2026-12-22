@@ -360,7 +360,11 @@ def _declared_license_from_toml(root: str, filename: str) -> Tuple[str, str]:
     if not os.path.isfile(path):
         return "", ""
     text = read_text(path)[0]
-    match = re.search(r"^\s*license\s*=\s*[\"']([^\"']+)[\"']", text, re.M)
+    match = re.search(
+        r"^\s*license\s*=\s*(?:\{[^}\n]*\btext\s*=\s*)?[\"']([^\"']+)[\"']",
+        text,
+        re.M,
+    )
     if not match:
         return "", ""
     return match.group(1).strip(), filename

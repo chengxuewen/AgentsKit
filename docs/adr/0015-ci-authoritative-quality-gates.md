@@ -27,3 +27,7 @@ Implementation and tests/CI config are tracked in the accepted v0.2/v0.3 hardeni
 ## Implementation update (2026-12-21)
 
 `.github/workflows/ci.yml` now provides a Ubuntu/macOS/Windows × Python 3.8/3.12 matrix running full tests, `agents-kit check --json`, doc links and commit-message lint with `AGENTS_KIT_FORBID_DEV=1`; `.githooks/pre-commit` now runs the full unittest suite. Staged-snapshot pre-commit and packaged-artifact CI smoke remain pending (`check --staged`, ADR-0012 packaging).
+
+## Implementation update (2026-12-22)
+
+CI runs the full unittest suite (including packaged-artifact parity/smoke tests), `agents-kit check --json`, doc-link/parity checks and latest-commit message lint with `AGENTS_KIT_FORBID_DEV=1`. Commit-range lint, staged-snapshot pre-commit (`check --staged`) and public release upload remain pending.

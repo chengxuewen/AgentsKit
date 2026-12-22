@@ -11,7 +11,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from .. import __version__
 from .. import resources
-from ..config import ConfigError, LOCK_REL, find_targets_path, load_json, load_lock
+from ..config import ConfigError, LOCK_REL, find_targets_path, load_lock, load_targets_from_path
 from ..i18n import Translator
 from ..mcp import dump_json
 from ..model import LockFile, PlannedFile, RenderPlan
@@ -327,11 +327,9 @@ def _read_targets_raw(repo_abs: str, tr: Translator) -> Tuple[str, Dict[str, Any
     path = find_targets_path(repo_abs)
     if path is None:
         raise ConfigError(tr.t("err.packs_uninitialized", repo=repo_abs))
-    raw = load_json(path)
-    if not isinstance(raw, dict):
-        raise ConfigError("targets file must contain a JSON object")
+    config, _, _ = load_targets_from_path(path)
     rel = os.path.relpath(path, repo_abs).replace(os.sep, "/")
-    return rel, raw
+    return rel, config.raw
 
 
 def _updated_targets_text(raw: Dict[str, Any], installed_ids: List[str]) -> Tuple[str, bool]:
@@ -354,7 +352,7 @@ def _build_lock(
     existing: Optional[LockFile],
     installed_ids: List[str],
     pack_records: Dict[str, Dict[str, str]],
-) -> Tuple[LockFile, bool]:
+) -> LockFile:
     if existing is None:
         lock = LockFile(schema=1, kit_version=__version__, artifact=None, sha256=None, files={}, packs={})
     else:
@@ -382,7 +380,7 @@ def _build_lock(
     packs["selected"] = selected
     packs["files"] = files_map
     lock.packs = packs
-    return lock, True
+    return lock
 
 
 def _lock_text(lock: LockFile) -> str:
@@ -420,12 +418,12 @@ def run_packs_install(
     repo_abs = os.path.abspath(repo)
     if not os.path.isdir(repo_abs):
         raise ConfigError(tr.t("err.repo_not_dir", path=repo_abs))
+    targets_rel, targets_raw = _read_targets_raw(repo_abs, tr)
     if declared:
         if selectors:
             raise ConfigError(tr.t("err.packs_declared_with_selectors"))
-        _, raw_targets = _read_targets_raw(repo_abs, tr)
         declared_packs = []
-        for item in raw_targets.get("packs") or []:
+        for item in targets_raw.get("packs") or []:
             value = str(item).strip()
             if value and value not in declared_packs:
                 declared_packs.append(value)
@@ -573,7 +571,7 @@ def run_packs_install(
             "conflicts": conflicts,
             "overwritten": overwritten,
             "overrides": overrides,
-            "targets_path": None,
+            "targets_path": targets_rel,
             "targets_updated": False,
             "lock_written": False,
             "lock_skipped_dev": bool(not allow_lock),
@@ -581,7 +579,6 @@ def run_packs_install(
             "diff": "",
         }
 
-    targets_rel, targets_raw = _read_targets_raw(repo_abs, tr)
     targets_text, targets_changed = _updated_targets_text(targets_raw, installed_ids)
     if targets_changed:
         plan_items.append(PlannedFile(targets_rel, targets_text, source="packs", policy="replace"))
@@ -598,7 +595,7 @@ def run_packs_install(
                     existing_lock_text = handle.read()
             except OSError:
                 existing_lock_text = None
-        new_lock, _ = _build_lock(lock, installed_ids, pack_records)
+        new_lock = _build_lock(lock, installed_ids, pack_records)
         new_lock_text = _lock_text(new_lock)
         if existing_lock_text != new_lock_text:
             plan_items.append(PlannedFile(lock_rel, new_lock_text, source="packs", policy="replace"))

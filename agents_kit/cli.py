@@ -231,17 +231,17 @@ def _human_findings(findings, tr: Translator) -> List[str]:
 
 def main(argv: Optional[List[str]] = None) -> int:
     raw_argv = list(sys.argv[1:] if argv is None else argv)
-    pre_locale, warning = resolve_locale(pre_scan_locale(raw_argv))
+    pre_locale, pre_warning = resolve_locale(pre_scan_locale(raw_argv))
     tr = Translator(pre_locale)
-    if warning:
-        sys.stderr.write("agents-kit: %s\n" % warning)
+    if pre_warning:
+        sys.stderr.write("agents-kit: %s\n" % pre_warning)
 
     parser = build_parser(tr)
     args = parser.parse_args(raw_argv)
 
     # Resolve final locale (handles --lang after subcommand / absence).
     locale, warning = resolve_locale(getattr(args, "lang", None))
-    if warning:
+    if warning and warning != pre_warning:
         sys.stderr.write("agents-kit: %s\n" % warning)
     tr = Translator(locale)
 
@@ -295,6 +295,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                 mcp = data.get("mcp") or {}
                 if mcp.get("error"):
                     mcp_value = mcp["error"]
+                elif not mcp.get("config_present"):
+                    mcp_value = tr.t("status.not_configured")
                 else:
                     enabled_names = list(mcp.get("enabled") or [])
                     mcp_value = "%d/%d (%s)" % (
@@ -323,6 +325,9 @@ def main(argv: Optional[List[str]] = None) -> int:
                         tr.t("status.lock", value=(data.get("lock") or {}).get("kit_version", "-")),
                     )
                 )
+                errors = data.get("errors") or []
+                if errors:
+                    sys.stdout.write(tr.t("status.errors", value="; ".join(str(e) for e in errors)) + "\n")
             return 0
 
         if command == "doctor":
@@ -373,6 +378,9 @@ def main(argv: Optional[List[str]] = None) -> int:
             elif mcp_info.get("present"):
                 mcp_value += " [schema %s]" % mcp_info.get("schema")
             sys.stdout.write(tr.t("adopt.mcp", value=mcp_value) + "\n")
+            for info in (targets_info, mcp_info):
+                if info.get("error"):
+                    sys.stdout.write(tr.t("adopt.error", value=info["error"]) + "\n")
             if args.write:
                 written = data.get("written") or []
                 if written:
@@ -577,7 +585,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         if command == "mcp":
             action = getattr(args, "mcp_command", None)
             if action is None:
-                sys.stderr.write("agents-kit: mcp requires one of: list, status, enable, disable\n")
+                sys.stderr.write("agents-kit: %s\n" % tr.t("err.mcp_action_required"))
                 return 2
             if action == "list":
                 data = collect_mcp_list(
@@ -662,7 +670,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             except ServiceNotImplemented:
                 sys.stderr.write("agents-kit: %s\n" % tr.t("err.not_implemented", command=command))
                 return 2
-    except (ConfigError, GuardError) as exc:
+    except (ConfigError, GuardError, OSError) as exc:
         sys.stderr.write("agents-kit: %s\n" % exc)
         if "--json" in raw_argv:
             _print_json(

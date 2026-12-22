@@ -17,12 +17,8 @@ agents-kit check
 ```
 
 Result:
-- `.agents/` (`targets.json` schema 3, `kit.lock`, rules/skills/roles/memory templates/MCP declarations)
-- `AGENTS.md`, `SKILL.md`, `CONSTRAINTS.md`
-- `.agents/mcp.json` schema 2 with explicit four built-ins (`local-codegraph`, `local-playwright`, `local-serena`, `local-mcap`; codegraph/serena enabled by default)
-- `scripts/agents/mcp-launch.py` cross-platform launcher core plus `mcp-launch.sh` (POSIX) and `mcp-launch.cmd` (Windows) wrappers
-- `.mcp.json`, `.opencode/opencode.json` MCP generated config
-- Optional pre-commit/CI integration instructions
+- After `init`: `.agents/targets.json` schema 3, `.agents/mcp.json` schema 2 with explicit four built-ins (`local-codegraph`, `local-playwright`, `local-serena`, `local-mcap`; codegraph/serena enabled by default), `.agents/mcp.local.json.example`, declared initial rule packs under `.agents/rules/`, and `scripts/agents/mcp-launch.py` plus `mcp-launch.sh` / `mcp-launch.cmd` wrappers. `init` does not write root docs, generated host configs or `kit.lock`; `packs install` writes the pack ledger.
+- After `sync`: `.mcp.json` and `.opencode/opencode.json` generated MCP config, enabled host adapter outputs, and generated marker regions in existing root docs (active memory backends may also create a tiny `AGENTS.md` router). Root project docs (`AGENTS.md`, `SKILL.md`, `CONSTRAINTS.md`) remain project-owned and are not created by `init`; hooks/CI remain explicit project integration.
 
 ### Scenario 1.1: Manage MCP Selection
 
@@ -42,17 +38,16 @@ Rules: built-in pins live in `packs/mcp/servers.json` schema 2; project override
 
 **Flow**:
 
-1. Developers update skills/rules under `packs/` in AgentsKit, test and release `vX.Y.Z`.
-2. New projects select presets with `agents-kit packs install minimal` (or specific pack ids / `--only`); existing projects update via `upgrade` (3-way merge still WIP) and run:
+1. Developers update built-in skills/rules/roles/teams once under `.agents/` in AgentsKit (single authoring source, ADR-0029), test and release `vX.Y.Z`; release builds assemble the logical embedded `packs/` tree.
+2. New projects select presets with `agents-kit packs install minimal` (or specific pack ids / `--only`); existing projects refresh declared packs with `agents-kit packs install --declared` (preserving recorded overrides) and run:
 
 ```bash
-agents-kit upgrade --to X.Y.Z --dry-run
-agents-kit upgrade --to X.Y.Z
+agents-kit packs install --declared
 agents-kit sync
 agents-kit check
 ```
 
-- Unmodified kit-managed files update automatically; project-customized files are preserved; conflicts are explicit.
+- `upgrade` 3-way merge remains planned (placeholder exits 2); today `packs install --declared` refreshes unmodified managed files and reports/preserves local overrides/conflicts explicitly.
 - Generated changes and `kit.lock` are committed together for review/rollback.
 
 ## Scenario 3: Adopting Existing Repos
@@ -75,7 +70,9 @@ Principles: read-only comparison first, no touching business files; one repo at 
 ```bash
 # Local
 agents-kit sync
-agents-kit check --staged     # pre-commit: validate staged snapshot without dirtying worktree
+agents-kit check              # pre-commit: validate the working tree
+# Planned (reserved flag, exit 2 today): agents-kit check --staged
+# validates a staged snapshot without dirtying the worktree
 
 # CI (pinned kit version)
 agents-kit check --json
@@ -100,7 +97,7 @@ Constraints: submodule owns its source; parent owns its host declarations and ge
 
 ## Scenario 6: Worktrees and Nested Projects
 
-- **Worktrees**: `agents-kit check --worktrees` / `sync --worktrees` checks/syncs generated layers across Git worktrees of the same repo, catching cases like missing `.mcp.json` in ms_rtc `deck`. Memory stays committed as today, no lock service.
+- **Worktrees**: planned `agents-kit check --worktrees` / `sync --worktrees` will check/sync generated layers across Git worktrees of the same repo, catching cases like missing `.mcp.json` in ms_rtc `deck`; both flags are reserved and exit 2 today, so run `check` per worktree or use explicit `.agents/workspace.json` governance. Memory stays committed as today, no lock service.
 - **Nested projects (MSRCS)**: `agents-kit check --nested` remains the lightweight read-only report; explicit multi-level collaboration uses `.agents/workspace.json` plus `agents-kit workspace validate/check/sync` (root owns aggregated generated layer, children stay read-only).
 
 ## Scenario 7: Offline / Intranet Hosts
@@ -118,7 +115,7 @@ python3 -m agents_kit mcp list --json --repo /path/to/project
 python3 -m agents_kit --repo /path/to/project mcp status --json
 
 # End-to-end shim / hook test
-AGENTS_KIT_DEV=/path/to/AgentsKit tools/agents-kit check --staged
+AGENTS_KIT_DEV=/path/to/AgentsKit tools/agents-kit check --json
 ```
 
 `--repo PATH` selects the target project root (default cwd; must be an existing directory; accepted before/after subcommands). It is distinct from `--source/--target-root/--targets` (P-mode source/target/config overrides) and `AGENTS_KIT_DEV` (which kit implementation runs); `-h` documents this in English and zh-CN.

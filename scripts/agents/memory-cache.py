@@ -1168,13 +1168,16 @@ def _iter_bounded_byte_lines(stream: Any, max_bytes: int):
                 buf = b""
             continue
         buf += chunk
-        if chunk.endswith(b"\n"):
-            yield buf, False
-            buf = b""
-        elif len(buf) > max_bytes:
+        if len(buf) > max_bytes and not buf.endswith(b"\n"):
             yield None, True
             buf = b""
             too_long = True
+        elif len(buf) > max_bytes:
+            yield None, True
+            buf = b""
+        elif chunk.endswith(b"\n"):
+            yield buf, False
+            buf = b""
 
 
 def _iter_serve_lines(max_bytes: int):

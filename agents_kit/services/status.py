@@ -25,7 +25,7 @@ def _collect_mcp_summary(repo_abs: str, memory=None) -> Dict[str, Any]:
         catalog = load_catalog()
         config = load_effective_mcp(pathctx)
         config = apply_memory_config(config, memory)
-        resolved = resolve_servers(catalog, config, pathctx["target_root"])
+        resolved = resolve_servers(catalog, config, pathctx["target_root"]) if config.found else []
         summary = mcp_summary(pathctx, catalog, config, resolved)
         summary["migration_needed"] = bool(config.legacy)
         return summary
@@ -57,7 +57,7 @@ def collect_status(repo: str, info: KitInfo) -> Dict[str, Any]:
     else:
         result["initialized"] = True
         loaded_config = config
-        result["config_path"] = os.path.relpath(target_path, repo_abs)
+        result["config_path"] = os.path.relpath(target_path, repo_abs).replace(os.sep, "/")
         result["legacy_targets_path"] = bool(legacy)
         result["config"] = {
             "schema": config.schema,

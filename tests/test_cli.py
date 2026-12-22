@@ -1,3 +1,5 @@
+import contextlib
+import io
 import json
 import os
 import re
@@ -5,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = ROOT
@@ -41,6 +44,12 @@ class CliTest(unittest.TestCase):
             self.assertEqual(data["tool"]["version"], "0.1.0")
             self.assertFalse(data["initialized"])
             self.assertEqual(data["errors"], [])
+            self.assertFalse(data["mcp"]["config_present"])
+            self.assertEqual(data["mcp"]["total"], 0)
+            self.assertEqual(data["mcp"]["enabled"], [])
+            proc = self.run_cli(["status", "--repo", tmp])
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertIn("mcp: not configured", proc.stdout)
 
     def test_doctor_json_runs(self):
         proc = self.run_cli(["doctor", "--json", "--repo", ROOT])
@@ -73,6 +82,29 @@ class CliTest(unittest.TestCase):
         self.assertIn("[agents-kit DEV]", proc.stderr)
         data = json.loads(proc.stdout)
         self.assertEqual(data["tool"]["source"], "dev")
+
+    def test_dev_mode_banner_from_agents_kit_bin(self):
+        proc = self.run_cli(
+            ["status", "--json", "--repo", ROOT],
+            env_extra={"AGENTS_KIT_BIN": "/tmp/agents-kit-test.pyz"},
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("[agents-kit DEV]", proc.stderr)
+        data = json.loads(proc.stdout)
+        self.assertEqual(data["tool"]["source"], "dev")
+        self.assertEqual(data["tool"]["path"], "/tmp/agents-kit-test.pyz")
+
+    def test_adopt_invalid_targets_fails_closed_on_write(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, ".agents"))
+            with open(os.path.join(tmp, ".agents", "targets.json"), "w", encoding="utf-8") as handle:
+                json.dump({"schema": 3, "hosts": [], "packs": 123}, handle)
+            proc = self.run_cli(["--repo", tmp, "adopt", "--write"])
+            self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+            self.assertIn("invalid targets config", proc.stderr)
+            proc = self.run_cli(["--repo", tmp, "adopt", "--check"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertIn("error:", proc.stdout)
 
     def test_default_locale_is_english(self):
         proc = self.run_cli(["status", "--repo", ROOT])
@@ -155,6 +187,93 @@ class CliTest(unittest.TestCase):
             self.assertEqual(proc.returncode, 2)
             self.assertIn("尚未实现", proc.stderr)
 
+    def test_doctor_validates_configs_and_fresh_init_ok(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            git = subprocess.run(["git", "init", "-q", tmp], capture_output=True, text=True)
+            if git.returncode != 0:
+                self.skipTest("git not available")
+            proc = self.run_cli(["--repo", tmp, "init"])
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            proc = self.run_cli(["--repo", tmp, "sync"])
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            proc = self.run_cli(["--repo", tmp, "doctor", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            data = json.loads(proc.stdout)
+            checks = {c["name"]: c for c in data["checks"]}
+            self.assertTrue(data["ok"], data)
+            self.assertTrue(checks["targets_valid"]["ok"])
+            self.assertTrue(checks["lock_valid"]["ok"])
+            self.assertTrue(checks["mcp_config_valid"]["ok"])
+            self.assertTrue(checks["kit_lock_present"].get("optional"))
+            self.assertFalse(checks["kit_lock_present"]["ok"])
+            self.assertTrue(checks["lock_valid"].get("optional"))
+
+            targets_path = os.path.join(tmp, ".agents", "targets.json")
+            with open(targets_path, encoding="utf-8") as handle:
+                targets = json.load(handle)
+            bad_targets = dict(targets)
+            bad_targets["packs"] = 123
+            with open(targets_path, "w", encoding="utf-8") as handle:
+                json.dump(bad_targets, handle)
+            proc = self.run_cli(["--repo", tmp, "doctor", "--json"])
+            data = json.loads(proc.stdout)
+            checks = {c["name"]: c for c in data["checks"]}
+            self.assertFalse(data["ok"])
+            self.assertFalse(checks["targets_valid"]["ok"])
+            self.assertIn("invalid targets config", checks["targets_valid"]["detail"])
+            self.assertTrue(checks["memory"]["ok"])
+            self.assertTrue(checks["memory"].get("optional"))
+            proc = self.run_cli(["--repo", tmp, "status"])
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertIn("errors:", proc.stdout)
+            self.assertIn("packs must be a list of strings", proc.stdout)
+
+            with open(targets_path, "w", encoding="utf-8") as handle:
+                json.dump(targets, handle)
+            mcp_path = os.path.join(tmp, ".agents", "mcp.json")
+            with open(mcp_path, "w", encoding="utf-8") as handle:
+                handle.write("{bad")
+            proc = self.run_cli(["--repo", tmp, "doctor", "--json"])
+            checks = {c["name"]: c for c in json.loads(proc.stdout)["checks"]}
+            self.assertFalse(checks["mcp_config_valid"]["ok"])
+            self.assertIn("invalid MCP config", checks["mcp_config_valid"]["detail"])
+            self.assertFalse(checks["mcp_fetch"]["ok"])
+
+            with open(mcp_path, "w", encoding="utf-8") as handle:
+                json.dump({"schema": 2, "servers": {}}, handle)
+            lock_path = os.path.join(tmp, ".agents", "kit.lock")
+            with open(lock_path, "w", encoding="utf-8") as handle:
+                handle.write("{bad")
+            proc = self.run_cli(["--repo", tmp, "doctor", "--json"])
+            checks = {c["name"]: c for c in json.loads(proc.stdout)["checks"]}
+            self.assertFalse(checks["lock_valid"]["ok"])
+            self.assertIn("invalid kit.lock", checks["lock_valid"]["detail"])
+
+    def test_mcp_missing_action_is_localized(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            proc = self.run_cli(["--repo", tmp, "mcp"])
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("mcp requires one of", proc.stderr)
+            proc = self.run_cli(["--lang", "zh-CN", "--repo", tmp, "mcp"])
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("mcp 需要以下动作之一", proc.stderr)
+
+    def test_cli_boundary_reports_oserror_as_exit_2_and_json(self):
+        if SRC not in sys.path:
+            sys.path.insert(0, SRC)
+        from agents_kit import cli as cli_mod
+        with tempfile.TemporaryDirectory() as tmp:
+            stdout = io.StringIO()
+            stderr = io.StringIO()
+            with mock.patch.object(cli_mod, "run_check", side_effect=OSError("disk full")):
+                with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+                    rc = cli_mod.main(["--repo", tmp, "check", "--json"])
+            self.assertEqual(rc, 2)
+            self.assertIn("disk full", stderr.getvalue())
+            data = json.loads(stdout.getvalue())
+            self.assertFalse(data["ok"])
+            self.assertIn("disk full", data["error"])
+
     def test_i18n_catalog_keys_and_placeholders_are_aligned(self):
         if SRC not in sys.path:
             sys.path.insert(0, SRC)
@@ -169,7 +288,7 @@ class CliTest(unittest.TestCase):
     def test_unknown_locale_falls_back_to_english(self):
         proc = self.run_cli(["--lang", "fr", "status", "--repo", ROOT])
         self.assertEqual(proc.returncode, 0)
-        self.assertIn("unknown locale", proc.stderr)
+        self.assertEqual(proc.stderr.count("unknown locale"), 1, proc.stderr)
         self.assertIn("repo:", proc.stdout)
 
 

@@ -27,3 +27,7 @@
 ## 实现更新（2026-12-21）
 
 `.github/workflows/ci.yml` 现提供 Ubuntu/macOS/Windows × Python 3.8/3.12 矩阵，以 `AGENTS_KIT_FORBID_DEV=1` 运行完整测试、`agents-kit check --json`、文档链接与提交信息 lint；`.githooks/pre-commit` 现运行完整 unittest 套件。staged 快照 pre-commit 与打包产物 CI 冒烟仍待实现（`check --staged`、ADR-0012 打包）。
+
+## 实现更新（2026-12-22）
+
+CI 在 `AGENTS_KIT_FORBID_DEV=1` 下运行完整 unittest（包含打包产物一致性/冒烟测试）、`agents-kit check --json`、文档链接/镜像一致性检查与最新提交信息 lint。提交范围 lint、暂存快照 pre-commit（`check --staged`）与公共 release 上传仍待实现。

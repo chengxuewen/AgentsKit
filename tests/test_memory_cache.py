@@ -399,6 +399,25 @@ class MemoryCacheSidecarTest(unittest.TestCase):
             self.assertIsNone(replies[1].get("error"))
             self.assertEqual(replies[2]["id"], 12)
 
+    def test_serve_rejects_exact_over_limit_line(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.write(tmp, ".agents/memorys/status.md", "# Status\n\nBoundary test.\n")
+            max_bytes = 1024 * 1024
+            payload = b" " * max_bytes + b"\n" + b'{"jsonrpc":"2.0","id":1,"method":"ping"}\n'
+            proc = subprocess.run(
+                [sys.executable, SIDECAR, "--root", tmp, "serve"],
+                cwd=ROOT,
+                input=payload,
+                capture_output=True,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr.decode("utf-8", errors="replace"))
+            replies = [json.loads(line) for line in proc.stdout.decode("utf-8").splitlines() if line.strip()]
+            self.assertEqual(len(replies), 2)
+            self.assertEqual(replies[0]["error"]["code"], -32600)
+            self.assertIn("maximum message size", replies[0]["error"]["message"])
+            self.assertEqual(replies[1]["id"], 1)
+            self.assertIsNone(replies[1].get("error"))
+
     def test_stale_rebuild_lock_is_reclaimed(self):
         with tempfile.TemporaryDirectory() as tmp:
             self.write(tmp, ".agents/memorys/status.md", "# Status\n\nRecover stale lock.\n")

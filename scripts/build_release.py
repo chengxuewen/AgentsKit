@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import os
+import re
 import sys
 import zipfile
 
@@ -42,11 +43,17 @@ def _iter_files(base, suffix_filter=None):
     return files
 
 
+VERSION_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]*$")
+
+
 def build(version: str, out_dir: str) -> str:
     if not version:
         raise SystemExit("--version is required")
+    if not VERSION_RE.match(version):
+        raise SystemExit("invalid --version: %r" % version)
     os.makedirs(out_dir, exist_ok=True)
     artifact = os.path.join(out_dir, "agents-kit-%s.pyz" % version)
+    artifact_name = os.path.basename(artifact)
     src_pkg = os.path.join(ROOT, "agents_kit")
     if not os.path.isdir(src_pkg):
         raise SystemExit("missing source package: %s" % src_pkg)
@@ -81,8 +88,11 @@ def build(version: str, out_dir: str) -> str:
     lines = []
     if os.path.isfile(sums):
         with open(sums, encoding="utf-8") as handle:
-            lines = [l for l in handle.read().splitlines() if l and not l.endswith(os.path.basename(artifact))]
-    lines.append("%s  %s" % (digest, os.path.basename(artifact)))
+            for line in handle.read().splitlines():
+                parts = line.split()
+                if line and not (len(parts) >= 2 and parts[-1].lstrip("*") == artifact_name):
+                    lines.append(line)
+    lines.append("%s  %s" % (digest, artifact_name))
     with open(sums, "w", encoding="utf-8", newline="\n") as handle:
         handle.write("\n".join(sorted(lines)) + "\n")
     # Keep output deterministic across platforms.

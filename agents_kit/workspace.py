@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import copy
-import json
 import os
 import posixpath
 import re
@@ -101,7 +100,7 @@ def _normalize_path(root_abs: str, raw_path: Any) -> Tuple[Optional[str], Option
     if not isinstance(raw_path, str) or not raw_path.strip():
         return None, Finding("WORKSPACE_MEMBER_INVALID", "error", WORKSPACE_REL, "member path must be a non-empty string")
     text = raw_path.strip().replace("\\", "/")
-    if text.startswith("/") or os.path.isabs(text):
+    if text.startswith("/") or os.path.isabs(text) or ":" in text.split("/", 1)[0]:
         return None, Finding("WORKSPACE_PATH_ESCAPE", "error", WORKSPACE_REL, "member path must be relative: %s" % raw_path)
     norm = posixpath.normpath(text)
     if norm in ("..",) or norm.startswith("../") or norm.startswith("/"):

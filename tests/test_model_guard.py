@@ -55,6 +55,19 @@ class ModelGuardTest(unittest.TestCase):
             lock = load_lock(tmp)
             self.assertEqual(lock.kit_version, "0.1.0")
 
+    def test_lock_schema_rejects_boolean_and_unknown(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, ".agents"))
+            lock_path = os.path.join(tmp, ".agents", "kit.lock")
+            with open(lock_path, "w", encoding="utf-8") as handle:
+                json.dump({"schema": True, "kit_version": "0.1.0", "files": {}}, handle)
+            with self.assertRaises(ConfigError):
+                load_lock(tmp)
+            with open(lock_path, "w", encoding="utf-8") as handle:
+                json.dump({"schema": 2, "kit_version": "0.1.0", "files": {}}, handle)
+            with self.assertRaises(ConfigError):
+                load_lock(tmp)
+
     def test_legacy_targets_detected(self):
         with tempfile.TemporaryDirectory() as tmp:
             os.makedirs(os.path.join(tmp, "scripts", "agents"))
@@ -117,6 +130,39 @@ class ModelGuardTest(unittest.TestCase):
                 for name in names:
                     self.assertNotIn(".agents-kit-", name)
                     self.assertFalse(name.endswith(".tmp"))
+
+    def test_apply_plan_preflight_rejects_directory_targets_without_partial_writes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, "somedir"))
+            plan = RenderPlan(files=[PlannedFile("first.txt", "one\n"), PlannedFile("somedir", "two\n")])
+            with self.assertRaises(GuardError):
+                apply_plan(tmp, plan)
+            self.assertFalse(os.path.exists(os.path.join(tmp, "first.txt")))
+            link_plan = RenderPlan(
+                files=[
+                    PlannedFile("first-link.txt", "one\n"),
+                    PlannedFile("somedir", "/tmp", policy="symlink"),
+                ]
+            )
+            with self.assertRaises(GuardError):
+                apply_plan(tmp, link_plan)
+            self.assertFalse(os.path.exists(os.path.join(tmp, "first-link.txt")))
+
+    def test_apply_plan_skips_unchanged_and_reports_only_changes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            plan = RenderPlan(files=[PlannedFile("same.txt", "one\n")])
+            self.assertEqual(apply_plan(tmp, plan), ["same.txt"])
+            target = os.path.join(tmp, "same.txt")
+            mtime = os.stat(target).st_mtime_ns
+            self.assertEqual(apply_plan(tmp, plan), [])
+            self.assertEqual(os.stat(target).st_mtime_ns, mtime)
+            changed = RenderPlan(files=[PlannedFile("same.txt", "two\n")])
+            self.assertEqual(apply_plan(tmp, changed, dry_run=True), ["same.txt"])
+            with open(target, encoding="utf-8") as handle:
+                self.assertEqual(handle.read(), "one\n")
+            self.assertEqual(apply_plan(tmp, changed), ["same.txt"])
+            with open(target, encoding="utf-8") as handle:
+                self.assertEqual(handle.read(), "two\n")
 
     def test_model_serialization(self):
         f = Finding("DRIFT", "error", ".mcp.json", "drift")

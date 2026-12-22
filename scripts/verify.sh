@@ -2,6 +2,7 @@
 # Local verification helper: governance check, doc links and full unittest suite.
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$ROOT"
 PYTHON=${AGENTS_KIT_PYTHON:-}
 if [ -z "$PYTHON" ]; then
   if command -v python3 >/dev/null 2>&1; then

@@ -509,9 +509,12 @@ class MemoryIntegrationTest(unittest.TestCase):
             proc = self.run_cli(["--repo", tmp, "doctor", "--json"])
             data = json.loads(proc.stdout)
             checks = {c["name"]: c for c in data["checks"]}
-            self.assertFalse(checks["memory"]["ok"])
-            self.assertFalse(checks["memory"]["optional"])
-            self.assertIn("invalid memory config", checks["memory"]["detail"])
+            self.assertFalse(data["ok"])
+            self.assertFalse(checks["targets_valid"]["ok"])
+            self.assertIn("invalid targets config", checks["targets_valid"]["detail"])
+            self.assertIn("memory workspace", checks["targets_valid"]["detail"])
+            self.assertTrue(checks["memory"]["ok"])
+            self.assertTrue(checks["memory"]["optional"])
 
     def test_workspace_root_memory_backend_validate_sync_check_and_invalid_root(self):
         with tempfile.TemporaryDirectory() as tmp:

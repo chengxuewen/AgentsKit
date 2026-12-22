@@ -23,3 +23,7 @@
 - 不再静默删除已有自定义 MCP 服务器；迁移需要刻意、可评审的步骤。
 - 已有仓库首次 `sync` 可能失败一次，但提示清晰；过期条目需删除或显式 `--force` 覆盖。
 - 导入映射与 `--force` 行为需要覆盖 V1/V2 opencode 形态、remote 条目、env 处理及旧 schema 输入的测试。
+
+## 实现状态（2026-12-22）
+
+延后/尚未实现：`sync` 目前仍按 `.agents/mcp.json` 重写生成的 `mcp`/`mcpServers` 块（保留非 MCP 键）；未登记条目 fail-closed 检测、`adopt --from-opencode`/`--from-mcp` 与 `sync --force` 仍记录在 `.agents/memorys/backlog.md`。

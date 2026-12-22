@@ -8,7 +8,7 @@ import tempfile
 from typing import Callable, List, Optional
 
 from .guard import GuardError, check_link_target, check_write_target
-from .model import PlannedFile, RenderPlan
+from .model import RenderPlan
 
 
 def _read_text_or_empty(path: str) -> str:
@@ -96,29 +96,46 @@ def apply_plan(
             target = check_link_target(repo, item.path, forbidden)
         else:
             target = check_write_target(repo, item.path, forbidden)
+        if os.path.isdir(target) and not os.path.islink(target):
+            kind = "symlink" if item.policy == "symlink" else "file"
+            raise GuardError("refusing to replace directory with %s: %s" % (kind, item.path))
         targets.append((item, target))
     written: List[str] = []
     for item, target in targets:
-        written.append(item.path)
-        if dry_run:
-            continue
-        parent = os.path.dirname(target)
-        if parent:
-            os.makedirs(parent, exist_ok=True)
         if item.policy == "symlink":
             if os.path.islink(target) and os.readlink(target) == item.content:
                 continue
-            if os.path.isdir(target) and not os.path.islink(target):
-                raise GuardError("refusing to replace directory with symlink: %s" % item.path)
+            if dry_run:
+                written.append(item.path)
+                continue
+            parent = os.path.dirname(target)
+            if parent:
+                os.makedirs(parent, exist_ok=True)
             if os.path.lexists(target):
                 os.unlink(target)
             try:
                 os.symlink(item.content, target)
             except (OSError, NotImplementedError) as exc:
                 raise GuardError("cannot create symlink %s: %s" % (item.path, exc))
+            written.append(item.path)
             if emit:
                 emit("linked %s" % item.path)
             continue
+        expected = item.content if isinstance(item.content, bytes) else item.content.encode("utf-8")
+        if not os.path.islink(target) and _read_bytes_or_none(target) == expected:
+            if item.mode is None:
+                continue
+            try:
+                if (os.stat(target).st_mode & 0o777) == (item.mode & 0o777):
+                    continue
+            except OSError:
+                pass
+        if dry_run:
+            written.append(item.path)
+            continue
+        parent = os.path.dirname(target)
+        if parent:
+            os.makedirs(parent, exist_ok=True)
         fd, tmp = tempfile.mkstemp(prefix=".agents-kit-", suffix=".tmp", dir=parent or ".")
         try:
             if isinstance(item.content, bytes):
@@ -143,6 +160,7 @@ def apply_plan(
             except OSError:
                 pass
             raise
+        written.append(item.path)
         if emit:
             emit("wrote %s" % item.path)
     return written

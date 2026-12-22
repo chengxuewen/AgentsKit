@@ -17,12 +17,8 @@ agents-kit check
 ```
 
 结果：
-- `.agents/`（`targets.json` schema 3、`kit.lock`、规则/技能/角色/记忆模板/MCP 声明）
-- `AGENTS.md`、`SKILL.md`、`CONSTRAINTS.md`
-- `.agents/mcp.json` schema 2，显式包含 4 个内置项（`local-codegraph`、`local-playwright`、`local-serena`、`local-mcap`；默认 codegraph/serena 启用）
-- `scripts/agents/mcp-launch.py` 跨平台 launcher 核心，以及 `mcp-launch.sh`（POSIX）与 `mcp-launch.cmd`（Windows）包装脚本
-- `.mcp.json`、`.opencode/opencode.json` MCP 生成配置
-- 可选 pre-commit/CI 接入说明
+- `init` 之后：`.agents/targets.json` schema 3、`.agents/mcp.json` schema 2（显式包含 4 个内置项：`local-codegraph`、`local-playwright`、`local-serena`、`local-mcap`；默认 codegraph/serena 启用）、`.agents/mcp.local.json.example`、`.agents/rules/` 下已声明的初始规则包，以及 `scripts/agents/mcp-launch.py` 与 `mcp-launch.sh`/`mcp-launch.cmd` 包装脚本。`init` 不写根文档、宿主生成配置或 `kit.lock`；pack 账本由 `packs install` 写入。
+- `sync` 之后：`.mcp.json` 与 `.opencode/opencode.json` MCP 生成配置、启用的宿主 adapter 输出，以及已有根文档中的生成 marker 区域（活跃记忆后端还可能创建极短 `AGENTS.md` router）。根项目文档（`AGENTS.md`、`SKILL.md`、`CONSTRAINTS.md`）归项目所有，`init` 不会创建；hooks/CI 仍由项目显式接入。
 
 ### 场景 1.1：管理 MCP 选择
 
@@ -44,17 +40,16 @@ agents-kit mcp enable local-mcap                     # 需 provider 或显式 co
 
 **目标流程**：
 
-1. 开发者在 AgentsKit 的 `packs/` 更新技能/规则，测试后发布新版本 `vX.Y.Z`。
-2. 新项目用 `agents-kit packs install minimal`（或指定 pack id / `--only`）选择预设；已有项目通过 `upgrade`（三方合并仍 WIP）更新后在项目执行：
+1. 开发者在 AgentsKit 的 `.agents/` 单源更新内置技能/规则/角色/专家团（ADR-0029），测试后发布新版本 `vX.Y.Z`；发布构建组装逻辑嵌入的 `packs/` 树。
+2. 新项目用 `agents-kit packs install minimal`（或指定 pack id / `--only`）选择预设；已有项目用 `agents-kit packs install --declared` 刷新已声明 pack（保留已记录覆盖）后在项目执行：
 
 ```bash
-agents-kit upgrade --to X.Y.Z --dry-run
-agents-kit upgrade --to X.Y.Z
+agents-kit packs install --declared
 agents-kit sync
 agents-kit check
 ```
 
-- 未修改的 kit 管理文件自动更新；项目自定义文件保留；冲突显式报告。
+- `upgrade` 三方合并仍为计划能力（占位命令退出 2）；当前 `packs install --declared` 刷新未修改的受管理文件，并显式报告/保留本地覆盖与冲突。
 - 生成层同步变化与 `kit.lock` 一起提交，可 review、可回滚。
 
 ---
@@ -82,7 +77,9 @@ agents-kit check
 ```bash
 # 开发者本地
 agents-kit sync
-agents-kit check --staged     # pre-commit：对暂存快照校验，不污染工作树
+agents-kit check              # pre-commit：校验当前工作树
+# 计划能力（保留参数，当前退出 2）：agents-kit check --staged
+# 对暂存快照校验，不污染工作树
 
 # CI（固定 kit 版本）
 agents-kit check --json
@@ -111,7 +108,7 @@ agents-kit check --source 3rdparty/MediaServo/.agents \
 
 ## 场景 6：多 worktree 与嵌套项目
 
-- **worktree**：`agents-kit check --worktrees` / `sync --worktrees` 检查/同步同仓库各 Git worktree 的生成层，捕获 `ms_rtc` 中 `deck` 漏 `.mcp.json` 一类问题。记忆仍按现有方式提交，不引入锁服务。
+- **worktree**：`agents-kit check --worktrees` / `sync --worktrees` 是计划能力，将检查/同步同仓库各 Git worktree 的生成层，捕获 `ms_rtc` 中 `deck` 漏 `.mcp.json` 一类问题；当前两个参数均为保留项并退出 2，请在各 worktree 单独运行 `check`，或使用显式 `.agents/workspace.json` 治理。记忆仍按现有方式提交，不引入锁服务。
 - **嵌套项目（MSRCS）**：`agents-kit check --nested` 保留轻量只读报告；显式多级协作使用 `.agents/workspace.json` 与 `agents-kit workspace validate/check/sync`（根拥有聚合生成层，子节点只读）。
 
 ---
@@ -133,9 +130,21 @@ python3 -m agents_kit mcp list --json --repo /path/to/project
 python3 -m agents_kit --repo /path/to/project mcp status --json
 
 # 端到端测试项目 shim / hooks
-AGENTS_KIT_DEV=/path/to/AgentsKit tools/agents-kit check --staged
+AGENTS_KIT_DEV=/path/to/AgentsKit tools/agents-kit check --json
 ```
 
 `--repo PATH` 选择目标项目根目录（默认当前目录；必须是已存在目录；子命令前后均可）。它不同于 `--source/--target-root/--targets`（P-mode 源/目标/配置路径覆盖）与 `AGENTS_KIT_DEV`（选择运行哪个 kit 实现）；`-h` 以英文和 zh-CN 说明。
 
 CI/生产设置 `AGENTS_KIT_FORBID_DEV=1`，任何 dev 覆盖直接失败；dev 模式不修改 `kit.lock`。
+
+
+---
+
+## 场景 9：语言切换
+
+```bash
+agents-kit status --lang zh-CN
+AGENTS_KIT_LANG=zh-CN agents-kit doctor
+```
+
+默认为英文；文档提供英文主文档与 `zh-CN` 镜像；生成/JSON 键保持稳定标识符。

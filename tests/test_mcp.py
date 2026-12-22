@@ -255,6 +255,57 @@ class CrossPlatformTest(CliMixin, unittest.TestCase):
 
 
 class InitAndMcpCliTest(CliMixin, unittest.TestCase):
+    def test_init_rejects_unknown_hosts_before_writes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            proc = self.run_cli(["--repo", tmp, "init", "--hosts", "opencode,opencdoe"])
+            self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+            self.assertIn("unknown host", proc.stderr.lower())
+            self.assertFalse(os.path.exists(os.path.join(tmp, ".agents")))
+            proc = self.run_cli(["--lang", "zh-CN", "--repo", tmp, "init", "--hosts", "opencode,opencdoe"])
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("未知宿主标签", proc.stderr)
+
+    def test_mcp_invalid_field_types_and_invalid_targets_fail_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.init_repo(tmp)
+            mcp_path = os.path.join(tmp, MCP_CONFIG_REL)
+            with open(mcp_path, encoding="utf-8") as handle:
+                original = json.load(handle)
+            cases = [
+                ("command must be", {"local-codegraph": {"command": {"bad": 1}}}),
+                ("args must be a list of strings", {"custom-stdio": {"enabled": True, "command": "x", "args": [1]}}),
+                ("url must be a non-empty string", {"custom-remote": {"enabled": True, "type": "remote", "url": {"x": 1}}}),
+                ("env must map strings to strings", {"local-codegraph": {"env": {"A": 1}}}),
+                ("provider_path must be", {"local-mcap": {"provider_path": {"x": 1}}}),
+                ("requires must be a list", {"custom": {"enabled": True, "command": "x", "requires": 5}}),
+                ("environment must map strings to strings", {"local-codegraph": {"environment": {"A": 1}}}),
+            ]
+            for expected, mutation in cases:
+                data = json.loads(json.dumps(original))
+                data["servers"].update(mutation)
+                self.write_json(mcp_path, data)
+                proc = self.run_cli(["--repo", tmp, "mcp", "list", "--json"])
+                self.assertEqual(proc.returncode, 2, expected + proc.stdout + proc.stderr)
+                self.assertIn(expected, proc.stderr)
+                proc = self.run_cli(["--repo", tmp, "check", "--json"])
+                self.assertEqual(proc.returncode, 2, expected + proc.stdout + proc.stderr)
+                self.assertIn("error", json.loads(proc.stdout))
+                proc = self.run_cli(["--repo", tmp, "sync"])
+                self.assertEqual(proc.returncode, 2, expected + proc.stdout + proc.stderr)
+            with open(mcp_path, "w", encoding="utf-8") as handle:
+                json.dump(original, handle)
+            targets_path = os.path.join(tmp, ".agents", "targets.json")
+            with open(targets_path, encoding="utf-8") as handle:
+                targets = json.load(handle)
+            targets["packs"] = 123
+            self.write_json(targets_path, targets)
+            proc = self.run_cli(["--repo", tmp, "mcp", "list", "--json"])
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("packs must be a list of strings", proc.stderr)
+            proc = self.run_cli(["--repo", tmp, "mcp", "enable", "local-playwright"])
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("packs must be a list of strings", proc.stderr)
+
     def test_init_default_generates_explicit_four_and_executable_launcher(self):
         with tempfile.TemporaryDirectory() as tmp:
             self.init_repo(tmp)
@@ -442,6 +493,8 @@ class SyncAndCheckTest(CliMixin, unittest.TestCase):
             self.assertEqual(proc.returncode, 0, proc.stderr)
             self.assertEqual(before_mcp, self.read_text(mcp_json_path))
             self.assertEqual(before_opencode, self.read_text(opencode_path))
+            self.assertNotIn("wrote .mcp.json", proc.stdout)
+            self.assertNotIn("wrote .opencode/opencode.json", proc.stdout)
 
     def test_sync_creates_opencode_base_when_missing(self):
         with tempfile.TemporaryDirectory() as tmp:
