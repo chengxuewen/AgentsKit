@@ -78,7 +78,8 @@ AgentsKit/
   scripts/
     agents-kit(.sh)  agents-kit.cmd  verify.sh|.cmd  build-release.sh|.cmd
     build_release.py  dev.py  commit-lint.py  install-hooks.sh|.cmd  check-doc-links.py
-    ecosystem_scan.py  ecosystem-scan.sh|.cmd   deterministic stdlib external-repo scan tooling (report only; no fetched-code execution)
+    ecosystem_scan.py  ecosystem-scan.sh|.cmd   deterministic stdlib external-repo scan tooling (thin entrypoint + wrappers; report only; no fetched-code execution)
+    ecosystem_scanner/                        stdlib scan modules: constants/common/scanner/report/cli
     agents/memory-cache.py            optional standalone FTS5 hot-cache sidecar (repo tooling; template asset materialized only for sqlite-fts5)
   docs/
     ... English docs

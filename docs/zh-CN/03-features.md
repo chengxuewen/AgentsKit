@@ -20,7 +20,7 @@
 | 本地化 | CLI 消息/帮助 + 文档支持英文（默认）与 zh-CN | ✅ | 更多语言 / locale 感知种子包 |
 | MCP 生命周期 | schema 2 内置目录（4 项）、`.agents/mcp.json` schema 2 选择/覆盖/自定义条目、带 fetch 模式的 `mcp list/status/enable/disable`、`init --mcp`、launcher 分发（固定 npm/pixi 默认允许拉取；`allow_fetch: false`/`AGENTS_KIT_MCP_OFFLINE=1` 显式离线预检）、`.mcp.json` + opencode `mcp` 渲染、`mcp` 门禁；兼容读取与迁移旧 schema 1 | ✅ | 参考 MSRCS `mcp-cli` 的 setup/sync/index；更丰富探测 |
 | 记忆 | 冷 `.agents/memorys/*.md` 规范模板 + 存在/非空门禁；可选 `targets.json.memory` 后端选择（默认 `basic-memory`，支持 `reme`、`sqlite-fts5`、`markdown`、`none`），`init --memory`、派生 MCP 服务器条目 + 极短 `AGENTS.md` router、缓存资产（Basic Memory 镜像或带 stdio MCP `serve` 的 stdlib sidecar）；改配置 + `sync` 切换；无 memory 子命令树、核心无引擎（ADR-0026/ADR-0027，[10-memory-architecture.md](10-memory-architecture.md)） | ✅ | 更多外部引擎评估（Mem0/Graphiti/Cognee/Letta）；共享 `.agent-memory` 小实验（独立评估） |
-| 外部生态扫描 | 仓库工具：`scripts/ecosystem_scan.py` + 包装脚本 + `.agents/ecosystem-sources.json` 确定性扫描外部技能/Agent 仓库（revision/license/插件信号/技能、角色、专家团、规则、脚本、文档/风险模式/基于本目录与别名的重叠）并输出 git-ignored JSON/Markdown 报告；支持 `--offline`/`--strict`；配合 `ecosystem-scan` skill 工作流与外部定期调度；不执行抓取代码、不新增核心 CLI/网络/daemon（ADR-0035） | ✅ | 可选 packs / 结合 Agent 工作流的更丰富语义评分 |
+| 外部生态扫描 | 仓库工具：`scripts/ecosystem_scan.py`（模块位于 `scripts/ecosystem_scanner/`）+ 包装脚本 + `.agents/ecosystem-sources.json` 确定性扫描外部技能/Agent 仓库（revision/license/插件信号/技能、角色、专家团、规则、脚本、文档/风险模式/基于本目录与别名的重叠）并输出 git-ignored JSON/Markdown 报告；支持 `--offline`/`--strict`；配合 `ecosystem-scan` skill 工作流与外部定期调度；不执行抓取代码、不新增核心 CLI/网络/daemon（ADR-0035） | ✅ | 可选 packs / 结合 Agent 工作流的更丰富语义评分 |
 | TUI/WebUI | 无 | ❌ | 可选 Orca 只读面板 |
 | MCP 网关/LSP bridge/存储引擎/锁/租约 | 无 | ❌ | 不计划 |
 
@@ -41,7 +41,7 @@
 
 ## 后续按需
 
-- `workspace init/adopt`、`packs list/info`、提交范围 lint；按需接入 `claude`/`cursor`/`codex` 契约 adapter；远程签名 packs。
+- `workspace init/adopt`、`packs list/info`；按需接入 `claude`/`cursor`/`codex` 契约 adapter；远程签名 packs。
 - `upgrade` 三方合并与 `.rej` 输出。
 - `check --staged` 基于 git 索引快照；`--worktrees`。
 - MCP pin/launcher 探测与 setup 扩展（参考 MSRCS `scripts/gate-mcp.py`、`scripts/mcp-cli.py`），kit 不做 MCP 网关或自动安装。

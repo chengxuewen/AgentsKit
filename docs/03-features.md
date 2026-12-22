@@ -20,7 +20,7 @@ English | [简体中文](zh-CN/03-features.md)
 | Localization | CLI messages/help + docs in English (default) and zh-CN | ✅ | Additional locales / locale-aware seed packs |
 | MCP lifecycle | Built-in schema 2 catalog (4 servers), `.agents/mcp.json` schema 2 selection/overrides/custom entries, `mcp list/status/enable/disable` with fetch mode, `init --mcp`, launcher dispatch (default fetches pinned npm/pixi servers; `allow_fetch: false`/`AGENTS_KIT_MCP_OFFLINE=1` explicit offline preflight), `.mcp.json` + opencode `mcp` rendering, `mcp` gate; legacy schema 1 read/migration | ✅ | MSRCS `mcp-cli` setup/sync/index equivalents; richer probes |
 | Memory | Cold `.agents/memorys/*.md` canonical templates + presence/non-empty gate; optional `targets.json.memory` backend selection (`basic-memory` default, `reme`, `sqlite-fts5`, `markdown`, `none`) with `init --memory`, derived MCP server entry + tiny `AGENTS.md` router, and cache assets (Basic Memory mirror or stdlib sidecar with stdio MCP `serve`); switching via config + `sync`; no memory subcommand tree and no engine in core (ADR-0026/ADR-0027, [10-memory-architecture.md](10-memory-architecture.md)) | ✅ | Additional external-engine evaluations (Mem0/Graphiti/Cognee/Letta); shared `.agent-memory` experiment (separate assessment) |
-| External ecosystem scan | Repo tooling: `scripts/ecosystem_scan.py` + wrappers + `.agents/ecosystem-sources.json` deterministic scan of external skill/agent repos (revision/license/plugin signals/skills/agents/teams/rules/scripts/docs/risk patterns/overlap via this catalog+aliases) into git-ignored JSON/Markdown reports; `--offline`/`--strict`; `ecosystem-scan` skill workflow + external periodic scheduling; no fetched-code execution, no core CLI/network/daemon (ADR-0035) | ✅ | Optional packs / richer semantic scoring via agent workflow |
+| External ecosystem scan | Repo tooling: `scripts/ecosystem_scan.py` (modules under `scripts/ecosystem_scanner/`) + wrappers + `.agents/ecosystem-sources.json` deterministic scan of external skill/agent repos (revision/license/plugin signals/skills/agents/teams/rules/scripts/docs/risk patterns/overlap via this catalog+aliases) into git-ignored JSON/Markdown reports; `--offline`/`--strict`; `ecosystem-scan` skill workflow + external periodic scheduling; no fetched-code execution, no core CLI/network/daemon (ADR-0035) | ✅ | Optional packs / richer semantic scoring via agent workflow |
 | TUI/WebUI | None | ❌ | Optional Orca read-only panel |
 | MCP gateway/LSP bridge/storage engine/locks/leases | None | ❌ | Not planned |
 
@@ -40,7 +40,7 @@ English | [简体中文](zh-CN/03-features.md)
 
 ## Later (On Demand)
 
-- `workspace init/adopt`, `packs list/info`, commit-range lint; `claude`/`cursor`/`codex` contract adapters if needed; remote signed packs.
+- `workspace init/adopt`, `packs list/info`; `claude`/`cursor`/`codex` contract adapters if needed; remote signed packs.
 - `upgrade` 3-way merge and `.rej` output.
 - `check --staged` using git index snapshot; `--worktrees`.
 - Extended MCP pin/launcher probes and setup helpers (from MSRCS `scripts/gate-mcp.py`, `scripts/mcp-cli.py`), keeping kit out of the MCP gateway/install business.

@@ -17,6 +17,10 @@
   - 补充测试：profile 全工作流与 ADR-0034 技能矩阵、中文 AGENTS 分组顺序、workflow Phase Flow/fallback/无反引号畸形、门禁 self/dup/empty/invalid requires、workspace 继承 requires、ecosystem cache 输出/确定性/strict/BSD/风险上限；`ecosystem_scan.py` 拆分作为维护性后续记入 backlog。总计 150 tests。
 
 ### Changed
+- 工程可维护性收敛（2026-12-22，P1）：
+  - 提取 `gates/drift.py` 的 `adapter_output_findings` 与 `gates/mcp.py` 的 `mcp_resolution_findings`/`mcp_output_findings`，drift gate、MCP gate 与 `workspace check` 共用同一实现并保留 workspace 同步提示；补充回归断言。
+  - 拆分 `scripts/ecosystem_scan.py`（1264 行）为 `scripts/ecosystem_scanner/` 标准库包（constants/common/scanner/report/cli），入口保持原路径并补充脱离仓库 cwd 的测试。
+  - `scripts/commit-lint.py` 支持 `--range REVSPEC`（逐提交 lint；JSON 含 `commits`/`commits_checked`/失败 commit SHA 与 subject；非法范围或混用输入退出 2）；CI 按 PR base..head / push before..after / 新分支回退运行范围 lint；更新 commit-conventions、06-dev-workflow、ADR-0015 中英文与测试；总计 171 tests。
 - 文档信息架构与 CLI 帮助契约（ADR-0038，2026-12-22，自审后续）：
   - README 从 1185 行精简为首页（概览、安装、快速开始、常用命令、文档地图、贡献入口），完整参考拆分到 `docs/12-cli-reference.md`、`docs/13-configuration-reference.md`，流程/排障拆分到 `docs/14-recipes-and-troubleshooting.md`（均含 zh-CN 镜像）；`docs/README.md` 按 Diátaxis（教程/How-to/参考/解释/治理）重组。
   - 新增 `docs/15-docs-and-cli-style.md`（中英镜像，参考 Diátaxis、clig.dev、Standard Readme、Keep a Changelog、Conventional Commits）、`CONTRIBUTING.md`（中英镜像）与 ADR-0038；更新 ADR/docs 索引、README 文档地图与仓库结构。

@@ -76,7 +76,8 @@ AgentsKit/
   scripts/
     agents-kit(.sh)  agents-kit.cmd  verify.sh|.cmd  build-release.sh|.cmd
     build_release.py  dev.py  commit-lint.py  install-hooks.sh|.cmd  check-doc-links.py
-    ecosystem_scan.py  ecosystem-scan.sh|.cmd   确定性标准库外部仓库扫描工具（仅报告；不执行抓取代码）
+    ecosystem_scan.py  ecosystem-scan.sh|.cmd   确定性标准库外部仓库扫描工具（薄入口 + 包装；仅报告；不执行抓取代码）
+    ecosystem_scanner/                        标准库扫描模块：constants/common/scanner/report/cli
     agents/memory-cache.py            可选独立 FTS5 热缓存 sidecar（仓库工具；模板资产仅 sqlite-fts5 时物化）
   docs/
     ... 本目录  adr/

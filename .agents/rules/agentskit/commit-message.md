@@ -10,4 +10,4 @@ Full specification and source research: [docs/commit-conventions.md](../../../do
 - One logical change per commit; do not mix unrelated types; never commit build artifacts, caches, secrets or `.agents/mcp.local.json`. Do not bypass hooks with `--no-verify`.
 - AI-assisted commits follow the same rules and must report only validation that actually ran.
 
-Validate with `python3 scripts/commit-lint.py --message-file .git/COMMIT_EDITMSG` or install hooks once per clone via `./scripts/install-hooks.sh` (sets `core.hooksPath=.githooks`).
+Validate with `python3 scripts/commit-lint.py --message-file .git/COMMIT_EDITMSG`, lint a branch/PR range with `python3 scripts/commit-lint.py --range origin/main..HEAD` (CI runs range lint on push/PR), or install hooks once per clone via `./scripts/install-hooks.sh` (sets `core.hooksPath=.githooks`).
