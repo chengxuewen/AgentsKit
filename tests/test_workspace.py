@@ -362,7 +362,9 @@ class WorkspaceTest(unittest.TestCase):
             self.write_json(os.path.join(tmp, ".mcp.json"), tampered)
             proc = self.run_cli(["--repo", tmp, "workspace", "check", "--json"])
             self.assertEqual(proc.returncode, 1)
-            self.assertIn("MCP_DRIFT", [f["code"] for f in json.loads(proc.stdout)["findings"]])
+            drift_findings = [f for f in json.loads(proc.stdout)["findings"] if f["code"] == "MCP_DRIFT"]
+            self.assertTrue(drift_findings)
+            self.assertIn("run agents-kit workspace sync", drift_findings[0]["message"])
             proc = self.run_cli(["--repo", tmp, "workspace", "check", "--json", "--node", "child"])
             self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
             data = json.loads(proc.stdout)

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import os
 import tempfile
 from contextlib import contextmanager
@@ -11,8 +10,13 @@ from typing import Any, Dict, List, Optional
 from ..adapters.render import expected_adapter_plan, prune_stale_entries, stale_adapter_outputs
 from ..config import ConfigError, load_targets_from_path
 from ..gates.base import GateContext
-from ..gates.drift import lock_findings, marker_findings, pack_declaration_findings
-from ..gates.mcp import generated_secret_leak_findings
+from ..gates.drift import (
+    adapter_output_findings,
+    lock_findings,
+    marker_findings,
+    pack_declaration_findings,
+)
+from ..gates.mcp import mcp_output_findings, mcp_resolution_findings
 from ..gates.memory import MemoryGate
 from ..gates.rules import RulesGate
 from ..gates.skills import SkillsGate
@@ -21,10 +25,7 @@ from ..mcp import (
     MCP_PROJECT_REL,
     OPENCODE_CONFIG_REL,
     apply_memory_config,
-    effective_launcher,
-    entry_uses_launcher,
     load_catalog,
-    mcap_provider_satisfied,
     read_json_file,
     render_mcp_json,
     render_opencode_config,
@@ -104,133 +105,38 @@ def _adapter_plan(root_abs: str, config: ProjectConfig, files: Dict[str, Any], m
         return expected_adapter_plan(root_abs, config, source_dir)
 
 
-def _check_adapter_outputs(root_abs: str, planned) -> List[Finding]:
-    findings: List[Finding] = []
-    for item in planned:
-        full = os.path.join(root_abs, *item.path.split("/"))
-        if item.policy == "symlink":
-            if not os.path.lexists(full):
-                findings.append(
-                    Finding("ADAPTER_GENERATED_MISSING", "error", item.path, "generated host link is missing; run agents-kit workspace sync")
-                )
-            elif not os.path.islink(full) or os.readlink(full) != item.content:
-                findings.append(
-                    Finding("ADAPTER_DRIFT", "error", item.path, "generated host link does not match adapter plan; run agents-kit workspace sync")
-                )
-            continue
-        if not os.path.isfile(full):
-            findings.append(
-                Finding("ADAPTER_GENERATED_MISSING", "error", item.path, "generated host file is missing; run agents-kit workspace sync")
-            )
-            continue
-        try:
-            with open(full, "rb") as handle:
-                actual_bytes = handle.read()
-        except OSError:
-            findings.append(Finding("ADAPTER_DRIFT", "error", item.path, "cannot read generated host file"))
-            continue
-        expected_bytes = item.content if isinstance(item.content, bytes) else item.content.encode("utf-8")
-        if actual_bytes != expected_bytes:
-            findings.append(
-                Finding("ADAPTER_DRIFT", "error", item.path, "generated host file does not match adapter plan; run agents-kit workspace sync")
-            )
-    return findings
-
-
 def _check_mcp_outputs(root_abs: str, mcp_config, catalog: Dict[str, Any], memory=None) -> List[Finding]:
-    findings: List[Finding] = []
     if not mcp_config.found:
-        findings.append(
-            Finding("MCP_CONFIG_MISSING", "error", ".agents/mcp.json", "no .agents/mcp.json found in workspace members")
-        )
-        return findings
+        return [
+            Finding(
+                "MCP_CONFIG_MISSING",
+                "error",
+                ".agents/mcp.json",
+                "no .agents/mcp.json found in workspace members",
+            )
+        ]
     try:
         mcp_config = apply_memory_config(mcp_config, memory)
     except ConfigError as exc:
-        findings.append(Finding("MEMORY_CONFIG_INVALID", "error", ".agents/targets.json", str(exc)))
-        return findings
+        return [Finding("MEMORY_CONFIG_INVALID", "error", ".agents/targets.json", str(exc))]
     resolved = resolve_servers(catalog, mcp_config, root_abs)
-    for entry in resolved:
-        if entry.get("error"):
-            findings.append(Finding("MCP_UNKNOWN_SERVER", "error", ".agents/mcp.json", str(entry.get("error"))))
-        if entry.get("name") == "local-mcap" and entry.get("enabled") and not mcap_provider_satisfied(entry):
-            findings.append(
-                Finding(
-                    "MCP_PROVIDER_MISSING",
-                    "error",
-                    ".agents/mcp.json",
-                    "local-mcap is enabled but has no provider implementation and no explicit command",
-                )
-            )
-    launcher = mcp_config.launcher
-    launcher_effective = effective_launcher(launcher)
-    launcher_abs = launcher_effective if os.path.isabs(launcher_effective) else os.path.join(root_abs, launcher_effective)
-    if any(entry.get("enabled") and entry_uses_launcher(entry) for entry in resolved) and not os.path.isfile(launcher_abs):
-        findings.append(
-            Finding(
-                "MCP_LAUNCHER_MISSING",
-                "error",
-                launcher_effective.replace(os.sep, "/"),
-                "enabled built-in MCP servers require launcher %s" % launcher_effective.replace(os.sep, "/"),
-            )
+    findings = mcp_resolution_findings(
+        root_abs,
+        resolved,
+        mcp_config.launcher,
+        include_provider_detail=False,
+        launcher_hint="",
+    )
+    findings.extend(
+        mcp_output_findings(
+            root_abs,
+            resolved,
+            mcp_config.launcher,
+            sync_command="agents-kit workspace sync",
+            source_label="workspace MCP view",
+            source_dir=os.path.join(root_abs, ".agents"),
         )
-    expected_mcp = json.loads(render_mcp_json(resolved, launcher))
-    mcp_path = os.path.join(root_abs, MCP_PROJECT_REL)
-    if not os.path.isfile(mcp_path):
-        findings.append(Finding("MCP_GENERATED_MISSING", "error", MCP_PROJECT_REL, "generated .mcp.json is missing; run agents-kit workspace sync"))
-    else:
-        try:
-            with open(mcp_path, encoding="utf-8") as handle:
-                actual_mcp = json.load(handle)
-        except (OSError, ValueError) as exc:
-            findings.append(Finding("MCP_DRIFT", "error", MCP_PROJECT_REL, "generated .mcp.json is invalid: %s" % exc))
-            actual_mcp = None
-        if isinstance(actual_mcp, dict):
-            if actual_mcp.get("mcpServers") != expected_mcp.get("mcpServers"):
-                findings.append(
-                    Finding("MCP_DRIFT", "error", MCP_PROJECT_REL, "generated .mcp.json does not match workspace MCP view; run agents-kit workspace sync")
-                )
-            for entry in resolved:
-                if not entry.get("enabled") and entry.get("name") in (actual_mcp.get("mcpServers") or {}):
-                    findings.append(
-                        Finding(
-                            "MCP_DISABLED_RESIDUE",
-                            "error",
-                            MCP_PROJECT_REL,
-                            "disabled MCP server %r is still present in generated .mcp.json" % entry.get("name"),
-                        )
-                    )
-    opencode_path = os.path.join(root_abs, OPENCODE_CONFIG_REL)
-    if not os.path.isfile(opencode_path):
-        findings.append(Finding("MCP_GENERATED_MISSING", "error", OPENCODE_CONFIG_REL, "generated .opencode/opencode.json is missing; run agents-kit workspace sync"))
-    else:
-        try:
-            existing_opencode = read_json_file(opencode_path)
-            expected_opencode = json.loads(render_opencode_config(existing_opencode, resolved, launcher))
-        except (ConfigError, ValueError) as exc:
-            findings.append(Finding("MCP_DRIFT", "error", OPENCODE_CONFIG_REL, "cannot validate generated opencode config: %s" % exc))
-        else:
-            actual_mcp = (existing_opencode or {}).get("mcp") if isinstance(existing_opencode, dict) else None
-            if (actual_mcp if isinstance(actual_mcp, dict) else {}) != (expected_opencode.get("mcp") or {}):
-                findings.append(
-                    Finding(
-                        "MCP_DRIFT",
-                        "error",
-                        OPENCODE_CONFIG_REL,
-                        "generated opencode mcp block does not match workspace MCP view; run agents-kit workspace sync",
-                    )
-                )
-            for entry in resolved:
-                if not entry.get("enabled") and entry.get("name") in (actual_mcp if isinstance(actual_mcp, dict) else {}):
-                    findings.append(
-                        Finding(
-                            "MCP_DISABLED_RESIDUE",
-                            "error",
-                            OPENCODE_CONFIG_REL,
-                            "disabled MCP server %r is still present in opencode mcp block" % entry.get("name"),
-                        )
-                    )
-    findings.extend(generated_secret_leak_findings(root_abs, os.path.join(root_abs, ".agents")))
+    )
     return findings
 
 
@@ -431,7 +337,7 @@ def workspace_check(
                 findings.extend(adapter_warnings)
                 stale_findings, _ = stale_adapter_outputs(root_abs, root_config, planned)
                 findings.extend(stale_findings)
-                findings.extend(_check_adapter_outputs(root_abs, planned))
+                findings.extend(adapter_output_findings(root_abs, planned, sync_command="agents-kit workspace sync"))
             findings.extend(
                 _check_mcp_outputs(
                     root_abs,

@@ -129,6 +129,187 @@ def generated_secret_leak_findings(target_root: str, source_dir: str) -> List[Fi
     return findings
 
 
+def mcp_resolution_findings(
+    target_root: str,
+    resolved: List[Dict[str, Any]],
+    launcher: str,
+    *,
+    include_provider_detail: bool = True,
+    launcher_hint: str = "run agents-kit init or restore the launcher",
+) -> List[Finding]:
+    """Validate resolved MCP entries and launcher presence (shared by gates and workspace)."""
+    findings: List[Finding] = []
+    for entry in resolved:
+        if entry.get("error"):
+            findings.append(
+                Finding(
+                    "MCP_UNKNOWN_SERVER",
+                    "error",
+                    MCP_CONFIG_REL,
+                    str(entry.get("error")),
+                )
+            )
+        if (
+            entry.get("name") == "local-mcap"
+            and entry.get("enabled")
+            and not mcap_provider_satisfied(entry)
+        ):
+            detail = ""
+            deps = entry.get("dependencies") or {}
+            if include_provider_detail and isinstance(deps.get("provider"), dict):
+                detail = str(deps["provider"].get("detail") or "")
+            findings.append(
+                Finding(
+                    "MCP_PROVIDER_MISSING",
+                    "error",
+                    MCP_CONFIG_REL,
+                    "local-mcap is enabled but has no provider implementation and no explicit command%s"
+                    % (
+                        (" (%s)" % detail)
+                        if detail
+                        else (
+                            " (expected e.g. scripts/agents/mcp-mcap.py)"
+                            if include_provider_detail
+                            else ""
+                        )
+                    ),
+                )
+            )
+    launcher_effective = effective_launcher(launcher)
+    launcher_abs = (
+        launcher_effective
+        if os.path.isabs(launcher_effective)
+        else os.path.join(target_root, launcher_effective)
+    )
+    launcher_display = launcher_effective.replace(os.sep, "/").replace("\\", "/")
+    needs_launcher = any(entry.get("enabled") and entry_uses_launcher(entry) for entry in resolved)
+    if needs_launcher and not os.path.isfile(launcher_abs):
+        message = "enabled built-in MCP servers require launcher %s" % launcher_display
+        if launcher_hint:
+            message += " (%s)" % launcher_hint
+        findings.append(Finding("MCP_LAUNCHER_MISSING", "error", launcher_display, message))
+    return findings
+
+
+def mcp_output_findings(
+    target_root: str,
+    resolved: List[Dict[str, Any]],
+    launcher: str,
+    *,
+    sync_command: str = "agents-kit sync",
+    source_label: str = ".agents/mcp.json selection",
+    source_dir: Optional[str] = None,
+) -> List[Finding]:
+    """Check generated .mcp.json / opencode outputs and optional local leak scan."""
+    findings: List[Finding] = []
+    sync_hint = "run " + sync_command
+    expected_mcp = json.loads(render_mcp_json(resolved, launcher))
+    disabled_names = [entry["name"] for entry in resolved if not entry.get("enabled")]
+
+    opencode_path = os.path.join(target_root, OPENCODE_CONFIG_REL)
+    existing_opencode, opencode_error = _read_json(opencode_path)
+    expected_opencode_text: Optional[str] = None
+    if opencode_error is not None and opencode_error != "missing":
+        findings.append(
+            Finding(
+                "MCP_DRIFT",
+                "error",
+                OPENCODE_CONFIG_REL,
+                "cannot validate generated opencode config: %s" % opencode_error,
+            )
+        )
+    else:
+        try:
+            expected_opencode_text = render_opencode_config(existing_opencode, resolved, launcher)
+        except ConfigError as exc:
+            findings.append(Finding("MCP_DRIFT", "error", OPENCODE_CONFIG_REL, str(exc)))
+            expected_opencode_text = None
+
+    # .mcp.json consistency
+    mcp_path = os.path.join(target_root, MCP_PROJECT_REL)
+    mcp_data, mcp_error = _read_json(mcp_path)
+    if mcp_error == "missing":
+        findings.append(
+            Finding(
+                "MCP_GENERATED_MISSING",
+                "error",
+                MCP_PROJECT_REL,
+                "generated .mcp.json is missing; %s" % sync_hint,
+            )
+        )
+    elif mcp_error is not None:
+        findings.append(
+            Finding(
+                "MCP_DRIFT",
+                "error",
+                MCP_PROJECT_REL,
+                "generated .mcp.json is invalid: %s; %s" % (mcp_error, sync_hint),
+            )
+        )
+    else:
+        actual_servers = mcp_data.get("mcpServers")
+        if not isinstance(actual_servers, dict):
+            actual_servers = {}
+        if actual_servers != expected_mcp.get("mcpServers"):
+            findings.append(
+                Finding(
+                    "MCP_DRIFT",
+                    "error",
+                    MCP_PROJECT_REL,
+                    "generated .mcp.json does not match %s; %s" % (source_label, sync_hint),
+                )
+            )
+        for name in disabled_names:
+            if name in actual_servers:
+                findings.append(
+                    Finding(
+                        "MCP_DISABLED_RESIDUE",
+                        "error",
+                        MCP_PROJECT_REL,
+                        "disabled MCP server %r is still present in generated .mcp.json" % name,
+                    )
+                )
+
+    # .opencode/opencode.json consistency
+    if opencode_error == "missing":
+        findings.append(
+            Finding(
+                "MCP_GENERATED_MISSING",
+                "error",
+                OPENCODE_CONFIG_REL,
+                "generated .opencode/opencode.json is missing; %s" % sync_hint,
+            )
+        )
+    elif opencode_error is None and expected_opencode_text is not None:
+        expected_opencode = json.loads(expected_opencode_text)
+        actual_mcp = existing_opencode.get("mcp") if isinstance(existing_opencode, dict) else None
+        if not isinstance(actual_mcp, dict):
+            actual_mcp = {}
+        if actual_mcp != expected_opencode.get("mcp"):
+            findings.append(
+                Finding(
+                    "MCP_DRIFT",
+                    "error",
+                    OPENCODE_CONFIG_REL,
+                    "generated opencode mcp block does not match %s; %s" % (source_label, sync_hint),
+                )
+            )
+        for name in disabled_names:
+            if name in actual_mcp:
+                findings.append(
+                    Finding(
+                        "MCP_DISABLED_RESIDUE",
+                        "error",
+                        OPENCODE_CONFIG_REL,
+                        "disabled MCP server %r is still present in opencode mcp block" % name,
+                    )
+                )
+
+    if source_dir is not None:
+        findings.extend(generated_secret_leak_findings(target_root, source_dir))
+    return findings
+
+
 class McpGate(Gate):
     name = "mcp"
 
@@ -171,156 +352,13 @@ class McpGate(Gate):
                 )
             )
 
-        for entry in resolved:
-            if entry.get("error"):
-                findings.append(
-                    Finding(
-                        "MCP_UNKNOWN_SERVER",
-                        "error",
-                        MCP_CONFIG_REL,
-                        str(entry.get("error")),
-                    )
-                )
-            if (
-                entry.get("name") == "local-mcap"
-                and entry.get("enabled")
-                and not mcap_provider_satisfied(entry)
-            ):
-                detail = ""
-                deps = entry.get("dependencies") or {}
-                if isinstance(deps.get("provider"), dict):
-                    detail = str(deps["provider"].get("detail") or "")
-                findings.append(
-                    Finding(
-                        "MCP_PROVIDER_MISSING",
-                        "error",
-                        MCP_CONFIG_REL,
-                        "local-mcap is enabled but has no provider implementation and no explicit command%s"
-                        % ((" (%s)" % detail) if detail else " (expected e.g. scripts/agents/mcp-mcap.py)"),
-                    )
-                )
-
-        launcher = config.launcher
-        launcher_effective = effective_launcher(launcher)
-        launcher_abs = (
-            launcher_effective
-            if os.path.isabs(launcher_effective)
-            else os.path.join(target_root, launcher_effective)
+        findings.extend(mcp_resolution_findings(target_root, resolved, config.launcher))
+        findings.extend(
+            mcp_output_findings(
+                target_root,
+                resolved,
+                config.launcher,
+                source_dir=pathctx["source_dir"],
+            )
         )
-        launcher_display = launcher_effective.replace(os.sep, "/").replace("\\", "/")
-        needs_launcher = any(entry.get("enabled") and entry_uses_launcher(entry) for entry in resolved)
-        if needs_launcher and not os.path.isfile(launcher_abs):
-            findings.append(
-                Finding(
-                    "MCP_LAUNCHER_MISSING",
-                    "error",
-                    launcher_display,
-                    "enabled built-in MCP servers require launcher %s (run agents-kit init or restore the launcher)" % launcher_display,
-                )
-            )
-
-        expected_mcp = json.loads(render_mcp_json(resolved, config.launcher))
-        expected_opencode_text: Optional[str] = None
-        opencode_path = os.path.join(target_root, OPENCODE_CONFIG_REL)
-        existing_opencode, opencode_error = _read_json(opencode_path)
-        if opencode_error is not None and opencode_error != "missing":
-            findings.append(
-                Finding(
-                    "MCP_DRIFT",
-                    "error",
-                    OPENCODE_CONFIG_REL,
-                    "cannot validate generated opencode config: %s" % opencode_error,
-                )
-            )
-        else:
-            try:
-                expected_opencode_text = render_opencode_config(existing_opencode, resolved, config.launcher)
-            except ConfigError as exc:
-                findings.append(Finding("MCP_DRIFT", "error", OPENCODE_CONFIG_REL, str(exc)))
-                expected_opencode_text = None
-
-        disabled_names = [entry["name"] for entry in resolved if not entry.get("enabled")]
-
-        # .mcp.json consistency
-        mcp_path = os.path.join(target_root, MCP_PROJECT_REL)
-        mcp_data, mcp_error = _read_json(mcp_path)
-        if mcp_error == "missing":
-            findings.append(
-                Finding(
-                    "MCP_GENERATED_MISSING",
-                    "error",
-                    MCP_PROJECT_REL,
-                    "generated .mcp.json is missing; run agents-kit sync",
-                )
-            )
-        elif mcp_error is not None:
-            findings.append(
-                Finding(
-                    "MCP_DRIFT",
-                    "error",
-                    MCP_PROJECT_REL,
-                    "generated .mcp.json is invalid: %s; run agents-kit sync" % mcp_error,
-                )
-            )
-        else:
-            actual_servers = mcp_data.get("mcpServers")
-            if not isinstance(actual_servers, dict):
-                actual_servers = {}
-            if actual_servers != expected_mcp.get("mcpServers"):
-                findings.append(
-                    Finding(
-                        "MCP_DRIFT",
-                        "error",
-                        MCP_PROJECT_REL,
-                        "generated .mcp.json does not match .agents/mcp.json selection; run agents-kit sync",
-                    )
-                )
-            for name in disabled_names:
-                if name in actual_servers:
-                    findings.append(
-                        Finding(
-                            "MCP_DISABLED_RESIDUE",
-                            "error",
-                            MCP_PROJECT_REL,
-                            "disabled MCP server %r is still present in generated .mcp.json" % name,
-                        )
-                    )
-
-        # .opencode/opencode.json consistency
-        if opencode_error == "missing":
-            findings.append(
-                Finding(
-                    "MCP_GENERATED_MISSING",
-                    "error",
-                    OPENCODE_CONFIG_REL,
-                    "generated .opencode/opencode.json is missing; run agents-kit sync",
-                )
-            )
-        elif opencode_error is None and expected_opencode_text is not None:
-            expected_opencode = json.loads(expected_opencode_text)
-            actual_mcp = existing_opencode.get("mcp") if isinstance(existing_opencode, dict) else None
-            if not isinstance(actual_mcp, dict):
-                actual_mcp = {}
-            if actual_mcp != expected_opencode.get("mcp"):
-                findings.append(
-                    Finding(
-                        "MCP_DRIFT",
-                        "error",
-                        OPENCODE_CONFIG_REL,
-                        "generated opencode mcp block does not match .agents/mcp.json selection; run agents-kit sync",
-                    )
-                )
-            for name in disabled_names:
-                if name in actual_mcp:
-                    findings.append(
-                        Finding(
-                            "MCP_DISABLED_RESIDUE",
-                            "error",
-                            OPENCODE_CONFIG_REL,
-                            "disabled MCP server %r is still present in opencode mcp block" % name,
-                        )
-                    )
-
-        # Secret leakage checks on generated files.
-        findings.extend(generated_secret_leak_findings(target_root, pathctx["source_dir"]))
         return findings

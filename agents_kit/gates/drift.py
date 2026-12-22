@@ -220,6 +220,65 @@ def pack_declaration_findings(repo: str, declared_packs: List[str]) -> List[Find
     return findings
 
 
+def adapter_output_findings(
+    target_root: str,
+    planned: List[Any],
+    sync_command: str = "agents-kit sync",
+) -> List[Finding]:
+    """Check planned adapter outputs on disk (shared by drift gate and workspace check)."""
+    findings: List[Finding] = []
+    sync_hint = "run " + sync_command
+    for item in planned:
+        full = os.path.join(target_root, *item.path.split("/"))
+        if item.policy == "symlink":
+            if not os.path.lexists(full):
+                findings.append(
+                    Finding(
+                        "ADAPTER_GENERATED_MISSING",
+                        "error",
+                        item.path,
+                        "generated host link is missing; %s" % sync_hint,
+                    )
+                )
+            elif not os.path.islink(full) or os.readlink(full) != item.content:
+                findings.append(
+                    Finding(
+                        "ADAPTER_DRIFT",
+                        "error",
+                        item.path,
+                        "generated host link does not match adapter plan; %s" % sync_hint,
+                    )
+                )
+            continue
+        if not os.path.isfile(full):
+            findings.append(
+                Finding(
+                    "ADAPTER_GENERATED_MISSING",
+                    "error",
+                    item.path,
+                    "generated host file is missing; %s" % sync_hint,
+                )
+            )
+            continue
+        try:
+            with open(full, "rb") as handle:
+                actual_bytes = handle.read()
+        except OSError:
+            findings.append(Finding("ADAPTER_DRIFT", "error", item.path, "cannot read generated host file"))
+            continue
+        expected_bytes = item.content if isinstance(item.content, bytes) else item.content.encode("utf-8")
+        if actual_bytes != expected_bytes:
+            findings.append(
+                Finding(
+                    "ADAPTER_DRIFT",
+                    "error",
+                    item.path,
+                    "generated host file does not match adapter plan; %s" % sync_hint,
+                )
+            )
+    return findings
+
+
 class DriftGate(Gate):
     name = "drift"
 
@@ -250,32 +309,5 @@ class DriftGate(Gate):
             stale_findings = []
         findings.extend(adapter_warnings)
         findings.extend(stale_findings)
-        for item in adapter_files:
-            full = os.path.join(target_root, *item.path.split("/"))
-            if item.policy == "symlink":
-                if not os.path.lexists(full):
-                    findings.append(
-                        Finding("ADAPTER_GENERATED_MISSING", "error", item.path, "generated host link is missing; run agents-kit sync")
-                    )
-                elif not os.path.islink(full) or os.readlink(full) != item.content:
-                    findings.append(
-                        Finding("ADAPTER_DRIFT", "error", item.path, "generated host link does not match adapter plan; run agents-kit sync")
-                    )
-                continue
-            if not os.path.isfile(full):
-                findings.append(
-                    Finding("ADAPTER_GENERATED_MISSING", "error", item.path, "generated host file is missing; run agents-kit sync")
-                )
-                continue
-            try:
-                with open(full, "rb") as handle:
-                    actual_bytes = handle.read()
-            except OSError:
-                findings.append(Finding("ADAPTER_DRIFT", "error", item.path, "cannot read generated host file"))
-                continue
-            expected_bytes = item.content if isinstance(item.content, bytes) else item.content.encode("utf-8")
-            if actual_bytes != expected_bytes:
-                findings.append(
-                    Finding("ADAPTER_DRIFT", "error", item.path, "generated host file does not match adapter plan; run agents-kit sync")
-                )
+        findings.extend(adapter_output_findings(target_root, adapter_files))
         return findings
