@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "description": "Watchlist for periodic one-click external ecosystem scans (`scripts/ecosystem_scan.py`). Pin `ref` (branch, tag, or commit when supported by the clone flow) for reproducible scans; leave empty to follow the default branch HEAD and record the resolved commit.",
+  "sources": [
+    {
+      "id": "mattpocock-skills",
+      "url": "https://github.com/mattpocock/skills",
+      "ref": "",
+      "enabled": true,
+      "notes": "Small composable engineering/productivity skills; MIT; prior source for ADR-0034."
+    },
+    {
+      "id": "oh-my-openagent",
+      "url": "https://github.com/code-yeongyu/oh-my-openagent",
+      "ref": "",
+      "enabled": true,
+      "notes": "OpenCode orchestration plugin/harness with packages, commands and nested skills; check license and scripts before adopting."
+    },
+    {
+      "id": "oh-my-opencode-slim",
+      "url": "https://github.com/alvinunreal/oh-my-opencode-slim",
+      "ref": "",
+      "enabled": true,
+      "notes": "Lightweight OpenCode orchestration plugin; skills and TS agent definitions; MIT."
+    },
+    {
+      "id": "obra-superpowers",
+      "url": "https://github.com/obra/superpowers",
+      "ref": "",
+      "enabled": true,
+      "notes": "Upstream workflow skills and multi-harness plugin bootstrap; MIT."
+    }
+  ]
+}

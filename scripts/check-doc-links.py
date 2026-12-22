@@ -8,7 +8,7 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SKIP_DIRS = {".git", "__pycache__", "dist", "build", ".venv", "venv"}
+SKIP_DIRS = {".git", "__pycache__", "dist", "build", ".venv", "venv", ".cache"}
 LINK_RE = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
 
 
