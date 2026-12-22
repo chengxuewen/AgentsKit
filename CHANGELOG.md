@@ -17,6 +17,12 @@
   - 补充测试：profile 全工作流与 ADR-0034 技能矩阵、中文 AGENTS 分组顺序、workflow Phase Flow/fallback/无反引号畸形、门禁 self/dup/empty/invalid requires、workspace 继承 requires、ecosystem cache 输出/确定性/strict/BSD/风险上限；`ecosystem_scan.py` 拆分作为维护性后续记入 backlog。总计 150 tests。
 
 ### Changed
+- CLI 收尾与文档首页精简（2026-12-22，ADR-0013/ADR-0015 后续）：
+  - `check --staged` 将 Git 索引只读导出到临时目录运行全部门禁，限制 P-mode 覆盖在快照内并映射结果路径/错误；`.githooks/pre-commit` 改为 `check --staged`。
+  - 新增只读 `packs list`（支持 `--kind`/`--json`，profiles/目录条目/计数）与 `packs info`（profile 闭包或 pack 元数据、`required_by`、所属 profiles、解析后的源/目标文件）。
+  - 实装 `check --worktrees`（聚合所有关联 Git worktree 的 JSON `worktrees[]` 与带 `worktree` 的扁平 findings，禁止与 `--staged` 混用）与 `sync --worktrees`（逐 worktree 顺序同步并打印标题）。
+  - 实装 `init --with-hooks`（写入可执行 `.githooks/pre-commit`，已存在则拒绝覆盖并打印 `core.hooksPath` 提示）与 `-v/--verbose`（stderr 诊断，不破坏 `--json`）。
+  - README 从 548 行精简为 303 行：详细安装/获取指南（checkout/submodule/vendored/editable/wheel/pyz/离线/shim/缓存）迁入 `docs/05-distribution.md` 中英镜像；同步更新 PROTOCOL、CLI/配置/流程文档、ADR-0013 索引与测试；总计 174 tests。
 - 工程可维护性收敛（2026-12-22，P1）：
   - 提取 `gates/drift.py` 的 `adapter_output_findings` 与 `gates/mcp.py` 的 `mcp_resolution_findings`/`mcp_output_findings`，drift gate、MCP gate 与 `workspace check` 共用同一实现并保留 workspace 同步提示；补充回归断言。
   - 拆分 `scripts/ecosystem_scan.py`（1264 行）为 `scripts/ecosystem_scanner/` 标准库包（constants/common/scanner/report/cli），入口保持原路径并补充脱离仓库 cwd 的测试。

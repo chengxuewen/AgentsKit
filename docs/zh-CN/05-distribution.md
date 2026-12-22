@@ -54,3 +54,264 @@
 - **可选记忆 sidecar（ADR-0026/ADR-0027）**：`scripts/agents/memory-cache.py` 是独立仓库工具（Python 3.8+ stdlib `sqlite3`）；`agents_kit` 从不 import/执行它，其模板仅作为可选资产嵌入，由 `sync` 在 `targets.json.memory` 选择 `sqlite-fts5` 时物化到 git-ignored `.cache/agents-kit/memory/sqlite-fts5/`。缓存保持可丢弃（`--cache-dir`/`AGENTS_KIT_MEMORY_CACHE` 覆盖）；冷 `.agents/memorys/*.md` 为规范源。默认后端 `basic-memory`（AGPL-3.0）与备选 `reme`（Apache-2.0）均为用户自行安装的外部 MCP 工具，不捆绑/vendor/自动安装。
 - **预设安装与宿主适配（ADR-0019/ADR-0021/ADR-0028/ADR-0029）**：内置规则/技能/角色/专家团内容在 `.agents/` 单源编写（`packs/` 不再重复内容）；发布构建组装完整逻辑嵌入 `packs/` 树；`agents-kit packs install <profile|pack-id...>`（或 `--declared` 选择 `targets.json.packs` 全部 id）将逻辑 pack 资产复制到 `.agents/`，维护 `kit.lock` 冲突安全 `packs` 账本并更新 `targets.json`（目标路径校验、账本漂移与源新鲜度 warning、`status` pack 健康度摘要、`--dry-run --diff` 覆盖上游差异、fail-closed 冲突、陈旧同 pack 清理）；`sync`/`check` 渲染并校验 OpenCode v2 agents、CodeBuddy `.md` rules（`paths:` frontmatter）/skills/agents、Qoder rules/skills/agents 与根 AGENTS marker 区域；陈旧生成产物需 `sync --prune`。
 - **本地打包已实现（ADR-0012/ADR-0029/ADR-0030）**：`scripts/build_release.py` / `scripts/build-release.sh|.cmd` 生成内嵌组装后的完整逻辑 `packs/` 树与 `templates/`（`agents_kit/_assets`）的自包含 `.pyz`；`setup.py` 把同样组装资产嵌入 wheel；`MANIFEST.in` 包含 `.agents/{rules,skills,agents,teams}`/`packs/`/`templates/` 以保证 sdist→wheel 一致；资产组装对损坏索引/缺失源/symlink 资产 fail-closed 并保留可执行 mode；`agents_kit/resources.py` 按 `AGENTS_KIT_ASSETS` → 包内资源 → checkout 解析（编写 checkout 仅按索引将逻辑 pack 内容映射到 `.agents/`）。`agents-kit dev install-cache <artifact>` 校验文件名并要求同级 `SHA256SUMS` 条目（本地开发可用 `--allow-unverified`），随后原子填充 `~/.cache/agents-kit/<version>/`。公共发布 feed 上传、`upgrade` 与 `kit.lock` 三方合并仍为后续工作。
+
+## 环境要求与安装/获取指南
+
+- **运行时**：仅需 Python 3.8+；无第三方运行时依赖。
+- **Python 版本锚定（开发）**：`.python-version` 固定 `3.8.19`（pyenv/pyenv-win）；用 `pyenv local 3.8.19`（或 venv/uv）选择。包装脚本/shim 优先读取 `AGENTS_KIT_PYTHON`，若解释器低于 3.8 会明确报错并退出 2。另提供 `scripts/verify.sh`/`.cmd`、`scripts/build-release.sh`/`.cmd`、`scripts/install-hooks.cmd`。
+- **支持平台**：Linux、macOS 与 Windows。CLI 核心为纯 Python；POSIX 使用 `.sh` 包装脚本，Windows 使用 `.cmd` 包装脚本（两者都调用共享的跨平台 Python launcher/核心）。Windows 上请用 `py -3` 或 `python` 替代示例中的 `python3`，用 `scripts\agents-kit.cmd` 替代 `scripts/agents-kit`。
+- **可选 MCP 依赖**（仅在启用并启动对应服务器时需要）：npm 类服务器需要 `node`/`npx`；Serena 需要 `pixi`；`local-playwright` 需要 Chromium/Playwright 浏览器；`local-mcap` 需要 Python 3 与项目自有 provider。固定版本的内置 npm/pixi 服务器启动时默认允许拉取/安装；设置 `allow_fetch: false`（`.agents/mcp.json` 或 `.agents/mcp.local.json` 全局/每服务器）或 `AGENTS_KIT_MCP_OFFLINE=1` 可启用严格离线预检/`npx --offline`/`pixi --as-is`。`doctor`/`mcp list` 只读探测并报告 fetch 模式，自身绝不安装/下载。
+- **目标仓库**：`--repo` 路径必须已经存在且是目录。
+
+### 直接从仓库运行（当前可用）
+
+`git clone` 只是把源码文件下载下来，并不会自动注册全局命令。当前要运行 AgentsKit，需要理清三件事：
+
+1. **Python 如何找到代码**：`python3 -m agents_kit` 只有在当前目录是 checkout 根目录，或 checkout 根目录在 `PYTHONPATH` 中时才可用。checkout 必须保持完整：v0.1.0 会相对 checkout 根目录读取 `packs/`（薄目录/MCP catalog/模板）、`templates/`（launcher/shim 模板）以及 `.agents/{rules,skills,agents,teams}`（通过 `packs/index.json` 解析的内置 pack 单源内容），因此**不要只复制 `agents_kit/` 目录**。
+2. **自定位包装脚本**：`scripts/agents-kit`（POSIX）与 `scripts\agents-kit.cmd`（Windows）会根据自身位置推算出 checkout 根目录，把它加入 `PYTHONPATH`，再执行 `python -m agents_kit "$@"`。它们可在任意工作目录按绝对路径调用，无需安装。`scripts/dev.py` 通过 `sys.executable` 做同样的事。
+3. **要操作哪个项目**：`--repo PATH` 选择的是**目标项目**（默认当前目录），它不是用来定位 AgentsKit 实现的。“AgentsKit 装在哪里”和“修改哪个业务项目”是两件独立的事。
+
+clone 后的自检：
+
+```bash
+git clone https://gitee.com/chengxuewen/AgentsKit.git ~/tools/AgentsKit
+cd ~/tools/AgentsKit
+python3 -m agents_kit --version
+python3 -m agents_kit --help
+python3 -m agents_kit --lang zh-CN --help
+python3 -m unittest discover -s tests
+```
+
+等价入口：
+
+```bash
+# POSIX 自定位包装脚本（任意 cwd 可用，原样转发所有参数）
+~/tools/AgentsKit/scripts/agents-kit --version
+
+# Windows cmd/PowerShell
+C:\tools\AgentsKit\scripts\agents-kit.cmd --version
+
+# 开发辅助：把本 checkout 加入 PYTHONPATH 并运行 python -m agents_kit
+python3 ~/tools/AgentsKit/scripts/dev.py --repo /path/to/project mcp status --json
+# Windows：
+py -3 C:\tools\AgentsKit\scripts\dev.py --repo C:\path\to\project mcp status --json
+```
+
+在其他目录/项目中使用时，要么按路径调用包装脚本，要么设置 `PYTHONPATH`：
+
+```bash
+# 在任意目录用包装脚本
+~/tools/AgentsKit/scripts/agents-kit --repo /path/to/project check --json
+
+# 或在目标项目内：把 PYTHONPATH 指向 checkout，并使用 cwd/--repo
+cd /path/to/project
+PYTHONPATH=~/tools/AgentsKit python3 -m agents_kit --repo . check --json
+```
+
+Windows 示例使用 `py -3`（已安装 Python Launcher 时）；若 PATH 中只有 `python`，替换为 `python` 即可（两者均为 Python 3.8+）。所有 CLI 子命令、参数、退出码与 JSON 输出在 Windows 上完全一致。
+
+可选：从 checkout 做本地可编辑安装，暴露 `agents-kit` 命令（运行时仍读取该 checkout 的 `packs/`、`templates/` 与 `.agents/` 单源 pack 内容）：
+
+```bash
+python3 -m pip install -e ~/tools/AgentsKit
+agents-kit --repo /path/to/project check --json
+```
+
+### AgentsKit 应该 clone 到哪里（推荐）
+
+| 放置方式 | 适用场景 | 调用示例 | 优点 / 注意事项 |
+|---|---|---|---|
+| **共享的外部 checkout（默认推荐）** | 一个开发者在本地多个仓库共用 AgentsKit；或开发 AgentsKit 本身 | `~/tools/AgentsKit/scripts/agents-kit --repo ~/work/my-project check --json` | 只需一个 clone，不污染业务仓库 git，`git pull` 升级方便；每台机器/CI 仍需自行 clone/检出；路径是机器本地的 |
+| **目标仓库内的 Git submodule** | 团队项目 / CI 需要按项目固定 AgentsKit 版本 | `python3 tools/AgentsKit/scripts/dev.py --repo . check --json`（或 `tools/AgentsKit/scripts/agents-kit --repo . ...`） | 在项目历史中精确固定 AgentsKit commit，所有 clone/CI 一致；需要 `git submodule update --init --recursive` 并显式更新 submodule |
+| **Vendored 快照拷贝** | 无法使用 submodule 的离线/审计环境 | 把**整个仓库**复制到 `tools/AgentsKit`（不带 `.git`），通过 `scripts/dev.py`/包装脚本调用 | 离线简单，但升级靠手工、容易漂移；能用 git 时优先 submodule |
+| **Editable 安装** | 单机开发者便利 | `python3 -m pip install -e ~/tools/AgentsKit` 后使用 `agents-kit ...` | 提供稳定命令，但仍依赖 checkout 保留在原路径；不能替代正式发布打包 |
+| **本地 wheel / pyz 产物** | 离线/CI 分发 | `scripts/build_release.py` 或 `python3 -m pip wheel --no-deps --no-build-isolation --wheel-dir dist .`；放入缓存/安装 | 自包含：已把组装后的完整逻辑 `packs/` 树 + `templates/` 嵌入包内 `_assets`；公共包索引/uvx/Gitee release 上传仍为后续工作 |
+
+应避免的放置方式：
+
+- **不要把普通（非 submodule 的）AgentsKit clone 嵌套在目标仓库根目录**，例如 `my-project/AgentsKit`：会产生嵌套 `.git`，容易被误提交或被忽略。请放在兄弟目录，或使用规范的 submodule。
+- **不要把 AgentsKit clone 到目标仓库的 `.agents/` 里**：`.agents/` 是目标项目自己的规范治理树，不是工具安装目录。放在 `tools/AgentsKit` 或 `3rdparty/AgentsKit` 的 submodule 没问题，目标 `.agents/` 仍在目标根目录。
+- **不要只把 `agents_kit/` 复制到别处**：MCP catalog（`packs/mcp/servers.json`）、模板（`templates/`）与 `.agents/` 单源 pack 内容都必须与它保持相对位置。
+
+### 从新 clone 到操作目标项目的完整步骤
+
+**方式 A —— 共享外部 checkout（日常推荐）：**
+
+```bash
+# 1. 在业务仓库之外的工具目录 clone 一次
+mkdir -p ~/tools
+git clone https://gitee.com/chengxuewen/AgentsKit.git ~/tools/AgentsKit
+
+# 2. 自检 checkout
+cd ~/tools/AgentsKit
+python3 -m agents_kit --version
+python3 -m unittest discover -s tests
+
+# 3. 准备目标项目目录（--repo 要求目录已存在）
+mkdir -p ~/work/my-project
+
+# 4. 在任意目录通过自定位包装脚本执行；不会全局安装任何东西
+~/tools/AgentsKit/scripts/agents-kit --repo ~/work/my-project init --mcp
+~/tools/AgentsKit/scripts/agents-kit --repo ~/work/my-project sync
+~/tools/AgentsKit/scripts/agents-kit --repo ~/work/my-project check --json
+~/tools/AgentsKit/scripts/agents-kit --repo ~/work/my-project mcp list --json
+
+# 5. 后续日常使用 / 修改配置
+~/tools/AgentsKit/scripts/agents-kit --repo ~/work/my-project mcp disable local-playwright
+~/tools/AgentsKit/scripts/agents-kit --repo ~/work/my-project sync --dry-run --diff
+~/tools/AgentsKit/scripts/agents-kit --repo ~/work/my-project sync
+~/tools/AgentsKit/scripts/agents-kit --repo ~/work/my-project check --json
+```
+
+Windows 等价命令（cmd/PowerShell）：
+
+```bat
+git clone https://gitee.com/chengxuewen/AgentsKit.git C:\tools\AgentsKit
+cd /d C:\tools\AgentsKit
+py -3 -m agents_kit --version
+mkdir C:\work\my-project
+C:\tools\AgentsKit\scripts\agents-kit.cmd --repo C:\work\my-project init --mcp
+C:\tools\AgentsKit\scripts\agents-kit.cmd --repo C:\work\my-project sync
+C:\tools\AgentsKit\scripts\agents-kit.cmd --repo C:\work\my-project check --json
+```
+
+或者在目标项目内用 `PYTHONPATH` + `python3 -m agents_kit`：
+
+```bash
+cd ~/work/my-project
+PYTHONPATH=~/tools/AgentsKit python3 -m agents_kit --repo . init --mcp
+PYTHONPATH=~/tools/AgentsKit python3 -m agents_kit --repo . sync
+PYTHONPATH=~/tools/AgentsKit python3 -m agents_kit --repo . check --json
+```
+
+**方式 B —— 目标仓库内的 Git submodule（团队/CI 可复现性推荐）：**
+
+```bash
+cd ~/work/my-project
+
+# 把 AgentsKit 作为 submodule 放在 tools/（或 3rdparty/），不要放在 .agents/ 下
+git submodule add https://gitee.com/chengxuewen/AgentsKit.git tools/AgentsKit
+git submodule update --init --recursive
+
+# scripts/dev.py 会定位自身所在的 checkout 根目录并加入 PYTHONPATH
+python3 tools/AgentsKit/scripts/dev.py --repo . init --mcp
+python3 tools/AgentsKit/scripts/dev.py --repo . sync
+python3 tools/AgentsKit/scripts/dev.py --repo . check --json
+
+# 日常使用（POSIX / Windows）
+tools/AgentsKit/scripts/agents-kit --repo . check --json
+tools\AgentsKit\scripts\agents-kit.cmd --repo . check --json
+```
+
+团队成员与 CI 使用 submodule 时需要初始化检出，并显式更新固定版本：
+
+```bash
+git clone <target-project-url>
+cd <target-project>
+git submodule update --init --recursive
+python3 tools/AgentsKit/scripts/dev.py --repo . check --json
+
+# 后续更新 AgentsKit 固定 commit：
+git -C tools/AgentsKit pull
+git add tools/AgentsKit
+git commit -m "chore(agents): bump AgentsKit"
+```
+
+**放到目标项目 `tools/AgentsKit` 与环境变量配置：**
+
+把 AgentsKit 放在目标仓库下的 `tools/AgentsKit` 是可行的。如果需要随项目提交并固定版本，优先使用上面的 **Git submodule**；离线快照可以复制完整仓库（不带 `.git`），但不要在目标仓库里留下一个未管理的嵌套 `.git` clone。
+
+```bash
+# 直接在目标仓库里调用包装脚本，不需要环境变量
+tools/AgentsKit/scripts/agents-kit --repo . check --json
+python3 tools/AgentsKit/scripts/dev.py --repo . sync
+
+# 或者把 PYTHONPATH 指向仓内 checkout，再用 python -m agents_kit
+PYTHONPATH="$PWD/tools/AgentsKit" python3 -m agents_kit --repo . check --json
+
+# 自定义 shell/CI 变量（可选，方便书写）
+export AGENTSKIT_DIR="$PWD/tools/AgentsKit"
+"$AGENTSKIT_DIR/scripts/agents-kit" --repo . check --json
+```
+
+`AGENTS_KIT_DEV` 是项目 shim（`tools/agents-kit`）会读取的 AgentsKit 专用变量：
+
+```bash
+cp tools/AgentsKit/templates/agents-kit.shim.tmpl tools/agents-kit
+chmod +x tools/agents-kit
+export AGENTS_KIT_DEV="$PWD/tools/AgentsKit"   # shim 通过 PYTHONPATH 运行该 checkout
+tools/agents-kit check --json                  # shim 会自动附加 --repo <项目根目录>
+```
+
+Windows PowerShell：
+
+```powershell
+$env:AGENTS_KIT_DEV = "$PWD\tools\AgentsKit"
+.\tools\agents-kit.cmd check --json
+```
+
+注意：`AGENTS_KIT_DEV` 只决定 shim/CLI dev 身份使用哪个实现；它**不能替代**直接运行 `python3 -m agents_kit` 时的 `PYTHONPATH`，也不决定目标项目（目标项目由 `--repo` 或 cwd 决定）。如果 CI 设置了 `AGENTS_KIT_FORBID_DEV=1`，不要依赖 `AGENTS_KIT_DEV`/`AGENTS_KIT_BIN`/`--kit-bin`，而应直接调用 `tools/AgentsKit/scripts/dev.py --repo . ...` 或包装脚本。
+
+无论采用哪种 clone 方式，执行 `init` + `sync` 后写入**目标项目**的内容相同：
+
+```text
+<target>/.agents/targets.json          # schema 3 项目声明
+<target>/.agents/mcp.json              # schema 2 MCP 选择
+<target>/.agents/mcp.local.json.example
+<target>/scripts/agents/mcp-launch.py  # 跨平台 launcher 核心
+<target>/scripts/agents/mcp-launch.sh  # POSIX 包装
+<target>/scripts/agents/mcp-launch.cmd # Windows 包装
+<target>/.mcp.json                    # sync 生成的 MCP 配置
+<target>/.opencode/opencode.json      # sync 生成的 mcp 块
+```
+
+如果以后为目标项目添加 shim（当前 `init` 不会自动创建），把 `templates/agents-kit.shim.tmpl` 复制为 `<target>/tools/agents-kit`（Windows：把 `agents-kit.shim.cmd.tmpl` 复制为 `tools\agents-kit.cmd`），并指向 checkout：`AGENTS_KIT_DEV=~/tools/AgentsKit tools/agents-kit check --json`，或使用 submodule 时 `AGENTS_KIT_DEV="$PWD/tools/AgentsKit" tools/agents-kit check --json`。直接使用包装脚本（`scripts/agents-kit`、`scripts/dev.py`）**不需要** `AGENTS_KIT_DEV`；`AGENTS_KIT_FORBID_DEV=1` 仅用于拒绝 shim/环境变量方式的 dev 覆盖。
+
+### wheel / pyz / 离线安装 / pip / uvx
+
+**自包含本地产物构建（已实现）：**
+
+```bash
+# 生成 dist/agents-kit-0.1.0.pyz（内嵌 agents_kit/_assets/{packs,templates}）与 SHA256SUMS
+python3 scripts/build_release.py --version 0.1.0 --out dist
+# 跨平台包装（遵循 AGENTS_KIT_PYTHON）
+./scripts/build-release.sh --version 0.1.0 --out dist
+scripts\build-release.cmd --version 0.1.0 --out dist
+
+# 把本地产物安装到缓存（~/.cache/agents-kit/<version>/，或 AGENTS_KIT_CACHE）
+python3 -m agents_kit dev install-cache dist/agents-kit-0.1.0.pyz
+
+# 构建自包含 wheel（setup.py 把 packs/ + templates/ 嵌入包数据）
+python3 -m pip wheel --no-deps --no-build-isolation --wheel-dir dist .
+```
+
+行为：
+- `.pyz` 与 wheel 把组装后的完整逻辑 `packs/` 树 + `templates/` 嵌入 `agents_kit/_assets/...`；`agents_kit/resources.py` 按 `AGENTS_KIT_ASSETS` 覆盖 → 包资源 → checkout 回退解析（checkout 将逻辑 `packs/{rules,skills,agents,teams}/...` 映射到 `.agents/`），因此脱离 checkout 后 **init/sync/check/mcp 均可工作**。
+- `AGENTS_KIT_MCP_CATALOG` 仍是单文件 catalog 路径覆盖；`AGENTS_KIT_ASSETS` 覆盖整个资产根目录。
+- `dev install-cache` 校验文件名/版本并要求同级 `SHA256SUMS` 条目（本地开发可用 `--allow-unverified`），原子写入且幂等。
+- 尚无公共索引发布/Gitee 上传，`upgrade` 仍待实现；准备好后把本地 `.pyz`/wheel + `SHA256SUMS` 放到内部 feed/缓存即可。
+
+### 项目内 shim、`kit.lock` 与缓存
+
+分发协议见 [PROTOCOL.zh-CN.md](../../PROTOCOL.zh-CN.md)。当前状态：
+
+- shim 模板位于 `templates/agents-kit.shim.tmpl`（POSIX）与 `templates/agents-kit.shim.cmd.tmpl`（Windows），解析顺序为：
+  1. `AGENTS_KIT_DEV`（以 checkout 为 `PYTHONPATH` 运行 `-m agents_kit`）
+  2. `AGENTS_KIT_BIN`（执行显式可执行文件/产物；`.py`/`.pyz` 通过 Python 运行）
+  3. `AGENTS_KIT_CACHE`（默认 `~/.cache/agents-kit`；Windows 为 `%USERPROFILE%\.cache\agents-kit`）下由 `.agents/kit.lock` 版本定位的 `<version>/agents-kit-<version>.pyz`
+  4. 已安装的 `agents-kit`
+  5. 明确报错并给出安装/缓存提示（退出 2，不自动下载）
+- `AGENTS_KIT_FORBID_DEV=1` 会让 shim 拒绝 `AGENTS_KIT_DEV`/`AGENTS_KIT_BIN`，退出 2。
+- **当前 `init` 尚未完成**：不会复制 shim 到 `tools/agents-kit`，也不会写 `.agents/kit.lock`；开发测试时可手动复制模板。
+- `.agents/kit.lock` 的 schema 已定义，`status`/`doctor` 会读取；`packs install`（非 dev 模式）会写入/更新其 `packs` 账本；`upgrade` 与通用模板文件 lock 写入尚未实现；dev 模式永不修改 `kit.lock`。
+
+### 目标项目如何依赖 AgentsKit
+
+| 方式 | 当前可用？ | 做法 |
+|---|---|---|
+| 从 checkout 操作目标项目 | ✅ 可用 | `PYTHONPATH=/path/to/AgentsKit python3 -m agents_kit --repo /path/to/project ...` 或 `./scripts/agents-kit --repo ...` |
+| CI 中固定 checkout | ✅ 可用 | 克隆/检出指定 commit 的 AgentsKit（或子模块）并通过 `PYTHONPATH`/`scripts/agents-kit` 调用；不使用 dev 覆盖时设置 `AGENTS_KIT_FORBID_DEV=1` |
+| 项目内 shim | ⚠️ 仅模板 | POSIX：复制 `templates/agents-kit.shim.tmpl` → `tools/agents-kit` 并 `chmod +x`；Windows：复制 `templates/agents-kit.shim.cmd.tmpl` → `tools\agents-kit.cmd`；设置 `AGENTS_KIT_DEV=/path/to/AgentsKit` |
+| 固定包依赖 | 🔜 计划 | 发布打包完成后从内部源/wheel 执行 `pip install agents-kit==<version>` |
+| 一次性 `uvx` | 🔜 计划 | 打包/发布就绪后 `uvx --from "git+https://...#vX.Y.Z" agents-kit ...` |
+| 缓存 + `kit.lock` | ⚠️ 部分 | `dev install-cache <artifact>` 安装到 `~/.cache/agents-kit/<version>/`（或 `AGENTS_KIT_CACHE`）；shim 在缓存 `.pyz` 存在时按 `kit.lock` 版本使用；`packs install` 会写入 `kit.lock` 的 `packs` 账本；`upgrade`/模板 lock 写入仍未实现 |
