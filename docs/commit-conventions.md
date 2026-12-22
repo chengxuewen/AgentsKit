@@ -132,9 +132,12 @@ python3 scripts/commit-lint.py --message-file .git/COMMIT_EDITMSG
 # JSON output and exit codes
 python3 scripts/commit-lint.py --message-file msg.txt --json
 git log -1 --format=%B | python3 scripts/commit-lint.py --stdin
+
+# Lint every commit in a git revision range (CI/PR mode)
+python3 scripts/commit-lint.py --range origin/main..HEAD
 ```
 
-Exit codes: `0` valid, `1` lint violations, `2` usage/IO/config error.
+Exit codes: `0` valid, `1` lint violations, `2` usage/IO/config error (including invalid git revision ranges). `--range` cannot be combined with `--message-file` or `--stdin`; an empty range is valid and reports zero commits checked. Range JSON adds `mode`, `range`, `commits_checked`, `commits`, and flattened `errors` carrying each failing commit SHA and subject.
 
 Config resolution: `--config PATH` if provided; otherwise `.commitlint.json` in the current directory or repository root; otherwise built-in defaults. Supported keys (see `.commitlint.json`): `allowed_types`, `allow_scopes`, `require_scope`, `scope_pattern`, `max_header_length`, `max_subject_length`, `max_body_line_length`, `require_body`, `require_blank_line_after_header`, `forbid_trailing_period`, `disabled_words`, `past_tense_words`, `gerund_words`, `allowed_footer_tokens`.
 
@@ -146,7 +149,7 @@ Git hooks (local configuration, managed by the repository):
 
 - `.githooks/commit-msg`: runs `scripts/commit-lint.py --message-file "$1"` and blocks invalid messages.
 - `.githooks/pre-commit`: runs `agents-kit check`, relative Markdown link check, and the commit-lint unit tests.
-- CI/remote checks can run the same commands: `python3 scripts/commit-lint.py --message-file <saved-message>` and `python3 -m unittest discover -s tests` (offline, no network).
+- CI/remote checks can run the same commands: `python3 scripts/commit-lint.py --message-file <saved-message>`, `python3 scripts/commit-lint.py --range <base>..<head>` (validates each commit in the range; the CI workflow uses the PR/base range and a `HEAD~1..HEAD` or `HEAD` fallback on new branches) and `python3 -m unittest discover -s tests` (offline, no network).
 - Windows: Git for Windows provides the POSIX shell used by `.githooks/*`; invoke the Python linter directly as `py -3 scripts/commit-lint.py --message-file ...` when running checks manually.
 
 ### AI-assisted commits

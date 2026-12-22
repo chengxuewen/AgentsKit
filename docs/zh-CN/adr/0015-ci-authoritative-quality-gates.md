@@ -30,4 +30,4 @@
 
 ## 实现更新（2026-12-22）
 
-CI 在 `AGENTS_KIT_FORBID_DEV=1` 下运行完整 unittest（包含打包产物一致性/冒烟测试）、`agents-kit check --json`、文档链接/镜像一致性检查与最新提交信息 lint。提交范围 lint、暂存快照 pre-commit（`check --staged`）与公共 release 上传仍待实现。
+CI 在 `AGENTS_KIT_FORBID_DEV=1` 下运行完整 unittest（包含打包产物一致性/冒烟测试）、`agents-kit check --json`、文档链接/镜像一致性检查与提交范围信息 lint（`scripts/commit-lint.py --range`，PR 使用 base..head，新分支回退到 `HEAD~1..HEAD`/`HEAD`）。暂存快照 pre-commit（`check --staged`）与公共 release 上传仍待实现。

@@ -146,6 +146,101 @@ class CommitLintTest(unittest.TestCase):
             proc = self.run_lint(VALID, ["--config", bad_config])
             self.assertEqual(proc.returncode, 2)
 
+    def run_tool(self, args, cwd=ROOT):
+        return subprocess.run(
+            [sys.executable, SCRIPT] + list(args),
+            cwd=cwd,
+            capture_output=True,
+            text=True,
+        )
+
+    def test_commit_range_lint_valid_fail_json_and_errors(self):
+        git = subprocess.run(["git", "--version"], capture_output=True, text=True)
+        if git.returncode != 0:
+            self.skipTest("git not available")
+        with tempfile.TemporaryDirectory() as tmp:
+            init = subprocess.run(["git", "init", "-q", tmp], capture_output=True, text=True)
+            if init.returncode != 0:
+                self.skipTest("git init not available")
+
+            def commit(message):
+                msg_path = os.path.join(tmp, "commit-msg.txt")
+                with open(msg_path, "w", encoding="utf-8") as handle:
+                    handle.write(message)
+                proc = subprocess.run(
+                    [
+                        "git", "-C", tmp,
+                        "-c", "user.name=Test", "-c", "user.email=test@example.com",
+                        "commit", "--allow-empty", "-q", "-F", msg_path,
+                    ],
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                return subprocess.run(
+                    ["git", "-C", tmp, "rev-parse", "HEAD"],
+                    capture_output=True,
+                    text=True,
+                ).stdout.strip()
+
+            good = commit("docs(cli): document range lint\n\nExplain the range mode.\n")
+            bad = commit("fix(cli): fixed bug.\n\nBody.\n")
+            self.assertTrue(os.path.isdir(os.path.join(tmp, ".git")))
+
+            proc = self.run_tool(["--range", "HEAD~1"], cwd=tmp)
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertIn("commit-lint: OK (1 commit(s) checked)", proc.stdout)
+
+            proc = self.run_tool(["--range", "HEAD~1..HEAD"], cwd=tmp)
+            self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+            self.assertIn("subject-imperative", proc.stderr)
+            self.assertIn("subject-trailing-period", proc.stderr)
+            self.assertIn(bad[:12], proc.stderr)
+
+            proc = self.run_tool(["--range", "HEAD~1..HEAD", "--json"], cwd=tmp)
+            self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+            data = json.loads(proc.stdout)
+            self.assertFalse(data["ok"])
+            self.assertFalse(data["valid"])
+            self.assertEqual(data["mode"], "range")
+            self.assertEqual(data["range"], "HEAD~1..HEAD")
+            self.assertEqual(data["commits_checked"], 1)
+            self.assertEqual(data["commits"][0]["commit"], bad)
+            self.assertFalse(data["commits"][0]["ok"])
+            rules = [item["rule"] for item in data["errors"]]
+            self.assertIn("subject-imperative", rules)
+            self.assertEqual(data["errors"], data["violations"])
+            self.assertEqual(data["errors"][0]["commit"], bad)
+
+            proc = self.run_tool(["--range", "HEAD..HEAD"], cwd=tmp)
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertIn("commit-lint: OK (0 commit(s) checked)", proc.stdout)
+
+            proc = self.run_tool(["--range", "HEAD..HEAD", "--json"], cwd=tmp)
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            data = json.loads(proc.stdout)
+            self.assertTrue(data["ok"])
+            self.assertEqual(data["commits_checked"], 0)
+            self.assertEqual(data["errors"], [])
+
+            proc = self.run_tool(["--range", "no-such-rev..HEAD"], cwd=tmp)
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("cannot read commit range", proc.stderr)
+
+            proc = self.run_tool(["--range=-bad"], cwd=tmp)
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("invalid revision range", proc.stderr)
+
+            proc = self.run_tool(["--range", "HEAD", "--stdin"], cwd=tmp)
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("use --range alone", proc.stderr)
+
+    def test_ci_workflow_runs_commit_range_lint(self):
+        with open(os.path.join(ROOT, ".github", "workflows", "ci.yml"), encoding="utf-8") as handle:
+            workflow = handle.read()
+        self.assertIn("--range", workflow)
+        self.assertIn("pull_request", workflow)
+
     def test_stdin_and_comment_lines(self):
         msg = VALID + "\n# Please enter the commit message\n"
         proc = subprocess.run(

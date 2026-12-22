@@ -30,4 +30,4 @@ Implementation and tests/CI config are tracked in the accepted v0.2/v0.3 hardeni
 
 ## Implementation update (2026-12-22)
 
-CI runs the full unittest suite (including packaged-artifact parity/smoke tests), `agents-kit check --json`, doc-link/parity checks and latest-commit message lint with `AGENTS_KIT_FORBID_DEV=1`. Commit-range lint, staged-snapshot pre-commit (`check --staged`) and public release upload remain pending.
+CI runs the full unittest suite (including packaged-artifact parity/smoke tests), `agents-kit check --json`, doc-link/parity checks and commit-range message lint (`scripts/commit-lint.py --range`, using the PR/base range with a `HEAD~1..HEAD`/`HEAD` fallback on new branches) with `AGENTS_KIT_FORBID_DEV=1`. Staged-snapshot pre-commit (`check --staged`) and public release upload remain pending.

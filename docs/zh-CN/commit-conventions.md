@@ -132,9 +132,12 @@ python3 scripts/commit-lint.py --message-file .git/COMMIT_EDITMSG
 # JSON 输出与退出码
 python3 scripts/commit-lint.py --message-file msg.txt --json
 git log -1 --format=%B | python3 scripts/commit-lint.py --stdin
+
+# 校验一个 git revision 范围内的每个提交（CI/PR 模式）
+python3 scripts/commit-lint.py --range origin/main..HEAD
 ```
 
-退出码：`0` 合法，`1` 存在违规，`2` 用法/IO/配置错误。
+退出码：`0` 合法，`1` 存在违规，`2` 用法/IO/配置错误（包括非法 git revision 范围）。`--range` 不能与 `--message-file` 或 `--stdin` 混用；空范围视为合法并报告检查了 0 个提交。范围 JSON 增加 `mode`、`range`、`commits_checked`、`commits`，并在扁平 `errors` 中带上失败提交的 SHA 与 subject。
 
 配置解析：优先 `--config PATH`；否则读取当前目录或仓库根目录的 `.commitlint.json`；否则使用内置默认值。支持的键（见 `.commitlint.json`）：`allowed_types`、`allow_scopes`、`require_scope`、`scope_pattern`、`max_header_length`、`max_subject_length`、`max_body_line_length`、`require_body`、`require_blank_line_after_header`、`forbid_trailing_period`、`disabled_words`、`past_tense_words`、`gerund_words`、`allowed_footer_tokens`。
 
@@ -146,7 +149,7 @@ Git hooks（本地配置，由仓库脚本管理）：
 
 - `.githooks/commit-msg`：执行 `scripts/commit-lint.py --message-file "$1"`，拦截非法提交信息。
 - `.githooks/pre-commit`：运行 `agents-kit check`、相对 Markdown 链接检查以及 commit-lint 单元测试。
-- CI/远端检查可运行相同命令：`python3 scripts/commit-lint.py --message-file <saved-message>` 与 `python3 -m unittest discover -s tests`（离线、无需网络）。
+- CI/远端检查可运行相同命令：`python3 scripts/commit-lint.py --message-file <saved-message>`、`python3 scripts/commit-lint.py --range <base>..<head>`（校验范围内每个提交；CI 工作流对 PR 使用 base..head，对新分支回退到 `HEAD~1..HEAD` 或 `HEAD`）与 `python3 -m unittest discover -s tests`（离线、无需网络）。
 - Windows：Git for Windows 提供 `.githooks/*` 所需的 POSIX shell；手动执行时可直接用 `py -3 scripts/commit-lint.py --message-file ...`。
 
 ### AI 自动提交

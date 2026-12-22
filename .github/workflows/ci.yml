@@ -33,6 +33,14 @@ jobs:
       - name: Commit message lint
         shell: bash
         run: |
-          git log -1 --format=%B > commit-message.txt
-          python scripts/commit-lint.py --message-file commit-message.txt
-          rm -f commit-message.txt
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            RANGE="${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}"
+          elif [ -n "${{ github.event.before }}" ] && [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ] && git cat-file -e "${{ github.event.before }}^{commit}" 2>/dev/null; then
+            RANGE="${{ github.event.before }}..${{ github.event.after }}"
+          elif git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
+            RANGE="HEAD~1..HEAD"
+          else
+            RANGE="HEAD"
+          fi
+          echo "Linting commit range: $RANGE"
+          python scripts/commit-lint.py --range "$RANGE"
