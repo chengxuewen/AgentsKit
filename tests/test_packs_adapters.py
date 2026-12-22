@@ -142,6 +142,101 @@ class PacksAndAdaptersTest(unittest.TestCase):
             self.assertEqual(proc.returncode, 2)
             self.assertIn("at least one profile or pack id", proc.stderr)
 
+    def test_packs_list_and_info_catalog_commands(self):
+        with open(os.path.join(ROOT, "packs", "index.json"), encoding="utf-8") as handle:
+            index = json.load(handle)
+        with tempfile.TemporaryDirectory() as tmp:
+            proc = self.run_cli(["--repo", tmp, "packs", "list", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            data = json.loads(proc.stdout)
+            self.assertEqual(data["schema"], 1)
+            self.assertEqual(len(data["profiles"]), 6)
+            self.assertEqual(
+                sorted(profile["name"] for profile in data["profiles"]),
+                ["backend-security", "frontend", "full", "minimal", "product-delivery", "standard"],
+            )
+            self.assertEqual(data["total"], len(index["entries"]))
+            self.assertEqual(data["counts"], index["counts"])
+            by_id = {entry["id"]: entry for entry in data["entries"]}
+            self.assertIn("skills/review-change", by_id)
+            self.assertEqual(by_id["skills/review-change"]["tier"], "workflow")
+            self.assertIn("skills/requesting-code-review", by_id["skills/review-change"]["requires"])
+
+            proc = self.run_cli(["--repo", tmp, "packs", "list", "--kind", "skill", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            skills = json.loads(proc.stdout)
+            self.assertEqual(skills["kind"], "skill")
+            self.assertEqual(skills["total"], index["counts"]["skill"])
+            self.assertTrue(all(entry["kind"] == "skill" for entry in skills["entries"]))
+            proc = self.run_cli(["--repo", tmp, "packs", "list", "--kind", "configs", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertEqual(json.loads(proc.stdout)["total"], index["counts"]["config"])
+            proc = self.run_cli(["--repo", tmp, "packs", "list", "--kind", "unknown"])
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("unknown kind", proc.stderr)
+
+            proc = self.run_cli(["--repo", tmp, "packs", "info", "standard", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            profile = json.loads(proc.stdout)
+            self.assertEqual(profile["type"], "profile")
+            self.assertEqual(profile["name"], "standard")
+            self.assertIn("skills/review-change", profile["packs"])
+            self.assertEqual(len(profile["packs"]), len(profile["resolved"]))
+            self.assertEqual(sum(profile["counts"].values()), len(profile["resolved"]))
+
+            proc = self.run_cli(["--repo", tmp, "packs", "info", "skills/review-change", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            info = json.loads(proc.stdout)
+            self.assertEqual(info["type"], "pack")
+            self.assertEqual(info["id"], "skills/review-change")
+            self.assertEqual(info["kind"], "skill")
+            self.assertEqual(info["tier"], "workflow")
+            self.assertTrue(info["installable"])
+            self.assertEqual(
+                info["files"],
+                [
+                    {
+                        "source": "packs/skills/review-change/SKILL.md",
+                        "destination": ".agents/skills/review-change/SKILL.md",
+                    }
+                ],
+            )
+            self.assertIn("standard", info["profiles"])
+            self.assertIn("skills/requesting-code-review", info["requires"])
+
+            proc = self.run_cli(["--repo", tmp, "packs", "info", "mcp/servers", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            config_info = json.loads(proc.stdout)
+            self.assertEqual(config_info["kind"], "config")
+            self.assertFalse(config_info["installable"])
+            self.assertEqual(config_info["files"], [])
+
+            proc = self.run_cli(["--repo", tmp, "packs", "info", "skills/does-not-exist"])
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("unknown profile or pack id", proc.stderr)
+            proc = self.run_cli(["--repo", tmp, "packs", "info"])
+            self.assertEqual(proc.returncode, 2)
+
+            proc = self.run_cli(["--repo", tmp, "packs", "list"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertIn("Profiles (6):", proc.stdout)
+            self.assertIn("skills/review-change", proc.stdout)
+            proc = self.run_cli(["--repo", tmp, "packs", "info", "skills/review-change"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertIn("requires: skills/requesting-code-review", proc.stdout)
+            self.assertIn(".agents/skills/review-change/SKILL.md <- packs/skills/review-change/SKILL.md", proc.stdout)
+            proc = self.run_cli(["--lang", "zh-CN", "--repo", tmp, "packs", "list", "--kind", "skill"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertIn("AgentsKit 预设目录", proc.stdout)
+            self.assertIn("Profiles（6）：", proc.stdout)
+            proc = self.run_cli(["--lang", "zh-CN", "--repo", tmp, "packs", "info", "skills/review-change"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertIn("requires：skills/requesting-code-review", proc.stdout)
+            proc = self.run_cli(["packs", "-h"])
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertIn("list", proc.stdout)
+            self.assertIn("info", proc.stdout)
+
     def test_packs_install_rejects_malformed_targets_before_writes(self):
         with tempfile.TemporaryDirectory() as tmp:
             self.init(tmp)

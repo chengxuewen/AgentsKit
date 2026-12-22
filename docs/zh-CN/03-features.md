@@ -6,7 +6,7 @@
 
 | 模块 | 职责 | MVP | 后续 |
 |---|---|---|---|
-| 模板包（packs） | 精选内置预设：22 个通用规则 + 16 个语言/领域规则包（105 个规则文件）、56 个技能（8 个薄工作流入口技能 + 48 个专项技能，ADR-0037）、27 个带输出/停止契约的专家角色、10 个带停止/交接元数据的声明式专家团、5 个记忆模板、`index.json`、6 个引用闭合 profiles（含面向单人六阶段流程的 `product-delivery`）、optional 命名空间策略、MCP pin 目录与默认 targets（见 [packs/README.md](../../packs/README.md)）；`packs install` 可把 profile/pack 物化到 `.agents/` 并维护冲突安全账本，同时传递展开工作流 `requires` 专项包；`--declared` 刷新 `targets.json` 中声明的 packs；`--adopt` 记录显式本地覆盖；`--dry-run --diff` 展示覆盖与上游变化差异；pack 源新于物化副本/覆盖基线时 `check` 报 `PACK_SOURCE_UPDATED` warning；`status --json.lock.packs_health` 分类 clean/stale/modified/missing/overridden/override_source_updated/source_unavailable；项目专属规则位于 `.agents/rules/agentskit/`；本仓库在 `.agents/` 单源编写内置规则/技能/角色/专家团内容，`packs/` 保持薄目录/profiles/模板/元数据，发布构建以 fail-closed 源/symlink/index 校验组装完整逻辑 `packs/` 资产（ADR-0024/ADR-0028/ADR-0029/ADR-0030） | ✅ | pack 独立版本/pack 升级/optional 与领域包内容 |
+| 模板包（packs） | 精选内置预设：22 个通用规则 + 16 个语言/领域规则包（105 个规则文件）、56 个技能（8 个薄工作流入口技能 + 48 个专项技能，ADR-0037）、27 个带输出/停止契约的专家角色、10 个带停止/交接元数据的声明式专家团、5 个记忆模板、`index.json`、6 个引用闭合 profiles（含面向单人六阶段流程的 `product-delivery`）、optional 命名空间策略、MCP pin 目录与默认 targets（见 [packs/README.md](../../packs/README.md)）；`packs list`/`packs info` 提供只读目录/闭包/文件查看；`packs install` 可把 profile/pack 物化到 `.agents/` 并维护冲突安全账本，同时传递展开工作流 `requires` 专项包；`--declared` 刷新 `targets.json` 中声明的 packs；`--adopt` 记录显式本地覆盖；`--dry-run --diff` 展示覆盖与上游变化差异；pack 源新于物化副本/覆盖基线时 `check` 报 `PACK_SOURCE_UPDATED` warning；`status --json.lock.packs_health` 分类 clean/stale/modified/missing/overridden/override_source_updated/source_unavailable；项目专属规则位于 `.agents/rules/agentskit/`；本仓库在 `.agents/` 单源编写内置规则/技能/角色/专家团内容，`packs/` 保持薄目录/profiles/模板/元数据，发布构建以 fail-closed 源/symlink/index 校验组装完整逻辑 `packs/` 资产（ADR-0024/ADR-0028/ADR-0029/ADR-0030） | ✅ | pack 独立版本/pack 升级/optional 与领域包内容 |
 | 脚手架 | `init` 生成 `.agents/` 配置（`targets.json`、`mcp.json`、本地覆盖示例）、launcher 文件与已声明的初始规则包；根文档/宿主配置由 `sync` 生成或更新，hook 参数仍为保留项（尚未实现） | ✅ | 更多语言包 |
 | 迁移 | `adopt --check/--write` 识别旧 targets 路径与 schema | ✅ | 旧脚本清理建议 |
 | 多工作区 | 显式 `.agents/workspace.json` manifest（`members/parent/inherit`）、fail-closed 校验、根拥有的聚合生成层、本地记忆 + 只读祖先摘要、继承感知 `workspace list/validate/check/sync`、子成员写入隔离、源 symlink 拒绝、`sync/workspace sync --prune` | ✅ | `workspace init/adopt`、共享记忆 promote、工作区级 upgrade/lock |
@@ -30,7 +30,7 @@
 
 1. `agents-kit init --languages ... --hosts opencode,project [--mcp ...]`：生成 MCP 完整骨架，Python 3.8+ 可运行（显式 4 项 + 跨平台 launcher 核心 `scripts/agents/mcp-launch.py` 及 `.sh`/`.cmd` 包装）。
 2. `agents-kit sync`：渲染 MCP `.mcp.json` 与 OpenCode `mcp`（保留非 MCP 键）、启用宿主 adapter 输出（OpenCode v2 agents、CodeBuddy `.md` rules/skills/agents、Qoder rules/skills/agents）与根 AGENTS marker 区域，执行只读权限降级；支持 `--prune` 清理陈旧产物；幂等。
-2a. `agents-kit packs install`：从逻辑 `packs/` 资产（编写 checkout 取 `.agents/` 单源；发布产物取组装嵌入的 `packs/` 树）物化所选 profile/pack id（或使用 `--declared` 选择 `targets.json` 中声明的全部 id）到 `.agents/`，更新 `targets.json.packs` 与 `kit.lock` pack 账本，冲突安全；`--adopt` 将已有差异文件记录为显式 `overridden: true` 覆盖并安装缺失 pack 文件；`--dry-run --diff` 还会为上游已变化的覆盖显示上游与本地差异；`check` 对过期物化副本/覆盖基线报 `PACK_SOURCE_UPDATED` warning，使用 `packs install --declared` 刷新；`status --json` 增加只读 `lock.packs_health`（clean 计数与 stale/modified/missing/overridden/override_source_updated/source_unavailable 路径）；`packs install` 遵循 `targets.forbidden_paths`。
+2a. `agents-kit packs list`/`packs info`：只读目录列表/过滤与 profile/pack 详情（闭包、被依赖、所属 profiles、解析文件）；`agents-kit packs install`：从逻辑 `packs/` 资产（编写 checkout 取 `.agents/` 单源；发布产物取组装嵌入的 `packs/` 树）物化所选 profile/pack id（或使用 `--declared` 选择 `targets.json` 中声明的全部 id）到 `.agents/`，更新 `targets.json.packs` 与 `kit.lock` pack 账本，冲突安全；`--adopt` 将已有差异文件记录为显式 `overridden: true` 覆盖并安装缺失 pack 文件；`--dry-run --diff` 还会为上游已变化的覆盖显示上游与本地差异；`check` 对过期物化副本/覆盖基线报 `PACK_SOURCE_UPDATED` warning，使用 `packs install --declared` 刷新；`status --json` 增加只读 `lock.packs_health`（clean 计数与 stale/modified/missing/overridden/override_source_updated/source_unavailable 路径）；`packs install` 遵循 `targets.forbidden_paths`。
 3. `agents-kit check`：只读校验生成层漂移、技能/规则/记忆/MCP 基础规则；退出码 0/1/2。
 3a. `agents-kit mcp list/status/enable/disable`：只读查看 catalog/选择/依赖/一致性，以及仅改配置的启停。
 4. `agents-kit status --json`、`doctor`。
@@ -41,7 +41,7 @@
 
 ## 后续按需
 
-- `workspace init/adopt`、`packs list/info`；按需接入 `claude`/`cursor`/`codex` 契约 adapter；远程签名 packs。
+- `workspace init/adopt`；按需接入 `claude`/`cursor`/`codex` 契约 adapter；远程签名 packs。
 - `upgrade` 三方合并与 `.rej` 输出。
 - `check --worktrees`/`sync --worktrees` 快照。
 - MCP pin/launcher 探测与 setup 扩展（参考 MSRCS `scripts/gate-mcp.py`、`scripts/mcp-cli.py`），kit 不做 MCP 网关或自动安装。

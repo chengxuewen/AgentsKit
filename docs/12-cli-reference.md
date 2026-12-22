@@ -70,6 +70,24 @@ agents-kit adopt [--check|--write] [--repo PATH]
 - `--write`: migrates legacy targets locations (`scripts/agent-targets.json`, `.agents/agents/targets.json`, `scripts/agents/agent-targets.json`) / `targets[]` shape to `.agents/targets.json` schema 3, and migrates legacy `.agents/mcp.json` schema 1 (`mcpServers`) to schema 2 (`servers`), preserving explicit enabled/disabled selection (built-ins absent from schema 1 are written disabled).
 - Only performs migration when `--write` is passed without `--check`; writes are guarded/atomic. Does not yet clean up legacy scripts or rewrite non-MCP files.
 
+## packs list
+
+```text
+agents-kit packs list [--kind KIND] [--json] [--repo PATH]
+```
+
+- Read-only catalog listing; works without an initialized project. `--kind` filters by `rules`, `skill`, `agent`, `team`, `memory` or `config` (plural aliases accepted; unknown kind exits 2).
+- Human output prints the 6 profiles and catalog entries; `--json` returns `schema`, `kind` (filter or null), `profiles[]` (`name/description/packs/pack_count`), `entries[]` (`id/kind/path/category/summary/tags/tier/requires` when present), `total` and `counts`.
+
+## packs info
+
+```text
+agents-kit packs info <profile|pack-id> [--json] [--repo PATH]
+```
+
+- Read-only detail for a profile name (no `/`) or `packs/index.json` pack id. Unknown selector, missing selector or invalid catalog exits 2 with localized errors.
+- Profile info shows description, `packs`, `resolved` closure ids and `counts` by kind; pack info shows catalog metadata, `installable` (config entries are not installable), `files[]` (`source` resource path and `.agents/` `destination`) for installable kinds, `required_by` workflow/pack ids and the `profiles` whose closure includes it. `--json` returns the same fields with `type: "profile"|"pack"`.
+
 ## packs install
 
 ```text

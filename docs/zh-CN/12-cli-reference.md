@@ -69,6 +69,24 @@ agents-kit adopt [--check|--write] [--repo PATH]
 - `--write`：将旧 targets 位置（`scripts/agent-targets.json`、`.agents/agents/targets.json`、`scripts/agents/agent-targets.json`）/ `targets[]` 形态迁移为 `.agents/targets.json` schema 3；将旧 `.agents/mcp.json` schema 1（`mcpServers`）迁移为 schema 2（`servers`），保留显式启停选择（schema 1 中缺省的内置项写为禁用）。
 - 仅在 `--write` 且不带 `--check` 时写入；写入过 guard 且原子替换。尚不清理旧脚本，也不重写非 MCP 文件。
 
+## packs list
+
+```text
+agents-kit packs list [--kind KIND] [--json] [--repo PATH]
+```
+
+- 只读目录列表；无需初始化项目。`--kind` 按 `rules`、`skill`、`agent`、`team`、`memory` 或 `config` 过滤（接受复数别名；未知类别退出 2）。
+- 人类输出打印 6 个 profiles 与目录条目；`--json` 返回 `schema`、`kind`（过滤值或 null）、`profiles[]`（`name/description/packs/pack_count`）、`entries[]`（存在时含 `id/kind/path/category/summary/tags/tier/requires`）、`total` 与 `counts`。
+
+## packs info
+
+```text
+agents-kit packs info <profile|pack-id> [--json] [--repo PATH]
+```
+
+- 只读查看 profile 名称（不含 `/`）或 `packs/index.json` pack id 的详情。未知 selector、缺少 selector 或目录非法时返回本地化错误并退出 2。
+- Profile 信息展示描述、`packs`、`resolved` 闭包 id 与按类别计数 `counts`；pack 信息展示目录元数据、`installable`（config 条目不可安装）、可安装类别的 `files[]`（`source` 资源路径与 `.agents/` `destination`）、依赖它的 workflow/pack id `required_by` 以及闭包包含它的 `profiles`。`--json` 以 `type: "profile"|"pack"` 返回相同字段。
+
 ## packs install
 
 ```text

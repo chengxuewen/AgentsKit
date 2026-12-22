@@ -64,7 +64,7 @@ Role cards declare `mode`, `read_only`, `tools`, `skills` and `model`, plus stru
 ### Index, Profiles, Optional Packs and Evaluation
 
 - [`index.json`](index.json) is the machine-readable catalog of built-in rules/skills/agents/teams/memory/config entries (workflow skill entries mirror `tier`/`requires` as pack ids); optional packs are excluded until promoted.
-- [`profiles/`](profiles/full.json) provide `minimal`, `standard`, `product-delivery`, `frontend`, `backend-security` and `full` selection profiles (IDs reference `index.json`); profiles are reference-closed across workflow skill `requires` and role/team/skill dependencies; all six profiles include the eight workflow entry skills. `product-delivery` is the single-developer end-to-end bundle (six-phase pipeline plus quality/safety support). Install with `agents-kit packs install <profile|pack-id...>`.
+- [`profiles/`](profiles/full.json) provide `minimal`, `standard`, `product-delivery`, `frontend`, `backend-security` and `full` selection profiles (IDs reference `index.json`); profiles are reference-closed across workflow skill `requires` and role/team/skill dependencies; all six profiles include the eight workflow entry skills. `product-delivery` is the single-developer end-to-end bundle (six-phase pipeline plus quality/safety support). Inspect with `agents-kit packs list [--kind KIND] [--json]` and `agents-kit packs info <profile|pack-id> [--json]`; install with `agents-kit packs install <profile|pack-id...>`.
 - [`optional/`](optional/README.md) holds the policy, metadata template and future namespace for non-default domain/third-party packs.
 - [`EVALUATION.md`](EVALUATION.md) documents offline trigger/behaviour evaluation, budgets and anti-patterns; CI remains offline/static.
 

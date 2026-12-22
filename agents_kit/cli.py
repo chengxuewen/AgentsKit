@@ -19,7 +19,7 @@ from .services.doctor import collect_doctor
 from .services.init import run_init
 from .services.mcp import collect_mcp_list, collect_mcp_status, set_mcp_enabled
 from .services.cache import install_cache
-from .services.packs import run_packs_install
+from .services.packs import collect_pack_info, collect_packs_list, run_packs_install
 from .services.workspace import workspace_check, workspace_list, workspace_sync, workspace_validate
 from .services.status import collect_status
 from .services.stub import ServiceNotImplemented, not_implemented
@@ -159,6 +159,30 @@ def build_parser(tr: Translator) -> argparse.ArgumentParser:
     packs_sub = p_packs.add_subparsers(
         dest="packs_command", metavar="<action>", title=tr.t("help.actions")
     )
+    p_packs_list = packs_sub.add_parser(
+        "list",
+        help=tr.t("packs.action.list"),
+        description=tr.t("packs.action.list"),
+        epilog=tr.t("epilog.packs_list"),
+        formatter_class=_Formatter,
+        add_help=False,
+    )
+    p_packs_list.add_argument("-h", "--help", action="help", help=tr.t("arg.help"))
+    _add_common(p_packs_list, suppress=True, tr=tr, compact=True)
+    p_packs_list.add_argument("--kind", default=None, help=tr.t("arg.packs_kind"))
+    p_packs_list.add_argument("--json", dest="as_json", action="store_true", help=tr.t("arg.json"))
+    p_packs_info = packs_sub.add_parser(
+        "info",
+        help=tr.t("packs.action.info"),
+        description=tr.t("packs.action.info"),
+        epilog=tr.t("epilog.packs_info"),
+        formatter_class=_Formatter,
+        add_help=False,
+    )
+    p_packs_info.add_argument("-h", "--help", action="help", help=tr.t("arg.help"))
+    _add_common(p_packs_info, suppress=True, tr=tr, compact=True)
+    p_packs_info.add_argument("selector", help=tr.t("arg.packs_selector"))
+    p_packs_info.add_argument("--json", dest="as_json", action="store_true", help=tr.t("arg.json"))
     p_packs_install = packs_sub.add_parser(
         "install",
         help=tr.t("packs.action.install"),
@@ -573,6 +597,64 @@ def main(argv: Optional[List[str]] = None) -> int:
             if action is None:
                 sys.stderr.write("agents-kit: %s\n" % tr.t("err.packs_action_required"))
                 return 2
+            if action == "list":
+                data = collect_packs_list(tr, kind=args.kind)
+                if args.as_json:
+                    _print_json(data)
+                else:
+                    sys.stdout.write(tr.t("packs.list_title") + "\n")
+                    sys.stdout.write(tr.t("packs.list_profiles", count=len(data["profiles"])) + "\n")
+                    for profile in data["profiles"]:
+                        sys.stdout.write(
+                            "  %-18s %3d  %s\n"
+                            % (profile["name"], profile["pack_count"], profile["description"])
+                        )
+                    sys.stdout.write(tr.t("packs.list_entries", count=data["total"]) + "\n")
+                    for entry in data["entries"]:
+                        summary = entry.get("summary") or ""
+                        line = "  %-38s %-7s %s" % (entry.get("id", ""), entry.get("kind", ""), summary)
+                        if entry.get("requires"):
+                            line += " [requires: %s]" % ", ".join(entry["requires"])
+                        sys.stdout.write(line + "\n")
+                return 0
+            if action == "info":
+                data = collect_pack_info(args.selector, tr)
+                if args.as_json:
+                    _print_json(data)
+                else:
+                    if data.get("type") == "profile":
+                        sys.stdout.write(tr.t("packs.info_profile", name=data["name"]) + "\n")
+                        sys.stdout.write(tr.t("packs.info_description", value=data.get("description", "")) + "\n")
+                        sys.stdout.write(tr.t("packs.info_packs", count=len(data.get("packs") or [])) + "\n")
+                        for pack_id in data.get("packs") or []:
+                            sys.stdout.write("  " + pack_id + "\n")
+                    else:
+                        sys.stdout.write(tr.t("packs.info_pack", name=data.get("id", "")) + "\n")
+                        sys.stdout.write(tr.t("packs.info_kind", value=data.get("kind", "")) + "\n")
+                        if data.get("category"):
+                            sys.stdout.write(tr.t("packs.info_category", value=data["category"]) + "\n")
+                        if data.get("tier"):
+                            sys.stdout.write(tr.t("packs.info_tier", value=data["tier"]) + "\n")
+                        if data.get("summary"):
+                            sys.stdout.write(tr.t("packs.info_summary", value=data["summary"]) + "\n")
+                        if data.get("tags"):
+                            sys.stdout.write(tr.t("packs.info_tags", value=", ".join(data["tags"])) + "\n")
+                        if data.get("requires"):
+                            sys.stdout.write(tr.t("packs.info_requires", value=", ".join(data["requires"])) + "\n")
+                        if data.get("required_by"):
+                            sys.stdout.write(tr.t("packs.info_required_by", value=", ".join(data["required_by"])) + "\n")
+                        if data.get("profiles"):
+                            sys.stdout.write(tr.t("packs.info_profiles", value=", ".join(data["profiles"])) + "\n")
+                        sys.stdout.write(
+                            tr.t("packs.info_installable", value=tr.t("yes") if data.get("installable") else tr.t("no")) + "\n"
+                        )
+                        if data.get("files"):
+                            sys.stdout.write(tr.t("packs.info_files", count=len(data["files"])) + "\n")
+                            for item in data["files"]:
+                                sys.stdout.write(
+                                    "  %s <- %s\n" % (item.get("destination", ""), item.get("source", ""))
+                                )
+                return 0
             if action == "install":
                 data = run_packs_install(
                     repo,

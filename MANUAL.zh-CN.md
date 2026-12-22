@@ -60,6 +60,8 @@ agents-kit init --memory sqlite-fts5            # 离线 stdlib 兜底后端
 ### 1.2 日常命令
 
 ```bash
+agents-kit packs list                   # 列出内置 profiles 与 pack 目录条目
+agents-kit packs info standard          # 查看 profile（packs/闭包）或 pack id（元数据/文件）
 agents-kit packs install minimal        # 将精选预设安装到 .agents/（profile 或 pack id）
 agents-kit packs install skills/review-change  # 工作流包会自动安装必需专项技能包
 agents-kit packs install skills/repo-audit --dry-run --diff  # 预览源安装

@@ -32,6 +32,8 @@ KIND_ALIASES = {
     "memorys": "memory",
     "memory": "memory",
 }
+CATALOG_KIND_ALIASES = dict(KIND_ALIASES)
+CATALOG_KIND_ALIASES.update({"configs": "config", "config": "config"})
 
 
 def _sha256_bytes(data: bytes) -> str:
@@ -58,6 +60,128 @@ def load_profile(name: str) -> Optional[Dict[str, Any]]:
         raise ConfigError("cannot read preset profile %s: %s" % (rel, exc))
     if not isinstance(data, dict) or not isinstance(data.get("packs"), list):
         raise ConfigError("preset profile %s must contain a packs list" % rel)
+    return data
+
+
+def _profile_names() -> List[str]:
+    names: List[str] = []
+    for rel in resources.list_files(PROFILE_DIR_REL):
+        if not rel.endswith(".json"):
+            continue
+        name = posixpath.basename(rel)[:-5]
+        if name and name not in names:
+            names.append(name)
+    return sorted(names)
+
+
+def _profile_info(name: str) -> Optional[Dict[str, Any]]:
+    profile = load_profile(name)
+    if profile is None:
+        return None
+    packs = [str(item) for item in profile.get("packs") or []]
+    return {
+        "name": name,
+        "description": str(profile.get("description") or ""),
+        "packs": packs,
+        "pack_count": len(packs),
+    }
+
+
+def _kind_counts(entries: List[Dict[str, Any]]) -> Dict[str, int]:
+    counts: Dict[str, int] = OrderedDict()
+    for entry in entries:
+        kind = str(entry.get("kind") or "")
+        counts[kind] = counts.get(kind, 0) + 1
+    return counts
+
+
+def _entry_view(entry: Dict[str, Any]) -> Dict[str, Any]:
+    keys = ("id", "kind", "path", "category", "summary", "tags", "tier", "requires")
+    return {key: entry[key] for key in keys if key in entry}
+
+
+def collect_packs_list(tr: Translator, kind: Optional[str] = None) -> Dict[str, Any]:
+    """Read-only catalog listing for profiles and pack entries."""
+    kind_filter = None
+    if kind is not None and str(kind).strip():
+        raw = str(kind).strip().lower()
+        kind_filter = CATALOG_KIND_ALIASES.get(raw)
+        if not kind_filter:
+            raise ConfigError(tr.t("err.packs_unknown_kind", kind=kind))
+    index = load_index()
+    entries = [_entry_view(entry) for entry in index.get("entries") or []]
+    counts = _kind_counts(entries)
+    filtered = [entry for entry in entries if kind_filter is None or entry.get("kind") == kind_filter]
+    profiles = []
+    for name in _profile_names():
+        info = _profile_info(name)
+        if info is not None:
+            profiles.append(info)
+    return {
+        "schema": 1,
+        "kind": kind_filter,
+        "profiles": profiles,
+        "entries": filtered,
+        "total": len(filtered),
+        "counts": counts,
+    }
+
+
+def collect_pack_info(selector: str, tr: Translator) -> Dict[str, Any]:
+    """Read-only detail for a profile name or pack id."""
+    value = str(selector or "").strip()
+    if not value:
+        raise ConfigError(tr.t("err.packs_info_selector_required"))
+    index = load_index()
+    entries = _entry_map(index)
+    if "/" not in value:
+        profile = _profile_info(value)
+        if profile is not None:
+            selected, _profiles = resolve_selectors([value], index, tr)
+            selected_views = [_entry_view(entry) for entry in selected]
+            return {
+                "schema": 1,
+                "type": "profile",
+                "name": value,
+                "description": profile["description"],
+                "packs": profile["packs"],
+                "resolved": [entry["id"] for entry in selected_views],
+                "counts": _kind_counts(selected_views),
+            }
+    entry = entries.get(value)
+    if entry is None:
+        raise ConfigError(tr.t("err.packs_unknown_selector_general", selector=value))
+    files: List[Dict[str, str]] = []
+    installable = True
+    try:
+        for source_rel, dest_rel in _pack_files(entry):
+            files.append({"source": source_rel, "destination": dest_rel})
+    except ConfigError:
+        installable = False
+    required_by = sorted(
+        str(other_id)
+        for other_id, other in entries.items()
+        if value in [str(item) for item in (other.get("requires") or [])]
+    )
+    profiles = []
+    for name in _profile_names():
+        try:
+            selected, _profile_names_used = resolve_selectors([name], index, tr)
+        except ConfigError:
+            continue
+        if any(str(item.get("id")) == value for item in selected):
+            profiles.append(name)
+    data = _entry_view(entry)
+    data.update(
+        {
+            "schema": 1,
+            "type": "pack",
+            "installable": installable,
+            "files": files,
+            "required_by": required_by,
+            "profiles": profiles,
+        }
+    )
     return data
 
 

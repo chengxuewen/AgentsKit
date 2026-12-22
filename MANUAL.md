@@ -60,6 +60,8 @@ Add `agents-kit check` to pre-commit/CI and pin the same version.
 ### 1.2 Daily commands
 
 ```bash
+agents-kit packs list                   # list built-in profiles and pack catalog entries
+agents-kit packs info standard          # inspect a profile (packs/closure) or pack id (metadata/files)
 agents-kit packs install minimal        # install curated presets into .agents/ (profile or pack ids)
 agents-kit packs install skills/review-change  # workflow pack auto-installs required specialist skill packs
 agents-kit packs install skills/repo-audit --dry-run --diff  # preview source install

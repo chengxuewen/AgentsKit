@@ -280,6 +280,8 @@ agents-kit sync    [--dry-run] [--prune] [--diff] [--worktrees] [--repo PATH]
                    [--source PATH] [--target-root PATH] [--targets PATH]
 agents-kit check   [--staged] [--worktrees] [--nested] [--json] [--repo PATH]
                    [--source PATH] [--target-root PATH] [--targets PATH]
+agents-kit packs list  [--kind KIND] [--json] [--repo PATH]
+agents-kit packs info  <profile|pack-id> [--json] [--repo PATH]
 agents-kit packs install <profile|pack-id...> [--only KINDS] [--dry-run] [--diff] [--force] [--adopt]
 agents-kit packs install --declared [--only KINDS] [--dry-run] [--diff] [--force] [--adopt]
                    [--repo PATH]
@@ -310,6 +312,8 @@ agents-kit dev install-cache [artifact] [--allow-unverified] [--repo PATH]
 ```
 
 说明：`--lang` 是全局界面语言（`en` 默认，`zh-CN` 支持）；`init --languages` 选择并物化语言规则包（如 `rust,cpp`）到 `.agents/rules/<lang>/`，同时物化已声明的默认规则包（`rules/common`）；未知包在任何写入前退出 2。`init --mcp` 默认生成显式 4 项（按 catalog 默认：codegraph/serena 启用，playwright/mcap 禁用）并生成可执行 launcher 模板。`init --memory [BACKEND]` 选择记忆后端（只写参数时默认 `basic-memory`，可选 `reme`、`sqlite-fts5`、`markdown`、`none`），写入 `targets.json.memory`，并对非 `none` 后端通过初始 packs 物化五个记忆模板与 `skills/memory-curation`；未知后端在任何写入前退出 2。`mcp enable/disable` 只修改 `<repo>/.agents/mcp.json`，成功后提示 `sync`/`check` 下一步；未知名称或未初始化仓库退出 2；派生 memory 服务器名由 `targets.json.memory` 管理，不能在此切换。`--repo` 不合法退出 2。
+`packs list` 与 `packs info` 为只读目录命令，无需初始化项目即可运行：`list` 返回 profiles（name/description/pack_count）、过滤后的目录条目（`id/kind/path/category/summary/tags/tier/requires`）、总数与计数（`--kind` 接受 rules/skill/agent/team/memory/config 及复数别名；未知类别退出 2）；`info` 接受 profile 名称（返回 `type: "profile"`、packs、展开后的闭包 id 与计数）或 pack id（返回 `type: "pack"`、目录字段以及 `installable`、可安装类别的解析文件 `files[{source,destination}]`、`required_by` 与 `profiles`）；未知或空 selector 返回本地化错误并退出 2。JSON 输出排序确定。
+
 `packs install` 将位置参数解析为 `packs/profiles/<name>.json`（无 `/`）或 `packs/index.json` pack id（`rules/<pack>`、`skills/<name>`、`agents/<role>`、`teams/<team>`、`memorys/<name>`）；选择工作流技能包会传递展开其声明的 `requires` 专项技能包（ADR-0037）；编写 checkout 中内容解析自 `.agents/`，发布产物解析自组装嵌入的 `packs/` 资产（ADR-0029），可用 `--only`（`rules,skills,agents,teams,memorys`）过滤；`--declared` 改为选择 `.agents/targets.json.packs` 声明的 pack id（与位置 selector 互斥；未声明任何 pack 时退出 2）。它把所选文件复制到 `<repo>/.agents/`，向 `targets.json.packs` 去重追加已安装 pack id，并写入 `.agents/kit.lock` 的 `packs` 账本（dev 模式不写）。内容相同的已有文件跳过；磁盘哈希等于 lock 旧哈希的已管理文件可安全更新；不同或来源不明的文件默认保留并报冲突（退出 1，且本次不写入任何文件），除非 `--force` 或 `--adopt`。`--adopt` 将内容不同的普通文件记录为显式本地覆盖（`overridden: true` + pack 基线哈希）并安装缺失 pack 文件；symlink/目录与跨 pack 冲突仍不可强制。`--force` 覆盖差异文件并清除覆盖状态。`--dry-run`/`--diff` 可预览。`packs install` 需要已初始化项目，只写 `.agents/` 与 targets 文件。修改 pack 源后，自举/声明项目使用 `packs install --declared` 刷新（已有定制的仓库首次自举加 `--adopt`）；`PACK_SOURCE_UPDATED` warning 指出过期物化副本或覆盖基线。使用 `--dry-run --diff` 时，若已记录覆盖对应的上游 pack 内容相对基线变化，额外输出本地覆盖（`a/... (local override)`）到当前上游内容（`b/... (upstream <pack>)`）的只读 unified diff，绝不自动合并或覆盖。
 
 ### 3.2 退出码
