@@ -1,6 +1,6 @@
 # ADR-0012：顶层 Pack/Template 编写源 + 构建时嵌入包资源
 
-- 状态：Accepted (2026-12-21，用户逐项裁决通过)
+- 状态：Accepted (2026-12-21，用户逐项裁决通过；已由 ADR-0029/ADR-0030 修订)
 - 相关：[docs/zh-CN/adr/0010-launcher-catalog-snapshot-separation.md](0010-launcher-catalog-snapshot-separation.md)、[PROTOCOL.zh-CN.md](../../../PROTOCOL.zh-CN.md)、[.agents/memorys/decisions.md](../../../.agents/memorys/decisions.md)
 
 ## 背景

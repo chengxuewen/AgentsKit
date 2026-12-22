@@ -45,7 +45,7 @@ python3 -m agents_kit --repo /path/to/project check --json
 
 ```bash
 cd /path/to/project
-AGENTS_KIT_DEV=/path/to/AgentsKit tools/agents-kit check --staged
+AGENTS_KIT_DEV=/path/to/AgentsKit tools/agents-kit check --json   # `--staged` is planned (reserved, exit 2)
 AGENTS_KIT_DEV=/path/to/AgentsKit tools/agents-kit sync --dry-run --diff
 ```
 
@@ -74,11 +74,12 @@ Or push a branch/tag and use `uvx --from git+...@<commit>`; a `scripts/dev.py re
 
 ```bash
 python3 scripts/build_release.py --version 0.2.0rc1
-python3 -m agents_kit dev install-cache dist/agents-kit-0.2.0rc1.pyz
 cp -a /path/to/project /tmp/project-rc
-python3 -m agents_kit --repo /tmp/project-rc upgrade --to 0.2.0rc1
-python3 -m agents_kit --repo /tmp/project-rc sync
-python3 -m agents_kit --repo /tmp/project-rc check
+# `upgrade --to` is still a placeholder (exit 2); validate with the current checkout/RC CLI:
+PYTHONPATH=$PWD python3 -m agents_kit --repo /tmp/project-rc sync
+PYTHONPATH=$PWD python3 -m agents_kit --repo /tmp/project-rc check --json
+# Optional local cache install for shim tests:
+python3 -m agents_kit dev install-cache dist/agents-kit-0.2.0rc1.pyz
 ```
 
 ## Commit Checks and Self-Governance
@@ -86,14 +87,14 @@ python3 -m agents_kit --repo /tmp/project-rc check
 - Python version: `.python-version` pins `3.8.19` for `pyenv`/`pyenv-win`; use `pyenv local 3.8.19` or a venv/uv environment. Wrappers/shims select `AGENTS_KIT_PYTHON` first (when set), else `python3`/`python` (Windows `py -3`), and fail with exit 2 unless Python >=3.8. `./scripts/verify.sh` (Windows `scripts\verify.cmd`) runs check + doc links + full tests; `scripts/build-release.sh|.cmd` builds the self-contained pyz.
 - Install local hooks once per clone: `./scripts/install-hooks.sh` (sets `core.hooksPath=.githooks`). `.githooks/commit-msg` validates via `python3 scripts/commit-lint.py --message-file "$1"`; `.githooks/pre-commit` runs `agents-kit check`, relative Markdown link checks and the full unittest suite. `.github/workflows/ci.yml` runs the same checks on Ubuntu/macOS/Windows × Python 3.8/3.12 with `AGENTS_KIT_FORBID_DEV=1`.
 - Rules and sources: [docs/commit-conventions.md](commit-conventions.md) / [zh-CN](zh-CN/commit-conventions.md). Format `<type>(<scope>): <subject>`; allowed types `feat/fix/docs/refactor/test/chore/build/ci/perf/revert/style`; English lowercase imperative subject <= 72 chars, no trailing period; body explains what/why and actual validation (required by default per `.commitlint.json`); footers `BREAKING CHANGE:`/`Refs:`/`Closes:` etc.; one logical change per commit; never bypass hooks with `--no-verify`.
-- This repository dogfoods `.agents/` (targets, MCP config, rules, skills, roles, memorys) with `AGENTS.md` as hub; generated MCP files, OpenCode v2 role cards, root AGENTS marker regions (`agents-skills`/`agents-memory`) and stale detection come from `sync`/`check` (use `sync --prune` for removed sources). `packs install` materializes built-in presets into a project `.agents/`; this repository self-hosts its declared packs with a tracked `.agents/kit.lock` and recorded local overrides: `PYTHONPATH=. python3 -m agents_kit --repo . packs install --adopt rules/common skills/repo-audit skills/self-governance skills/doc-audit skills/adjudication-walkthrough` (ADR-0024). Explicit multi-level workspaces use `.agents/workspace.json` with `workspace list/validate/check/sync` (ADR-0020). See [AGENTS.md](../AGENTS.md), [ADR-0006](adr/0006-commit-conventions-and-self-governance.md), [ADR-0019](adr/0019-packs-install-and-multihost-adapters.md) and [ADR-0020](adr/0020-multi-workspace-manifest.md).
+- This repository dogfoods `.agents/` (targets, MCP config, rules, skills, roles, memorys) with `AGENTS.md` as hub; generated MCP files, OpenCode v2 role cards, root AGENTS marker regions (`agents-skills`/`agents-memory`) and stale detection come from `sync`/`check` (use `sync --prune` for removed sources). `packs install` materializes built-in presets into a project `.agents/`; this repository authors and self-hosts the full pack capability set once under `.agents/` with a tracked `.agents/kit.lock` and zero recorded overrides: project-specific rules live in `.agents/rules/agentskit/*`, built-in content is 17 rule packs / 46 skills / 26 roles / 10 teams in `.agents/` (memory templates remain seeds in `packs/memorys/`), and `packs/` is a thin catalog/profiles/templates/metadata layer with no duplicated content. Release builds assemble the logical embedded `packs/` tree from `.agents/`; refresh ledger/metadata with `packs install --declared`; `status --json.lock.packs_health` reports clean/stale/modified/missing/overridden/override_source_updated/source_unavailable health, and the self-host test enforces clean health, full capability availability and no duplicate pack content (ADR-0024/ADR-0028/ADR-0029/ADR-0030). Explicit multi-level workspaces use `.agents/workspace.json` with `workspace list/validate/check/sync` (ADR-0020). See [AGENTS.md](../AGENTS.md), [ADR-0006](adr/0006-commit-conventions-and-self-governance.md), [ADR-0019](adr/0019-packs-install-and-multihost-adapters.md) and [ADR-0020](adr/0020-multi-workspace-manifest.md).
 
 ## Guardrails
 
-1. Dev never writes `.agents/kit.lock`; only released `upgrade` may update it.
+1. Dev never writes `.agents/kit.lock`; non-dev `packs install` writes the `packs` ledger, while full-lock `upgrade` is planned (placeholder exit 2).
 2. Generated files never embed kit version.
 3. CI/prod pre-commit sets `AGENTS_KIT_FORBID_DEV=1`; dev/bin overrides exit 2.
-4. `sync` supports `--dry-run --diff`; warn or require `--force` on dirty worktree.
+4. `sync` supports `--dry-run --diff`; dirty-worktree `--force` gating is planned (not implemented).
 5. Guards (canonical tree, symlinks, forbidden_paths) apply in dev mode too.
 6. Use read-only `check/status` on real repos; test writes in worktree/copy first.
 7. If dev CLI schema is newer than project lock, report migration requirement rather than writing incompatible output.

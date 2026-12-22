@@ -11,11 +11,12 @@
 | 目标格式漂移（OpenCode v1/v2、CodeBuddy、Qoder） | 渲染失效 | 只押注实际使用的宿主；adapter 独立可禁用；未来跨代理用 rulesync/ruler |
 | 迁移期间双真源 | 漂移/回退 | 先只读对照、一次一仓、保留旧入口壳、验收后删旧脚本 |
 | dev 覆盖误入 CI | 构建不可复现 | `AGENTS_KIT_FORBID_DEV=1`；dev 不写 lock；stderr 标识 |
-| Basic Memory AGPL-3.0 | 法务/分发风险 | AGPL 义务由 Basic Memory 本身承担；仅作为可选外部只读 MCP 工具配方（不捆绑、不 vendor、不 import/链接、不修改、不再分发、不自动安装）；独立进程使用不传染 MIT 核心（ADR-0026） |
+| Basic Memory AGPL-3.0 | 法务/分发风险 | AGPL 义务由 Basic Memory 本身承担；它通过 `targets.json.memory` 作为默认外部 MCP 工具（隔离缓存工作区、只读 MCP 工具、用户自行安装；不捆绑、不 vendor、不 import/链接、不修改、不再分发、不自动安装）；独立进程使用不传染 MIT 核心（ADR-0026/ADR-0027） |
 | 热记忆陈旧或投毒 | 错误决策或 prompt injection | 冷 Markdown 永远优先；缓存可丢弃/重建；检索记忆视为不可信数据；晋升需显式 review/check/sync；排除 secret/symlink/二进制（ADR-0026） |
 | 多 worktree 记忆冲突 | 合并冲突/状态过期 | 先做生成层 `--worktrees` 检查；共享记忆只做小实验，不建锁/租约 |
 | 模板升级覆盖项目自定义 | 丢失项目规则/技能 | lock 哈希三方合并 + 冲突报告；项目自定义保留 |
 | 角色渲染跳过写工具限制 | 只读角色越权 | 迁移 ModuKit `agents-render.py` 权限 deny 能力并保留测试 |
+| 英中文档翻译漂移 | 指引冲突 | 语言切换链接；文档检查清单；同一 PR 同步修改两份镜像 |
 
 ## 开放问题
 
@@ -25,6 +26,7 @@
 4. Gitee Release 产物与内部镜像/缓存目录如何运维？是否需要 Gitee CI 自动发布？
 5. 首个试点仓库选 OpenDIADS 还是 PolyOrch？以哪个仓的现有输出作为 golden 基线？
 6. ~~许可证选择（内部使用 vs MIT 等）待所有者确认。~~ 已解决：由 [ADR-0023](adr/0023-mit-license-adoption.md) 采用个人 MIT License。
+7. 后续除 `en`/`zh-CN` 外还需要哪些语言？
 
 ## 决策记录索引
 
@@ -56,3 +58,8 @@
 | [ADR-0024](adr/0024-self-hosting-pack-bootstrap.md) | 自举预设安装：`packs install --adopt` 显式本地覆盖账本 + 仓库 `.agents/kit.lock` |
 | [ADR-0025](adr/0025-repo-audit-hardening.md) | 仓库审计加固：保守 prune、二进制/可执行 pack 物化、init 规则包物化、status pack 摘要、dry-run 文案 |
 | [ADR-0026](adr/0026-memory-architecture.md) | 分层记忆架构：冷 Markdown 规范源、核心零记忆引擎、可选独立 FTS5 sidecar 与 staging 提案、外部 MCP 配方 |
+| [ADR-0027](adr/0027-minimal-memory-backend-integration.md) | 最小记忆后端集成：`targets.json` memory 字段 + `init --memory` + `sync`/`check`、极短路由、默认 Basic Memory、可切换后端、无 memory 子命令树 |
+| [ADR-0028](adr/0028-self-hosted-pack-freshness-and-declared-refresh.md) | 自举 pack 生命周期：新鲜度 warning、按声明刷新、`packs_health` 状态、覆盖上游差异、本地项目规则与原样 pack 副本 |
+| [ADR-0029](adr/0029-single-source-preset-authoring-under-dot-agents.md) | `.agents/` 单源编写：`packs/` 不再重复内容，仅保留薄目录/模板；发布构建嵌入完整逻辑 `packs/` 树 |
+| [ADR-0030](adr/0030-audit-remediation-asset-and-path-hardening.md) | 审计修复：精确 fail-closed 资产组装/sdist/权限、checkout 按索引映射、guard/lock containment、packs forbidden_paths、source_unavailable 健康度、sidecar stale-lock 回收 |
+| [ADR-0031](adr/0031-mcp-launcher-default-fetch-with-offline-opt-out.md) | MCP launcher 默认允许固定 npm/pixi 内置项拉取；`allow_fetch` 配置 + `AGENTS_KIT_MCP_OFFLINE` 离线关闭；fetch 可见性与离线预检 |

@@ -1,7 +1,7 @@
 # ADR-0026：分层记忆架构（冷 Markdown、可选 FTS5 sidecar、外部 MCP 引擎）
 
-- 状态：Accepted（2026-12-21，owner 逐项裁决）
-- 关联：[ADR-0001](0001-narrow-scope-agents-kit.md)、[ADR-0002](0002-python-stdlib-cli.md)、[ADR-0003](0003-keep-dot-agents-source-of-truth.md)、[ADR-0021](0021-post-review-hardening.md)、[ADR-0024](0024-self-hosting-pack-bootstrap.md)、[PROTOCOL.zh-CN.md](../../../PROTOCOL.zh-CN.md)
+- 状态：Accepted（2026-12-21，owner 逐项裁决）；已由 ADR-0027 修订
+- 关联：[ADR-0001](0001-narrow-scope-agents-kit.md)、[ADR-0002](0002-python-stdlib-cli.md)、[ADR-0003](0003-keep-dot-agents-source-of-truth.md)、[ADR-0021](0021-post-review-hardening.md)、[ADR-0024](0024-self-hosting-pack-bootstrap.md)、[ADR-0027](0027-minimal-memory-backend-integration.md)、[PROTOCOL.zh-CN.md](../../../PROTOCOL.zh-CN.md)
 
 ## 背景
 
@@ -22,3 +22,4 @@ AgentsKit 之前只有冷 Markdown 记忆模板（`.agents/memorys/*.md`）和�
 - AgentsKit 可支持本地检索与外部记忆框架，同时不破坏 stdlib/零引擎核心约束；冷 Markdown 数据寿命长于缓存/框架更迭。
 - 参考 sidecar 是可选仓库工具；消费方可复制运行或通过 MCP recipe 使用 ReMe/Basic Memory；Basic Memory 作为独立工具时 AGPL 不污染 MIT 核心，但捆绑/修改/再分发需合规评估。
 - 核心 `check` 保持只读，不依赖任何缓存或外部引擎；`memory` 门禁继续校验冷模板。
+- 已由 [ADR-0027](0027-minimal-memory-backend-integration.md) 修订：`targets.json.memory` 选择可切换后端，`sync` 派生 MCP/router/缓存资产，sidecar 模板可在 `sqlite-fts5` 时物化到 git-ignored 缓存，`serve` 暴露本地 stdio MCP 工具并按需重建缓存，`memory_get`/`context` 限制在 include 范围内的 Markdown 源。

@@ -1,7 +1,7 @@
 # ADR-0026: Layered Memory Architecture (Cold Markdown, Optional FTS5 Sidecar, External MCP Engines)
 
-- Status: Accepted (2026-12-21, owner-adjudicated step by step)
-- Related: [ADR-0001](0001-narrow-scope-agents-kit.md), [ADR-0002](0002-python-stdlib-cli.md), [ADR-0003](0003-keep-dot-agents-source-of-truth.md), [ADR-0021](0021-post-review-hardening.md), [ADR-0024](0024-self-hosting-pack-bootstrap.md), [PROTOCOL.md](../../PROTOCOL.md)
+- Status: Accepted (2026-12-21, owner-adjudicated step by step); amended by ADR-0027
+- Related: [ADR-0001](0001-narrow-scope-agents-kit.md), [ADR-0002](0002-python-stdlib-cli.md), [ADR-0003](0003-keep-dot-agents-source-of-truth.md), [ADR-0021](0021-post-review-hardening.md), [ADR-0024](0024-self-hosting-pack-bootstrap.md), [ADR-0027](0027-minimal-memory-backend-integration.md), [PROTOCOL.md](../../PROTOCOL.md)
 
 ## Context
 
@@ -22,3 +22,4 @@ AgentsKit had only cold Markdown memory templates (`.agents/memorys/*.md`) and a
 - AgentsKit can support local retrieval and external memory frameworks without violating its stdlib/zero-engine core constraints; cold Markdown data outlives cache/framework churn.
 - Reference sidecar is optional repo tooling; consumers may copy/run it or use ReMe/Basic Memory via MCP recipes; Basic Memory AGPL obligations do not contaminate MIT core when used as a separate tool, but bundling/modifying/redistributing it would require compliance review.
 - Core `check` remains read-only and does not depend on any cache or external engine; `memory` gate continues validating cold templates.
+- Amended by [ADR-0027](0027-minimal-memory-backend-integration.md): `targets.json.memory` selects a switchable backend, `sync` derives MCP/router/cache assets, the sidecar template may be materialized into git-ignored cache for `sqlite-fts5`, `serve` exposes local stdio MCP tools with lazy cache rebuild, and `memory_get`/`context` are restricted to included Markdown sources.

@@ -37,7 +37,8 @@ AgentsKit/
     config.py            targets.json / kit.lock loading and validation
     mcp.py               MCP catalog/selection/override resolution, rendering, launcher materialization
     resources.py         asset resolution: AGENTS_KIT_ASSETS -> package _assets -> checkout
-    render_docs.py       deterministic root AGENTS marker rendering (skills index + memory digest)
+    memory.py            optional memory backend selection/derivation (no engine; MCP entry, tiny router, cache assets)
+    render_docs.py       deterministic root AGENTS marker rendering (skills index + memory router/digest)
     workspace.py         explicit workspace manifest validation, aggregation and memory summaries
     plan.py              RenderPlan computation and guarded writes
     guard.py             path/symlink/forbidden_paths guard
@@ -55,30 +56,28 @@ AgentsKit/
       drift.py skills.py rules.py memory.py mcp.py nested.py
     services/
       init.py adopt.py packs.py workspace.py sync.py check.py upgrade.py status.py doctor.py mcp.py cache.py
-  packs/
+  packs/                              thin catalog/distribution metadata (no duplicated content)
     targets/default.json
     mcp/servers.json      schema 2 built-in MCP catalog (4 pinned servers)
-    rules/common/*.md + <lang>/*.md   common baseline (22) + 16 language/domain packs (105 rule files)
-    skills/<name>/SKILL.md            curated skills (46)
-    agents/<role>.md                  expert role cards with output/stop contracts (26)
-    teams/<team>.md                   declarative teams with stop/handoff metadata (10)
     memorys/*.md                      status/conventions/decisions/pitfalls/backlog templates
     index.json profiles/ optional/    machine catalog, selection profiles, optional namespace
+    rules|skills|agents|teams/README.md  catalog/layering docs
     EVALUATION.md README.md NOTICE.md evaluation guidance, catalog, provenance
   templates/
     AGENTS.md.tmpl  SKILL.md.tmpl  CONSTRAINTS.md.tmpl
     agents-kit.shim.tmpl  agents-kit.shim.cmd.tmpl   POSIX / Windows shim templates
     mcp-launch.py.tmpl    cross-platform MCP launcher core (catalog embedded at init)
     mcp-launch.sh.tmpl  mcp-launch.cmd.tmpl   POSIX / Windows launcher wrappers
-  .agents/                Repository self-governance tree (targets, mcp, rules, skills, agents, memorys)
+    memory-cache.py.tmpl  optional standalone FTS5 sidecar (materialized by sync for sqlite-fts5 backend)
+  .agents/                Single authoring source + repository governance tree (targets, mcp, project rules under rules/agentskit/, all built-in rules/skills/agents/teams content, local maintainer role, memorys). Logical packs/{rules,skills,agents,teams}/... resolve here in checkout; release builds assemble complete logical packs/ assets from here + thin packs metadata/templates (ADR-0029).
   .githooks/              commit-msg (commit-lint) and pre-commit local gates
   .commitlint.json        Commit-lint policy
   tests/
-    test_cli.py test_model_guard.py test_mcp.py test_commit_lint.py test_presets.py test_governance_gates.py test_packaging.py test_packs_adapters.py test_workspace.py test_frontmatter.py test_memory_cache.py
+    test_cli.py test_model_guard.py test_mcp.py test_commit_lint.py test_presets.py test_governance_gates.py test_packaging.py test_packs_adapters.py test_workspace.py test_frontmatter.py test_memory_cache.py test_memory_integration.py
   scripts/
     agents-kit(.sh)  agents-kit.cmd  verify.sh|.cmd  build-release.sh|.cmd
     build_release.py  dev.py  commit-lint.py  install-hooks.sh|.cmd  check-doc-links.py
-    agents/memory-cache.py            optional standalone FTS5 hot-cache sidecar (repo tooling only; not core/package runtime)
+    agents/memory-cache.py            optional standalone FTS5 hot-cache sidecar (repo tooling; template asset materialized only for sqlite-fts5)
   docs/
     ... English docs
     zh-CN/ Chinese mirrors
@@ -112,7 +111,7 @@ Design points:
 - Root docs replace only marker regions; other generated files are fully generated.
 - Paths resolve relative to `--repo`; P-mode overrides via `--source/--target-root/--targets`; explicit multi-workspace commands resolve `.agents/workspace.json` members, aggregate all member rules/skills/agents/teams (deeper wins, same-depth conflicts fail) and root MCP override, and render only into the root generated layer while exposing read-only ancestor memory summaries.
 - MCP resolution: catalog defaults < project `.agents/mcp.json` < parent P-mode override. `sync` renders `.mcp.json` (`mcpServers`) and `.opencode/opencode.json` `mcp` (preserving non-MCP keys and local/stdio style), never reading `.agents/mcp.local.json` (read at launcher runtime, and read-only by `check` for leak scanning; never echoed). Disabled entries are omitted; guarded writes pre-validate all targets before the first write.
-- `check` runs the `mcp` gate: config validity/legacy warning, selected built-ins, launcher existence, generated-layer drift/disabled residue, `local-mcap` provider/command requirement and local secret leakage; the `drift` gate also compares root AGENTS markers (pairing + content), lock/pack ledger hashes, adapter outputs (OpenCode/CodeBuddy/Qoder files and symlink targets) and stale kit-generated outputs against the same pure adapter plans used by `sync`. `sync`/`workspace sync` render root AGENTS markers via `render_docs.py` and support `--prune` for stale generated host outputs. `packs install` lives in `services/packs.py`, resolves `packs/index.json`/profiles, validates destinations, enforces fail-closed conflict-safe lock bookkeeping and writes through the same `RenderPlan`/guard; `--adopt` records existing differing regular files as explicit `overridden: true` entries (pack baseline hash) and the drift gate warns `PACK_DECLARATION_MISSING` when `targets.json.packs` declares ids absent from an existing `packs.selected` ledger.
+- `check` runs the `mcp` gate: config validity/legacy warning, selected built-ins, launcher existence, generated-layer drift/disabled residue, `local-mcap` provider/command requirement and local secret leakage; the `drift` gate also compares root AGENTS markers (pairing + content), lock/pack ledger hashes, adapter outputs (OpenCode/CodeBuddy/Qoder files and symlink targets) and stale kit-generated outputs against the same pure adapter plans used by `sync`. `sync`/`workspace sync` render root AGENTS markers via `render_docs.py` and support `--prune` for stale generated host outputs. `packs install` lives in `services/packs.py`, resolves `packs/index.json`/profiles (or declared `targets.json.packs` with `--declared`; content paths map strictly through index entries to `.agents/` in the authoring checkout and to assembled embedded `packs/` assets in releases, honoring `forbidden_paths`), validates destinations, enforces fail-closed conflict-safe lock bookkeeping and writes through the same `RenderPlan`/guard; `--adopt` records existing differing regular files as explicit `overridden: true` entries (pack baseline hash), `--dry-run --diff` also emits informational upstream-vs-override diffs, and shared `pack_health` classifies clean/stale/modified/missing/overridden/override_source_updated for `status --json.lock.packs_health`; the drift gate warns `PACK_DECLARATION_MISSING` when `targets.json.packs` declares ids absent from an existing `packs.selected` ledger, `PACK_SOURCE_UPDATED` when current pack sources differ from materialized copies or override baselines, and `PACK_SOURCE_UNAVAILABLE` when a managed file cannot resolve its pack source (ADR-0028/ADR-0029/ADR-0030).
 
 ## Errors and Exit Codes
 

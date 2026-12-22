@@ -74,7 +74,7 @@ AgentsKit 面向已经使用 `.agents/` 存放 Agent 治理内容（规则、技
 |---|---|---|
 | CLI / 运行时 / i18n | ✅ 已实现 | Python 3.8+ 标准库，`--lang en|zh-CN`、`AGENTS_KIT_LANG`、`--repo` 校验 |
 | `init`（MCP 骨架 + 初始规则包） | ✅ 已实现 | 写入 `.agents/targets.json`、`.agents/mcp.json`、`.agents/mcp.local.json.example`、跨平台 launcher 文件（`scripts/agents/mcp-launch.py` 核心 + 可执行 `.sh` 与 Windows `.cmd` 包装脚本），并物化声明的初始规则包（`rules/common` + `--languages rules/<lang>`）；其他预设通过 `packs install` 单独安装；`--with-hooks` 为保留参数，使用即退出 2（尚未实现） |
-| `packs install` | ✅ 已实现 | 从内嵌 `packs/` 安装 profile/pack id 到 `.agents/`，支持 `--only`/`--dry-run`/`--diff`/`--force`/`--adopt`；校验 kind 目标前缀/保留文件；更新 `targets.json.packs` 与 `.agents/kit.lock` 的 `packs` 账本（由 `check` 漂移校验）；冲突 fail-closed 不写任何文件（`--force` 不覆盖 symlink/目录/跨 pack 冲突）；`--adopt` 将已有差异文件记录为显式本地覆盖并安装缺失 pack 文件；dev 模式永不写 `kit.lock`。本仓库通过跟踪 `.agents/kit.lock` 实现自举（ADR-0024） |
+| `packs install` | ✅ 已实现 | 从逻辑 `packs/` 资产（编写 checkout 取 `.agents/` 单源；发布产物取组装后的嵌入 `packs/` 树）安装 profile/pack id（或 `--declared` 安装 `targets.json.packs` 中声明的全部 id）到 `.agents/`，支持 `--only`/`--dry-run`/`--diff`/`--force`/`--adopt`；校验 kind 目标前缀/保留文件；更新 `targets.json.packs` 与 `.agents/kit.lock` 的 `packs` 账本（由 `check` 漂移校验，包含 `PACK_SOURCE_UPDATED` 新鲜度 warning）；冲突 fail-closed 不写任何文件（`--force` 不覆盖 symlink/目录/跨 pack 冲突）；`--adopt` 将已有差异文件记录为显式本地覆盖并安装缺失 pack 文件；`--dry-run --diff` 展示覆盖与上游差异；`status --json.lock.packs_health` 报告 clean/stale/modified/missing/overridden/override_source_updated/source_unavailable 健康度；dev 模式永不写 `kit.lock`。本仓库从单源 `.agents/` 全量自举完整能力 profile，跟踪 `.agents/kit.lock`，本地项目规则位于 `.agents/rules/agentskit/`，`packs/` 仅保留薄元数据/模板层（ADR-0024/ADR-0028/ADR-0029/ADR-0030） |
 | `workspace` 子命令 | ✅ 已实现 | 显式 `.agents/workspace.json` schema 1（`members[]` 根 + parent + `inherit`）；`workspace list/validate/check/sync`；根拥有聚合生成层（更深优先、MCP 根覆盖最高），子成员子树（含 `.agents/`）绝不写入，记忆本地可写 + 祖先只读摘要，循环/路径/冲突/深度/源 symlink fail-closed，继承感知成员门禁与 list 有效性一致，根 marker/lock/secret/legacy/stale 检查复用，`--prune`；`--node` 用于 list/check 诊断 |
 | `adopt` | ✅ 仅 MCP/targets 迁移子集 | 检测/迁移旧 targets 路径与 schema 3、MCP schema 1 → schema 2；不做旧脚本清理 |
 | `sync`（MCP + adapters + markers） | ✅ 已实现 | 渲染 `.mcp.json` 与 `.opencode/opencode.json` 的 `mcp`（保留非 MCP 键）、启用宿主适配器：OpenCode v2 agents（`.opencode/agents`，`permissions` 数组，skills 原生读取）、CodeBuddy rules `.md` + 块列表 `paths:`/skills/agents（`.codebuddy/*`）、Qoder rules/skills/agents（`.qoder/*`）以及根 AGENTS `agents-skills`/`agents-memory` markers；可配置 `delivery`（`native|copy|symlink`，默认 copy）；保留二进制/可执行技能资产；拒绝源 symlink；陈旧生成产物告警（`ADAPTER_STALE`）并通过 `--prune` 清理；幂等；支持 `--dry-run`/`--diff`、P-mode、guard。`claude`/`cursor`/`codex` 仍为占位 |
@@ -84,14 +84,16 @@ AgentsKit 面向已经使用 `.agents/` 存放 Agent 治理内容（规则、技
 | `status` / `doctor` | ✅ 已实现 | 只读项目/lock/MCP 摘要与环境/MCP 依赖检查 |
 | `upgrade` | ❌ 占位 | CLI 接受参数，但退出 2 并提示“尚未实现” |
 | `dev install-cache` | ✅ 已实现 | 校验 `agents-kit-<version>.pyz` 文件名并要求同级 `SHA256SUMS`（开发可用 `--allow-unverified`），原子复制到 `AGENTS_KIT_CACHE` / `~/.cache/agents-kit/<version>/`，幂等 |
-| 独立打包 | ✅ 已实现（本地构建） | `scripts/build_release.py` / `scripts/build-release.sh|.cmd` 生成内嵌 `packs/`+`templates/`（`agents_kit/_assets`）的自包含 `.pyz`；`setup.py` 同样把资源嵌入 wheel；`agents_kit/resources.py` 按 env → 包资源 → checkout 解析；尚未发布公共 feed |
+| 独立打包 | ✅ 已实现（本地构建） | `scripts/build_release.py` / `scripts/build-release.sh|.cmd` 生成内嵌组装后的完整逻辑 `packs/` 树 + `templates/`（`agents_kit/_assets`）的自包含 `.pyz`；`setup.py` 同样嵌入组装资产到 wheel；`agents_kit/resources.py` 按 env → 包资源 → checkout 解析（checkout 将逻辑 pack 内容映射到 `.agents/`）；尚未发布公共 feed |
 | 宿主适配器 | ✅ 已实现（3 个宿主） | OpenCode（原生 skills、v2 `permissions` agents）、CodeBuddy（`.md` rules + 块列表 `paths:`、复制 skills、渲染 agents）、Qoder（复制 rules/skills、渲染 agents）；统一执行只读权限降级并拒绝源 symlink。`claude`/`cursor`/`codex` 仍为默认禁用的接口骨架 |
-| 记忆架构 | ✅ 冷存储规范 + 可选 sidecar | `.agents/memorys/*.md` 保持规范源；可选独立 `scripts/agents/memory-cache.py` 在 git-ignored `.cache/agents-kit/memory/` 构建可丢弃 SQLite FTS5 热缓存（`index`/`rebuild`/`search`/`context`/`status`/`propose`），核心不 import/不打包该 sidecar；提案在审核晋升前不写入 `.agents/`；外部引擎仅通过可选 MCP 配方接入（ADR-0026，[docs/zh-CN/10-memory-architecture.md](docs/zh-CN/10-memory-architecture.md)） |
+| 记忆架构 | ✅ 最小后端选择 | `.agents/memorys/*.md` 保持规范源；`targets.json.memory` 选择 `basic-memory`（默认）、`reme`、`sqlite-fts5`、`markdown` 或 `none`；`init --memory` + 已有 `sync` 派生 MCP 服务器条目、极短 `AGENTS.md` memory router（默认不含摘要）与 git-ignored `.cache/agents-kit/memory/<backend>/` 缓存资产；切换只需改一个字段再 `sync`；无 `memory` 子命令树，核心无记忆引擎（ADR-0027，[docs/zh-CN/10-memory-architecture.md](docs/zh-CN/10-memory-architecture.md)） |
 | 自治理与提交 lint | ✅ 已实现 | 本仓库 `.agents/` 树（targets/MCP/rules/skills/role/memorys）、`docs/commit-conventions.*`、`scripts/commit-lint.py`、`.commitlint.json`、`.githooks` 与 `scripts/install-hooks.sh`；AGENTS marker 区域由 `sync`/`check` 生成并校验漂移 |
 
-决策记录见 [ADR-0007](docs/adr/0007-opencode-mcp-format-compatibility.md) 至 [ADR-0026](docs/adr/0026-memory-architecture.md)（涵盖评审后加固、审计/裁决技能、MIT 许可、packs 自举与分层记忆架构），剩余工作跟踪于 [.agents/memorys/backlog.md](.agents/memorys/backlog.md)。上表仅描述当前 v0.1.0 代码行为。
+决策记录见 [ADR-0007](docs/adr/0007-opencode-mcp-format-compatibility.md) 至 [ADR-0031](docs/adr/0031-mcp-launcher-default-fetch-with-offline-opt-out.md)（涵盖评审后加固、审计/裁决技能、MIT 许可、packs 自举/单源编写、分层/最小记忆集成与 MCP launcher 默认 fetch + 离线开关策略），剩余工作跟踪于 [.agents/memorys/backlog.md](.agents/memorys/backlog.md)。上表仅描述当前 v0.1.0 代码行为。
 
-内置预设位于 [`packs/`](packs/README.md)：22 个通用规则 + 16 个语言/领域规则包（105 个规则文件）、46 个技能、26 个带输出/停止契约的专家角色、10 个带停止/交接元数据的声明式专家团、5 个记忆模板、机器可读 [`index.json`](packs/index.json)、5 个 [`profiles`](packs/profiles/full.json) 以及经审核的 [`optional/`](packs/optional/README.md) 命名空间。调研记录见 [docs/zh-CN/09-preset-landscape.md](docs/zh-CN/09-preset-landscape.md)，评测指引见 [packs/EVALUATION.md](packs/EVALUATION.md)，来源署名见 [packs/NOTICE.md](packs/NOTICE.md)。它们是规范预设源；通过 `agents-kit packs install <profile|pack-id...>` 安装进消费方 `.agents/`（profile 已对角色/团队/技能引用闭合）。
+内置预设在 [`.agents/`](.agents/targets.json) 下单源编写（规则/技能/角色/专家团内容；[ADR-0029](docs/adr/0029-single-source-preset-authoring-under-dot-agents.md)）；[`packs/`](packs/README.md) 是薄目录/分发层，包含 5 个记忆模板、机器可读 [`index.json`](packs/index.json)、5 个 [`profiles`](packs/profiles/full.json)、[`optional/`](packs/optional/README.md)、元数据与分类文档。发布构建按索引条目从 `.agents/` 组装完整逻辑 `packs/` 资产树，消费方继续使用稳定的嵌入 packs 布局并通过 `agents-kit packs install <profile|pack-id...>` 安装（profile 已对角色/团队/技能引用闭合）。调研记录见 [docs/zh-CN/09-preset-landscape.md](docs/zh-CN/09-preset-landscape.md)，评测指引见 [packs/EVALUATION.md](packs/EVALUATION.md)，来源署名见 [packs/NOTICE.md](packs/NOTICE.md)。
+
+记忆后端快速开始：`agents-kit init --memory`（默认 `basic-memory`），或在 `.agents/targets.json` 加 `"memory": "basic-memory"` 后运行 `agents-kit sync`；切换后端只需修改该字段并重跑 `sync`。外部框架由用户自行安装（`basic-memory` / `reme`；ReMe 是高级后端，需另行配置 LLM/embedding 与导入）；`markdown` 无需外部框架；`sqlite-fts5` 在 `sync` 物化 sidecar 后使用 Python 标准库 `sqlite3`/FTS5（无需外部框架可执行文件）。详见 [docs/zh-CN/10-memory-architecture.md](docs/zh-CN/10-memory-architecture.md)。
 
 ---
 
@@ -100,14 +102,14 @@ AgentsKit 面向已经使用 `.agents/` 存放 Agent 治理内容（规则、技
 - **运行时**：仅需 Python 3.8+；无第三方运行时依赖。
 - **Python 版本锚定（开发）**：`.python-version` 固定 `3.8.19`（pyenv/pyenv-win）；用 `pyenv local 3.8.19`（或 venv/uv）选择。包装脚本/shim 优先读取 `AGENTS_KIT_PYTHON`，若解释器低于 3.8 会明确报错并退出 2。另提供 `scripts/verify.sh`/`.cmd`、`scripts/build-release.sh`/`.cmd`、`scripts/install-hooks.cmd`。
 - **支持平台**：Linux、macOS 与 Windows。CLI 核心为纯 Python；POSIX 使用 `.sh` 包装脚本，Windows 使用 `.cmd` 包装脚本（两者都调用共享的跨平台 Python launcher/核心）。Windows 上请用 `py -3` 或 `python` 替代示例中的 `python3`，用 `scripts\agents-kit.cmd` 替代 `scripts/agents-kit`。
-- **可选 MCP 依赖**（仅在启用并启动对应服务器时需要）：npm 类服务器需要 `node`/`npx`；Serena 需要 `pixi`；`local-playwright` 需要 Chromium/Playwright 浏览器；`local-mcap` 需要 Python 3 与项目自有 provider。`doctor`/`mcp list` 只读探测，绝不自动安装。
+- **可选 MCP 依赖**（仅在启用并启动对应服务器时需要）：npm 类服务器需要 `node`/`npx`；Serena 需要 `pixi`；`local-playwright` 需要 Chromium/Playwright 浏览器；`local-mcap` 需要 Python 3 与项目自有 provider。固定版本的内置 npm/pixi 服务器启动时默认允许拉取/安装；设置 `allow_fetch: false`（`.agents/mcp.json` 或 `.agents/mcp.local.json` 全局/每服务器）或 `AGENTS_KIT_MCP_OFFLINE=1` 可启用严格离线预检/`npx --offline`/`pixi --as-is`。`doctor`/`mcp list` 只读探测并报告 fetch 模式，自身绝不安装/下载。
 - **目标仓库**：`--repo` 路径必须已经存在且是目录。
 
 ### 直接从仓库运行（当前可用）
 
 `git clone` 只是把源码文件下载下来，并不会自动注册全局命令。当前要运行 AgentsKit，需要理清三件事：
 
-1. **Python 如何找到代码**：`python3 -m agents_kit` 只有在当前目录是 checkout 根目录，或 checkout 根目录在 `PYTHONPATH` 中时才可用。checkout 必须保持完整：v0.1.0 会相对 checkout 根目录读取 `packs/`（MCP catalog）与 `templates/`（launcher/shim 模板），因此**不要只复制 `agents_kit/` 目录**。
+1. **Python 如何找到代码**：`python3 -m agents_kit` 只有在当前目录是 checkout 根目录，或 checkout 根目录在 `PYTHONPATH` 中时才可用。checkout 必须保持完整：v0.1.0 会相对 checkout 根目录读取 `packs/`（薄目录/MCP catalog/模板）、`templates/`（launcher/shim 模板）以及 `.agents/{rules,skills,agents,teams}`（通过 `packs/index.json` 解析的内置 pack 单源内容），因此**不要只复制 `agents_kit/` 目录**。
 2. **自定位包装脚本**：`scripts/agents-kit`（POSIX）与 `scripts\agents-kit.cmd`（Windows）会根据自身位置推算出 checkout 根目录，把它加入 `PYTHONPATH`，再执行 `python -m agents_kit "$@"`。它们可在任意工作目录按绝对路径调用，无需安装。`scripts/dev.py` 通过 `sys.executable` 做同样的事。
 3. **要操作哪个项目**：`--repo PATH` 选择的是**目标项目**（默认当前目录），它不是用来定位 AgentsKit 实现的。“AgentsKit 装在哪里”和“修改哪个业务项目”是两件独立的事。
 
@@ -150,7 +152,7 @@ PYTHONPATH=~/tools/AgentsKit python3 -m agents_kit --repo . check --json
 
 Windows 示例使用 `py -3`（已安装 Python Launcher 时）；若 PATH 中只有 `python`，替换为 `python` 即可（两者均为 Python 3.8+）。所有 CLI 子命令、参数、退出码与 JSON 输出在 Windows 上完全一致。
 
-可选：从 checkout 做本地可编辑安装，暴露 `agents-kit` 命令（运行时仍读取该 checkout 的 `packs/` 与 `templates/`）：
+可选：从 checkout 做本地可编辑安装，暴露 `agents-kit` 命令（运行时仍读取该 checkout 的 `packs/`、`templates/` 与 `.agents/` 单源 pack 内容）：
 
 ```bash
 python3 -m pip install -e ~/tools/AgentsKit
@@ -165,13 +167,13 @@ agents-kit --repo /path/to/project check --json
 | **目标仓库内的 Git submodule** | 团队项目 / CI 需要按项目固定 AgentsKit 版本 | `python3 tools/AgentsKit/scripts/dev.py --repo . check --json`（或 `tools/AgentsKit/scripts/agents-kit --repo . ...`） | 在项目历史中精确固定 AgentsKit commit，所有 clone/CI 一致；需要 `git submodule update --init --recursive` 并显式更新 submodule |
 | **Vendored 快照拷贝** | 无法使用 submodule 的离线/审计环境 | 把**整个仓库**复制到 `tools/AgentsKit`（不带 `.git`），通过 `scripts/dev.py`/包装脚本调用 | 离线简单，但升级靠手工、容易漂移；能用 git 时优先 submodule |
 | **Editable 安装** | 单机开发者便利 | `python3 -m pip install -e ~/tools/AgentsKit` 后使用 `agents-kit ...` | 提供稳定命令，但仍依赖 checkout 保留在原路径；不能替代正式发布打包 |
-| **本地 wheel / pyz 产物** | 离线/CI 分发 | `scripts/build_release.py` 或 `python3 -m pip wheel --no-deps --no-build-isolation --wheel-dir dist .`；放入缓存/安装 | 自包含：已把 `packs/` + `templates/` 嵌入包内 `_assets`；公共包索引/uvx/Gitee release 上传仍为后续工作 |
+| **本地 wheel / pyz 产物** | 离线/CI 分发 | `scripts/build_release.py` 或 `python3 -m pip wheel --no-deps --no-build-isolation --wheel-dir dist .`；放入缓存/安装 | 自包含：已把组装后的完整逻辑 `packs/` 树 + `templates/` 嵌入包内 `_assets`；公共包索引/uvx/Gitee release 上传仍为后续工作 |
 
 应避免的放置方式：
 
 - **不要把普通（非 submodule 的）AgentsKit clone 嵌套在目标仓库根目录**，例如 `my-project/AgentsKit`：会产生嵌套 `.git`，容易被误提交或被忽略。请放在兄弟目录，或使用规范的 submodule。
 - **不要把 AgentsKit clone 到目标仓库的 `.agents/` 里**：`.agents/` 是目标项目自己的规范治理树，不是工具安装目录。放在 `tools/AgentsKit` 或 `3rdparty/AgentsKit` 的 submodule 没问题，目标 `.agents/` 仍在目标根目录。
-- **不要只把 `agents_kit/` 复制到别处**：MCP catalog（`packs/mcp/servers.json`）与模板（`templates/`）必须与它保持相对位置。
+- **不要只把 `agents_kit/` 复制到别处**：MCP catalog（`packs/mcp/servers.json`）、模板（`templates/`）与 `.agents/` 单源 pack 内容都必须与它保持相对位置。
 
 ### 从新 clone 到操作目标项目的完整步骤
 
@@ -326,7 +328,7 @@ python3 -m pip wheel --no-deps --no-build-isolation --wheel-dir dist .
 ```
 
 行为：
-- `.pyz` 与 wheel 把顶层 `packs/` + `templates/` 嵌入 `agents_kit/_assets/...`；`agents_kit/resources.py` 按 `AGENTS_KIT_ASSETS` 覆盖 → 包资源 → checkout 回退解析，因此脱离 checkout 后 **init/sync/check/mcp 均可工作**。
+- `.pyz` 与 wheel 把组装后的完整逻辑 `packs/` 树 + `templates/` 嵌入 `agents_kit/_assets/...`；`agents_kit/resources.py` 按 `AGENTS_KIT_ASSETS` 覆盖 → 包资源 → checkout 回退解析（checkout 将逻辑 `packs/{rules,skills,agents,teams}/...` 映射到 `.agents/`），因此脱离 checkout 后 **init/sync/check/mcp 均可工作**。
 - `AGENTS_KIT_MCP_CATALOG` 仍是单文件 catalog 路径覆盖；`AGENTS_KIT_ASSETS` 覆盖整个资产根目录。
 - `dev install-cache` 校验文件名/版本并要求同级 `SHA256SUMS` 条目（本地开发可用 `--allow-unverified`），原子写入且幂等。
 - 尚无公共索引发布/Gitee 上传，`upgrade` 仍待实现；准备好后把本地 `.pyz`/wheel + `SHA256SUMS` 放到内部 feed/缓存即可。
@@ -406,22 +408,29 @@ python3 -m agents_kit --repo /tmp/my-project init \
   --languages rust --languages cpp \
   --hosts opencode,project \
   --mcp local-codegraph,local-serena
+
+# 可选记忆后端：只写 --memory 默认 basic-memory；非 none 后端同时物化
+# .agents/memorys/*.md 与 skills/memory-curation
+python3 -m agents_kit --repo /tmp/my-project init --memory
+python3 -m agents_kit --repo /tmp/my-project init --memory sqlite-fts5
 ```
 
 当前 `init` 实际写入：
 
 ```text
-.agents/targets.json              # schema 3，包含 hosts/packs/forbidden_paths
+.agents/targets.json              # schema 3，包含 hosts/packs/forbidden_paths（及可选 memory）
 .agents/mcp.json                  # schema 2，显式 4 项（或 --mcp 选择）
 .agents/mcp.local.json.example    # 安全的运行期覆盖示例（未启用）
 .agents/rules/common/**           # 已声明默认规则包（已物化）
 .agents/rules/<lang>/**           # 已声明的 --languages 规则包（已物化）
+.agents/memorys/*.md              # 带 --memory（非 none）：5 个记忆模板
+.agents/skills/memory-curation/** # 带 --memory（非 none）：治理技能
 scripts/agents/mcp-launch.py      # 跨平台 MCP launcher 核心（内嵌 catalog）
 scripts/agents/mcp-launch.sh      # POSIX 包装脚本（可执行）
 scripts/agents/mcp-launch.cmd     # Windows 包装脚本
 ```
 
-`init` 尚未写入 `.mcp.json`、`.opencode/opencode.json`、`kit.lock`、技能/角色/团队/记忆模板、根文档或 `tools/agents-kit`；MCP 生成层请运行 `sync`，非规则预设请用 `packs install`。对已存在 `.agents/targets.json` 或 `.agents/mcp.json` 的仓库再次执行 `init` 会退出 2。
+`init` 尚未写入 `.mcp.json`、`.opencode/opencode.json`、`kit.lock`、根文档或 `tools/agents-kit`；请运行 `sync` 生成 MCP 生成层（`targets.json.memory` 设置时包含派生 `memory` 服务器）、极短 memory router 与缓存资产；其他预设请用 `packs install`。对已存在 `.agents/targets.json` 或 `.agents/mcp.json` 的仓库再次执行 `init` 会退出 2。
 
 ---
 
@@ -454,7 +463,8 @@ scripts/agents/mcp-launch.cmd     # Windows 包装脚本
 | `AGENTS_KIT_FORBID_DEV` | 为 `1` 时禁止 `AGENTS_KIT_DEV`/`AGENTS_KIT_BIN`/`--kit-bin`；退出 2 |
 | `AGENTS_KIT_CACHE` | shim 模板使用的缓存目录（默认 `~/.cache/agents-kit`） |
 | `AGENTS_KIT_PYTHON` | sh/cmd 包装脚本、项目 shim 与 MCP launcher 包装的解释器覆盖（必须是 Python >=3.8，运行前会校验） |
-| `AGENTS_KIT_ASSETS` | 资产根目录覆盖（包含 `packs/` 与 `templates/`；默认包内资源，再回退 checkout） |
+| `AGENTS_KIT_ASSETS` | 资产根目录覆盖（包含完整逻辑 `packs/` 树与 `templates/`；默认包内资源，再回退 checkout 将 `.agents/` 编写内容映射到 `packs/`） |
+| `AGENTS_KIT_MCP_OFFLINE` | 设为 `1`（或 `true`/`yes`/`on`）强制 MCP launcher 离线模式（禁用 fetch/install；离线 npm 缓存预检 + `npx --offline`/`pixi --as-is`） |
 | `AGENTS_KIT_MCP_CATALOG` | 可选内部覆盖 MCP catalog JSON 路径（默认从资源/checkout 读取 `packs/mcp/servers.json`） |
 
 退出码：
@@ -469,12 +479,14 @@ scripts/agents/mcp-launch.cmd     # Windows 包装脚本
 
 ```text
 agents-kit init [--languages LANG[,LANG...]]... [--hosts opencode,project]
-                [--with-hooks] [--mcp [<逗号列表>|none|all]] [--repo PATH]
+                [--with-hooks] [--mcp [<逗号列表>|none|all]]
+                [--memory [basic-memory|reme|sqlite-fts5|markdown|none]] [--repo PATH]
 ```
 
 - 基于 `packs/targets/default.json` 创建 `.agents/targets.json` schema 3，只启用 `--hosts` 列出的标签（默认 `opencode,project`）。
 - `--languages` 可重复并拆分逗号值；每项向 `targets.json.packs` 追加 `rules/<lang>` 并在 `.agents/rules/<lang>/` 物化对应规则文件（未知语言包在任何写入前退出 2）。
 - `--mcp`：省略或只写 `--mcp` 时按 catalog `default_enabled` 生成显式 4 项（codegraph/serena 启用，playwright/mcap 禁用）；`all` 全启用；`none` 全禁用；逗号列表仅启用指定内置项。未知名称在写入前退出 2。
+- `--memory`：省略 = 不写 memory 字段（保留旧行为）；只写 `--memory` = `basic-memory`；其他值 `reme`、`sqlite-fts5`、`markdown`、`none`。非 `none` 后端写入 `targets.json.memory`，并向初始 packs 追加五个 `memorys/*` 与 `skills/memory-curation`。未知后端在任何写入前退出 2；随后运行 `sync` 渲染派生 MCP 条目/router/缓存资产。
 - 写入 `.agents/mcp.json` schema 2、`.agents/mcp.local.json.example`、`.agents/targets.json` 以及 launcher 文件 `scripts/agents/mcp-launch.py`（共享核心）、`scripts/agents/mcp-launch.sh`（可执行 POSIX 包装）与 `scripts/agents/mcp-launch.cmd`（Windows 包装）。所有写入目标先过 guard 再统一落盘。
 - `--with-hooks` 为保留参数（尚未实现），使用即退出 2 且不写入文件。
 - `.agents/targets.json` 或 `.agents/mcp.json` 已存在时拒绝并退出 2。
@@ -494,13 +506,16 @@ agents-kit adopt [--check|--write] [--repo PATH]
 ```text
 agents-kit packs install <profile|pack-id...> [--only rules,skills,agents,teams,memorys] [--adopt]
                          [--dry-run] [--diff] [--force] [--repo PATH]
+agents-kit packs install --declared [--only rules,skills,agents,teams,memorys] [--adopt]
+                         [--dry-run] [--diff] [--force] [--repo PATH]
 ```
 
-- 需要已初始化项目（存在 `.agents/targets.json`）；位置参数为内置 profile 名（`minimal`、`standard`、`frontend`、`backend-security`、`full`）或 `packs/index.json` id（`rules/<pack>`、`skills/<name>`、`agents/<role>`、`teams/<team>`、`memorys/<name>`）；`--only` 按类别过滤。
+- 需要已初始化项目（存在 `.agents/targets.json`）；位置参数为内置 profile 名（`minimal`、`standard`、`frontend`、`backend-security`、`full`）或 `packs/index.json` id（`rules/<pack>`、`skills/<name>`、`agents/<role>`、`teams/<team>`、`memorys/<name>`）；`--only` 按类别过滤。`--declared` 选择 `.agents/targets.json.packs` 中已声明的 pack id（与位置 selector 互斥；未声明任何 pack 时退出 2）。
 - 从内嵌 `packs/` 复制所选文件到 `<repo>/.agents/`（`rules/<pack>/**`、`skills/<name>/**`、`agents/*.md`、`teams/*.md`、`memorys/*.md`），字节安全读取（文件系统资源保留二进制与可执行位），去重追加已安装 id 到 `targets.json.packs`，并记录 `.agents/kit.lock` 的 `packs`（`selected[]` 与逐文件 `{sha256, pack}`；本地覆盖额外记录 `"overridden": true` 与 pack 基线哈希）。
-- `--adopt` 用于已有定制项目自举：内容不同的普通文件记录为显式本地覆盖并保留，同时安装缺失 pack 文件；`--force` 将覆盖重置为上游 pack 内容。本仓库自举命令：`PYTHONPATH=. python3 -m agents_kit --repo . packs install --adopt rules/common skills/repo-audit skills/self-governance skills/doc-audit skills/adjudication-walkthrough skills/memory-curation`。
-- 冲突策略：相同内容跳过；磁盘哈希等于上一版 lock 哈希且归属同一 pack 的已管理文件可安全更新；不同/来源不明/跨 pack 文件以及 symlink/目录目标报冲突（退出 1，fail-closed 不写任何文件；symlink/目录与跨 pack 冲突不可用 `--force` 覆盖），除非 `--adopt` 将差异普通文件记录为显式本地覆盖。已记录覆盖在后续安装中保留且不参与 pack 哈希漂移；`--force` 可重置为上游内容。`--dry-run`/`--diff` 只预览不写入。dev 模式永不修改 `kit.lock`（打印警告），仍安装文件与 targets。
-- 未知选择器、未初始化项目、过滤后选择为空均返回本地化错误并退出 2。
+- `--adopt` 用于已有定制项目自举：内容不同的普通文件记录为显式本地覆盖并保留，同时安装缺失 pack 文件；`--force` 将覆盖重置为上游 pack 内容。优先把项目专属规则放到项目自有目录/文件（如 `.agents/rules/agentskit/`），避免整文件覆盖 pack 管理文件；本仓库保持零 pack 覆盖。本仓库自举为单源方式：内置内容只在 `.agents/`（规则/技能/角色/专家团）修改一次，`packs/` 仅保留目录/profiles/模板/元数据，嵌入逻辑 `packs/` 树在发布构建时组装（ADR-0029）。使用 `PYTHONPATH=. python3 -m agents_kit --repo . packs install --declared` 刷新账本/元数据（同路径单源下幂等）。
+- 冲突策略：相同内容跳过；磁盘哈希等于上一版 lock 哈希且归属同一 pack 的已管理文件可安全更新；不同/来源不明/跨 pack 文件以及 symlink/目录目标报冲突（退出 1，fail-closed 不写任何文件；symlink/目录与跨 pack 冲突不可用 `--force` 覆盖），除非 `--adopt` 将差异普通文件记录为显式本地覆盖。已记录覆盖在后续安装中保留且不参与 pack 哈希漂移；`--force` 可重置为上游内容。`--dry-run`/`--diff` 只预览不写入；若已记录覆盖对应的上游 pack 相对基线变化，`--diff` 还会输出本地覆盖（`a/... (local override)`）到当前上游（`b/... (upstream <pack>)`）的只读 unified diff，不自动合并或覆盖。dev 模式永不修改 `kit.lock`（打印警告），仍安装文件与 targets。
+- 未知选择器、未初始化项目、过滤后选择为空、`--declared` 与位置 selector 同时使用、`--declared` 时未声明任何 pack，均返回本地化错误并退出 2。
+- `check` 在当前 pack 内容与未修改受管理文件或已记录覆盖基线不同时报告 `PACK_SOURCE_UPDATED` warning（不导致 `check` 失败）；用 `packs install --declared` 刷新。
 
 ### workspace
 
@@ -582,8 +597,8 @@ Finding 代码：
 agents-kit status [--json] [--repo PATH]
 ```
 
-- 只读项目摘要。人类输出行：工具/版本/来源、仓库、是否已初始化、宿主启停、MCP 启用数量/名称、lock 版本。
-- `--json` 键包括 `tool`（`name/version/source/path/dirty`）、`repo`、`initialized`、`config`（`schema/kit_version/source/locale/packs/hosts/forbidden_paths`）、初始化时的 `config_path`/`legacy_targets_path`、`mcp`（`config_path`、`config_present`、`schema`、`legacy_schema`、`migration_needed`、`launcher`、`total`、`enabled`、`disabled`、`custom`、`generated`）、`lock`（`schema`、`kit_version`、`artifact`、`sha256`、`file_count`、`packs_selected`、`packs_file_count`、`packs_overridden`）与 `errors`。未初始化项目仍退出 0，`initialized: false`。
+- 只读项目摘要。人类输出行：工具/版本/来源、仓库、是否已初始化、宿主启停、MCP 启用数量/名称、记忆后端/MCP 可用性、lock 版本。
+- `--json` 键包括 `tool`（`name/version/source/path/dirty`）、`repo`、`initialized`、`config`（`schema/kit_version/source/locale/packs/hosts/forbidden_paths/memory`）、初始化时的 `config_path`/`legacy_targets_path`、`memory`（`backend`、`configured`、`mcp_enabled`、`mcp_server`、`digest`、`workspace`、`available`、`install_hint`、`description` 以及各后端的 `script`/`script_present`/`note`）、`mcp`（`config_path`、`config_present`、`schema`、`legacy_schema`、`migration_needed`、`launcher`、`total`、`enabled`、`disabled`、`custom`、`generated`）、`lock`（`schema`、`kit_version`、`artifact`、`sha256`、`file_count`、`packs_selected`、`packs_file_count`、`packs_overridden`、`packs_health`：`{total, clean, stale[], modified[], missing[], overridden[], override_source_updated[], source_unavailable[]}`）与 `errors`。未初始化项目仍退出 0，`initialized: false`。`packs_health` 为只读健康度：`stale` 是落后于当前 pack 源的未修改受管理文件，`modified` 是未记录的本地改动，`overridden` 是全部已记录覆盖，`override_source_updated` 是其中上游已变化的子集，`source_unavailable` 是未覆盖但无法解析 pack 源的文件。
 
 ### mcp
 
@@ -605,8 +620,8 @@ agents-kit mcp disable <name> [--repo PATH]
 agents-kit doctor [--json] [--repo PATH]
 ```
 
-- 只读检查：`python>=3.8`、`repo_exists`、`git_repo`、`targets_present`、`kit_lock_present`、`dev_override`、`forbid_dev`，以及可选工具可用性 `node`、`pixi`、`chromium`、`provider`（查找 `scripts/agents/mcp-mcap.py` / MediaServo 路径）。绝不安装或下载。
-- 顶层 `ok` 忽略 `targets_present` 与可选 MCP 依赖检查；每项包含 `ok` 与 `detail`。命令退出 0（诊断用途；缺失可选工具显示 `WARN`，不视为失败）。
+- 只读检查：`python>=3.8`、`repo_exists`、`git_repo`、`targets_present`、`kit_lock_present`、`dev_override`、`forbid_dev`，以及可选工具可用性 `node`、`pixi`、`chromium`、`provider`（查找 `scripts/agents/mcp-mcap.py` / MediaServo 路径）和可选 `memory` 后端可用性/安装提示/sidecar 脚本存在性（高级 ReMe 带 `note`）。绝不安装或下载。
+- 顶层 `ok` 忽略 `targets_present` 与可选依赖检查；非法记忆配置报告为非可选的失败 `memory` 检查。每项包含 `ok` 与 `detail`。命令退出 0（诊断用途；缺失可选工具显示 `WARN`，不视为失败）。
 
 ### upgrade
 
@@ -640,17 +655,17 @@ agents-kit dev install-cache [artifact] [--allow-unverified]
 
 | 名称 | 类型 / pin | 依赖 | 默认（`default_enabled`） | 启动行为 |
 |---|---|---|---|---|
-| `local-codegraph` | npm `@colbymchenry/codegraph` `1.6.7`，args `serve --mcp` | `node`（及 `npx`） | 启用 | launcher 运行 `npx --yes @colbymchenry/codegraph@1.6.7 serve --mcp` |
-| `local-playwright` | npm `@playwright/mcp` `0.0.82` | `node`、`chromium`（Playwright 浏览器） | 禁用 | launcher 运行 `npx --yes @playwright/mcp@0.0.82`（如有覆盖再附加 args） |
-| `local-serena` | pixi env `serena`、task `mcp-serena` `2.1.0` | `pixi` | 启用 | launcher 运行 `pixi run -e serena mcp-serena` |
+| `local-codegraph` | npm `@colbymchenry/codegraph` `1.6.7`，args `serve --mcp` | `node`（及 `npx`） | 启用 | launcher 运行 `npx --yes @colbymchenry/codegraph@1.6.7 serve --mcp`（默认允许 fetch；离线：`npm exec --offline` 预检 + `npx --offline --yes`） |
+| `local-playwright` | npm `@playwright/mcp` `0.0.82` | `node`、`chromium`（Playwright 浏览器） | 禁用 | launcher 运行 `npx --yes @playwright/mcp@0.0.82`（如有覆盖再附加 args；默认允许 fetch/离线 `--offline`） |
+| `local-serena` | pixi env `serena`、task `mcp-serena` `2.1.0` | `pixi` | 启用 | launcher 运行 `pixi run -e serena mcp-serena`（默认允许 fetch；离线：`pixi run --as-is`） |
 | `local-mcap` | kind `project`，provider `MediaServo` | `python3` + 项目 provider（或显式 `command`） | 禁用 | launcher 运行 `python3 <provider>`；默认候选 `scripts/agents/mcp-mcap.py` 与 `3rdparty/MediaServo/scripts/agents/mcp-mcap.py` |
 
 说明：
 
-- launcher 不做网关，也不主动安装包；`npx --yes` 的行为取决于本机 npm/npx 配置。离线主机请预填充缓存，或提供显式 `command`/`args` 覆盖。
+- launcher 是薄分发器（不做网关）。固定版本 npm/pixi 内置项默认允许在启动时拉取/安装以实现开箱可用；可通过 `.agents/mcp.json`/`.agents/mcp.local.json` 顶层或每服务器 `allow_fetch: false` 或 `AGENTS_KIT_MCP_OFFLINE=1` 关闭，离线模式先离线预检 npm 缓存并使用 `npx --offline --yes`/`pixi run --as-is`，缺失时明确失败且不联网。`mcp list`/`mcp status`/doctor 显示 fetch 模式（`fetch=allowed|disabled`/`mcp_fetch`）但不下载；显式 `command`/`args` 覆盖仍归用户所有。
 - launcher 使用跨平台 Python 核心（`mcp-launch.py`）加薄 POSIX `.sh` 与 Windows `.cmd` 包装脚本。POSIX 使用 `exec`（继承 stdio）；Windows 使用 `subprocess` 继承 stdio，并对 `.cmd`/`.bat` 命令走 `cmd /c`。`mcp list`/`doctor` 在 Windows 上接受本地 Python 可执行文件。
 - `local-mcap` provider 代码归项目所有；AgentsKit 不内置/复制 MediaServo 代码。若启用了 `local-mcap` 但既无 provider 文件又无显式 `command`，`check` 报 `MCP_PROVIDER_MISSING`（退出 1），launcher 会明确报错并退出 2。
-- `mcp list`/`doctor` 只探测不安装：node 可执行文件、`pixi`、Chromium/Playwright 浏览器位置、`python3`、provider 文件。
+- `mcp list`/`doctor` 只探测不安装/不下载：node 可执行文件、`pixi`、Chromium/Playwright 浏览器位置、`python3`、provider 文件；输出包含 fetch 模式（`allow_fetch`/`mcp_fetch`）。
 
 ### `.agents/mcp.json`（schema 2）
 
@@ -1086,7 +1101,7 @@ python3 -m agents_kit --lang zh-CN --help
 | [docs/07-migration.md](docs/07-migration.md) | [docs/zh-CN/07-migration.md](docs/zh-CN/07-migration.md) | 现有仓库迁移顺序与兼容策略 |
 | [docs/08-risks-decisions.md](docs/08-risks-decisions.md) | [docs/zh-CN/08-risks-decisions.md](docs/zh-CN/08-risks-decisions.md) | 风险、开放问题、ADR 索引 |
 | [docs/09-preset-landscape.md](docs/09-preset-landscape.md) | [docs/zh-CN/09-preset-landscape.md](docs/zh-CN/09-preset-landscape.md) | 内置预设调研：本地工作区、社区项目、精选决策 |
-| [docs/10-memory-architecture.md](docs/10-memory-architecture.md) | [docs/zh-CN/10-memory-architecture.md](docs/zh-CN/10-memory-architecture.md) | 分层记忆架构：冷 Markdown、可选 FTS5 sidecar、staging/晋升、外部 MCP 配方 |
+| [docs/10-memory-architecture.md](docs/10-memory-architecture.md) | [docs/zh-CN/10-memory-architecture.md](docs/zh-CN/10-memory-architecture.md) | 最小记忆后端集成：`targets.json.memory`、`init --memory`、可切换 MCP 后端与极短 router |
 | [docs/commit-conventions.md](docs/commit-conventions.md) | [docs/zh-CN/commit-conventions.md](docs/zh-CN/commit-conventions.md) | 提交信息规范、社区调研来源、lint/hook 用法与 AI 提交要求 |
 | [docs/adr/README.md](docs/adr/README.md) | [docs/zh-CN/adr/README.md](docs/zh-CN/adr/README.md) | 架构决策记录 |
 | [AGENTS.md](AGENTS.md) | [AGENTS.zh-CN.md](AGENTS.zh-CN.md) | 本仓库 Agent 工作约定 |
@@ -1110,7 +1125,8 @@ agents_kit/             CLI 与核心 Python 包（标准库）
 .mcp.json / .opencode/  由 sync 从 .agents/mcp.json 生成的 MCP 层
 .githooks/              commit-msg（commit-lint）与 pre-commit（MCP check + 文档链接 + lint 测试）
 .commitlint.json        提交 lint 策略配置
-packs/                  内置预设：targets、MCP catalog（schema 2）、规则、技能、角色、专家团、记忆、index/profiles、optional 策略、EVALUATION、NOTICE
+.agents/                内置规则/技能/角色/专家团内容单源编写 + 仓库治理（targets、mcp、本地规则、memorys）
+packs/                  薄目录/分发层：targets、MCP catalog（schema 2）、记忆模板、index/profiles、optional 策略、分类文档、EVALUATION、NOTICE
 templates/              生成到目标仓库的模板（mcp launcher py/sh/cmd、POSIX/Windows shim、文档）
 docs/                   英文文档；docs/zh-CN/ 中文镜像；docs/adr/；docs/commit-conventions.md
 PROTOCOL.md             对外协议与数据契约（权威）
@@ -1146,7 +1162,7 @@ python3 scripts/dev.py --repo /tmp/my-project check --json
 
 本仓库自治理与提交强制约束：
 
-- 规范项目治理位于 [`.agents/`](.agents/targets.json)：`targets.json` schema 3、`mcp.json` schema 2（codegraph/serena 启用，playwright/mcap 禁用）、`rules/common/*`、`skills/{self-governance,repo-audit,doc-audit,adjudication-walkthrough,memory-curation}`、`agents/{code-reviewer,maintainer}.md` 与真实 `memorys/*.md`。MCP 生成文件（`.mcp.json`、`.opencode/opencode.json`）、OpenCode v2 角色卡（`.opencode/agents/*.md`）与 AGENTS marker 区域（`agents-skills`/`agents-memory`）均由 `sync` 生成并由 `check` 校验漂移（ADR-0021）。预设 packs 通过 `.agents/kit.lock` + 显式本地覆盖实现自举（`packs install --adopt`，ADR-0024）。
+- 规范项目治理与预设编写位于 [`.agents/`](.agents/targets.json)：`targets.json` schema 3、`mcp.json` schema 2（codegraph/serena 启用，playwright/mcap 禁用）、项目专属规则位于 `rules/agentskit/*`、全部内置规则/技能/角色/专家团内容（17 个规则包/105 个规则文件、46 个技能、26 个角色、10 个专家团）、本地角色 `agents/maintainer.md` 与真实 `memorys/*.md`。`packs/` 是无重复内容的薄目录/profiles/模板/元数据层；发布构建从 `.agents/` 组装逻辑嵌入 `packs/` 树（ADR-0029）。MCP 生成文件（`.mcp.json`、`.opencode/opencode.json`）、OpenCode v2 角色卡（`.opencode/agents/*.md`）与 AGENTS marker 区域（`agents-skills`/`agents-memory`）均由 `sync` 生成并由 `check` 校验漂移（ADR-0021）。pack 账本记录 99 个声明 pack / 187 个文件且零覆盖，`sync` 将全部 27 个角色渲染到 `.opencode/agents/`，生成的 AGENTS 技能索引列出全部 46 个技能；`status --json` 提供 `lock.packs_health`，自举测试强制健康度干净、全部能力可用且 `packs/` 下无重复内容（ADR-0024/ADR-0028/ADR-0029/ADR-0030）。
 - 提交必须遵循 [docs/zh-CN/commit-conventions.md](docs/zh-CN/commit-conventions.md)/[English](docs/commit-conventions.md)：`type(scope): subject`，英文小写祈使句 subject <= 72 字符、无结尾句号，body 说明 what/why 与实际验证，footer 仅用支持 token；AI 自动提交同样遵循，不得绕过 hooks 或默认添加工具署名。
 - Hooks：`.githooks/commit-msg` 调用 `scripts/commit-lint.py`；`.githooks/pre-commit` 运行 `agents-kit check`、文档链接检查和完整测试套件。每个 clone 执行一次 `./scripts/install-hooks.sh`（`git config core.hooksPath .githooks`；Windows 用 `scripts\install-hooks.cmd`，hooks 由 Git 的 sh 执行）。详见 [AGENTS.zh-CN.md](AGENTS.zh-CN.md) 与 [ADR-0006](docs/zh-CN/adr/0006-commit-conventions-and-self-governance.md)。
 

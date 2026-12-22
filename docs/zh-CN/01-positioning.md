@@ -24,7 +24,7 @@
 
 关键事实：
 
-1. **已有体系覆盖约 70% 设想**：各仓已有 `.agents/` 单源 + `sync/check/status` + pre-commit/CI 门禁 + 角色卡渲染 + MCP pin/launcher/校验 + 记忆摘要/编号/配额门禁 + LSP 包装。
+1. **已有体系覆盖约 70% 设想**：各仓已有 `.agents/` 单源 + `sync/check/status` + pre-commit/CI 门禁 + 角色卡渲染 + MCP pin/launcher/校验 + 记忆模板/摘要门禁 + LSP 包装。
 2. **重复而非空白**：同一套工具存在 6 份分叉实现，targets 路径与 schema（`targets[]` / `hosts[]`）、MCP 启动方式、目录约定各不相同。
 3. **实际只用 OpenCode**：项目中没有项目级 `.claude/`、`.cursorrules`、`.codex/`；本机未安装 `claude`、`codex`、`cursor`；现有 `forbidden_paths` 明确禁止 `.claude/skills`、`.cursor/skills`。
 4. **真实漂移**：`ms_rtc` 的 worktree `talk` 的 `.agents/memorys/status.md` 与主仓/auth/deck 不同；`deck` 缺 `.mcp.json`；MediaServo 记忆约 931 KB 随分支提交；`.serena/memories` 与 `.codegraph` 形成多套索引。
@@ -44,7 +44,7 @@
 ## 非目标
 
 - ❌ Agent 运行时或会话托管
-- ❌ 记忆引擎/存储后端、Basic Memory 适配器
+- ❌ 内嵌记忆引擎/存储后端或捆绑 Basic Memory/ReMe 代码（仅通过 `targets.json.memory` 外部 MCP 后端接入，ADR-0027）
 - ❌ SQLite 写锁、租约、inbox/accept、content_hash、JSONL 审计
 - ❌ MCP 网关（mcphub/Argus）或策略拦截器
 - ❌ LSP bridge / `lsp-cli` 包装

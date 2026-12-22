@@ -15,40 +15,44 @@ Full protocol: [PROTOCOL.md](PROTOCOL.md). Full design: [docs/README.md](docs/RE
 
 ### 1.1 First-time onboarding (new project)
 
-Pin a version; do not clone the source repo by hand:
+Current v0.1.0 is distributed from the source checkout or local builds; public package index, pinned git install and Gitee Release uploads are planned (not yet published). Use a shared external checkout or a pinned git submodule (see README "From a Fresh Clone to a Project"):
 
 ```bash
-# Option A: one-off execution (once published)
-uvx --from "git+https://gitee.com/chengxuewen/AgentsKit.git@v0.1.0" agents-kit init \
-  --hosts opencode,project
+# Option A: shared external checkout (recommended day-to-day)
+git clone https://gitee.com/chengxuewen/AgentsKit.git ~/tools/AgentsKit
+python3 ~/tools/AgentsKit/scripts/dev.py --repo /path/to/project init --hosts opencode,project
+python3 ~/tools/AgentsKit/scripts/dev.py --repo /path/to/project sync
+python3 ~/tools/AgentsKit/scripts/dev.py --repo /path/to/project check --json
 
-# Option B: pin in project dependencies
-pip install "git+https://gitee.com/chengxuewen/AgentsKit.git@v0.1.0"
-agents-kit init --hosts opencode,project
-
-# Option C: offline host (copy wheel to internal network first)
-pip install --no-index --find-links /path/to/wheels agents-kit==0.1.0
-agents-kit init --hosts opencode,project
+# Option B: pinned git submodule in the target project
+git -C /path/to/project submodule add https://gitee.com/chengxuewen/AgentsKit.git tools/AgentsKit
+python3 /path/to/project/tools/AgentsKit/scripts/dev.py --repo /path/to/project init \
+  --languages rust,cpp --hosts opencode,project
 ```
 
-Commit to the project:
+Planned distribution (not yet available): `uvx --from "git+https://gitee.com/chengxuewen/AgentsKit.git@v0.1.0" agents-kit ...`, `pip install "git+..."`, or an offline PyPI wheel. For local testing, build `.pyz`/`.whl` artifacts with `scripts/build_release.py` or `pip wheel`.
+
+What goes into the project:
 
 ```text
-.agents/  (targets.json, kit.lock, rules/, skills/, agents/, memorys/, mcp.json)
-AGENTS.md  SKILL.md  CONSTRAINTS.md
-.mcp.json  .opencode/opencode.json  .opencode/agents/ ...
-scripts/agents/mcp-launch.py  (cross-platform MCP launcher core)
-scripts/agents/mcp-launch.sh  (POSIX wrapper)  scripts/agents/mcp-launch.cmd  (Windows wrapper)
+after init:   .agents/targets.json, .agents/mcp.json, .agents/mcp.local.json.example,
+              .agents/rules/** (declared initial rule packs),
+              scripts/agents/mcp-launch.py + mcp-launch.sh + mcp-launch.cmd
+after sync:   .mcp.json, .opencode/opencode.json, .opencode/agents/*,
+              generated AGENTS.md / AGENTS.zh-CN.md marker regions
+after packs:  .agents/kit.lock `packs` ledger (init does not create kit.lock)
 ```
 
 **Cross-platform:** the CLI runs on Linux, macOS and Windows with Python 3.8+. On Windows use `py -3 -m agents_kit` (or `python -m agents_kit`) and `scripts\agents-kit.cmd`; the generated MCP launcher includes a shared Python core (`mcp-launch.py`) plus POSIX `.sh` and Windows `.cmd` wrappers, and a Windows shim template is available at `templates/agents-kit.shim.cmd.tmpl`.
 
-`init` defaults to explicit schema 2 `.agents/mcp.json` for the four built-ins (codegraph/serena enabled, playwright/mcap disabled) and generates the executable launcher. Select servers at init with `--mcp`:
+`init` defaults to explicit schema 2 `.agents/mcp.json` for the four built-ins (codegraph/serena enabled, playwright/mcap disabled) and generates the executable launcher. Pinned npm/pixi launchers fetch/install on launch by default for out-of-box use; set `allow_fetch: false` (global/per-server in `.agents/mcp.json`/`.agents/mcp.local.json`) or `AGENTS_KIT_MCP_OFFLINE=1` for strict offline mode (`npx --offline` preflight / `pixi --as-is`). Select servers at init with `--mcp`:
 
 ```bash
 agents-kit init --mcp all                       # enable all four built-ins
 agents-kit init --mcp none                      # explicit four entries, all disabled
 agents-kit init --mcp local-playwright,local-mcap
+agents-kit init --memory                        # default memory backend (basic-memory)
+agents-kit init --memory sqlite-fts5            # offline stdlib fallback backend
 ```
 
 Add `agents-kit check` to pre-commit/CI and pin the same version.
@@ -59,6 +63,7 @@ Add `agents-kit check` to pre-commit/CI and pin the same version.
 agents-kit packs install minimal        # install curated presets into .agents/ (profile or pack ids)
 agents-kit packs install skills/repo-audit --dry-run --diff  # preview source install
 agents-kit packs install --adopt rules/common               # bootstrap existing customized repo (record overrides)
+agents-kit packs install --declared                          # refresh all packs declared in targets.json
 agents-kit sync                # re-render all enabled hosts from .agents/ (MCP + OpenCode/CodeBuddy/Qoder adapters)
 agents-kit sync --dry-run --diff  # preview generated-layer changes without writing
 agents-kit check              # read-only gates (MCP + adapter drift + lightweight governance gates)
@@ -103,7 +108,7 @@ agents-kit sync && agents-kit check         # apply selection to generated layer
 agents-kit mcp enable local-mcap            # next check reports error until provider/explicit command exists
 ```
 
-`mcp enable`/`disable` never touch generated files and exit 2 for unknown names or uninitialized repos. `local-mcap` requires a project-owned provider implementation (`scripts/agents/mcp-mcap.py`, MediaServo path) or an explicit `command` override; AgentsKit does not copy MediaServo code or auto-install tools. The launcher core `scripts/agents/mcp-launch.py` (invoked via `.sh` on POSIX or `.cmd` on Windows) resolves catalog/project/local config and execs/spawns the target (clear error if a dependency/provider is missing).
+`mcp enable`/`disable` never touch generated files and exit 2 for unknown names or uninitialized repos. `local-mcap` requires a project-owned provider implementation (`scripts/agents/mcp-mcap.py`, MediaServo path) or an explicit `command` override; AgentsKit does not copy MediaServo code. The launcher core `scripts/agents/mcp-launch.py` (invoked via `.sh` on POSIX or `.cmd` on Windows) resolves catalog/project/local config and execs/spawns the target (clear error if a dependency/provider is missing); built-in npm/pixi fetch policy defaults to allowed with explicit offline opt-out (ADR-0031).
 
 ### 1.3 Upgrading skills / rule templates
 
@@ -112,6 +117,7 @@ agents-kit mcp enable local-mcap            # next check reports error until pro
 ```bash
 agents-kit packs install <profile|pack-id...>            # add or update preset files
 agents-kit packs install <profile|pack-id...> --adopt    # bootstrap existing customized repo (record overrides)
+agents-kit packs install --declared [--adopt]            # refresh declared packs (bootstrap when combined with --adopt)
 agents-kit sync
 agents-kit check
 git add -A && git commit -m "chore(agents): update preset packs"
@@ -152,7 +158,7 @@ agents-kit check --nested      # opt-in read-only nested-project report
 | Problem | Fix |
 |---|---|
 | `check` reports generated drift | Run `agents-kit sync` then `check` again; never hand-edit generated files |
-| Missing locked artifact | Copy from Gitee Release into `~/.cache/agents-kit/<version>/`, or use offline wheel/vendor |
+| Missing locked artifact | Public Gitee Release feed is not published yet; use checkout/submodule, build locally with `scripts/build_release.py`, or install a local artifact with `dev install-cache` |
 | Dev mode leaked into CI | Set `AGENTS_KIT_FORBID_DEV=1` in CI/pre-commit |
 | Legacy targets path in old repo | Run `adopt --check`, confirm the plan, then `adopt --write` |
 | Need Chinese output/docs | CLI: `--lang zh-CN` / `AGENTS_KIT_LANG=zh-CN`; docs: `*.zh-CN.md`, `docs/zh-CN/` |
@@ -244,7 +250,7 @@ Release (partially manual; release upload automation is future work): merge main
   python3 -m unittest discover -s tests
   ```
 - Hooks: `.githooks/commit-msg` enforces `scripts/commit-lint.py`; `.githooks/pre-commit` runs `agents-kit check`, relative Markdown link check and the full stdlib unit test suite. AI agents follow the same rules and must run validation before committing. CI (`.github/workflows/ci.yml`) runs the same gates on the OS/Python matrix with `AGENTS_KIT_FORBID_DEV=1`.
-- Self-governance: this repository dogfoods `.agents/` — `.agents/targets.json`, `.agents/mcp.json` (codegraph/serena enabled; playwright/mcap disabled), `.agents/rules/common/*`, `.agents/skills/{self-governance,repo-audit,doc-audit,adjudication-walkthrough,memory-curation}`, `.agents/agents/{code-reviewer,maintainer}.md`, `.agents/memorys/*`, with `AGENTS.md` as the hub (markers `agents-skills`/`agents-memory`). Generated MCP files, OpenCode v2 role cards and root marker regions come from `sync`; `check` drift-checks them, and `sync --prune` removes stale kit-generated host outputs (ADR-0021). Presets are self-hosted with `.agents/kit.lock` (`agents-kit packs install --adopt` for this repo, ADR-0024); local customizations are recorded overrides. See [AGENTS.md](AGENTS.md), [ADR-0006](docs/adr/0006-commit-conventions-and-self-governance.md), [ADR-0019](docs/adr/0019-packs-install-and-multihost-adapters.md), [ADR-0021](docs/adr/0021-post-review-hardening.md), [ADR-0024](docs/adr/0024-self-hosting-pack-bootstrap.md) and [ADR-0026](docs/adr/0026-memory-architecture.md).
-- Decisions from the 2026-12-21 one-by-one adjudication are recorded in [ADR-0007](docs/adr/0007-opencode-mcp-format-compatibility.md) through [ADR-0026](docs/adr/0026-memory-architecture.md) and tracked in [.agents/memorys/backlog.md](.agents/memorys/backlog.md); this handbook describes current v0.1.0 behavior and labels placeholders explicitly.
-- Memory architecture (ADR-0026): cold `.agents/memorys/*.md` is canonical; optional standalone `scripts/agents/memory-cache.py` builds a disposable SQLite FTS5 cache in git-ignored `.cache/agents-kit/memory/` (`index`/`rebuild`/`search`/`context`/`status`/`propose`) and is never imported/packaged by core; `propose` writes staging JSON only and never `.agents/`; external engines are optional MCP recipes (ReMe preferred; Basic Memory optional external read-only AGPL tool, no bundling/vendoring/auto-install). See [docs/10-memory-architecture.md](docs/10-memory-architecture.md).
-- Built-in presets live in [packs/](packs/README.md): 22 common rules + 16 language/domain rule packs, 46 skills, 26 expert roles with output/stop contracts, 10 declarative teams with stop/handoff metadata, memory templates, `index.json`/profiles and an optional namespace policy; install them with `agents-kit packs install <profile|pack-id...>` (conflicts fail closed with no writes; `--adopt` records explicit local overrides and installs missing pack files; `--force` resets overrides; symlink/directory and cross-pack conflicts are not forceable; dev mode does not write `kit.lock`). See [docs/09-preset-landscape.md](docs/09-preset-landscape.md), [packs/EVALUATION.md](packs/EVALUATION.md) and [packs/NOTICE.md](packs/NOTICE.md). Pack `upgrade`/3-way merge, remote shared packs and host expansion remain roadmap work (ADR-0021).
+- Self-governance: this repository dogfoods `.agents/` — `.agents/targets.json`, `.agents/mcp.json` (codegraph/serena enabled; playwright/mcap disabled), project-specific rules under `.agents/rules/agentskit/*`, all built-in capability content authored once under `.agents/` (17 rule packs / 105 rule files, 46 skills, 26 roles, 10 teams), local role `.agents/agents/maintainer.md`, `.agents/memorys/*`, with `AGENTS.md` as the hub (markers `agents-skills`/`agents-memory`; generated skills index lists all 46 skills and `sync` renders all roles to `.opencode/agents/`). `packs/` is a thin catalog/profiles/templates/metadata layer; release builds assemble the logical embedded `packs/` tree from `.agents/` (ADR-0029/ADR-0030). Generated MCP files, OpenCode v2 role cards and root marker regions come from `sync`; `check` drift-checks them, and `sync --prune` removes stale kit-generated host outputs (ADR-0021). All capability presets are single-source under `.agents/` with `.agents/kit.lock` and zero recorded overrides (refresh ledger with `packs install --declared`, ADR-0024/ADR-0028/ADR-0029/ADR-0030); consumer projects get `PACK_SOURCE_UPDATED` / `PACK_SOURCE_UNAVAILABLE` warnings, `status --json.lock.packs_health` reports clean/stale/modified/missing/overridden/override_source_updated/source_unavailable health, and the self-host test enforces clean health, full capability availability and no duplicate content under `packs/`. See [AGENTS.md](AGENTS.md), [ADR-0006](docs/adr/0006-commit-conventions-and-self-governance.md), [ADR-0019](docs/adr/0019-packs-install-and-multihost-adapters.md), [ADR-0021](docs/adr/0021-post-review-hardening.md), [ADR-0024](docs/adr/0024-self-hosting-pack-bootstrap.md), [ADR-0026](docs/adr/0026-memory-architecture.md), [ADR-0027](docs/adr/0027-minimal-memory-backend-integration.md), [ADR-0028](docs/adr/0028-self-hosted-pack-freshness-and-declared-refresh.md), [ADR-0029](docs/adr/0029-single-source-preset-authoring-under-dot-agents.md), [ADR-0030](docs/adr/0030-audit-remediation-asset-and-path-hardening.md) and [ADR-0031](docs/adr/0031-mcp-launcher-default-fetch-with-offline-opt-out.md).
+- Decisions from the 2026-12-21 one-by-one adjudication are recorded in [ADR-0007](docs/adr/0007-opencode-mcp-format-compatibility.md) through [ADR-0031](docs/adr/0031-mcp-launcher-default-fetch-with-offline-opt-out.md) and tracked in [.agents/memorys/backlog.md](.agents/memorys/backlog.md); this handbook describes current v0.1.0 behavior and labels placeholders explicitly.
+- Memory backend (ADR-0027): cold `.agents/memorys/*.md` remains canonical. Select a backend with `agents-kit init --memory [basic-memory|reme|sqlite-fts5|markdown|none]` (non-`none` also materializes memory templates/skill; MCP backends add `.cache/agents-kit/` to `.gitignore`), or add `"memory": "<backend>"` to `.agents/targets.json` (existing projects without templates run `packs install memorys/status ... skills/memory-curation`), then run `sync`; switch backends by editing that field and rerunning `sync` (no `memory` subcommand tree). Active backends default to a tiny `AGENTS.md` memory router (no digest), derive the `memory` MCP server into `.mcp.json`/`.opencode/opencode.json`, and keep cache assets under git-ignored `.cache/agents-kit/memory/<backend>/`. Default `basic-memory` is an external AGPL-3.0 MCP tool (install hint `uv tool install basic-memory`; `sync` mirrors cold memory into its cache workspace with read-only MCP tools); `reme` is an external Apache-2.0 MCP service (`pip install "reme-ai[core]"`); `sqlite-fts5` materializes an offline stdlib sidecar with stdio MCP `serve` (`memory_search`/`memory_get`/`memory_status`/`memory_propose`); `markdown`/`none` avoid MCP. External frameworks are never bundled/vendored/auto-installed; `check` is read-only and cache-independent. See [docs/10-memory-architecture.md](docs/10-memory-architecture.md).
+- Built-in preset content (22 common rules + 16 language/domain rule packs, 46 skills, 26 expert roles with output/stop contracts, 10 declarative teams with stop/handoff metadata) is single-sourced in this repository under `.agents/`; [packs/](packs/README.md) is the thin catalog/distribution layer (`index.json`, profiles, optional policy, category docs, memory templates). Install presets into a consumer project with `agents-kit packs install <profile|pack-id...>` or refresh declared packs with `--declared` (conflicts fail closed with no writes; `--adopt` records explicit local overrides and installs missing pack files; `--force` resets overrides; symlink/directory and cross-pack conflicts are not forceable; dev mode does not write `kit.lock`; `--dry-run --diff` shows upstream changes versus recorded overrides without auto-merging; `targets.forbidden_paths` are honored). See [docs/09-preset-landscape.md](docs/09-preset-landscape.md), [packs/EVALUATION.md](packs/EVALUATION.md) and [packs/NOTICE.md](packs/NOTICE.md). Pack `upgrade`/3-way merge, remote shared packs and host expansion remain roadmap work (ADR-0021).

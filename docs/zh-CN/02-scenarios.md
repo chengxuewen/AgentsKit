@@ -88,7 +88,7 @@ agents-kit check --staged     # pre-commit：对暂存快照校验，不污染�
 agents-kit check --json
 ```
 
-门禁覆盖：生成层漂移、技能 frontmatter/触发、规则引用、记忆编号/配额、MCP 配置一致与 pin、嵌套治理只读报告。
+门禁覆盖：生成层漂移、技能 frontmatter/触发、规则引用、记忆模板存在/非空、MCP 配置一致与 pin、嵌套治理只读报告。
 
 ---
 

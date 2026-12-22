@@ -14,6 +14,18 @@
       "args": [
         "local-serena"
       ]
+    },
+    "memory": {
+      "type": "stdio",
+      "command": "python3",
+      "args": [
+        ".cache/agents-kit/memory/sqlite-fts5/memory-cache.py",
+        "--root",
+        ".",
+        "--cache-dir",
+        ".cache/agents-kit/memory/sqlite-fts5",
+        "serve"
+      ]
     }
   }
 }

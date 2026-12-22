@@ -81,7 +81,7 @@ agents-kit check --staged     # pre-commit: validate staged snapshot without dir
 agents-kit check --json
 ```
 
-Gates: generated drift, skills frontmatter/triggers, rule references, memory numbering/quota, MCP consistency/pins, nested governance read-only report.
+Gates: generated drift, skills frontmatter/triggers, rule references, memory presence/non-empty templates, MCP consistency/pins, nested governance read-only report.
 
 ## Scenario 5: Submodule Parent/Child (ms_rtc + MediaServo)
 

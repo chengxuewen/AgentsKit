@@ -1,7 +1,7 @@
 # ADR-0009：默认离线 Fail-Closed 的 MCP Launcher 与显式联网开关
 
-- 状态：Accepted (2026-12-21，用户逐项裁决通过)
-- 相关：[docs/zh-CN/adr/0007-opencode-mcp-format-compatibility.md](0007-opencode-mcp-format-compatibility.md)、[docs/zh-CN/adr/0008-safe-mcp-migration-on-sync.md](0008-safe-mcp-migration-on-sync.md)、[.agents/memorys/decisions.md](../../../.agents/memorys/decisions.md)
+- 状态：Accepted (2026-12-21，用户逐项裁决通过；已由 ADR-0031 修订)
+- 相关：[docs/zh-CN/adr/0007-opencode-mcp-format-compatibility.md](0007-opencode-mcp-format-compatibility.md)、[docs/zh-CN/adr/0008-safe-mcp-migration-on-sync.md](0008-safe-mcp-migration-on-sync.md)、[docs/zh-CN/adr/0031-mcp-launcher-default-fetch-with-offline-opt-out.md](0031-mcp-launcher-default-fetch-with-offline-opt-out.md)、[.agents/memorys/decisions.md](../../../.agents/memorys/decisions.md)
 
 ## 背景
 

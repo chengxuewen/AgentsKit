@@ -1,7 +1,7 @@
 # ADR-0024: Self-Hosting Pack Bootstrap with Recorded Local Overrides
 
-- Status: Accepted (2026-12-21, owner-directed)
-- Related: [ADR-0019](0019-packs-install-and-multihost-adapters.md), [ADR-0021](0021-post-review-hardening.md), [ADR-0022](0022-adjudication-walkthrough-and-repo-audit-skills.md), [PROTOCOL.md](../../PROTOCOL.md)
+- Status: Accepted (2026-12-21, owner-directed; amended by ADR-0028)
+- Related: [ADR-0019](0019-packs-install-and-multihost-adapters.md), [ADR-0021](0021-post-review-hardening.md), [ADR-0022](0022-adjudication-walkthrough-and-repo-audit-skills.md), [ADR-0028](0028-self-hosted-pack-freshness-and-declared-refresh.md), [PROTOCOL.md](../../PROTOCOL.md)
 
 ## Context
 

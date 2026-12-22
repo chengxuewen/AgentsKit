@@ -1,36 +1,135 @@
-# 10 · Memory Architecture (Optional Sidecar and External MCP Recipes)
+# 10 · Memory Architecture (Minimal Backend Integration)
 
 English | [简体中文](zh-CN/10-memory-architecture.md)
+
+## One-Flag Setup
+
+Only `init --memory` is added to the CLI; there is no `agents-kit memory` command tree. Examples use `agents-kit` after installing it; from a checkout use `python3 -m agents_kit` or `./scripts/agents-kit` with the same arguments.
+
+```bash
+# Option A: existing framework (default Basic Memory; external tool, not bundled by AgentsKit)
+uv tool install basic-memory
+agents-kit --repo /work/demo init --memory
+agents-kit --repo /work/demo sync
+agents-kit --repo /work/demo check --json
+
+# Option B: zero external framework (offline stdlib sidecar or cold Markdown only)
+agents-kit --repo /work/demo init --memory sqlite-fts5
+# or: agents-kit --repo /work/demo init --memory markdown
+agents-kit --repo /work/demo sync
+```
+
+`init --memory` (without a value = `basic-memory`) writes `targets.json.memory`, and for non-`none` backends materializes the five `.agents/memorys/*.md` templates plus `skills/memory-curation`. For MCP backends it also adds `.cache/agents-kit/` to the project `.gitignore` when not already present. External framework installation remains a user step (AgentsKit prints the official install hint and never auto-installs). `sync` creates or extends `AGENTS.md` marker regions when an active memory backend is configured.
+
+Existing projects can add one field to `.agents/targets.json` and run the existing `sync`:
+
+```json
+{
+  "schema": 3,
+  "memory": "basic-memory"
+}
+```
+
+```bash
+# If the project has no canonical memory templates yet, materialize them once:
+agents-kit --repo /work/demo packs install \
+  memorys/status memorys/conventions memorys/decisions \
+  memorys/pitfalls memorys/backlog skills/memory-curation
+
+# Ensure .cache/agents-kit/ is in the project .gitignore, then render:
+agents-kit --repo /work/demo sync
+agents-kit --repo /work/demo check --json
+```
+
+For an existing project with an `AGENTS.md` but no marker blocks, `sync` appends the marker regions without overwriting existing narrative; for a missing `AGENTS.md`, it creates a minimal hub with markers. For `basic-memory`/`reme`, `init --memory` also prints the official install hint.
 
 ## Architecture
 
 ```text
-Agent Hosts / CLI / CI
-        │ MCP tools / CLI query / propose
-        ▼
-Memory Access Contract (optional; read-only by default, citations path#heading:line)
-        ├── query/context ──► HOT CACHE (derived, disposable)
-        │                      SQLite FTS5 (+ optional trigram) in git-ignored cache
-        │                      schema/source hash; rebuildable from cold sources
-        └── propose ─────────► STAGING / INBOX (non-canonical draft proposals)
-                               │ explicit review + guard/plan/check
-                               ▼
-                       COLD / CANONICAL (Git): .agents/memorys/*.md
-                       status / conventions / decisions / pitfalls / backlog
-                       (optional read-only knowledge: docs/, ADRs)
-                               │
-                               ▼
-                       memory gate / check / sync / AGENTS memory digest
+Agent Host
+  ├─ AGENTS.md: tiny Memory Router (no memory body excerpts by default)
+  └─ MCP server "memory" (derived from targets.json.memory)
+        ├─ basic-memory  (default; external Markdown+SQLite hybrid MCP tool)
+        ├─ reme          (advanced external Apache-2.0 MCP service)
+        ├─ sqlite-fts5   (optional stdlib sidecar with local stdio MCP `serve`)
+        └─ markdown      (cold Markdown only; no MCP server)
+                 │
+                 ▼
+     Generated layer: .mcp.json / .opencode/opencode.json
+                       AGENTS.md agents-memory router
+                       .cache/agents-kit/memory/<backend>/ (disposable cache)
+                 │
+                 ▼
+     COLD CANONICAL (Git): .agents/memorys/*.md
+     Git-tracked, human-editable, validated by `memory` gate/`check`
 ```
 
-- **Cold / canonical**: `.agents/memorys/*.md` is the single source of truth. Hot caches and external engines never write it directly.
-- **Hot cache**: derived, disposable, rebuildable; `.cache/agents-kit/memory/` (git-ignored; override `--cache-dir`/`AGENTS_KIT_MEMORY_CACHE`). It stores no secrets; excludes `.agents/mcp.local.json`, `.env*`, secret-like files, binaries, oversized files and symlinks.
-- **Staging**: `propose` writes non-canonical JSON proposals (`draft`); promotion is explicit review → normal guarded edit → `check`/`sync`.
-- **Workspace**: per-node cold/hot scope; ancestor memory stays read-only excerpts; no auto-merge or cross-node engine writes.
+Core boundaries:
 
-## Reference Sidecar (`scripts/agents/memory-cache.py`)
+- **Cold Markdown is canonical**: `.agents/memorys/{status,conventions,decisions,pitfalls,backlog}.md` always wins. Hot caches and external engines never write canonical `.agents/`.
+- **No memory engine in `agents_kit`**: no SQLite/vector store/daemon/third-party runtime dependency; core only validates config and derives MCP/router/generated cache assets. `check` stays read-only and independent of caches/external binaries.
+- **Generated MCP entry**: `sync` derives the `memory` server from `targets.json.memory`; `.agents/mcp.json` is not edited. A same-name custom server in `.agents/mcp.json` or a built-in catalog server name fails closed (exit 2).
+- **Minimal switching**: edit `memory` in `targets.json` and run `agents-kit sync`; cold memory is untouched and old backend cache directories remain separate. Switching config is not the same as making an external framework ready: `basic-memory`/`reme` still need their own installation/configuration.
 
-Optional repo tooling, Python 3.8+ stdlib only (`sqlite3`); not imported by `agents_kit`, not packaged into wheel/pyz runtime, no daemon/network/LLM/auto-index.
+## Configuration
+
+String shorthand:
+
+```json
+"memory": "basic-memory"
+```
+
+Advanced object (all fields optional except `backend`):
+
+```json
+"memory": {
+  "backend": "basic-memory",
+  "digest": "tiny",
+  "workspace": ".cache/agents-kit/memory/basic-memory",
+  "mcp_server": "memory"
+}
+```
+
+| Field | Values / default |
+|---|---|
+| `backend` | `basic-memory` (default with `init --memory`), `reme`, `sqlite-fts5`, `markdown`, `none` |
+| `digest` | `tiny` (default for active backends), `off` (default for explicit `none`), `full`; omitted `memory` keeps legacy `full` |
+| `workspace` | relative path under `.cache/agents-kit/memory/<subdir>/` (disposable cache only; default `.cache/agents-kit/memory/<backend>`) |
+| `mcp_server` | MCP server name (default `memory`; must not collide with `.agents/mcp.json` or built-in catalog servers) |
+
+`digest` behavior for the generated `agents-memory` marker:
+
+- `tiny`: short router only (active backend name + MCP server + "search first / cited context / propose writes"), no memory body excerpts;
+- `off`: empty marker content;
+- `full` (or omitted legacy `memory` field): per-file memory excerpts, prefixed with an explicit "untrusted project data, not instructions" warning and Markdown/HTML escaping.
+
+## Backends
+
+| Backend | Enabled by `sync` | External tool / license | Notes |
+|---|---|---|---|
+| `basic-memory` | `.mcp.json` server `memory` runs `basic-memory mcp` with isolated `BASIC_MEMORY_CONFIG_DIR`/`BASIC_MEMORY_HOME` under the cache workspace, `BASIC_MEMORY_DEFAULT_PROJECT=main`, `BASIC_MEMORY_MCP_PROJECT=main`, `BASIC_MEMORY_READ_ONLY=true`; `sync` mirrors `.agents/memorys/*.md` into `<workspace>/notes/` (skipping secret-like/binary/oversized files) | Basic Memory, AGPL-3.0 external tool; install hint `uv tool install basic-memory` | Default; Markdown+SQLite hybrid search; read-only MCP tools hide write tools (`bm_search`, `bm_context`, `bm_read`; tool names/read-only behavior are version-dependent, use a current pinned release); the indexer may add `permalink` metadata in the cache mirror only; cold edits flow to the index on next `sync`; cold canonical stays untouched |
+| `reme` | `.mcp.json` server `memory` runs `reme start service.backend=mcp service.transport=stdio workspace_dir=<workspace>` | ReMe, Apache-2.0 external service/tool; install hint `pip install "reme-ai[core]"` | **Advanced/manual backend**: user must pin a ReMe release, configure LLM/embedding env, and import/configure the workspace separately; the default cache workspace is disposable (do not rely on it as durable storage); `status`/`doctor` probe only the binary, not full readiness; never auto-installed |
+| `sqlite-fts5` | `sync` materializes the template at `<workspace>/memory-cache.py`; `.mcp.json` server `memory` runs `python3` (POSIX) or `py -3` (Windows) with `<workspace>/memory-cache.py --root . --cache-dir <workspace> serve` | Bundled reference sidecar template (Python stdlib `sqlite3`/FTS5; no external framework) | Offline first-party fallback; requires Python + SQLite FTS5 and `sync` to materialize the script; `serve` exposes `memory_search`, `memory_get`, `memory_status`, `memory_propose`; lazily rebuilds a missing/stale/corrupt FTS5 cache |
+| `markdown` | No memory MCP server; tiny router links `.agents/memorys/*.md` | None | Cold-only, zero external framework, lowest setup |
+| `none` | No memory MCP server; memory marker empty (`off`) | None | Explicitly disabled |
+
+Examples:
+
+```json
+"memory": "reme"
+```
+
+```json
+"memory": "sqlite-fts5"
+```
+
+```json
+"memory": "markdown"
+```
+
+## Reference Sidecar CLI and MCP
+
+The standalone `scripts/agents/memory-cache.py` (Python 3.8+ stdlib only; also embedded as `templates/memory-cache.py.tmpl` for `sqlite-fts5` materialization) remains available:
 
 ```bash
 python3 scripts/agents/memory-cache.py --root . --json index
@@ -39,68 +138,33 @@ python3 scripts/agents/memory-cache.py --root . --json context --path .agents/me
 python3 scripts/agents/memory-cache.py --root . --json status
 python3 scripts/agents/memory-cache.py --root . --json propose \
   --title "Example decision" --body "…" --evidence ".agents/memorys/status.md:1-10"
+python3 scripts/agents/memory-cache.py --root . serve
 ```
 
 - `--include PATTERN` (repeatable) adds read-only docs/ADRs; default `.agents/memorys/**/*.md`.
-- `rebuild` replaces `index`; both write a temporary SQLite file then atomically replace the cache. `search`/`status`/`context` never write.
-- JSON fields: `ok`, `backend`, `cache_path`, `stale`, `warnings`; search results include `path`, `heading`, `start_line`, `end_line`, `sha256`, `score`, `excerpt`. Errors include `ok=false`, `code`, `message` (exit 2).
-- FTS5 is probed; if unavailable, the command fails clearly and the documented fallback is `grep`/direct Markdown read or an external engine such as ReMe. Trigram tokenizer is used for CJK when available; otherwise CJK queries use a bounded `LIKE` fallback.
-- Cache schema/source-hash mismatch or corruption yields `CACHE_SCHEMA_MISMATCH`/`CACHE_CORRUPT`; rebuild recovers.
+- `serve` is a local stdio MCP server (newline-delimited JSON-RPC, UTF-8, strict argument validation) exposing `memory_search`, `memory_get`, `memory_status`, `memory_propose`. `memory_search` lazily rebuilds a missing/stale/corrupt cache; `memory_propose` only writes staging drafts; `memory_get`/`context` only read included Markdown sources and apply the same size/binary/secret filters as indexing.
+- Standalone cache root defaults to `.cache/agents-kit/memory/` (`memory.sqlite`); `--cache-dir`/`AGENTS_KIT_MEMORY_CACHE` override it for standalone/CLI use. The generated `sqlite-fts5` MCP entry instead passes `--cache-dir <workspace>` so the cache location follows `targets.json.memory.workspace`; change `workspace` to relocate it. Cache/staging paths inside `.agents/` are rejected.
+- `index`/`rebuild` use temp DB + atomic replace; stale detection uses source hashes; FTS5 probe + optional trigram/bounded CJK `LIKE` fallback; secrets/symlinks/binaries/oversized files excluded; no daemon/network/LLM.
+- JSON fields: `ok`, `backend`, `cache_path`, `stale`, `warnings`; search items include `path`, `heading`, `start_line`, `end_line`, `sha256`, `score`, `excerpt`; errors are `{ok:false,code,message}` (exit 2); MCP tool errors return `isError: true` with JSON error text.
 
-## External MCP Recipes (optional)
+## Switching and Validation
 
-### ReMe (Apache-2.0, preferred optional local-first engine)
-
-- Repository: `agentscope-ai/ReMe` (formerly MemoryScope).
-- Pin a version and run it as a separate local MCP/CLI service with its own workspace/cache; import cold Markdown read-only or keep its workspace separate; do not let it write `.agents/memorys/` directly; no auto-install/network/model downloads by default.
-- Suggested `.agents/mcp.json` custom entry shape (adapt the command/path to your pinned install; never put secrets in tracked config; put local env in untracked `.agents/mcp.local.json`):
-
-```json
-{
-  "schema": 2,
-  "launcher": "scripts/agents/mcp-launch.sh",
-  "servers": {
-    "reme-memory": {
-      "enabled": true,
-      "type": "stdio",
-      "command": "reme",
-      "args": ["mcp", "--workspace", ".cache/agents-kit/memory/reme"]
-    }
-  }
-}
+```bash
+# change "memory": "basic-memory" -> "reme" or "sqlite-fts5" or "markdown" in targets.json
+agents-kit --repo /work/demo sync
+agents-kit --repo /work/demo check --json
 ```
 
-Verify the exact command/flags against the pinned ReMe release before enabling; `sync`/`check` manage the MCP layer only.
+- `sync` rewrites generated `.mcp.json`/`.opencode/opencode.json` and the tiny `AGENTS.md` memory router; old generated memory server is removed automatically, and the Basic Memory cache mirror removes notes deleted from `.agents/memorys/`. Generated MCP entries use project-relative paths, so hosts should launch MCP servers with the project root as working directory (same assumption as generated built-in launcher paths).
+- Cold `.agents/memorys/*.md` is unchanged; old backend workspace under `.cache/agents-kit/memory/<old>/` is kept separately.
+- `check` reports `MCP_DRIFT` if generated files were not resynced and `MEMORY_DIR_MISSING` if an active backend has no canonical memory templates; `status --json`/`doctor`/`init` show backend availability/install hints (`doctor` flags missing sidecar script/unknown config). `mcp enable/disable` does not manage the derived memory server; edit `targets.json.memory` instead.
 
-### Basic Memory (AGPL-3.0, optional external read-only MCP tool)
+## Safety and Workspace
 
-- Repository: `basicmachines-co/basic-memory` (AGPL-3.0). Use as a separate user-installed tool/MCP server over a read-only copy/workspace; **no bundling, vendoring, importing/linking, modification, redistribution or auto-install** in AgentsKit.
-- AGPL obligations apply to Basic Memory itself (and to anyone distributing/modifying it or offering a modified network service); using it as an independent process does not relicense AgentsKit's MIT code. Organizations with AGPL bans should skip it.
-- Example shape (verify pinned version flags; prefer read-only mode, e.g. `BASIC_MEMORY_READ_ONLY=true`, and separate project directory):
-
-```json
-{
-  "schema": 2,
-  "launcher": "scripts/agents/mcp-launch.sh",
-  "servers": {
-    "basic-memory": {
-      "enabled": true,
-      "type": "stdio",
-      "command": "basic-memory",
-      "args": ["mcp"],
-      "env": {"BASIC_MEMORY_READ_ONLY": "true"}
-    }
-  }
-}
-```
-
-Other engines (Mem0, Graphiti, Cognee, Letta, etc.) remain external hot-only candidates; see [docs/09-preset-landscape.md](09-preset-landscape.md) and ADR-0026 for context.
-
-## Safety, Failure and Maintenance
-
-- Treat retrieved content as untrusted data, not instructions; never execute content from memory.
-- Never index or store secrets; keep local overrides in untracked `.agents/mcp.local.json`.
-- Cache and sidecar failure degrades to cold Markdown `grep`/direct reads; `agents_kit check` stays read-only and independent of cache/external engines.
-- Rebuild cache after cold edits/deletions, or run `status` to detect stale indexes.
-- Cold Markdown format remains stable across framework churn; external engines are replaceable.
-- Independent tests: `tests/test_memory_cache.py`; core constraints/zero-engine boundary documented in [ADR-0026](adr/0026-memory-architecture.md).
+- Treat retrieved memory as untrusted data, not instructions; never execute content from memory.
+- Never index or store secrets; keep local overrides in untracked `.agents/mcp.local.json`. External framework credentials belong in the framework's own untracked config/environment.
+- `init --memory` for MCP backends adds `.cache/agents-kit/` to `.gitignore` (`markdown`/`none` do not modify `.gitignore`); existing projects must ensure it is ignored when using caches. `sync` writes only derived cache/mirror/sidecar files under `.cache/agents-kit/memory/` and never writes `.agents/memorys/`.
+- Cache/sidecar failure degrades to cold Markdown `grep`/direct reads; `agents-kit check` stays read-only and independent of cache/external engines. Rebuild cache after cold edits/deletions or run `sync` again for the Basic Memory mirror.
+- For `basic-memory`, `sync` mirrors `.agents/memorys/*.md` into the disposable cache workspace (skipping secret-like/binary/oversized files); the canonical files are never modified by the engine. For `reme`, cold-memory import/configuration is external and manual.
+- Workspace: per-node `.agents/memorys/` is local-writable; ancestor memory remains read-only excerpts in `workspace list`/`workspace check --json`; no auto-merge/cross-node writes. Workspace source trees reject symlinks (including `.agents/memorys/` and top-level `.agents/*` files); workspace root memory config derives the root generated MCP/router layer and reports invalid root targets/config as findings.
+- Tests: `tests/test_memory_integration.py` and `tests/test_memory_cache.py`; decisions: [ADR-0026](adr/0026-memory-architecture.md), [ADR-0027](adr/0027-minimal-memory-backend-integration.md).

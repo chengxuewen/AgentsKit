@@ -1,7 +1,7 @@
 # ADR-0009: Offline Fail-Closed MCP Launcher with Explicit Fetch Opt-In
 
-- Status: Accepted (2026-12-21, user-adjudicated one by one)
-- Related: [docs/adr/0007-opencode-mcp-format-compatibility.md](0007-opencode-mcp-format-compatibility.md), [docs/adr/0008-safe-mcp-migration-on-sync.md](0008-safe-mcp-migration-on-sync.md), [.agents/memorys/decisions.md](../../.agents/memorys/decisions.md)
+- Status: Accepted (2026-12-21, user-adjudicated one by one; amended by ADR-0031)
+- Related: [docs/adr/0007-opencode-mcp-format-compatibility.md](0007-opencode-mcp-format-compatibility.md), [docs/adr/0008-safe-mcp-migration-on-sync.md](0008-safe-mcp-migration-on-sync.md), [docs/adr/0031-mcp-launcher-default-fetch-with-offline-opt-out.md](0031-mcp-launcher-default-fetch-with-offline-opt-out.md), [.agents/memorys/decisions.md](../../.agents/memorys/decisions.md)
 
 ## Context
 

@@ -4,7 +4,7 @@ English | [简体中文](CONSTRAINTS.zh-CN.md)
 
 > Hard constraints for the AgentsKit repository. Read before changing; changes violating these must not be merged.
 >
-> Canonical project rules live under [`.agents/rules/common/`](.agents/rules/common/constraints.md) and are summarized here. Commit messages are governed by [docs/commit-conventions.md](docs/commit-conventions.md) and enforced by [scripts/commit-lint.py](scripts/commit-lint.py) + `.githooks/commit-msg`.
+> Canonical project-specific rules live under [`.agents/rules/agentskit/`](.agents/rules/agentskit/constraints.md) and are summarized here; [`.agents/rules/common/`](.agents/rules/common/) holds pristine installed pack baseline rules. Commit messages are governed by [docs/commit-conventions.md](docs/commit-conventions.md) and enforced by [scripts/commit-lint.py](scripts/commit-lint.py) + `.githooks/commit-msg`.
 
 ## Always-On Core
 
@@ -32,7 +32,7 @@ English | [简体中文](CONSTRAINTS.zh-CN.md)
 - Default UI/docs language is English; user-facing changes must add/maintain `zh-CN` translations and keep JSON keys stable English.
 - Commit hygiene: follow `type(scope): subject` (English lowercase imperative, subject <= 72 chars, no trailing period), body explaining what/why and actual validation, supported footers only; one logical change per commit; no AI/tool signature trailers unless requested. Never bypass `.githooks` with `--no-verify`; install hooks with `./scripts/install-hooks.sh`.
 - Cross-platform: keep POSIX `.sh` and Windows `.cmd` wrappers over shared Python cores; tests must not hardcode `/bin/...` or unconditional POSIX behavior.
-- Self-governance dogfooding: this repository's canonical governance lives in `.agents/` (targets, mcp.json, rules, skills, agents, memorys). Generated MCP files, host adapters and the `agents-skills`/`agents-memory` regions of `AGENTS.md`/`AGENTS.zh-CN.md` come from `sync`; never hand-edit those regions and use `sync --prune` to remove stale generated host outputs.
+- Self-governance dogfooding: this repository's canonical governance lives in `.agents/` (targets, mcp.json, project rules under `rules/agentskit/`, skills, agents, memorys); installed preset files under `rules/common/` and `skills/` stay pristine and refresh with `packs install --declared`. Generated MCP files, host adapters and the `agents-skills`/`agents-memory` regions of `AGENTS.md`/`AGENTS.zh-CN.md` come from `sync`; never hand-edit those regions and use `sync --prune` to remove stale generated host outputs.
 
 ## Prohibited
 

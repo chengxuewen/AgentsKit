@@ -24,7 +24,7 @@ Read-only investigation covered local Orca workspaces/plugins/bots and 7 active 
 
 Key facts:
 
-1. **Existing system covers ~70% of the original idea**: repositories already have `.agents/` single-source + `sync/check/status` + pre-commit/CI gates + role rendering + MCP pin/launcher/checks + memory digest/numbering/quota gates + LSP wrappers.
+1. **Existing system covers ~70% of the original idea**: repositories already have `.agents/` single-source + `sync/check/status` + pre-commit/CI gates + role rendering + MCP pin/launcher/checks + memory template/digest gates + LSP wrappers.
 2. **Duplication, not a blank slate**: the same toolchain is forked 6 times with divergent target paths/schemas (`targets[]` vs `hosts[]`), MCP launchers and layout conventions.
 3. **OpenCode is the only agent actually used**: projects have no project-level `.claude/`, `.cursorrules`, `.codex/`; `claude`, `codex`, `cursor` are not installed locally; existing `forbidden_paths` explicitly ban `.claude/skills` and `.cursor/skills`.
 4. **Concrete drift**: `ms_rtc` worktree `talk` differs in `.agents/memorys/status.md` from main/auth/deck; `deck` is missing `.mcp.json`; MediaServo memory is ~931 KB tracked per branch; `.serena/memories` and `.codegraph` form extra index copies.
@@ -44,7 +44,7 @@ Conclusion: **do not launch the full AgentOutrigger control plane; converge the 
 ## Non-goals
 
 - ❌ Agent runtime or session hosting
-- ❌ Memory engine/storage backend, Basic Memory adapter
+- ❌ Bundled memory engine/storage backend or vendored Basic Memory/ReMe code (external MCP backends only via `targets.json.memory`, ADR-0027)
 - ❌ SQLite write locks, leases, inbox/accept, content_hash, JSONL audit
 - ❌ MCP gateway (mcphub/Argus) or policy interceptor
 - ❌ LSP bridge / `lsp-cli` wrapper

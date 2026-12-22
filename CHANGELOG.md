@@ -5,6 +5,12 @@
 ## [Unreleased]
 
 ### Changed
+- MCP launcher 默认允许拉取并提供显式离线开关（ADR-0031，2026-12-22 owner 裁决 D-01 方案 A；修订 ADR-0009）：
+  - 固定版本 npm/pixi 内置项默认在启动时拉取/安装（`npx --yes <pkg>@<version>`、`pixi run -e <env> <task>`），显式 `command` 覆盖保持不变，launcher 仍为薄分发器、不做网关。
+  - `.agents/mcp.json` 顶层与每服务器支持可选布尔 `allow_fetch`（默认 `true`，非布尔值校验失败退出 2）；运行期 `.agents/mcp.local.json` 可全局/按服务器覆盖；`AGENTS_KIT_MCP_OFFLINE=1`（也支持 `true`/`yes`/`on`）强制离线；优先级：环境强制离线 > 本地服务器 > 本地全局 > 项目服务器 > 项目全局 > 默认 `true`。
+  - 离线模式 fail-closed 且不联网：npm 要求存在 `npm`，先以 `npm exec --offline --yes --package=<spec> -- node -e "process.exit(0)"` 预检本地缓存，再以 `npx --offline --yes <spec>` + `npm_config_offline=true` 启动；pixi 使用 `pixi run --as-is`；缓存/环境缺失退出 2 并给出提示，不发起网络请求；`check`/`status`/`doctor`/`init`/`sync` 保持离线只读。
+  - `mcp list`/`mcp status` JSON 暴露每服务器 `allow_fetch` 与配置级 `allow_fetch`/`offline_forced`，人类可读行显示 `fetch=allowed|disabled`；`doctor` 新增信息性 `mcp_fetch` 检查（仅报告模式，不下载）。
+  - 重新生成 `scripts/agents/mcp-launch.py/.sh/.cmd`；更新 catalog/local example 说明、ADR-0031 中英文、ADR-0009/0030 交叉引用、ADR 索引、PROTOCOL/README/MANUAL/docs 03-05/08/memory/backlog/conventions/pitfalls；新增 `tests/test_mcp.py` 覆盖配置/环境优先级、list/doctor 字段与默认/离线 launcher 行为；总计 138 tests。
 - 文档审计修复（/doc-audit）：修正 MANUAL 中 `upgrade`/CI release 上传的未实现描述为占位/部分手工流程；统一 README `dev install-cache` 必须提供 `SHA256SUMS`（或 `--allow-unverified`）；更新 README `kit.lock` 当前行为与 `packs`/`overridden` schema 示例；补齐 `packs install --adopt` 能力清单（packs README/MANUAL/docs 03）；README 决策范围更新至 ADR-0024 并补 MANUAL ADR-0024 链接；docs/05 标记 `upgrade` 为计划能力；docs/04 补充 `--adopt`/override 与 `PACK_DECLARATION_MISSING`；packs README 贡献规则补充 override；commit-conventions 示例测试数改为 `<N>`。
 - 按新提交规范重写未推送初始提交信息（仅修改消息，验证原 tree hash 不变）；新增变更以符合规范的原子提交记录，不推送远端。
 - `tests/test_cli.py` 的未初始化/未实现相关用例改用临时目录 fixture，避免本仓库初始化 `.agents/` 后影响测试语义。
@@ -12,6 +18,32 @@
 - 全面完善英文 `README.md` 与中文镜像 `README.zh-CN.md`：补充定位/非目标与当前实现状态表、环境要求与当前/未来安装获取方式（含 pyz/wheel 打包限制与 shim/kit.lock/缓存现状）、快速开始、按实际实现逐条列出的完整 CLI 参考（全局参数、子命令、退出码、`--json`/findings）、配置参考（catalog 4 项、`.agents/mcp.json` schema 2 示例、生成层示例、`mcp.local.json`、targets/kit.lock）、工作流（init/adopt/MCP 启停与 local-mcap provider/自定义 MCP/pre-commit/CI/P-mode/dev 覆盖/语言切换）、故障排查与文档地图/开发入口。
 
 ### Added
+- 审计修复：资产完整性与路径边界加固（ADR-0030，2026-12-21 owner 指示；委托修复项）：
+  - 资产组装精确化：`resources.iter_asset_files()` 递归技能目录全部文件、跳过隐藏文件/目录、拒绝 symlink 资产、对损坏 index/非法 entry/缺失索引源/重复逻辑资产抛错；新增 `MANIFEST.in` 使 sdist→wheel 包含 `.agents/{rules,skills,agents,teams}`、`packs/`、`templates/`；`build_release.py`/`setup.py` 保留可执行 mode；checkout 逻辑查找严格按 `packs/index.json`，本地专属文件不再暴露为 pack 资源；`list_files()` 在 checkout 与嵌入产物返回一致逻辑树视图。
+  - 路径/信任边界：host source 路径必须相对且位于 source root 内；guard 拒绝绝对/盘符相对/冒号前缀与 `..`/commonpath 逃逸；`kit.lock` 路径校验为安全仓库相对路径（`packs.files` 位于 `.agents/` 下）；rules 门禁链接拒绝仓库外目标；`packs install` 遵循 `targets.forbidden_paths`。
+  - Pack 健康度：新增 `source_unavailable` 与 `PACK_SOURCE_UNAVAILABLE` warning；sidecar stale rebuild lock 自动回收（死 PID/超过 300s），模板同步。
+  - 测试新增 7 项（skill 辅助资产/失败/隐藏/symlink、sdist→wheel、lock 路径穿越、规则链接逃逸、adapter source 逃逸与 forbidden_paths、pack 源不可用健康度、stale lock 回收），总计 137 tests；文档/ADR-0030/ADR-0012/索引/memory/backlog 同步，并修正 MANUAL 接入流程、dev-workflow 未实现命令描述、`packs/README` 单源指引、EN/zh 镜像缺口。MCP launcher fetch 策略当时保留 owner 裁决，后续由 ADR-0031 确定。
+- `.agents/` 单源预设编写（ADR-0029，2026-12-21 owner 指示；修订 ADR-0028）：
+  - 移除 `packs/` 下与 `.agents/` 完全重复的 187 个规则/技能/角色/专家团文件（约 930 KB 重复树）；`.agents/` 成为内置预设内容与项目专属规则/角色的唯一编写源（17 规则包/105 规则文件、46 技能、26 角色 + 本地 maintainer、10 专家团、memorys 项目状态）。
+  - `packs/` 缩减为 24 个薄目录/分发/模板文件（`index.json`、profiles、targets/default、mcp/servers、memorys 模板、optional、分类 README、NOTICE/EVALUATION）；记忆模板继续作为初始化种子。
+  - `agents_kit/resources.py` 在编写 checkout 中将逻辑 `packs/{rules,skills,agents,teams}/...` 映射到 `.agents/...`；`resources.iter_asset_files()` 供 `build_release.py`/`setup.py` 组装发布产物内完整逻辑 `packs/` 资产树，并排除本地专属文件（`rules/agentskit`、`agents/maintainer.md`）；env/包内资产契约保持不变。
+  - 测试更新/新增：presets/packs 测试读取单源 `.agents` 与薄 `packs` 元数据；自举测试断言无重复 pack 内容；打包测试断言完整逻辑资产一致且不嵌入本地文件；PROTOCOL/README/MANUAL/docs 03-06/09/AGENTS/ADR-0024/0028/0029/索引/memory 同步；总计 130 tests。
+- 自举 pack 全能力接入（ADR-0028 补充，2026-12-21 owner 指示）：
+  - 本仓库改用自身 `packs install full --only rules,skills,agents,teams` 物化完整能力 profile：17 个规则包（105 个规则文件）、46 个技能、26 个角色卡、10 个专家团全部进入 `.agents/`（99 个声明 pack id、187 个账本文件、零 overrides）；`sync` 生成全部 27 个 OpenCode 角色卡（含本地 maintainer），`AGENTS.md` 生成的技能索引列出全部 46 个技能；`.agents/memorys/*` 保持规范项目记忆，`memorys/*` pack 仅作初始化模板。
+  - 原本地 `code-reviewer` 定制说明迁移到 `.agents/rules/agentskit/code-review.md`，`.agents/agents/code-reviewer.md` 恢复 pack 原样内容；新增自举全能力测试（skills/roles/teams/rules 覆盖、OpenCode 角色卡数量与 AGENTS 技能索引）；不引入 symlink/重定向，保持 `.agents/` 自包含与跨平台。
+- 自举 pack 生命周期（ADR-0028，2026-12-21 owner 指示；修订 ADR-0024）：
+  - 保留 `.agents/` 物化副本（项目实例）与 `packs/` 上游预设源的分工，不引入 symlink/别名；`drift` 门禁（`check` 与 workspace 根检查）在当前 pack 源与未修改受管理文件或已记录覆盖基线不同时新增 `PACK_SOURCE_UPDATED` warning（不导致 `check` 失败；受管理本地改动仍为 `DRIFT_PACK_MISMATCH` error）。
+  - `packs install --declared` 从 `.agents/targets.json.packs` 选择全部已声明 pack（与位置 selector 互斥；未声明时退出 2），安全刷新未修改受管理文件、保留覆盖并刷新基线；本仓库自举/刷新命令简化为 `packs install --declared --adopt` / `packs install --declared`。
+  - `status --json.lock.packs_health` 只读分类 `total`/`clean`/`stale`/`modified`/`missing`/`overridden`/`override_source_updated`；`packs install --dry-run --diff` 对上游已变化的覆盖额外输出本地覆盖到当前上游的只读 unified diff（不自动合并）。
+  - 本仓库项目专属规则迁移到 `.agents/rules/agentskit/*`（constraints/coding-style/security/commit-message/self-governance），`.agents/rules/common/*` 与技能保持原样 pack 副本，记录零覆盖；自举测试强制 `packs_health` 干净与 `check --json` 零 findings。
+  - 新增回归测试（过期受管理副本/覆盖基线告警与刷新、状态健康度分类、覆盖上游差异、互斥/空声明错误、自举 dry-run 无写入与健康度断言）；更新 PROTOCOL/README/MANUAL/docs 03-06/packs README/AGENTS/CONSTRAINTS/ADR-0024/ADR-0028/索引/memory；总计 130 tests。
+- 最小记忆后端集成（ADR-0027，2026-12-21 owner 指示；修订 ADR-0026）：
+  - `.agents/targets.json` 新增可选 `memory` 字段（字符串或对象）：`basic-memory`（默认）、`reme`、`sqlite-fts5`、`markdown`、`none`；支持 `digest: tiny|off|full`、相对 `workspace`、`mcp_server` 名称；省略字段保留旧版完整摘要，活跃后端默认 `tiny`。
+  - CLI 仅新增 `init --memory [BACKEND]`（不带值默认 `basic-memory`；无 `agents-kit memory` 子命令树）；`init --memory` 写入 `targets.json.memory` 并通过初始 packs 物化 5 个记忆模板与 `skills/memory-curation`；外部框架只打印官方安装提示，不捆绑/不自动安装。
+  - `sync` 从 `targets.json.memory` 派生根生成层 `memory` MCP 服务器（不改写 `.agents/mcp.json`，同名自定义服务器 fail-closed）；活跃后端渲染极短 `AGENTS.md` memory router（无正文摘要），`markdown` 渲染冷文件链接，`off`/`none` 为空；`digest: full`/省略字段保持旧摘要。
+  - 后端：`basic-memory` 在 `.cache/agents-kit/memory/basic-memory/` 隔离 `BASIC_MEMORY_CONFIG_DIR`/`BASIC_MEMORY_HOME` + `BASIC_MEMORY_READ_ONLY=true`，`sync` 将冷记忆镜像到缓存 notes；`reme` 生成 `reme start service.backend=mcp service.transport=stdio workspace_dir=...`；`sqlite-fts5` 从 `templates/memory-cache.py.tmpl` 物化 sidecar 到缓存并暴露 stdio MCP `serve`（`memory_search`/`memory_get`/`memory_status`/`memory_propose`，按需重建 FTS5 索引）；`markdown` 仅冷 Markdown。
+  - 切换后端只需修改 `memory` 字段并重新 `sync`，冷 `.agents/memorys/*.md` 不变；`check` 保持只读且不依赖缓存/外部可执行文件；`status`/`doctor` 报告后端可用性与安装提示；`mcp list/status` 显示派生 `memory` 服务器。
+  - 新增 `tests/test_memory_integration.py`（覆盖 init/sync/check/status/doctor、默认参数、后端切换、digest off/自定义 workspace、非法配置/冲突、cache 独立性、缺失/无 marker AGENTS 创建、既有项目模板 onboarding、dry-run cache prune、中英文 help）与 `tests/test_memory_cache.py` 的 sidecar `serve`/安全/模板一致性测试；新增 ADR-0027 中英文，更新 PROTOCOL/docs/README/MANUAL/docs 03-05/08-10/CHANGELOG/memory/skill 与构建模板；总计 127 tests（加上 ADR-0028/0029/0030/0031 修复后当前总计 138 tests）。
 - 分层记忆架构（ADR-0026，2026-12-21 owner 逐项裁决）：
   - 契约：冷 `.agents/memorys/*.md` 为规范单源；`agents_kit` 核心零记忆引擎（不内嵌 DB/向量/daemon/第三方依赖，不 import/不打包 sidecar，`check` 保持只读独立）；`memory` 门禁继续只校验冷模板。
   - 可选参考热缓存 sidecar `scripts/agents/memory-cache.py`（Python 3.8+ stdlib `sqlite3`，独立运行）：`index`/`rebuild`/`search`/`context`/`status`/`propose`；缓存 `.cache/agents-kit/memory/`（`--cache-dir`/`AGENTS_KIT_MEMORY_CACHE` 覆盖，git-ignored）；内容哈希清单/stale 检测、临时 DB 原子替换、FTS5 探测与可选 trigram/CJK fallback、`path#heading:line`/`sha256`/score/excerpt JSON、结构化错误码；排除 `.agents/mcp.local.json`/`.env*`/secret-like/二进制/超大文件/symlink；`propose` 仅写 staging 草稿 JSON 绝不写 `.agents/`，晋升需显式审核。

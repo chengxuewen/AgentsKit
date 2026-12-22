@@ -1,7 +1,7 @@
 # ADR-0024：带显式本地覆盖记录的自举预设安装
 
-- 状态：Accepted（2026-12-21，owner 指示）
-- 关联：[ADR-0019](0019-packs-install-and-multihost-adapters.md)、[ADR-0021](0021-post-review-hardening.md)、[ADR-0022](0022-adjudication-walkthrough-and-repo-audit-skills.md)、[PROTOCOL.zh-CN.md](../../../PROTOCOL.zh-CN.md)
+- 状态：Accepted（2026-12-21，owner 指示；已由 ADR-0028 修订）
+- 关联：[ADR-0019](0019-packs-install-and-multihost-adapters.md)、[ADR-0021](0021-post-review-hardening.md)、[ADR-0022](0022-adjudication-walkthrough-and-repo-audit-skills.md)、[ADR-0028](0028-self-hosted-pack-freshness-and-declared-refresh.md)、[PROTOCOL.zh-CN.md](../../../PROTOCOL.zh-CN.md)
 
 ## 背景
 

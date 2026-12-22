@@ -15,40 +15,44 @@
 
 ### 1.1 第一次接入新项目
 
-推荐固定版本、不手工 clone 源码：
+当前 v0.1.0 通过源码 checkout 或本地构建分发；公共包索引、固定 git 安装与 Gitee Release 上传均为计划能力（尚未发布）。请使用共享外部 checkout 或固定 git submodule（参见 README「从全新 clone 到项目」）：
 
 ```bash
-# 方式 A：一次性执行（发布到 PyPI/Release 后）
-uvx --from "git+https://gitee.com/chengxuewen/AgentsKit.git@v0.1.0" agents-kit init \
+# 方式 A：共享外部 checkout（日常推荐）
+git clone https://gitee.com/chengxuewen/AgentsKit.git ~/tools/AgentsKit
+python3 ~/tools/AgentsKit/scripts/dev.py --repo /path/to/project init --hosts opencode,project
+python3 ~/tools/AgentsKit/scripts/dev.py --repo /path/to/project sync
+python3 ~/tools/AgentsKit/scripts/dev.py --repo /path/to/project check --json
+
+# 方式 B：在目标项目固定 git submodule
+git -C /path/to/project submodule add https://gitee.com/chengxuewen/AgentsKit.git tools/AgentsKit
+python3 /path/to/project/tools/AgentsKit/scripts/dev.py --repo /path/to/project init \
   --languages rust,cpp --hosts opencode,project
-
-# 方式 B：项目依赖固定版本
-pip install "git+https://gitee.com/chengxuewen/AgentsKit.git@v0.1.0"
-agents-kit init --languages rust --hosts opencode,project
-
-# 方式 C：离线主机（先拷贝 wheel 到内网）
-pip install --no-index --find-links /path/to/wheels agents-kit==0.1.0
-agents-kit init --languages rust --hosts opencode,project
 ```
 
-`init` 生成并提交到项目：
+计划中的分发方式（当前尚不可用）：`uvx --from "git+https://gitee.com/chengxuewen/AgentsKit.git@v0.1.0" agents-kit ...`、`pip install "git+..."` 或离线 PyPI wheel。本地测试可用 `scripts/build_release.py` 或 `pip wheel` 构建 `.pyz`/`.whl`。
+
+写入项目的文件：
 
 ```text
-.agents/  (targets.json, kit.lock, rules/, skills/, agents/, memorys/, mcp.json)
-AGENTS.md  SKILL.md  CONSTRAINTS.md
-.mcp.json  .opencode/opencode.json  .opencode/agents/ ...
-scripts/agents/mcp-launch.py  （跨平台 MCP launcher 核心）
-scripts/agents/mcp-launch.sh  （POSIX 包装）  scripts/agents/mcp-launch.cmd  （Windows 包装）
+init 后:   .agents/targets.json、.agents/mcp.json、.agents/mcp.local.json.example、
+           .agents/rules/**（已声明初始规则包）、
+           scripts/agents/mcp-launch.py + mcp-launch.sh + mcp-launch.cmd
+sync 后:   .mcp.json、.opencode/opencode.json、.opencode/agents/*、
+           生成的 AGENTS.md / AGENTS.zh-CN.md marker 区域
+packs 后:  .agents/kit.lock 的 `packs` 账本（init 不创建 kit.lock）
 ```
 
 **跨平台**：CLI 支持 Linux、macOS 与 Windows（Python 3.8+）。Windows 上使用 `py -3 -m agents_kit`（或 `python -m agents_kit`）与 `scripts\agents-kit.cmd`；生成的 MCP launcher 包含共享 Python 核心（`mcp-launch.py`）及 POSIX `.sh` / Windows `.cmd` 包装脚本，Windows shim 模板见 `templates/agents-kit.shim.cmd.tmpl`。
 
-`init` 默认生成显式 4 项的 schema 2 `.agents/mcp.json`（codegraph/serena 启用，playwright/mcap 禁用）并生成可执行 launcher。可在初始化时用 `--mcp` 选择：
+`init` 默认生成显式 4 项的 schema 2 `.agents/mcp.json`（codegraph/serena 启用，playwright/mcap 禁用）并生成可执行 launcher。固定版本 npm/pixi launcher 启动时默认允许拉取/安装以实现开箱可用；设置 `allow_fetch: false`（`.agents/mcp.json`/`.agents/mcp.local.json` 全局/每服务器）或 `AGENTS_KIT_MCP_OFFLINE=1` 可启用严格离线模式（`npx --offline` 预检 / `pixi --as-is`）。可在初始化时用 `--mcp` 选择：
 
 ```bash
 agents-kit init --mcp all                       # 启用全部 4 个内置项
 agents-kit init --mcp none                      # 显式 4 项全部禁用
 agents-kit init --mcp local-playwright,local-mcap
+agents-kit init --memory                        # 默认记忆后端（basic-memory）
+agents-kit init --memory sqlite-fts5            # 离线 stdlib 兜底后端
 ```
 
 建议同时把 `agents-kit check` 加入 pre-commit/CI，并固定同一版本。
@@ -59,6 +63,7 @@ agents-kit init --mcp local-playwright,local-mcap
 agents-kit packs install minimal        # 将精选预设安装到 .agents/（profile 或 pack id）
 agents-kit packs install skills/repo-audit --dry-run --diff  # 预览源安装
 agents-kit packs install --adopt rules/common               # 自举已有定制仓库（记录覆盖）
+agents-kit packs install --declared                          # 刷新 targets.json 中声明的全部 packs
 agents-kit sync                # 按 .agents/ 重新渲染全部启用宿主（MCP + OpenCode/CodeBuddy/Qoder 适配器）
 agents-kit sync --dry-run --diff  # 预览生成层变化但不写入
 agents-kit check              # 只读门禁（MCP + adapter 漂移 + 轻量治理门禁）
@@ -103,7 +108,7 @@ agents-kit sync && agents-kit check         # 应用选择到生成层并校验
 agents-kit mcp enable local-mcap            # 在补充 provider 或显式 command 前，check 会报错
 ```
 
-`mcp enable`/`disable` 不直接修改生成文件；未知名称或未初始化仓库退出 2。`local-mcap` 需要项目自有 provider 实现（`scripts/agents/mcp-mcap.py`、MediaServo 路径）或显式 `command` 覆盖；AgentsKit 不复制 MediaServo 代码，也不自动安装工具。launcher 核心 `scripts/agents/mcp-launch.py`（POSIX 经 `.sh`、Windows 经 `.cmd` 调用）解析 catalog/项目/本地配置并 exec/spawn 目标（依赖/provider 缺失时明确报错）。
+`mcp enable`/`disable` 不直接修改生成文件；未知名称或未初始化仓库退出 2。`local-mcap` 需要项目自有 provider 实现（`scripts/agents/mcp-mcap.py`、MediaServo 路径）或显式 `command` 覆盖；AgentsKit 不复制 MediaServo 代码。launcher 核心 `scripts/agents/mcp-launch.py`（POSIX 经 `.sh`、Windows 经 `.cmd` 调用）解析 catalog/项目/本地配置并 exec/spawn 目标（依赖/provider 缺失时明确报错）；内置 npm/pixi fetch 策略默认允许并提供离线关闭（ADR-0031）。
 
 ### 1.3 升级技能 / 规则模板
 
@@ -112,6 +117,7 @@ agents-kit mcp enable local-mcap            # 在补充 provider 或显式 comma
 ```bash
 agents-kit packs install <profile|pack-id...>            # 添加或更新预设文件
 agents-kit packs install <profile|pack-id...> --adopt    # 自举已有定制仓库（记录覆盖）
+agents-kit packs install --declared [--adopt]            # 按声明刷新 packs（组合 --adopt 时用于自举）
 agents-kit sync
 agents-kit check
 git add -A && git commit -m "chore(agents): update preset packs"
@@ -152,7 +158,7 @@ agents-kit check --nested      # 可选只读嵌套项目报告
 | 问题 | 处理 |
 |---|---|
 | `check` 报生成层漂移 | 运行 `agents-kit sync` 后重新 `check`；不要手改生成文件 |
-| 缺锁定产物 | 从 Gitee Release 拷入 `~/.cache/agents-kit/<version>/` 或使用离线 wheel / vendor |
+| 缺锁定产物 | 公共 Gitee Release feed 尚未发布；使用 checkout/submodule、用 `scripts/build_release.py` 本地构建，或用 `dev install-cache` 安装本地产物 |
 | 项目误把 dev 模式带进 CI | CI/pre-commit 设置 `AGENTS_KIT_FORBID_DEV=1` |
 | 旧仓库 targets 路径不同 | 先 `adopt --check`，确认迁移计划再 `adopt --write` |
 | `mcp enable local-mcap` 后 `check` 失败 | 增加项目 provider（`scripts/agents/mcp-mcap.py` / MediaServo 路径）或在 `.agents/mcp.json` 写显式 `command`；kit 不内置 MediaServo |
@@ -208,7 +214,7 @@ rsync -a --delete --exclude .git --exclude __pycache__ \
   ./ 10.144.0.18-MSRTC-Ubuntu20-esxi:/tmp/AgentsKit-dev/
 ssh 10.144.0.18-MSRTC-Ubuntu20-esxi \
   'cd /home/maxsense/Documents/ms_rtc && \
-   PYTHONPATH=/tmp/AgentsKit-dev/src python3 -m agents_kit \
+   PYTHONPATH=/tmp/AgentsKit-dev python3 -m agents_kit \
      --repo /home/maxsense/Documents/ms_rtc check --json'
 ```
 
@@ -242,7 +248,7 @@ python3 -m agents_kit dev install-cache dist/agents-kit-0.2.0rc1.pyz
   python3 -m unittest discover -s tests
   ```
 - Hooks：`.githooks/commit-msg` 强制执行 `scripts/commit-lint.py`；`.githooks/pre-commit` 运行 `agents-kit check`、相对 Markdown 链接检查与完整标准库单元测试套件。AI Agent 遵循同一规则，提交前必须运行验证。CI（`.github/workflows/ci.yml`）在 OS/Python 矩阵上以 `AGENTS_KIT_FORBID_DEV=1` 运行相同门禁。
-- 自治理：本仓库 dogfooding `.agents/` —— `.agents/targets.json`、`.agents/mcp.json`（codegraph/serena 启用、playwright/mcap 禁用）、`.agents/rules/common/*`、`.agents/skills/{self-governance,repo-audit,doc-audit,adjudication-walkthrough,memory-curation}`、`.agents/agents/{code-reviewer,maintainer}.md`、`.agents/memorys/*`，以 `AGENTS.md` 为 Hub（markers `agents-skills`/`agents-memory`）。MCP 生成文件、OpenCode v2 角色卡与根 marker 区域来自 `sync`；`check` 校验其漂移，`sync --prune` 清理陈旧 kit 生成宿主产物（ADR-0021）。预设通过 `.agents/kit.lock` 自举（本仓库使用 `agents-kit packs install --adopt`，ADR-0024）；本地定制以显式覆盖记录。详见 [AGENTS.zh-CN.md](AGENTS.zh-CN.md)、[ADR-0006](docs/zh-CN/adr/0006-commit-conventions-and-self-governance.md)、[ADR-0019](docs/zh-CN/adr/0019-packs-install-and-multihost-adapters.md)、[ADR-0021](docs/zh-CN/adr/0021-post-review-hardening.md)、[ADR-0024](docs/zh-CN/adr/0024-self-hosting-pack-bootstrap.md) 与 [ADR-0026](docs/zh-CN/adr/0026-memory-architecture.md)。
-- 2026-12-21 逐项裁决的决策记录在 [ADR-0007](docs/zh-CN/adr/0007-opencode-mcp-format-compatibility.md) 至 [ADR-0026](docs/zh-CN/adr/0026-memory-architecture.md)，并跟踪于 [.agents/memorys/backlog.md](.agents/memorys/backlog.md)；本手册描述当前 v0.1.0 行为并明确标注占位项。
-- 记忆架构（ADR-0026）：冷 `.agents/memorys/*.md` 为规范源；可选独立 `scripts/agents/memory-cache.py` 在 git-ignored `.cache/agents-kit/memory/` 构建可丢弃 SQLite FTS5 缓存（`index`/`rebuild`/`search`/`context`/`status`/`propose`），核心不 import/不打包它；`propose` 只写 staging JSON，绝不写 `.agents/`；外部引擎为可选 MCP 配方（首选 ReMe；Basic Memory 作为可选外部只读 AGPL 工具，不捆绑/vendor/自动安装）。详见 [docs/zh-CN/10-memory-architecture.md](docs/zh-CN/10-memory-architecture.md)。
-- 内置预设位于 [packs/](packs/README.md)：22 个通用规则 + 16 个语言/领域规则包、46 个技能、26 个带输出/停止契约的专家角色、10 个带停止/交接元数据的声明式专家团、记忆模板、`index.json`/profiles 与 optional 命名空间策略；通过 `agents-kit packs install <profile|pack-id...>` 安装（冲突 fail-closed 不写任何文件；`--adopt` 记录显式本地覆盖并安装缺失 pack 文件；`--force` 重置覆盖；symlink/目录与跨 pack 冲突不可强制；dev 模式不写 `kit.lock`）。调研见 [docs/zh-CN/09-preset-landscape.md](docs/zh-CN/09-preset-landscape.md)，评测见 [packs/EVALUATION.md](packs/EVALUATION.md)，来源署名见 [packs/NOTICE.md](packs/NOTICE.md)。pack `upgrade`/三方合并、远程共享 packs 与宿主扩展仍属路线图（ADR-0021）。
+- 自治理：本仓库 dogfooding `.agents/` —— `.agents/targets.json`、`.agents/mcp.json`（codegraph/serena 启用、playwright/mcap 禁用）、项目专属规则位于 `.agents/rules/agentskit/*`、全部内置能力内容单源编写于 `.agents/`（17 个规则包/105 个规则文件、46 个技能、26 个角色、10 个专家团）、本地角色 `.agents/agents/maintainer.md`、`.agents/memorys/*`，以 `AGENTS.md` 为 Hub（markers `agents-skills`/`agents-memory`；生成的技能索引列出全部 46 个技能，`sync` 将全部角色渲染到 `.opencode/agents/`）。`packs/` 是薄目录/profiles/模板/元数据层；发布构建从 `.agents/` 组装逻辑嵌入 `packs/` 树（ADR-0029/ADR-0030）。MCP 生成文件、OpenCode v2 角色卡与根 marker 区域来自 `sync`；`check` 校验其漂移，`sync --prune` 清理陈旧 kit 生成宿主产物（ADR-0021）。全部能力预设单源位于 `.agents/` 并通过 `.agents/kit.lock` 自举且零已记录覆盖（用 `packs install --declared` 刷新账本，ADR-0024/ADR-0028/ADR-0029）；消费方项目会收到 `PACK_SOURCE_UPDATED` / `PACK_SOURCE_UNAVAILABLE` warning，`status --json.lock.packs_health` 报告 clean/stale/modified/missing/overridden/override_source_updated/source_unavailable 健康度，自举测试强制健康度干净、全部能力可用且 `packs/` 下无重复内容。详见 [AGENTS.zh-CN.md](AGENTS.zh-CN.md)、[ADR-0006](docs/zh-CN/adr/0006-commit-conventions-and-self-governance.md)、[ADR-0019](docs/zh-CN/adr/0019-packs-install-and-multihost-adapters.md)、[ADR-0021](docs/zh-CN/adr/0021-post-review-hardening.md)、[ADR-0024](docs/zh-CN/adr/0024-self-hosting-pack-bootstrap.md)、[ADR-0026](docs/zh-CN/adr/0026-memory-architecture.md)、[ADR-0027](docs/zh-CN/adr/0027-minimal-memory-backend-integration.md)、[ADR-0028](docs/zh-CN/adr/0028-self-hosted-pack-freshness-and-declared-refresh.md)、[ADR-0029](docs/zh-CN/adr/0029-single-source-preset-authoring-under-dot-agents.md) 、[ADR-0030](docs/zh-CN/adr/0030-audit-remediation-asset-and-path-hardening.md) 与 [ADR-0031](docs/zh-CN/adr/0031-mcp-launcher-default-fetch-with-offline-opt-out.md)。
+- 2026-12-21 逐项裁决的决策记录在 [ADR-0007](docs/zh-CN/adr/0007-opencode-mcp-format-compatibility.md) 至 [ADR-0031](docs/zh-CN/adr/0031-mcp-launcher-default-fetch-with-offline-opt-out.md)，并跟踪于 [.agents/memorys/backlog.md](.agents/memorys/backlog.md)；本手册描述当前 v0.1.0 行为并明确标注占位项。
+- 记忆后端（ADR-0027）：冷 `.agents/memorys/*.md` 保持规范源。通过 `agents-kit init --memory [basic-memory|reme|sqlite-fts5|markdown|none]`（非 `none` 同时物化记忆模板/技能；MCP 后端会向 `.gitignore` 加入 `.cache/agents-kit/`），或在 `.agents/targets.json` 添加 `"memory": "<backend>"`（已有项目若缺模板先运行 `packs install memorys/status ... skills/memory-curation`）后运行 `sync` 启用；切换后端只需修改该字段并重跑 `sync`（无 `memory` 子命令树）。活跃后端默认生成极短 `AGENTS.md` memory router（不含摘要），将 `memory` MCP 服务器派生到 `.mcp.json`/`.opencode/opencode.json`，缓存资产置于 git-ignored `.cache/agents-kit/memory/<backend>/`。默认 `basic-memory` 为外部 AGPL-3.0 MCP 工具（安装提示 `uv tool install basic-memory`；`sync` 将冷记忆镜像到其缓存工作区并使用只读 MCP 工具）；`reme` 为外部 Apache-2.0 MCP 服务（`pip install "reme-ai[core]"`）；`sqlite-fts5` 物化离线 stdlib sidecar 并提供 stdio MCP `serve`（`memory_search`/`memory_get`/`memory_status`/`memory_propose`）；`markdown`/`none` 不启用 MCP。外部框架不捆绑/vendor/自动安装；`check` 只读且不依赖缓存。详见 [docs/zh-CN/10-memory-architecture.md](docs/zh-CN/10-memory-architecture.md)。
+- 内置预设内容（22 个通用规则 + 16 个语言/领域规则包、46 个技能、26 个带输出/停止契约的专家角色、10 个带停止/交接元数据的声明式专家团）在本仓库单源位于 `.agents/`；[packs/](packs/README.md) 是薄目录/分发层（`index.json`、profiles、optional 策略、分类文档、记忆模板）。消费方项目通过 `agents-kit packs install <profile|pack-id...>` 安装或用 `--declared` 刷新已声明 packs（冲突 fail-closed 不写任何文件；`--adopt` 记录显式本地覆盖并安装缺失 pack 文件；`--force` 重置覆盖；symlink/目录与跨 pack 冲突不可强制；dev 模式不写 `kit.lock`；`--dry-run --diff` 显示已记录覆盖与上游变化的差异且不自动合并；遵循 `targets.forbidden_paths`）。调研见 [docs/zh-CN/09-preset-landscape.md](docs/zh-CN/09-preset-landscape.md)，评测见 [packs/EVALUATION.md](packs/EVALUATION.md)，来源署名见 [packs/NOTICE.md](packs/NOTICE.md)。pack `upgrade`/三方合并、远程共享 packs 与宿主扩展仍属路线图（ADR-0021）。

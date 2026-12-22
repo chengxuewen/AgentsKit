@@ -1,6 +1,6 @@
 # ADR-0012: Top-Level Pack/Template Authoring Source with Build-Time Embedded Resources
 
-- Status: Accepted (2026-12-21, user-adjudicated one by one)
+- Status: Accepted (2026-12-21, user-adjudicated one by one; amended by ADR-0029/ADR-0030)
 - Related: [docs/adr/0010-launcher-catalog-snapshot-separation.md](0010-launcher-catalog-snapshot-separation.md), [PROTOCOL.md](../../PROTOCOL.md), [.agents/memorys/decisions.md](../../.agents/memorys/decisions.md)
 
 ## Context
