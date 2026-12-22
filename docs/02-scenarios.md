@@ -47,7 +47,7 @@ agents-kit sync
 agents-kit check
 ```
 
-- `upgrade` 3-way merge remains planned (placeholder exits 2); today `packs install --declared` refreshes unmodified managed files and reports/preserves local overrides/conflicts explicitly.
+- `upgrade --dry-run` provides a read-only hash-based 3-way plan (actions/conflicts/versions/JSON, ADR-0039); apply remains a placeholder (exit 2). Today `packs install --declared` refreshes unmodified managed files and reports/preserves local overrides/conflicts explicitly.
 - Generated changes and `kit.lock` are committed together for review/rollback.
 
 ## Scenario 3: Adopting Existing Repos

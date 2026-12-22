@@ -214,10 +214,15 @@ agents-kit doctor [--json] [--repo PATH]
 ## upgrade
 
 ```text
-agents-kit upgrade [--to VERSION] [--dry-run] [--repo PATH]
+agents-kit upgrade [--to VERSION] [--dry-run] [--json] [--repo PATH]
 ```
 
-- Placeholder in v0.1.0: exits 2 with a localized “not implemented” message. Keep for forward compatibility; do not rely on it yet.
+- Read-only planning is available through `--dry-run`; apply (without `--dry-run`) is still a placeholder and exits 2 with a localized “apply is not implemented yet” error.
+- `--to VERSION` is optional (default: running kit version) and must match the running kit artifact's base version because target content comes from its embedded assets; no network fetch/download occurs. Invalid version exits 2; mismatch exits 2 naming the running version.
+- Requires initialized `.agents/targets.json` and `.agents/kit.lock`; missing/invalid configs or lock exit 2. Dry-run never writes files, lock or cache; dev mode is allowed and reports `dev_mode: true` (apply requires a released non-dev artifact).
+- Compares `lock.packs.files` baselines, current local files and target pack files for selected packs using actions `unchanged`, `create`, `update`, `delete`, `preserve_override`, `conflict` (recorded overrides are preserved; local/upstream divergence, missing files, symlink/directory/escape targets, unavailable packs, ownership/collision conflicts and non-empty generic `lock.files` fail closed as conflicts).
+- Human output prints version lines, `counts`, non-unchanged actions, conflicts and next sync/check step. `--json` returns `schema`, `dry_run`, `repo`, `targets_path`, `lock_path`, `tool_version`, `current_version`, `targets_version`, `target_version`, `version_updates: {lock, targets}`, `dev_mode`, `actions[]` (`path`, `action`, optional `pack`/`reason`/hashes/`overridden`/`upstream_changed`), `counts`, `conflicts[]`, `unavailable_packs[]`, `ok`, `sync_after_apply`.
+- Exit `0` clean, `1` conflicts or unavailable packs, `2` usage/config/version/lock errors. After a future apply, run `sync` then `check`; generated layers are not silently mutated by upgrade.
 
 ## dev
 
@@ -229,7 +234,7 @@ agents-kit dev install-cache [artifact] [--allow-unverified]
 
 ## JSON Output and Findings
 
-- `--json` is supported on `check`, `status`, `doctor`, `mcp list`, and `mcp status`. JSON keys/identifiers remain stable English across locales; output is indented and sorted by key.
+- `--json` is supported on `check`, `status`, `doctor`, `upgrade --dry-run`, `mcp list`, and `mcp status`. JSON keys/identifiers remain stable English across locales; output is indented and sorted by key.
 - `check --json` shape: `repo`, `target_root`, `targets_path`, `legacy_targets`, `findings[]` (`code`, `severity`, `path`, `message`), `gates: {"mcp": [...], "skills": [...], "rules": [...], "memory": [...], "drift": [...]}` (plus `nested` when `--nested`), `errors`, `warnings`, `ok`. Exit status still follows findings (`1` on errors).
 - `check` warnings (`MCP_LEGACY_SCHEMA`) do not fail the command; errors do.
 

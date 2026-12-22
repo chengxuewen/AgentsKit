@@ -14,7 +14,7 @@ English | [简体中文](zh-CN/03-features.md)
 | Host adapters | `opencode` (native skills + v2 `permissions` agents), `project` (`.mcp.json`), `codebuddy` (rules `.md` + `paths:`/skills/agents), `qoder` (rules/skills/agents); configurable `delivery` (`native\|copy\|symlink`); source symlink rejection | ✅ | Claude/Cursor/Codex via rulesync/ruler |
 | Gates | drift, skills, rules, memory, mcp, nested | ✅ | `--strict`, extended reports |
 | Status/doctor | `status --json`, `doctor` | ✅ | Orca read-only panel consuming status |
-| Upgrade | `upgrade --to VERSION`, lock-hash 3-way merge, conflict report | ⚠️ placeholder (exit 2) | Pack 3-way upgrade, remote packs |
+| Upgrade | `upgrade --to VERSION [--dry-run] [--json]`, lock-hash 3-way planning, conflict/override/version plan (ADR-0039) | ⚠️ dry-run planning implemented; apply placeholder (exit 2) | Guarded apply/`.rej`, generic template lock files, remote packs |
 | Git integration | `check --staged`, `check/sync --worktrees`, submodule P-mode | ✅ `--nested`/P-mode/`--staged` (temp index snapshot) and `check/sync --worktrees` implemented; `-v/--verbose` diagnostics | Deeper worktree orchestration |
 | Distribution/override | Versioned artifacts, cache, offline wheel/vendor, dev override, `FORBID_DEV` | ✅ | `dev-remote` helper, auto release CI |
 | Localization | CLI messages/help + docs in English (default) and zh-CN | ✅ | Additional locales / locale-aware seed packs |
@@ -41,7 +41,7 @@ English | [简体中文](zh-CN/03-features.md)
 ## Later (On Demand)
 
 - `workspace init/adopt`; `claude`/`cursor`/`codex` contract adapters if needed; remote signed packs.
-- `upgrade` 3-way merge and `.rej` output.
+- `upgrade` apply writes and `.rej` output, generic template lock files.
 - Extended MCP pin/launcher probes and setup helpers (from MSRCS `scripts/gate-mcp.py`, `scripts/mcp-cli.py`), keeping kit out of the MCP gateway/install business.
 - Personal/global skill install (Superpowers-style `agents-kit user install`, optional).
 - Orca plugin read-only status panel (reads `status --json`).

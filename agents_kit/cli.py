@@ -23,6 +23,7 @@ from .services.packs import collect_pack_info, collect_packs_list, run_packs_ins
 from .services.workspace import workspace_check, workspace_list, workspace_sync, workspace_validate
 from .services.status import collect_status
 from .services.stub import ServiceNotImplemented, not_implemented
+from .services.upgrade import ACTION_ORDER, plan_upgrade
 from .services.sync import run_sync
 
 
@@ -233,9 +234,10 @@ def build_parser(tr: Translator) -> argparse.ArgumentParser:
     p_ws_sync.add_argument("--json", dest="as_json", action="store_true", help=tr.t("arg.json"))
     p_ws_sync.add_argument("--node", default=None, help=tr.t("arg.workspace_node"))
 
-    p_upgrade = add("upgrade", "cmd.upgrade")
+    p_upgrade = add("upgrade", "cmd.upgrade", "epilog.upgrade")
     p_upgrade.add_argument("--to", dest="to_version", default=None, help=tr.t("arg.to_version"))
     p_upgrade.add_argument("--dry-run", action="store_true", help=tr.t("arg.dry_run"))
+    p_upgrade.add_argument("--json", dest="as_json", action="store_true", help=tr.t("arg.json"))
 
     p_doctor = add("doctor", "cmd.doctor")
     p_doctor.add_argument("--json", dest="as_json", action="store_true", help=tr.t("arg.json"))
@@ -814,11 +816,62 @@ def main(argv: Optional[List[str]] = None) -> int:
                 return 2
 
         if command == "upgrade":
-            try:
-                not_implemented(command)
-            except ServiceNotImplemented:
-                sys.stderr.write("agents-kit: %s\n" % tr.t("err.not_implemented", command=command))
-                return 2
+            if not getattr(args, "dry_run", False):
+                raise ConfigError(tr.t("err.upgrade_apply_pending"))
+            data = plan_upgrade(
+                repo,
+                tr,
+                to_version=args.to_version,
+                dev_mode=(info.source == "dev"),
+            )
+            if args.as_json:
+                _print_json(data)
+            else:
+                sys.stdout.write(tr.t("upgrade.title", repo=data["repo"]) + "\n")
+                sys.stdout.write(
+                    tr.t(
+                        "upgrade.versions",
+                        current=data["current_version"] or "-",
+                        targets=data["targets_version"] or "-",
+                        tool=data["tool_version"],
+                        target=data["target_version"],
+                    )
+                    + "\n"
+                )
+                sys.stdout.write(
+                    tr.t(
+                        "upgrade.version_updates",
+                        lock=tr.t("yes") if data["version_updates"]["lock"] else tr.t("no"),
+                        targets=tr.t("yes") if data["version_updates"]["targets"] else tr.t("no"),
+                    )
+                    + "\n"
+                )
+                if data["dev_mode"]:
+                    sys.stdout.write(tr.t("upgrade.dev_mode") + "\n")
+                summary = ", ".join(
+                    "%s=%d" % (name, int(data["counts"].get(name, 0))) for name in ACTION_ORDER
+                )
+                sys.stdout.write(tr.t("upgrade.counts", value=summary) + "\n")
+                changes = [item for item in data["actions"] if item["action"] != "unchanged"]
+                if changes:
+                    sys.stdout.write(tr.t("upgrade.actions") + "\n")
+                    for item in changes:
+                        line = "  %-16s %s" % (item["action"], item["path"])
+                        if item.get("pack"):
+                            line += " [%s]" % item["pack"]
+                        if item.get("reason"):
+                            line += " - %s" % item["reason"]
+                        sys.stdout.write(line + "\n")
+                else:
+                    sys.stdout.write(tr.t("upgrade.no_changes") + "\n")
+                if data.get("unavailable_packs"):
+                    sys.stdout.write(
+                        tr.t("upgrade.unavailable_packs", value=", ".join(data["unavailable_packs"])) + "\n"
+                    )
+                sys.stdout.write(tr.t("upgrade.conflicts", count=len(data["conflicts"])) + "\n")
+                if data.get("sync_after_apply"):
+                    sys.stdout.write(tr.t("upgrade.next_sync") + "\n")
+            return 0 if data.get("ok") else 1
     except (ConfigError, GuardError, OSError) as exc:
         sys.stderr.write("agents-kit: %s\n" % exc)
         if "--json" in raw_argv:

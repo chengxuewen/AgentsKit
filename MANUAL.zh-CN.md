@@ -115,7 +115,7 @@ agents-kit mcp enable local-mcap            # 在补充 provider 或显式 comma
 
 ### 1.3 升级技能 / 规则模板
 
-`agents-kit upgrade` 当前为占位命令（退出 2，已记入 backlog）。目前请用 `packs install` 管理技能/规则模板预设（对已有定制使用 `--adopt` 记录显式本地覆盖），再执行 `sync` 与 `check`：
+`agents-kit upgrade --to <version> --dry-run [--json]` 现提供只读升级规划（基于 `.agents/kit.lock` 基线的哈希三方动作、冲突/覆盖、版本更新；ADR-0039）；写入升级仍为占位（退出 2）。目前请用 `packs install` 管理技能/规则模板预设（对已有定制使用 `--adopt` 记录显式本地覆盖），再执行 `sync` 与 `check`：
 
 ```bash
 agents-kit packs install <profile|pack-id...>            # 添加或更新预设文件
@@ -126,14 +126,15 @@ agents-kit check
 git add -A && git commit -m "chore(agents): update preset packs"
 ```
 
-- 被本地修改/覆盖的 pack 文件会保留并记录/报告；symlink/目录与跨 pack 冲突 fail-closed 不写任何文件。`pack upgrade`/三方合并尚未实现。
+- 被本地修改/覆盖的 pack 文件会保留并记录/报告；symlink/目录与跨 pack 冲突 fail-closed 不写任何文件。`upgrade --dry-run` 不写入地报告 update/create/delete/preserve_override/conflict；upgrade 写入/三方写入尚未实现。
 - 提交 `.agents/kit.lock` 与生成层变更。
 
-计划的 `upgrade` 流程（尚未实现；当前 `upgrade` 退出 2）：
+当前/计划的 `upgrade` 流程：
 
 ```bash
-agents-kit upgrade --to 1.2.0 --dry-run   # 计划：预览变更与冲突
-agents-kit upgrade --to 1.2.0             # 计划：更新 kit 管理文件与 kit.lock
+agents-kit upgrade --to 0.1.0 --dry-run   # 已实现：只读预览动作/冲突/版本更新
+agents-kit upgrade --to 0.1.0 --dry-run --json
+agents-kit upgrade --to 0.1.0             # 计划：写入 kit 管理更新与 kit.lock（当前退出 2）
 ```
 
 ### 1.4 老项目迁移
@@ -229,7 +230,7 @@ ssh 10.144.0.18-MSRTC-Ubuntu20-esxi \
 ./scripts/verify.sh                         # 或 Windows scripts\verify.cmd
 ./scripts/build-release.sh --version 0.2.0rc1   # 自包含 pyz + SHA256SUMS
 python3 -m agents_kit dev install-cache dist/agents-kit-0.2.0rc1.pyz
-# 在临时项目副本里测试 dev install-cache -> sync -> check（upgrade 仍为占位）
+# 在临时项目副本里测试 dev install-cache -> sync -> check（upgrade 写入仍为占位；--dry-run 可用）
 ```
 
 正式发布（部分手工；发布上传自动化仍待后续）：合并 main → 打 tag `vX.Y.Z` → CI 当前运行测试/校验/链接/commit-lint → 本地构建 `.pyz`/`.whl`/`SHA256SUMS` 并手动附加到 Gitee Release → 更新 CHANGELOG。
@@ -255,4 +256,4 @@ python3 -m agents_kit dev install-cache dist/agents-kit-0.2.0rc1.pyz
 - 自治理：本仓库 dogfooding `.agents/` —— `.agents/targets.json`、`.agents/mcp.json`（codegraph/serena 启用、playwright/mcap 禁用）、项目专属规则位于 `.agents/rules/agentskit/*`、全部内置能力内容单源编写于 `.agents/`（17 个规则包/105 个规则文件、56 个技能 = 8 个工作流入口 + 48 个专项技能、27 个角色、10 个专家团）、本地角色 `.agents/agents/maintainer.md`、`.agents/memorys/*`，以 `AGENTS.md` 为 Hub（markers `agents-skills`/`agents-memory`；生成的技能索引先列工作流入口技能再列全部专项技能，`sync` 将全部角色渲染到 `.opencode/agents/`）。`packs/` 是薄目录/profiles/模板/元数据层；发布构建从 `.agents/` 组装逻辑嵌入 `packs/` 树（ADR-0029/ADR-0030）。MCP 生成文件、OpenCode v2 角色卡与根 marker 区域来自 `sync`；`check` 校验其漂移，`sync --prune` 清理陈旧 kit 生成宿主产物（ADR-0021）。全部能力预设单源位于 `.agents/` 并通过 `.agents/kit.lock` 自举且零已记录覆盖（用 `packs install --declared` 刷新账本，ADR-0024/ADR-0028/ADR-0029）；消费方项目会收到 `PACK_SOURCE_UPDATED` / `PACK_SOURCE_UNAVAILABLE` warning，`status --json.lock.packs_health` 报告 clean/stale/modified/missing/overridden/override_source_updated/source_unavailable 健康度，自举测试强制健康度干净、全部能力可用且 `packs/` 下无重复内容。详见 [AGENTS.zh-CN.md](AGENTS.zh-CN.md)、[ADR-0006](docs/zh-CN/adr/0006-commit-conventions-and-self-governance.md)、[ADR-0019](docs/zh-CN/adr/0019-packs-install-and-multihost-adapters.md)、[ADR-0021](docs/zh-CN/adr/0021-post-review-hardening.md)、[ADR-0024](docs/zh-CN/adr/0024-self-hosting-pack-bootstrap.md)、[ADR-0026](docs/zh-CN/adr/0026-memory-architecture.md)、[ADR-0027](docs/zh-CN/adr/0027-minimal-memory-backend-integration.md)、[ADR-0028](docs/zh-CN/adr/0028-self-hosted-pack-freshness-and-declared-refresh.md)、[ADR-0029](docs/zh-CN/adr/0029-single-source-preset-authoring-under-dot-agents.md) 、[ADR-0030](docs/zh-CN/adr/0030-audit-remediation-asset-and-path-hardening.md)、[ADR-0031](docs/zh-CN/adr/0031-mcp-launcher-default-fetch-with-offline-opt-out.md)、[ADR-0032](docs/zh-CN/adr/0032-solo-product-delivery-workflow-presets.md) 、[ADR-0033](docs/zh-CN/adr/0033-anti-ai-template-visual-design-workflow.md)、[ADR-0034](docs/zh-CN/adr/0034-mattpocock-skills-engineering-disciplines-port.md)、[ADR-0035](docs/zh-CN/adr/0035-external-ecosystem-scan-workflow.md)、[ADR-0036](docs/zh-CN/adr/0036-ecosystem-scan-adoption-batch-1.md)、[ADR-0037](docs/zh-CN/adr/0037-layered-workflow-entry-skills.md) 与 [ADR-0038](docs/zh-CN/adr/0038-docs-and-cli-help-ia.md)。
 - 2026-12-21 逐项裁决及后续决策记录在 [ADR-0007](docs/zh-CN/adr/0007-opencode-mcp-format-compatibility.md) 至 [ADR-0038](docs/zh-CN/adr/0038-docs-and-cli-help-ia.md)，并跟踪于 [.agents/memorys/backlog.md](.agents/memorys/backlog.md)；本手册描述当前 v0.1.0 行为并明确标注占位项。
 - 记忆后端（ADR-0027）：冷 `.agents/memorys/*.md` 保持规范源。通过 `agents-kit init --memory [basic-memory|reme|sqlite-fts5|markdown|none]`（非 `none` 同时物化记忆模板/技能；MCP 后端会向 `.gitignore` 加入 `.cache/agents-kit/`），或在 `.agents/targets.json` 添加 `"memory": "<backend>"`（已有项目若缺模板先运行 `packs install memorys/status ... skills/memory-curation`）后运行 `sync` 启用；切换后端只需修改该字段并重跑 `sync`（无 `memory` 子命令树）。活跃后端默认生成极短 `AGENTS.md` memory router（不含摘要），将 `memory` MCP 服务器派生到 `.mcp.json`/`.opencode/opencode.json`，缓存资产置于 git-ignored `.cache/agents-kit/memory/<backend>/`。默认 `basic-memory` 为外部 AGPL-3.0 MCP 工具（安装提示 `uv tool install basic-memory`；`sync` 将冷记忆镜像到其缓存工作区并使用只读 MCP 工具）；`reme` 为外部 Apache-2.0 MCP 服务（`pip install "reme-ai[core]"`）；`sqlite-fts5` 物化离线 stdlib sidecar 并提供 stdio MCP `serve`（`memory_search`/`memory_get`/`memory_status`/`memory_propose`）；`markdown`/`none` 不启用 MCP。外部框架不捆绑/vendor/自动安装；`check` 只读且不依赖缓存。详见 [docs/zh-CN/10-memory-architecture.md](docs/zh-CN/10-memory-architecture.md)。
-- 内置预设内容（22 个通用规则 + 16 个语言/领域规则包、56 个技能 = 8 个薄工作流入口技能 + 48 个专项技能、27 个带输出/停止契约的专家角色、10 个带停止/交接元数据的声明式专家团）在本仓库单源位于 `.agents/`；[packs/](packs/README.md) 是薄目录/分发层（`index.json`、profiles、optional 策略、分类文档、记忆模板）。分层工作流模型（ADR-0037，[docs/zh-CN/11-workflow-layering.md](docs/zh-CN/11-workflow-layering.md)）：优先使用 8 个工作流入口技能（`deliver-feature`、`review-change`、`debug-fix`、`refactor-architecture`、`ui-delivery`、`security-release`、`research-decide`、`docs-governance`），按阶段加载必需专项技能；直接调用专项技能仍有效。`agents-kit -h`/`--lang zh-CN -h` 解释该模型。消费方项目通过 `agents-kit packs install <profile|pack-id...>` 安装（工作流包会传递安装必需专项包）或用 `--declared` 刷新已声明 packs（冲突 fail-closed 不写任何文件；`--adopt` 记录显式本地覆盖并安装缺失 pack 文件；`--force` 重置覆盖；symlink/目录与跨 pack 冲突不可强制；dev 模式不写 `kit.lock`；`--dry-run --diff` 显示已记录覆盖与上游变化的差异且不自动合并；遵循 `targets.forbidden_paths`）。调研见 [docs/zh-CN/09-preset-landscape.md](docs/zh-CN/09-preset-landscape.md)，分层工作流见 [docs/zh-CN/11-workflow-layering.md](docs/zh-CN/11-workflow-layering.md)，评测见 [packs/EVALUATION.md](packs/EVALUATION.md)，来源署名见 [packs/NOTICE.md](packs/NOTICE.md)。pack `upgrade`/三方合并、远程共享 packs 与宿主扩展仍属路线图（ADR-0021）。
+- 内置预设内容（22 个通用规则 + 16 个语言/领域规则包、56 个技能 = 8 个薄工作流入口技能 + 48 个专项技能、27 个带输出/停止契约的专家角色、10 个带停止/交接元数据的声明式专家团）在本仓库单源位于 `.agents/`；[packs/](packs/README.md) 是薄目录/分发层（`index.json`、profiles、optional 策略、分类文档、记忆模板）。分层工作流模型（ADR-0037，[docs/zh-CN/11-workflow-layering.md](docs/zh-CN/11-workflow-layering.md)）：优先使用 8 个工作流入口技能（`deliver-feature`、`review-change`、`debug-fix`、`refactor-architecture`、`ui-delivery`、`security-release`、`research-decide`、`docs-governance`），按阶段加载必需专项技能；直接调用专项技能仍有效。`agents-kit -h`/`--lang zh-CN -h` 解释该模型。消费方项目通过 `agents-kit packs install <profile|pack-id...>` 安装（工作流包会传递安装必需专项包）或用 `--declared` 刷新已声明 packs（冲突 fail-closed 不写任何文件；`--adopt` 记录显式本地覆盖并安装缺失 pack 文件；`--force` 重置覆盖；symlink/目录与跨 pack 冲突不可强制；dev 模式不写 `kit.lock`；`--dry-run --diff` 显示已记录覆盖与上游变化的差异且不自动合并；遵循 `targets.forbidden_paths`）。调研见 [docs/zh-CN/09-preset-landscape.md](docs/zh-CN/09-preset-landscape.md)，分层工作流见 [docs/zh-CN/11-workflow-layering.md](docs/zh-CN/11-workflow-layering.md)，评测见 [packs/EVALUATION.md](packs/EVALUATION.md)，来源署名见 [packs/NOTICE.md](packs/NOTICE.md)。`upgrade --dry-run` 只读规划 pack/版本变更；upgrade 写入/三方写入、远程共享 packs 与宿主扩展仍属路线图（ADR-0021/ADR-0039）。

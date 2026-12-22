@@ -223,6 +223,6 @@ Protocol record for pinned kit version and installed file hashes (full contract 
 }
 ```
 
-Current behavior: `status`/`doctor` read it if present (`lock` summary/file count, `kit_lock_present`); `packs install` (non-dev mode) writes/updates the `packs` ledger (`selected`, per-file `{sha256, pack}` and `"overridden": true` for recorded local overrides); `init`, `adopt` and `sync` do not write it; `upgrade` is not implemented; dev mode must never modify it.
+Current behavior: `status`/`doctor` read it if present (`lock` summary/file count, `kit_lock_present`); `packs install` (non-dev mode) writes/updates the `packs` ledger (`selected`, per-file `{sha256, pack}` and `"overridden": true` for recorded local overrides); `init`, `adopt` and `sync` do not write it; `upgrade --dry-run` reads it and reports `version_updates`/pack-baseline actions without writing; upgrade apply and generic template-file lock writing are not implemented yet; dev mode must never modify it.
 
 ---

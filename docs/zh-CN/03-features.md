@@ -14,7 +14,7 @@
 | 宿主适配 | `opencode`（原生 skills + v2 `permissions` agents）、`project`（`.mcp.json`）、`codebuddy`（rules `.md` + `paths`/skills/agents）、`qoder`（rules/skills/agents）；可配置 `delivery`（`native\|copy\|symlink`）；源 symlink 拒绝 | ✅ | Claude/Cursor/Codex 交给 rulesync/ruler |
 | 门禁 | drift、skills、rules、memory、mcp、nested | ✅ | `--strict`、报告格式扩展 |
 | 状态/诊断 | `status --json`、`doctor` | ✅ | Orca 只读面板消费 |
-| 升级 | `upgrade --to VERSION`、lock 哈希三方合并、冲突报告 | ⚠️ 占位（退出 2） | Pack 三方升级、远程 packs |
+| 升级 | `upgrade --to VERSION [--dry-run] [--json]`、lock 哈希三方规划、冲突/覆盖/版本计划（ADR-0039） | ⚠️ dry-run 规划已实现；写入仍为占位（退出 2） | 带 guard 的写入/`.rej`、通用模板 lock 文件、远程 packs |
 | Git 集成 | `check --staged`、`check/sync --worktrees`、子模块 P-mode | ✅ `--nested`/P-mode/`--staged`（临时索引快照）与 `check/sync --worktrees` 已实现；`-v/--verbose` 诊断 | 更深入 worktree 编排 |
 | 分发/覆盖 | 版本产物、缓存、离线 wheel/vendor、dev 覆盖、`FORBID_DEV` | ✅ | `dev-remote.sh`、自动发布 |
 | 本地化 | CLI 消息/帮助 + 文档支持英文（默认）与 zh-CN | ✅ | 更多语言 / locale 感知种子包 |
@@ -42,7 +42,7 @@
 ## 后续按需
 
 - `workspace init/adopt`；按需接入 `claude`/`cursor`/`codex` 契约 adapter；远程签名 packs。
-- `upgrade` 三方合并与 `.rej` 输出。
+- `upgrade` 写入与 `.rej` 输出、通用模板 lock 文件。
 - MCP pin/launcher 探测与 setup 扩展（参考 MSRCS `scripts/gate-mcp.py`、`scripts/mcp-cli.py`），kit 不做 MCP 网关或自动安装。
 - 个人全局技能安装（Superpowers 式 `agents-kit user install`，可选）。
 - Orca 插件只读状态面板（读取 `status --json`）。

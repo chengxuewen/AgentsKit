@@ -46,14 +46,14 @@
 ## 产物与升级
 
 - 发布物不可变、按版本保存；项目回滚只需把 `kit.lock` 与依赖改回旧版本。
-- `upgrade`（计划能力，尚未实现——当前 CLI 退出 2）将只更新 kit 管理且未被项目改过的文件（按 `kit.lock.files` 哈希）；冲突报告/`.rej`，不静默覆盖。
+- `upgrade --dry-run` 已实现为只读哈希三方计划（版本、pack 动作、冲突/覆盖、JSON）；写入仍为占位（退出 2）。后续写入将只更新未修改的 kit 管理文件、保留覆盖、报告冲突/`.rej`，绝不静默覆盖。
 - 生成文件头不写版本号，避免 patch 升级噪音；版本只在 `kit.lock`/`status`。
 - 个人全局技能与项目级配置分层：`~/.agents/skills`（或 agent home skills）是个人层，项目 `.agents/skills` 是项目层，互不替代。
 - MCP pin 随 kit 分发（`packs/mcp/servers.json` schema 2：`local-codegraph`、`local-playwright`、`local-serena`、`local-mcap`）；`init` 生成 `.agents/mcp.json`、跨平台 launcher（`scripts/agents/mcp-launch.py` 核心及 POSIX `.sh`/Windows `.cmd` 包装）与 `.agents/mcp.local.json.example`；shim 模板提供 POSIX（`agents-kit.shim.tmpl`）与 Windows（`agents-kit.shim.cmd.tmpl`）版本。launcher 在 init 时嵌入 catalog 默认值（生成文件不含 kit 版本号），运行期读取 `.agents/mcp.local.json`（`check` 可只读扫描泄漏且不回显值），并默认允许固定版本 npm/pixi 拉取/安装、通过 `allow_fetch: false` / `AGENTS_KIT_MCP_OFFLINE=1` 显式关闭（ADR-0031）；`check`/`status`/`doctor`/`init`/`sync` 不下载。`local-mcap` 归项目所有：kit 不复制 MediaServo provider 代码，仓库需提供 `scripts/agents/mcp-mcap.py` / MediaServo 路径或显式 command。
 - `--repo PATH`（全局，子命令前后均可）用于指向项目根目录，不改变已安装包/lock；它不同于 P-mode 的 `--source/--target-root/--targets` 与 `AGENTS_KIT_DEV`（选择 kit 实现）。中英文 `-h` 均有说明。
 - **可选记忆 sidecar（ADR-0026/ADR-0027）**：`scripts/agents/memory-cache.py` 是独立仓库工具（Python 3.8+ stdlib `sqlite3`）；`agents_kit` 从不 import/执行它，其模板仅作为可选资产嵌入，由 `sync` 在 `targets.json.memory` 选择 `sqlite-fts5` 时物化到 git-ignored `.cache/agents-kit/memory/sqlite-fts5/`。缓存保持可丢弃（`--cache-dir`/`AGENTS_KIT_MEMORY_CACHE` 覆盖）；冷 `.agents/memorys/*.md` 为规范源。默认后端 `basic-memory`（AGPL-3.0）与备选 `reme`（Apache-2.0）均为用户自行安装的外部 MCP 工具，不捆绑/vendor/自动安装。
 - **预设安装与宿主适配（ADR-0019/ADR-0021/ADR-0028/ADR-0029）**：内置规则/技能/角色/专家团内容在 `.agents/` 单源编写（`packs/` 不再重复内容）；发布构建组装完整逻辑嵌入 `packs/` 树；`agents-kit packs install <profile|pack-id...>`（或 `--declared` 选择 `targets.json.packs` 全部 id）将逻辑 pack 资产复制到 `.agents/`，维护 `kit.lock` 冲突安全 `packs` 账本并更新 `targets.json`（目标路径校验、账本漂移与源新鲜度 warning、`status` pack 健康度摘要、`--dry-run --diff` 覆盖上游差异、fail-closed 冲突、陈旧同 pack 清理）；`sync`/`check` 渲染并校验 OpenCode v2 agents、CodeBuddy `.md` rules（`paths:` frontmatter）/skills/agents、Qoder rules/skills/agents 与根 AGENTS marker 区域；陈旧生成产物需 `sync --prune`。
-- **本地打包已实现（ADR-0012/ADR-0029/ADR-0030）**：`scripts/build_release.py` / `scripts/build-release.sh|.cmd` 生成内嵌组装后的完整逻辑 `packs/` 树与 `templates/`（`agents_kit/_assets`）的自包含 `.pyz`；`setup.py` 把同样组装资产嵌入 wheel；`MANIFEST.in` 包含 `.agents/{rules,skills,agents,teams}`/`packs/`/`templates/` 以保证 sdist→wheel 一致；资产组装对损坏索引/缺失源/symlink 资产 fail-closed 并保留可执行 mode；`agents_kit/resources.py` 按 `AGENTS_KIT_ASSETS` → 包内资源 → checkout 解析（编写 checkout 仅按索引将逻辑 pack 内容映射到 `.agents/`）。`agents-kit dev install-cache <artifact>` 校验文件名并要求同级 `SHA256SUMS` 条目（本地开发可用 `--allow-unverified`），随后原子填充 `~/.cache/agents-kit/<version>/`。公共发布 feed 上传、`upgrade` 与 `kit.lock` 三方合并仍为后续工作。
+- **本地打包已实现（ADR-0012/ADR-0029/ADR-0030）**：`scripts/build_release.py` / `scripts/build-release.sh|.cmd` 生成内嵌组装后的完整逻辑 `packs/` 树与 `templates/`（`agents_kit/_assets`）的自包含 `.pyz`；`setup.py` 把同样组装资产嵌入 wheel；`MANIFEST.in` 包含 `.agents/{rules,skills,agents,teams}`/`packs/`/`templates/` 以保证 sdist→wheel 一致；资产组装对损坏索引/缺失源/symlink 资产 fail-closed 并保留可执行 mode；`agents_kit/resources.py` 按 `AGENTS_KIT_ASSETS` → 包内资源 → checkout 解析（编写 checkout 仅按索引将逻辑 pack 内容映射到 `.agents/`）。`agents-kit dev install-cache <artifact>` 校验文件名并要求同级 `SHA256SUMS` 条目（本地开发可用 `--allow-unverified`），随后原子填充 `~/.cache/agents-kit/<version>/`。公共发布 feed 上传、`upgrade` 写入/`.rej` 与通用模板 lock 文件三方合并仍为后续工作（只读 dry-run 规划已实现）。
 
 ## 环境要求与安装/获取指南
 
@@ -289,7 +289,7 @@ python3 -m pip wheel --no-deps --no-build-isolation --wheel-dir dist .
 - `.pyz` 与 wheel 把组装后的完整逻辑 `packs/` 树 + `templates/` 嵌入 `agents_kit/_assets/...`；`agents_kit/resources.py` 按 `AGENTS_KIT_ASSETS` 覆盖 → 包资源 → checkout 回退解析（checkout 将逻辑 `packs/{rules,skills,agents,teams}/...` 映射到 `.agents/`），因此脱离 checkout 后 **init/sync/check/mcp 均可工作**。
 - `AGENTS_KIT_MCP_CATALOG` 仍是单文件 catalog 路径覆盖；`AGENTS_KIT_ASSETS` 覆盖整个资产根目录。
 - `dev install-cache` 校验文件名/版本并要求同级 `SHA256SUMS` 条目（本地开发可用 `--allow-unverified`），原子写入且幂等。
-- 尚无公共索引发布/Gitee 上传，`upgrade` 仍待实现；准备好后把本地 `.pyz`/wheel + `SHA256SUMS` 放到内部 feed/缓存即可。
+- 尚无公共索引发布/Gitee 上传；`upgrade --dry-run` 可用，写入仍待实现；准备好后把本地 `.pyz`/wheel + `SHA256SUMS` 放到内部 feed/缓存即可。
 
 ### 项目内 shim、`kit.lock` 与缓存
 
@@ -303,7 +303,7 @@ python3 -m pip wheel --no-deps --no-build-isolation --wheel-dir dist .
   5. 明确报错并给出安装/缓存提示（退出 2，不自动下载）
 - `AGENTS_KIT_FORBID_DEV=1` 会让 shim 拒绝 `AGENTS_KIT_DEV`/`AGENTS_KIT_BIN`，退出 2。
 - **当前 `init` 尚未完成**：不会复制 shim 到 `tools/agents-kit`，也不会写 `.agents/kit.lock`；开发测试时可手动复制模板。
-- `.agents/kit.lock` 的 schema 已定义，`status`/`doctor` 会读取；`packs install`（非 dev 模式）会写入/更新其 `packs` 账本；`upgrade` 与通用模板文件 lock 写入尚未实现；dev 模式永不修改 `kit.lock`。
+- `.agents/kit.lock` 的 schema 已定义，`status`/`doctor` 会读取；`packs install`（非 dev 模式）会写入/更新其 `packs` 账本；`upgrade --dry-run` 只读规划 pack/版本变更；upgrade 写入与通用模板文件 lock 写入尚未实现；dev 模式永不修改 `kit.lock`。
 
 ### 目标项目如何依赖 AgentsKit
 
@@ -314,4 +314,4 @@ python3 -m pip wheel --no-deps --no-build-isolation --wheel-dir dist .
 | 项目内 shim | ⚠️ 仅模板 | POSIX：复制 `templates/agents-kit.shim.tmpl` → `tools/agents-kit` 并 `chmod +x`；Windows：复制 `templates/agents-kit.shim.cmd.tmpl` → `tools\agents-kit.cmd`；设置 `AGENTS_KIT_DEV=/path/to/AgentsKit` |
 | 固定包依赖 | 🔜 计划 | 发布打包完成后从内部源/wheel 执行 `pip install agents-kit==<version>` |
 | 一次性 `uvx` | 🔜 计划 | 打包/发布就绪后 `uvx --from "git+https://...#vX.Y.Z" agents-kit ...` |
-| 缓存 + `kit.lock` | ⚠️ 部分 | `dev install-cache <artifact>` 安装到 `~/.cache/agents-kit/<version>/`（或 `AGENTS_KIT_CACHE`）；shim 在缓存 `.pyz` 存在时按 `kit.lock` 版本使用；`packs install` 会写入 `kit.lock` 的 `packs` 账本；`upgrade`/模板 lock 写入仍未实现 |
+| 缓存 + `kit.lock` | ⚠️ 部分 | `dev install-cache <artifact>` 安装到 `~/.cache/agents-kit/<version>/`（或 `AGENTS_KIT_CACHE`）；shim 在缓存 `.pyz` 存在时按 `kit.lock` 版本使用；`packs install` 会写入 `kit.lock` 的 `packs` 账本；`upgrade --dry-run` 可规划变更；写入/模板 lock 写入仍未实现 |

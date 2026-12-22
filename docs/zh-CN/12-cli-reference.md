@@ -213,10 +213,15 @@ agents-kit doctor [--json] [--repo PATH]
 ## upgrade
 
 ```text
-agents-kit upgrade [--to VERSION] [--dry-run] [--repo PATH]
+agents-kit upgrade [--to VERSION] [--dry-run] [--json] [--repo PATH]
 ```
 
-- v0.1.0 占位：退出 2 并打印本地化“尚未实现”。为前向兼容保留，当前不要依赖。
+- `--dry-run` 提供只读规划；不带 `--dry-run` 的写入升级仍是占位命令，退出 2 并打印本地化“写入升级尚未实现”。
+- `--to VERSION` 可选（默认当前运行 kit 版本），且必须与运行 kit 产物的基础版本一致，因为目标内容来自其嵌入资产；不会联网拉取/下载。非法版本退出 2；不匹配时退出 2 并指出当前运行版本。
+- 需要已初始化的 `.agents/targets.json` 与 `.agents/kit.lock`；缺少/非法配置或 lock 退出 2。dry-run 绝不写文件、lock 或缓存；允许 dev 模式并报告 `dev_mode: true`（写入升级要求正式非 dev 产物）。
+- 对所选 pack 的 `lock.packs.files` 基线、当前本地文件与目标 pack 文件做比较，动作有 `unchanged`、`create`、`update`、`delete`、`preserve_override`、`conflict`（保留已记录覆盖；本地/上游分歧、文件缺失、symlink/目录/越界目标、不可用 pack、所有权/目标冲突及非空通用 `lock.files` 以冲突 fail-closed）。
+- 人类输出打印版本行、`counts`、非 unchanged 动作、冲突与后续 sync/check 提示。`--json` 返回 `schema`、`dry_run`、`repo`、`targets_path`、`lock_path`、`tool_version`、`current_version`、`targets_version`、`target_version`、`version_updates: {lock, targets}`、`dev_mode`、`actions[]`（`path`、`action`，以及可选 `pack`/`reason`/哈希/`overridden`/`upstream_changed`）、`counts`、`conflicts[]`、`unavailable_packs[]`、`ok`、`sync_after_apply`。
+- 退出码：`0` 无问题，`1` 存在冲突或不可用 pack，`2` 用法/配置/版本/lock 错误。后续写入完成后运行 `sync` 再 `check`；upgrade 不会静默修改生成层。
 
 ## dev
 
@@ -228,7 +233,7 @@ agents-kit dev install-cache [artifact] [--allow-unverified]
 
 ## JSON 输出与 findings
 
-- 支持 `--json` 的命令：`check`、`status`、`doctor`、`mcp list`、`mcp status`。JSON 键/标识符在各语言下保持稳定英文；输出缩进且按 key 排序。
+- 支持 `--json` 的命令：`check`、`status`、`doctor`、`upgrade --dry-run`、`mcp list`、`mcp status`。JSON 键/标识符在各语言下保持稳定英文；输出缩进且按 key 排序。
 - `check --json` 结构：`repo`、`target_root`、`targets_path`、`legacy_targets`、`findings[]`（`code`、`severity`、`path`、`message`）、`gates: {"mcp": [...], "skills": [...], "rules": [...], "memory": [...], "drift": [...]}`（`--nested` 时加 `nested`）、`errors`、`warnings`、`ok`。退出码仍按 findings（有 error 为 1）。
 - `check` 的 warning（`MCP_LEGACY_SCHEMA`）不导致失败；error 导致退出 1。
 

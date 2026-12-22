@@ -171,9 +171,9 @@
 
 - 只有已发布版本的 `init/adopt/upgrade/packs install` 可写入 `kit.lock`。
 - Dev 模式永不修改 `kit.lock`（包括 `packs install`；仍可安装包文件并更新 `targets.json`，同时打印警告）。
-- `files` 记录 kit 管理的生成/模板文件哈希，由 `drift` 门禁校验并用于三方升级：若当前哈希 == lock 中旧哈希，可安全替换；若不同，保留项目修改并报告冲突。
+- `files` 记录 kit 管理的生成/模板文件哈希，由 `drift` 门禁校验并用于三方升级：若当前哈希 == lock 中旧哈希，可安全替换；若不同，保留项目修改并报告冲突。通用 `lock.files` 的升级规划/写入仍延后；非空 `lock.files` 在 `upgrade --dry-run` 中以冲突 fail-closed。
 - `packs` 记录预设源安装账本：`selected` 为已安装 pack/profile 的去重有序列表；`files` 映射每个已安装 `.agents/...` 路径到来源 pack id 与 pack 原始内容 SHA-256。记录可含 `"overridden": true` 表示 `packs install --adopt` 记录的显式本地覆盖；覆盖文件在后续安装中保留，并在 pack 哈希漂移检查中跳过，直到 `--force` 重置。`packs install` 用它区分安全更新与冲突；`memorys/*` 等由项目持续维护的文件不会被 `drift` 门禁强制保持字节一致。所有 lock 路径 key 必须是安全仓库相对 POSIX 路径（无绝对/盘符/`..` 组件）；`packs.files` 目标必须位于 `.agents/` 下。消费项目中安装后的 `.agents/` 副本是项目实例，`packs/` 是逻辑上游源（ADR-0028）；在 AgentsKit 编写仓库中内容单源位于 `.agents/`（ADR-0029）。当前 pack 内容与未修改受管理文件或已记录覆盖的基线不同时，`check` 报 `PACK_SOURCE_UPDATED` warning 并提示 `packs install --declared`（warning 不导致 `check` 失败）。`status --json` 增加只读 `lock.packs_health`（`total`、`clean` 计数与排序后的路径列表 `stale`、`modified`、`missing`、`overridden`、`override_source_updated`、`source_unavailable`；`overridden` 列出全部已记录覆盖，`override_source_updated` 是其上游已变化子集，`source_unavailable` 是未覆盖但无法解析 pack 源的文件；`clean + len(stale)+len(modified)+len(missing)+len(overridden)+len(source_unavailable) == total`）。覆盖仅作最后手段：优先使用项目自有规则目录/文件，避免整文件覆盖 pack 文件。存在 pack 账本时，若 `targets.json.packs` 声明的 id 不在 `packs.selected`，`check` 报 `PACK_DECLARATION_MISSING` warning。
-- `sha256` 用于校验缓存/固化产物；缺失或为空时允许仅源码运行，但 `upgrade` 要求有效产物或显式 `--from-source`（开发专用）。
+- `sha256` 用于校验缓存/固化产物。`upgrade` 使用当前运行 kit 产物的嵌入资产，并要求 `--to` 与该运行基础版本一致；dry-run 允许 dev 运行（`dev_mode: true`），写入要求正式非 dev 产物，且 dev 模式永不写 `kit.lock`。
 
 ### 2.4 MCP 目录、选择与 Launcher（schema 2）
 
@@ -294,7 +294,7 @@ agents-kit mcp list    [--json] [--repo PATH]
 agents-kit mcp status  [--json] [--repo PATH]
 agents-kit mcp enable  <name> [--repo PATH]
 agents-kit mcp disable <name> [--repo PATH]
-agents-kit upgrade [--to VERSION] [--dry-run] [--repo PATH]
+agents-kit upgrade [--to VERSION] [--dry-run] [--json] [--repo PATH]
 agents-kit doctor  [--json] [--repo PATH]
 agents-kit dev install-cache [artifact] [--allow-unverified] [--repo PATH]
 ```
@@ -315,6 +315,8 @@ agents-kit dev install-cache [artifact] [--allow-unverified] [--repo PATH]
 `packs list` 与 `packs info` 为只读目录命令，无需初始化项目即可运行：`list` 返回 profiles（name/description/pack_count）、过滤后的目录条目（`id/kind/path/category/summary/tags/tier/requires`）、总数与计数（`--kind` 接受 rules/skill/agent/team/memory/config 及复数别名；未知类别退出 2）；`info` 接受 profile 名称（返回 `type: "profile"`、packs、展开后的闭包 id 与计数）或 pack id（返回 `type: "pack"`、目录字段以及 `installable`、可安装类别的解析文件 `files[{source,destination}]`、`required_by` 与 `profiles`）；未知或空 selector 返回本地化错误并退出 2。JSON 输出排序确定。
 
 `packs install` 将位置参数解析为 `packs/profiles/<name>.json`（无 `/`）或 `packs/index.json` pack id（`rules/<pack>`、`skills/<name>`、`agents/<role>`、`teams/<team>`、`memorys/<name>`）；选择工作流技能包会传递展开其声明的 `requires` 专项技能包（ADR-0037）；编写 checkout 中内容解析自 `.agents/`，发布产物解析自组装嵌入的 `packs/` 资产（ADR-0029），可用 `--only`（`rules,skills,agents,teams,memorys`）过滤；`--declared` 改为选择 `.agents/targets.json.packs` 声明的 pack id（与位置 selector 互斥；未声明任何 pack 时退出 2）。它把所选文件复制到 `<repo>/.agents/`，向 `targets.json.packs` 去重追加已安装 pack id，并写入 `.agents/kit.lock` 的 `packs` 账本（dev 模式不写）。内容相同的已有文件跳过；磁盘哈希等于 lock 旧哈希的已管理文件可安全更新；不同或来源不明的文件默认保留并报冲突（退出 1，且本次不写入任何文件），除非 `--force` 或 `--adopt`。`--adopt` 将内容不同的普通文件记录为显式本地覆盖（`overridden: true` + pack 基线哈希）并安装缺失 pack 文件；symlink/目录与跨 pack 冲突仍不可强制。`--force` 覆盖差异文件并清除覆盖状态。`--dry-run`/`--diff` 可预览。`packs install` 需要已初始化项目，只写 `.agents/` 与 targets 文件。修改 pack 源后，自举/声明项目使用 `packs install --declared` 刷新（已有定制的仓库首次自举加 `--adopt`）；`PACK_SOURCE_UPDATED` warning 指出过期物化副本或覆盖基线。使用 `--dry-run --diff` 时，若已记录覆盖对应的上游 pack 内容相对基线变化，额外输出本地覆盖（`a/... (local override)`）到当前上游内容（`b/... (upstream <pack>)`）的只读 unified diff，绝不自动合并或覆盖。
+
+`upgrade --dry-run`（ADR-0039）是只读升级计划；不带 `--dry-run` 的写入仍未实现并退出 2。`--to VERSION` 默认当前运行 kit 基础版本且必须一致（目标资产来自当前运行产物；不联网拉取/下载）。规划需要 `.agents/targets.json` 与 `.agents/kit.lock`，对所选 pack 的 `lock.packs.files` 基线哈希、本地文件与目标 pack 内容比较，动作包括 `unchanged`/`create`/`update`/`delete`/`preserve_override`/`conflict`（保留已记录覆盖；本地/上游分歧、缺失/未登记/symlink/目录/越界、不可用 pack、所有权/目标冲突以及非空通用 `lock.files` 以冲突 fail-closed）。JSON 返回 `schema`、`dry_run`、`repo`、`targets_path`、`lock_path`、`tool_version`、`current_version`、`targets_version`、`target_version`、`version_updates: {lock, targets}`、`dev_mode`、`actions[]`、`counts`、`conflicts[]`、`unavailable_packs[]`、`ok`、`sync_after_apply`；dry-run 无问题退出 0、冲突/不可用 pack 退出 1、用法/配置/版本/lock 错误退出 2。dev dry-run 允许且绝不写入；后续写入仅允许正式发布产物、任何冲突/不可用 pack fail-closed、只写带 guard 的 `create`/`update`/`delete` 与保留覆盖的账本/版本元数据、冲突候选留作 `.rej`/报告，且不自动 `sync`。
 
 ### 3.2 退出码
 

@@ -124,7 +124,7 @@ PYTHONPATH=/path/to/AgentsKit python3 -m agents_kit --repo . check --json
 ```
 
 - Exit 1 means findings (run `sync` for drift, fix config/provider for errors); exit 2 means invalid invocation/config/guard problem.
-- `check` runs the MCP gate plus lightweight `skills`/`rules`/`memory`/`drift` gates (including root marker content, lock/pack ledger, adapter output drift/stale), and `--nested` runs the opt-in nested report; `--staged` validates the staged Git index snapshot without touching the worktree (exit 2 outside Git/invalid index); `--worktrees` validates/syncs all registered Git worktrees (per-worktree results; cannot combine `--staged` and `--worktrees`). `upgrade` and `claude`/`cursor`/`codex` adapters remain roadmap items.
+- `check` runs the MCP gate plus lightweight `skills`/`rules`/`memory`/`drift` gates (including root marker content, lock/pack ledger, adapter output drift/stale), and `--nested` runs the opt-in nested report; `--staged` validates the staged Git index snapshot without touching the worktree (exit 2 outside Git/invalid index); `--worktrees` validates/syncs all registered Git worktrees (per-worktree results; cannot combine `--staged` and `--worktrees`). `upgrade --dry-run` plans pack/version changes without writing (apply remains a placeholder); `claude`/`cursor`/`codex` adapters remain roadmap items.
 - In CI, pin the AgentsKit checkout/commit and call it via `PYTHONPATH`/`scripts/agents-kit` (or a future pinned package); set `AGENTS_KIT_FORBID_DEV=1` if no dev overrides should be allowed. Never hand-edit generated `.mcp.json`/`.opencode/opencode.json`; change `.agents/mcp.json` and run `sync`.
 
 ### P-mode: Submodule Parent/Child Layout
@@ -199,7 +199,7 @@ Default is English; resolution order is `--lang` > `AGENTS_KIT_LANG` > `en`. JSO
 | `MCP_LEGACY_SCHEMA` warning | `.agents/mcp.json` uses schema 1 `mcpServers`; run `adopt --write` then `sync` |
 | `MCP_UNKNOWN_SERVER` | Custom entry has no command/url, enabled stdio missing command, or remote missing url; check `.agents/mcp.json` |
 | Guard error: forbidden path / symlink / traversal (exit 2) | Remove symlinks along generated paths, avoid writing canonical `.agents/` with `sync`, and check `forbidden_paths` in targets |
-| `check` reports governance findings | Fix per finding code/path; `check` runs MCP + lightweight skills/rules/memory/drift gates (including adapter drift/stale, root marker content and pack ledger) and `--nested` read-only report; `upgrade` remains a placeholder |
+| `check` reports governance findings | Fix per finding code/path; `check` runs MCP + lightweight skills/rules/memory/drift gates (including adapter drift/stale, root marker content and pack ledger) and `--nested` read-only report; `upgrade --dry-run` previews upgrades while apply remains a placeholder |
 | `packs install` conflict (exit 1) | Existing file differs from pack content or is managed by another pack/symlink/directory; conflicts fail closed with no writes; inspect the reported path (symlink/directory and cross-pack conflicts are not forceable) |
 | `ADAPTER_STALE` | A kit-generated host output no longer matches a `.agents/` source; review then run `sync --prune` or `workspace sync --prune` |
 | `WORKSPACE_*` errors | Fix `.agents/workspace.json` members/paths/parents/cycles/depth or the reported aggregate conflict; `workspace validate` reports the exact code/path; `workspace sync` refuses writes until validation is clean |

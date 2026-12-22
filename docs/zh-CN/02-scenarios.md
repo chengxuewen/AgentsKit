@@ -49,7 +49,7 @@ agents-kit sync
 agents-kit check
 ```
 
-- `upgrade` 三方合并仍为计划能力（占位命令退出 2）；当前 `packs install --declared` 刷新未修改的受管理文件，并显式报告/保留本地覆盖与冲突。
+- `upgrade --dry-run` 提供只读哈希三方计划（动作/冲突/版本/JSON，ADR-0039）；写入仍为占位（退出 2）。当前 `packs install --declared` 刷新未修改的受管理文件，并显式报告/保留本地覆盖与冲突。
 - 生成层同步变化与 `kit.lock` 一起提交，可 review、可回滚。
 
 ---

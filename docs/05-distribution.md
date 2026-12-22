@@ -46,7 +46,7 @@ Conclusions:
 ## Artifacts and Upgrades
 
 - Releases are immutable and retained per version; rollback = revert `kit.lock` and dependency version.
-- `upgrade` (planned; not implemented yet — current CLI exits 2) will update only kit-managed files whose current hash equals the old lock hash; conflicts report/`.rej`, never silent overwrite.
+- `upgrade --dry-run` is implemented as a read-only hash-based 3-way plan (versions, pack actions, conflicts/overrides, JSON); apply remains a placeholder (exits 2). Future apply will update only unmodified kit-managed files, preserve overrides, report conflicts/`.rej`, and never silently overwrite.
 - Generated files omit kit version to avoid patch-upgrade diff noise; version lives in `kit.lock`/`status`.
 - Separate personal global skills (`~/.agents/skills` or agent-home skills) from project skills; neither replaces the other.
 - CLI supports `--lang en|zh-CN` / `AGENTS_KIT_LANG` (default English); docs ship English primary + Chinese mirrors.
@@ -54,7 +54,7 @@ Conclusions:
 - `--repo PATH` (global, before/after subcommand) targets a project root without changing installed package/lock; it differs from P-mode `--source/--target-root/--targets` and `AGENTS_KIT_DEV` (which selects the kit implementation). `-h` documents both locales.
 - **Optional memory sidecar (ADR-0026/ADR-0027)**: `scripts/agents/memory-cache.py` is standalone repo tooling (Python 3.8+ stdlib `sqlite3`); `agents_kit` never imports/executes it, and its template is only embedded as an optional asset that `sync` materializes under git-ignored `.cache/agents-kit/memory/sqlite-fts5/` when `targets.json.memory` selects `sqlite-fts5`. Cache remains disposable (override `--cache-dir`/`AGENTS_KIT_MEMORY_CACHE`); cold `.agents/memorys/*.md` is canonical. Default memory backend `basic-memory` (AGPL-3.0) and alternative `reme` (Apache-2.0) are user-installed external MCP tools; no bundling/vendoring/auto-install.
 - **Preset install and host adapters (ADR-0019/ADR-0021/ADR-0028/ADR-0029)**: built-in rule/skill/role/team content is authored once under `.agents/` (no duplicated content under `packs/`); release builds assemble the complete logical embedded `packs/` tree; `agents-kit packs install <profile|pack-id...>` (or `--declared` for all ids in `targets.json.packs`) copies logical pack assets into `.agents/` with conflict-safe `packs` ledger in `kit.lock` and `targets.json` updates (destination validation, ledger drift/source-freshness warnings, `status` pack health summary, override upstream diffs via `--dry-run --diff`, fail-closed conflicts, stale same-pack pruning); `sync`/`check` render and drift-check OpenCode v2 agents, CodeBuddy `.md` rules (`paths:` frontmatter)/skills/agents, Qoder rules/skills/agents and root AGENTS marker regions; stale generated outputs require `sync --prune`.
-- **Implemented local packaging (ADR-0012/ADR-0029/ADR-0030)**: `scripts/build_release.py` / `scripts/build-release.sh|.cmd` build a self-contained `.pyz` embedding the assembled logical `packs/` tree and `templates/` as `agents_kit/_assets`; `setup.py` embeds the same assembled assets into wheels; `MANIFEST.in` includes `.agents/{rules,skills,agents,teams}`/`packs/`/`templates/` for sdist→wheel parity; asset assembly fails closed on corrupt index/missing source/symlink assets and preserves executable modes; `agents_kit/resources.py` resolves `AGENTS_KIT_ASSETS` → package resources → checkout (mapping only indexed logical pack content to `.agents/` in the authoring checkout). `agents-kit dev install-cache <artifact>` validates the filename and requires a sibling `SHA256SUMS` entry (unless `--allow-unverified` for local dev) and atomically populates `~/.cache/agents-kit/<version>/`. Public release feed uploads, `upgrade` and `kit.lock` three-way merge remain future work.
+- **Implemented local packaging (ADR-0012/ADR-0029/ADR-0030)**: `scripts/build_release.py` / `scripts/build-release.sh|.cmd` build a self-contained `.pyz` embedding the assembled logical `packs/` tree and `templates/` as `agents_kit/_assets`; `setup.py` embeds the same assembled assets into wheels; `MANIFEST.in` includes `.agents/{rules,skills,agents,teams}`/`packs/`/`templates/` for sdist→wheel parity; asset assembly fails closed on corrupt index/missing source/symlink assets and preserves executable modes; `agents_kit/resources.py` resolves `AGENTS_KIT_ASSETS` → package resources → checkout (mapping only indexed logical pack content to `.agents/` in the authoring checkout). `agents-kit dev install-cache <artifact>` validates the filename and requires a sibling `SHA256SUMS` entry (unless `--allow-unverified` for local dev) and atomically populates `~/.cache/agents-kit/<version>/`. Public release feed uploads, `upgrade` apply/`.rej` and generic template lock-file 3-way merge remain future work (read-only dry-run planning is implemented).
 
 ## Requirements and Installation and Acquisition Guide
 
@@ -290,7 +290,7 @@ Behavior:
 - The `.pyz` and wheel embed the assembled logical `packs/` tree + `templates/` as `agents_kit/_assets/...`; `agents_kit/resources.py` resolves `AGENTS_KIT_ASSETS` override → package resources → checkout fallback (mapping logical `packs/{rules,skills,agents,teams}/...` to `.agents/` in the authoring checkout), so **init/sync/check/mcp work outside the checkout**.
 - `AGENTS_KIT_MCP_CATALOG` remains a specific catalog path override; `AGENTS_KIT_ASSETS` overrides the whole asset root.
 - `dev install-cache` validates the filename/version and requires a sibling `SHA256SUMS` entry (use `--allow-unverified` for local dev), writes atomically and is idempotent.
-- No public index release/Gitee upload or `upgrade` yet; publish your local `.pyz`/wheel + `SHA256SUMS` to your internal feed/cache when ready.
+- No public index release/Gitee upload yet; `upgrade --dry-run` is available, apply remains pending; publish your local `.pyz`/wheel + `SHA256SUMS` to your internal feed/cache when ready.
 
 ### Project Shim, `kit.lock` and Cache
 
@@ -304,7 +304,7 @@ The distribution protocol is documented in [PROTOCOL.md](../PROTOCOL.md). Curren
   5. clear error with install/cache hint (exit 2, no auto-download)
 - `AGENTS_KIT_FORBID_DEV=1` makes the shim refuse `AGENTS_KIT_DEV`/`AGENTS_KIT_BIN` overrides with exit 2.
 - **Not done by current `init`**: it does not copy the shim to `tools/agents-kit` and does not write `.agents/kit.lock`. You can copy the template manually for development testing.
-- `.agents/kit.lock` schema is defined and read by `status`/`doctor`; `packs install` (non-dev mode) writes/updates its `packs` ledger; `upgrade` and general template-file lock writing are not implemented yet. Dev mode never modifies `kit.lock`.
+- `.agents/kit.lock` schema is defined and read by `status`/`doctor`; `packs install` (non-dev mode) writes/updates its `packs` ledger; `upgrade --dry-run` plans pack/version changes read-only; upgrade apply and general template-file lock writing are not implemented yet. Dev mode never modifies `kit.lock`.
 
 ### How Target Projects Can Depend on AgentsKit
 
@@ -315,4 +315,4 @@ The distribution protocol is documented in [PROTOCOL.md](../PROTOCOL.md). Curren
 | Project shim | ⚠️ Template only | POSIX: copy `templates/agents-kit.shim.tmpl` → `tools/agents-kit`, `chmod +x`; Windows: copy `templates/agents-kit.shim.cmd.tmpl` → `tools\agents-kit.cmd`; set `AGENTS_KIT_DEV=/path/to/AgentsKit` |
 | Pinned package dependency | 🔜 Planned | `pip install agents-kit==<version>` from an index/wheel after release packaging is completed |
 | One-off `uvx` | 🔜 Planned | `uvx --from "git+https://...#vX.Y.Z" agents-kit ...` after packaging/release is ready |
-| Cache + `kit.lock` | ⚠️ Partial | `dev install-cache <artifact>` installs into `~/.cache/agents-kit/<version>/` (or `AGENTS_KIT_CACHE`); shim uses `kit.lock` version when the cached `.pyz` exists; `packs install` writes the `packs` ledger in `kit.lock`; `upgrade`/template lock writing remain unimplemented |
+| Cache + `kit.lock` | ⚠️ Partial | `dev install-cache <artifact>` installs into `~/.cache/agents-kit/<version>/` (or `AGENTS_KIT_CACHE`); shim uses `kit.lock` version when the cached `.pyz` exists; `packs install` writes the `packs` ledger in `kit.lock`; `upgrade --dry-run` plans changes; apply/template lock writing remain unimplemented |

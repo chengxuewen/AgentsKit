@@ -17,6 +17,10 @@
   - 补充测试：profile 全工作流与 ADR-0034 技能矩阵、中文 AGENTS 分组顺序、workflow Phase Flow/fallback/无反引号畸形、门禁 self/dup/empty/invalid requires、workspace 继承 requires、ecosystem cache 输出/确定性/strict/BSD/风险上限；`ecosystem_scan.py` 拆分作为维护性后续记入 backlog。总计 150 tests。
 
 ### Changed
+- 显式升级契约与只读升级规划（ADR-0039，2026-12-22）：
+  - 新增 ADR-0039（中英镜像与 ADR 索引）：明确 `--to` 必须匹配当前运行 kit 产物版本、基于 `lock.packs.files` 基线的哈希三方规划动作（`unchanged`/`create`/`update`/`delete`/`preserve_override`/`conflict`）、版本元数据计划、不可用 pack/冲突 fail-closed、dev 仅允许 dry-run，以及后续写入 guard/原子写入/`.rej` 契约。
+  - `upgrade --to VERSION --dry-run [--json]` 只读规划：输出版本行、动作计数、非 unchanged 动作与冲突、可用 `--json` 获取 `actions`/`counts`/`conflicts`/`version_updates`/`sync_after_apply` 等结构化结果；保留覆盖、识别本地修改/缺失/未登记/上游删除/目录或软链/越界/不可用 pack/非空 `lock.files` 等边界；不写任何文件；`upgrade` 写入仍为占位（退出 2）。
+  - 更新 CLI 帮助/epilog、PROTOCOL、docs 02/03/05/06/09/12/13/14、README、MANUAL、memory 与测试；总计 179 tests。
 - CLI 收尾与文档首页精简（2026-12-22，ADR-0013/ADR-0015 后续）：
   - `check --staged` 将 Git 索引只读导出到临时目录运行全部门禁，限制 P-mode 覆盖在快照内并映射结果路径/错误；`.githooks/pre-commit` 改为 `check --staged`。
   - 新增只读 `packs list`（支持 `--kind`/`--json`，profiles/目录条目/计数）与 `packs info`（profile 闭包或 pack 元数据、`required_by`、所属 profiles、解析后的源/目标文件）。
