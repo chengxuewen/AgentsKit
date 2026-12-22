@@ -17,7 +17,7 @@ agents-kit check
 ```
 
 Result:
-- After `init`: `.agents/targets.json` schema 3, `.agents/mcp.json` schema 2 with explicit four built-ins (`local-codegraph`, `local-playwright`, `local-serena`, `local-mcap`; codegraph/serena enabled by default), `.agents/mcp.local.json.example`, declared initial rule packs under `.agents/rules/`, and `scripts/agents/mcp-launch.py` plus `mcp-launch.sh` / `mcp-launch.cmd` wrappers. `init` does not write root docs, generated host configs or `kit.lock`; `packs install` writes the pack ledger.
+- After `init`: `.agents/targets.json` schema 3, `.agents/mcp.json` schema 2 with explicit four built-ins (`local-codegraph`, `local-playwright`, `local-serena`, `local-mcap`; codegraph/serena enabled by default), `.agents/mcp.local.json.example`, declared initial rule packs under `.agents/rules/`, and `scripts/agents/mcp-launch.py` plus `mcp-launch.sh` / `mcp-launch.cmd` wrappers. `init` does not write root docs, generated host configs or `kit.lock`; `packs install` writes the pack ledger and records/refreshes `lock.files` baselines for matching known kit template outputs (customized/unrelated files stay unmanaged).
 - After `sync`: `.mcp.json` and `.opencode/opencode.json` generated MCP config, enabled host adapter outputs, and generated marker regions in existing root docs (active memory backends may also create a tiny `AGENTS.md` router). Root project docs (`AGENTS.md`, `SKILL.md`, `CONSTRAINTS.md`) remain project-owned and are not created by `init`; hooks/CI remain explicit project integration.
 
 ### Scenario 1.1: Manage MCP Selection
@@ -47,7 +47,7 @@ agents-kit sync
 agents-kit check
 ```
 
-- `upgrade` provides a read-only hash-based 3-way plan (`--dry-run`), strict fail-closed apply of clean plans (conflicts/unavailable packs block with zero writes) and opt-in `--write-rejects` `.rej` candidates (ADR-0039). `packs install --declared` remains the direct current-kit refresh path.
+- `upgrade` provides a read-only hash-based 3-way plan (`--dry-run`), strict fail-closed apply of clean plans (conflicts/unavailable packs block with zero writes) and opt-in `--write-rejects` `.rej` candidates (ADR-0039) for packs and mapped `lock.files` template targets; unknown `lock.files` paths fail closed. `packs install --declared` remains the direct current-kit refresh path.
 - Generated changes and `kit.lock` are committed together for review/rollback.
 
 ## Scenario 3: Adopting Existing Repos

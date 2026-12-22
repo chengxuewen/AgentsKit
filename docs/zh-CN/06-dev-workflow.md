@@ -105,7 +105,7 @@ python3 scripts/ecosystem_scan.py --generated-at 2026-01-01T00:00:00Z  # 可复�
 报告默认写入 `<cache-dir>/latest.json` 与 `.md`（默认 `.cache/agents-kit/ecosystem-scan`，被 git 忽略）。脚本仅将 git URL clone/fetch 到 `.cache/agents-kit/ecosystem-scan/repos/`，绝不执行抓取代码，并盘点 revision/license/插件信号/技能、角色、专家团、规则、命令、脚本、文档、风险模式及相对本仓库目录与 router 别名的技能重叠。它是仓库工具而非 `agents_kit` CLI 子命令，不引入 daemon 或核心网络访问。由外部（cron/CI/宿主自动化）定期调度，并在 agent 会话中使用 `ecosystem-scan` 将报告转化为经过审核的 `.agents/`/profiles/targets/lock/docs/ADR/tests 改动；改动后仅用 `repo-audit`/`doc-audit` 做内部审计，深度或 owner 级决策使用 `research`/`adjudication-walkthrough`。见 ADR-0035。
 ## 护栏
 
-1. Dev 永不写 `.agents/kit.lock`；非 dev `packs install` 写 `packs` 账本，`upgrade` 可规划/写入 pack/版本变更（dev 模式仅 dry-run；写入需正式非 dev 产物）。
+1. Dev 永不写 `.agents/kit.lock`；非 dev `packs install` 写 `packs` 账本与匹配模板的 `lock.files` 基线，`upgrade` 可规划/写入 pack/版本变更与已映射 `lock.files` 模板目标（dev 模式仅 dry-run；写入需正式非 dev 产物）。
 2. 生成文件不写具体版本号。
 3. CI/生产 pre-commit 设 `AGENTS_KIT_FORBID_DEV=1`；dev/bin 覆盖直接退出 2。
 4. `sync` 支持 `--dry-run --diff`；dirty worktree 的 `--force` 门禁为计划能力（尚未实现）。

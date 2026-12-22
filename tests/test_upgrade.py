@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Tests for read-only upgrade dry-run planning."""
+"""Tests for upgrade planning, apply, rejects and mapped lock.files templates."""
 
 from __future__ import annotations
 
@@ -183,22 +183,165 @@ class UpgradePlanTest(unittest.TestCase):
             self.assertIn("missing locally", by_path[missing_rel]["reason"])
             self.assertTrue(os.path.isfile(old_path))
 
-            # Generic lock.files entries fail closed until template upgrade exists.
+            # Unknown generic lock.files entries still fail closed without a target mapping.
             lock["packs"]["selected"].remove("skills/does-not-exist")
-            lock["files"] = {".agents/mcp.local.json.example": "0" * 64}
+            lock["files"] = {"docs/legacy-template.md": "0" * 64}
             self.write_json(lock_path, lock)
             proc = self.run_cli(["--repo", tmp, "upgrade", "--dry-run", "--json"])
             self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
             data = json.loads(proc.stdout)
             self.assertTrue(
                 any(
-                    item["path"] == ".agents/mcp.local.json.example"
+                    item["path"] == "docs/legacy-template.md"
                     and item["action"] == "conflict"
-                    and "lock.files" in item["reason"]
+                    and "no template target mapping" in item["reason"]
                     for item in data["conflicts"]
                 ),
                 data["conflicts"],
             )
+
+    def test_template_lock_files_mapping_plan_apply_and_rejects(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            lock_path, _targets_path = self.setup_project(tmp)
+            lock = self.read_json(lock_path)
+            example_rel = ".agents/mcp.local.json.example"
+            example_path = os.path.join(tmp, *example_rel.split("/"))
+            target_text = self.read_text(example_path)
+            target_sha = self.sha(target_text)
+            old_text = "{}\n"
+            with open(example_path, "w", encoding="utf-8") as handle:
+                handle.write(old_text)
+            lock["files"] = {example_rel: self.sha(old_text)}
+            self.write_json(lock_path, lock)
+
+            proc = self.run_cli(["--repo", tmp, "upgrade", "--dry-run", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            data = json.loads(proc.stdout)
+            self.assertTrue(data["ok"])
+            action = [item for item in data["actions"] if item["path"] == example_rel][0]
+            self.assertEqual(action["action"], "update")
+            self.assertEqual(action["source"], "template")
+            self.assertEqual(action["old_sha256"], self.sha(old_text))
+            self.assertEqual(action["new_sha256"], target_sha)
+            self.assertTrue(data["sync_after_apply"])
+            self.assertEqual(self.read_text(example_path), old_text)
+            human = self.run_cli(["--repo", tmp, "upgrade", "--dry-run"])
+            self.assertEqual(human.returncode, 0, human.stdout + human.stderr)
+            self.assertIn("[template]", human.stdout)
+
+            proc = self.run_cli(["--repo", tmp, "upgrade", "--to", "0.1.0", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            data = json.loads(proc.stdout)
+            self.assertTrue(data["applied"])
+            self.assertIn(example_rel, data["written"])
+            self.assertIn(".agents/kit.lock", data["written"])
+            self.assertTrue(data["lock_updated"])
+            self.assertEqual(self.read_text(example_path), target_text)
+            new_lock = self.read_json(lock_path)
+            self.assertEqual(new_lock["files"][example_rel], target_sha)
+            proc = self.run_cli(["--repo", tmp, "sync"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            proc = self.run_cli(["--repo", tmp, "check", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertTrue(json.loads(proc.stdout)["ok"])
+
+            # Local modification with unchanged upstream stays unchanged and is kept.
+            with open(example_path, "w", encoding="utf-8") as handle:
+                handle.write(old_text)
+            proc = self.run_cli(["--repo", tmp, "upgrade", "--dry-run", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            data = json.loads(proc.stdout)
+            action = [item for item in data["actions"] if item["path"] == example_rel][0]
+            self.assertEqual(action["action"], "unchanged")
+            self.assertIn("upstream unchanged", action["reason"])
+            self.assertEqual(self.read_text(example_path), old_text)
+
+            # Local modification plus upstream change conflicts, blocks apply and writes opt-in rejects.
+            lock = self.read_json(lock_path)
+            lock["files"][example_rel] = self.sha("# old template\n")
+            self.write_json(lock_path, lock)
+            proc = self.run_cli(["--repo", tmp, "upgrade", "--to", "0.1.0", "--json"])
+            self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+            data = json.loads(proc.stdout)
+            self.assertFalse(data["applied"])
+            self.assertEqual(data["written"], [])
+            conflict = [item for item in data["conflicts"] if item["path"] == example_rel][0]
+            self.assertEqual(conflict["source"], "template")
+            self.assertIn("local modification and upstream change", conflict["reason"])
+            self.assertFalse(os.path.exists(example_path + ".rej"))
+            proc = self.run_cli(["--repo", tmp, "upgrade", "--to", "0.1.0", "--write-rejects", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            data = json.loads(proc.stdout)
+            self.assertIn(example_rel, [item["path"] for item in data["rejects"]])
+            self.assertEqual(self.read_text(example_path + ".rej"), target_text)
+            self.assertEqual(self.read_text(example_path), old_text)
+
+            # Local missing template entry is a conflict.
+            os.unlink(example_path)
+            proc = self.run_cli(["--repo", tmp, "upgrade", "--dry-run", "--json"])
+            self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+            data = json.loads(proc.stdout)
+            conflict = [item for item in data["conflicts"] if item["path"] == example_rel][0]
+            self.assertIn("missing locally", conflict["reason"])
+            with open(example_path, "w", encoding="utf-8") as handle:
+                handle.write(old_text)
+
+            # Hook target updates and becomes executable; unknown mapping still fails closed.
+            hook_rel = ".githooks/pre-commit"
+            hook_path = os.path.join(tmp, *hook_rel.split("/"))
+            os.makedirs(os.path.dirname(hook_path), exist_ok=True)
+            hook_old = "#!/bin/sh\nold\n"
+            with open(hook_path, "w", encoding="utf-8") as handle:
+                handle.write(hook_old)
+            os.chmod(hook_path, 0o600)
+            lock = self.read_json(lock_path)
+            lock["files"] = {
+                hook_rel: self.sha(hook_old),
+                "docs/unknown-template.md": self.sha("unknown\n"),
+            }
+            self.write_json(lock_path, lock)
+            proc = self.run_cli(["--repo", tmp, "upgrade", "--dry-run", "--json"])
+            self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+            data = json.loads(proc.stdout)
+            by_path = {item["path"]: item for item in data["actions"]}
+            self.assertEqual(by_path[hook_rel]["action"], "update")
+            self.assertEqual(by_path["docs/unknown-template.md"]["action"], "conflict")
+            self.assertIn("no template target mapping", by_path["docs/unknown-template.md"]["reason"])
+            lock["files"] = {hook_rel: self.sha(hook_old)}
+            self.write_json(lock_path, lock)
+            proc = self.run_cli(["--repo", tmp, "upgrade", "--to", "0.1.0", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            data = json.loads(proc.stdout)
+            self.assertIn(hook_rel, data["written"])
+            with open(hook_path, encoding="utf-8") as handle:
+                hook_text = handle.read()
+            self.assertIn("Generated by agents-kit init --with-hooks", hook_text)
+            if os.name != "nt":
+                self.assertTrue(os.stat(hook_path).st_mode & 0o100)
+            self.assertEqual(
+                self.read_json(lock_path)["files"][hook_rel],
+                self.sha(hook_text),
+            )
+
+            # Generated launcher wrapper updates to current kit content and mode.
+            sh_rel = "scripts/agents/mcp-launch.sh"
+            sh_path = os.path.join(tmp, *sh_rel.split("/"))
+            sh_target = self.read_text(sh_path)
+            sh_old = "#!/bin/sh\nold launcher\n"
+            with open(sh_path, "w", encoding="utf-8") as handle:
+                handle.write(sh_old)
+            os.chmod(sh_path, 0o600)
+            lock = self.read_json(lock_path)
+            lock["files"] = {sh_rel: self.sha(sh_old)}
+            self.write_json(lock_path, lock)
+            proc = self.run_cli(["--repo", tmp, "upgrade", "--to", "0.1.0", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            data = json.loads(proc.stdout)
+            self.assertIn(sh_rel, data["written"])
+            self.assertEqual(self.read_text(sh_path), sh_target)
+            if os.name != "nt":
+                self.assertTrue(os.stat(sh_path).st_mode & 0o100)
+            self.assertEqual(self.read_json(lock_path)["files"][sh_rel], self.sha(sh_target))
 
     def test_dry_run_version_updates_dev_mode_and_human_output(self):
         with tempfile.TemporaryDirectory() as tmp:

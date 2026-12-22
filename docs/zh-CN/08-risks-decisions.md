@@ -70,4 +70,4 @@
 | [ADR-0036](adr/0036-ecosystem-scan-adoption-batch-1.md) | 生态扫描采纳批次 1：将低风险 MIT 概念合并进现有技能，拒绝高风险/非宽松许可/工具专属项 |
 | [ADR-0037](adr/0037-layered-workflow-entry-skills.md) | 分层工作流入口技能：8 个薄工作流入口 + 48 个专项技能、requires/依赖闭包、根索引与 CLI 帮助优先工作流 |
 | [ADR-0038](adr/0038-docs-and-cli-help-ia.md) | 文档信息架构（Diátaxis/简洁 README/参考拆分）与 CLI 帮助契约（示例、占位标注、精简参数、`-V`、文档/风格门禁） |
-| [ADR-0039](adr/0039-upgrade-plan-and-3way-contract.md) | 显式升级契约：运行产物版本断言、哈希三方规划、严格 fail-closed 写入（冲突零写入）、显式 `--write-rejects` `.rej`；通用 lock.files 延后 |
+| [ADR-0039](adr/0039-upgrade-plan-and-3way-contract.md) | 显式升级契约：运行产物版本断言、哈希三方规划、严格 fail-closed 写入（冲突零写入）、显式 `--write-rejects` `.rej`、已映射 `lock.files` 模板目标（未知路径 fail-closed）；非 dev `packs install` 记录匹配模板 |

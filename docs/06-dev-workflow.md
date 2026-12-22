@@ -105,7 +105,7 @@ python3 scripts/ecosystem_scan.py --generated-at 2026-01-01T00:00:00Z  # reprodu
 Reports default to `<cache-dir>/latest.json` and `.md` (default `.cache/agents-kit/ecosystem-scan`, git-ignored). The script clones/fetches git URLs only into `.cache/agents-kit/ecosystem-scan/repos/`, never executes fetched code, and inventories revision/license/plugin signals/skills/agents/teams/rules/commands/scripts/docs/risk patterns/skill overlap against this repository's catalog and router aliases. It is repo tooling, not an `agents_kit` CLI subcommand; no daemon or core network access is added. Schedule it externally (cron/CI/host automation) and run an agent session with `ecosystem-scan` to turn the report into reviewed `.agents/`/profiles/targets/lock/docs/ADR/tests changes; use `repo-audit`/`doc-audit` only for post-change internal audits and `research`/`adjudication-walkthrough` for deep or owner-level decisions. See ADR-0035.
 ## Guardrails
 
-1. Dev never writes `.agents/kit.lock`; non-dev `packs install` writes the `packs` ledger, while `upgrade` plans/applies pack/version changes (dev mode is dry-run only; apply requires a released non-dev artifact).
+1. Dev never writes `.agents/kit.lock`; non-dev `packs install` writes the `packs` ledger and matching template `lock.files` baselines, while `upgrade` plans/applies pack/version changes and mapped `lock.files` template targets (dev mode is dry-run only; apply requires a released non-dev artifact).
 2. Generated files never embed kit version.
 3. CI/prod pre-commit sets `AGENTS_KIT_FORBID_DEV=1`; dev/bin overrides exit 2.
 4. `sync` supports `--dry-run --diff`; dirty-worktree `--force` gating is planned (not implemented).

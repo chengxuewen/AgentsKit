@@ -124,7 +124,7 @@ PYTHONPATH=/path/to/AgentsKit python3 -m agents_kit --repo . check --json
 ```
 
 - 退出 1 表示存在 findings（漂移运行 `sync`，其他按配置/provider 修复）；退出 2 表示调用/配置/guard 错误。
-- `check` 运行 MCP 门禁 + 轻量 `skills`/`rules`/`memory`/`drift` 门禁（含根 marker 内容、lock/pack 账本、adapter 输出漂移/陈旧），`--nested` 启用嵌套报告；`--staged` 校验暂存区 Git 索引快照且不触碰工作树（非 Git/索引非法退出 2）；`--worktrees` 校验/同步所有已注册 Git worktree（逐 worktree 结果；`--staged` 与 `--worktrees` 不能同时使用）。`upgrade` 支持 dry-run、fail-closed 写入与显式 `--write-rejects`（写入需非 dev；通用 `lock.files` 升级延后）；`claude`/`cursor`/`codex` adapter 仍属路线图。
+- `check` 运行 MCP 门禁 + 轻量 `skills`/`rules`/`memory`/`drift` 门禁（含根 marker 内容、lock/pack 账本、adapter 输出漂移/陈旧），`--nested` 启用嵌套报告；`--staged` 校验暂存区 Git 索引快照且不触碰工作树（非 Git/索引非法退出 2）；`--worktrees` 校验/同步所有已注册 Git worktree（逐 worktree 结果；`--staged` 与 `--worktrees` 不能同时使用）。`upgrade` 对 packs 与已映射 `lock.files` 模板目标支持 dry-run、fail-closed 写入与显式 `--write-rejects`（写入需非 dev；未知 `lock.files` 路径 fail-closed；内容匹配的已知模板由 `packs install` 记录）；`claude`/`cursor`/`codex` adapter 仍属路线图。
 - CI 中请固定 AgentsKit checkout/commit，通过 `PYTHONPATH`/`scripts/agents-kit` 调用（或未来固定包）；不希望允许 dev 覆盖时设置 `AGENTS_KIT_FORBID_DEV=1`。不要手改生成的 `.mcp.json`/`.opencode/opencode.json`，改 `.agents/mcp.json` 后运行 `sync`。
 
 ### P-mode：子模块父子仓布局
@@ -199,7 +199,7 @@ python3 -m agents_kit --lang zh-CN --help
 | `MCP_LEGACY_SCHEMA` warning | `.agents/mcp.json` 使用 schema 1 `mcpServers`；运行 `adopt --write` 后 `sync` |
 | `MCP_UNKNOWN_SERVER` | 自定义条目缺少 command/url、启用的 stdio 缺少 command，或 remote 缺少 url；检查 `.agents/mcp.json` |
 | Guard 报 forbidden path / symlink / traversal（退出 2） | 移除生成路径上的符号链接，不要让 `sync` 写 canonical `.agents/`，并检查 targets 的 `forbidden_paths` |
-| `check` 报治理 finding | 按 finding 的 code/path 修复；门禁覆盖 MCP 与轻量 skills/rules/memory/drift（含 adapter 漂移/陈旧、根 marker 内容与 pack 账本），`--nested` 仅报告嵌套项目；`upgrade` 可规划/写入升级与显式 rejects（通用 `lock.files` 延后） |
+| `check` 报治理 finding | 按 finding 的 code/path 修复；门禁覆盖 MCP 与轻量 skills/rules/memory/drift（含 adapter 漂移/陈旧、根 marker 内容与 pack 账本），`--nested` 仅报告嵌套项目；`upgrade` 可规划/写入升级与显式 rejects（packs + 已映射 `lock.files` 模板；未知 `lock.files` fail-closed） |
 | `packs install` 冲突（退出 1） | 已有文件与预设内容不同、由其他 pack 管理，或目标是 symlink/目录；冲突 fail-closed 不写任何文件；先检查报告路径（symlink/目录与跨 pack 冲突不可强制） |
 | `ADAPTER_STALE` | kit 生成宿主产物不再有 `.agents/` 源对应；确认后运行 `sync --prune` 或 `workspace sync --prune` |
 | `WORKSPACE_*` 错误 | 修复 `.agents/workspace.json` 成员/路径/父级/循环/深度或报告的聚合冲突；`workspace validate` 给出准确 code/path；校验通过前 `workspace sync` 拒绝写入 |

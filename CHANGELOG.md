@@ -17,6 +17,13 @@
   - 补充测试：profile 全工作流与 ADR-0034 技能矩阵、中文 AGENTS 分组顺序、workflow Phase Flow/fallback/无反引号畸形、门禁 self/dup/empty/invalid requires、workspace 继承 requires、ecosystem cache 输出/确定性/strict/BSD/风险上限；`ecosystem_scan.py` 拆分作为维护性后续记入 backlog。总计 150 tests。
 
 ### Changed
+- `packs install` 自动记录匹配模板 `lock.files` 基线（ADR-0039 后续，2026-12-22）：
+  - 非 dev 且写 lock 的 `packs install` 扫描已知 `kit_templates` 目标，只为“已存在、仓库内普通文件、未被 `forbidden_paths` 禁止且内容与当前运行 kit 模板一致”的文件记录/刷新 `lock.files` 哈希；自定义、symlink、缺失或被禁止文件保持不受管理，已有/未知 `lock.files` 条目保留，`--dry-run` 仅规划，dev 模式仍不写 `kit.lock` 且 `init` 仍不创建 `kit.lock`。
+  - 本仓库 `.agents/kit.lock` 刷新并记录 4 个匹配模板（`.agents/mcp.local.json.example` 与 3 个 MCP launcher；本地自定义 `.githooks/pre-commit` 按设计跳过）；文档、PROTOCOL、ADR-0039、CLI/配置/README/MANUAL/memory 同步；新增 `packs install` 模板记录/跳过/幂等测试；总计 184 tests。
+- 升级支持已映射模板 `lock.files` 目标（ADR-0039 后续，2026-12-22）：
+  - 新增共享 `agents_kit/kit_templates.py`（`init` 与 `upgrade` 共用）：为 `.agents/mcp.local.json.example`、`.githooks/pre-commit`、`scripts/agents/mcp-launch.py`/`.sh`/`.cmd` 提供当前运行 kit 的确定性目标内容与可执行 mode。
+  - `upgrade` 对已有 `lock.files` 条目做只读哈希三方规划（动作 `unchanged`/`update`/`conflict`，带 `source: "template"`；未知路径、本地缺失/symlink/目录/越界/不可读、本地与上游分歧或与 pack 账本冲突 fail-closed；本地上游未变时保留修改）；写入原子更新已映射文件并刷新 `lock.files` 基线，`--write-rejects` 也覆盖有目标内容的模板冲突；人类计划输出带本地化 `[template]`/`[模板]` 标签。
+  - `init`/`packs install` 仍不自动写入新的 `lock.files` 条目；文档、ADR-0039、PROTOCOL、CLI/配置/README/MANUAL/features/scenarios/recipes 与 memory 同步；新增模板映射测试；总计 183 tests。
 - 升级写入与显式 reject 候选（ADR-0039 后续，2026-12-22）：
   - `upgrade --to VERSION [--json]` 实现严格 fail-closed 写入：先预检 guard；有冲突/不可用 pack 时退出 1 且零改动（不写 `.rej`）；干净计划原子执行 `create`/`update`/`delete`（保留可执行 mode、仅删匹配基线的普通文件）、保留覆盖并刷新基线、更新 pack 账本与 `kit.lock`/`targets.json` 的 `kit_version`，不自动 `sync`；返回 `mode: "apply"`、`applied`、`written`、`deleted`、`lock_updated`、`targets_updated`。
   - 非 dev 写入护栏：`upgrade` 写入与 `--write-rejects` 需要正式非 dev 产物，dev 模式退出 2；`--write-rejects` 不能与 `--dry-run` 混用。

@@ -3,7 +3,12 @@
   "kit_version": "0.1.0",
   "artifact": null,
   "sha256": null,
-  "files": {},
+  "files": {
+    ".agents/mcp.local.json.example": "390da50cdb833157e30b02ad95cf7a568827cbd220b2b256328d636dee09ccc6",
+    "scripts/agents/mcp-launch.cmd": "e945aa675640209d75890a4cda561109cb83cdb2828c2a9979f9df7e2e8baa35",
+    "scripts/agents/mcp-launch.py": "3232b9f1d1361e46f0adae73e1d1b122425d340d38777eeefd05189a4d5ea329",
+    "scripts/agents/mcp-launch.sh": "2d16cd71d37bcc3bde83d2f45b00fff22ebd7b4b637cac18f607fdff2ef4eb36"
+  },
   "packs": {
     "selected": [
       "rules/common",

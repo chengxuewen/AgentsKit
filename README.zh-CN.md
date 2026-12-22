@@ -6,7 +6,7 @@
 
 > 仓库 / 包名：`agents-kit`；Python 模块：`agents_kit`；CLI：`agents-kit`；展示名：**AgentsKit**。
 > 仓库地址：<https://gitee.com/chengxuewen/AgentsKit.git>
-> 当前版本：`0.1.0`（MCP 生命周期、`packs install`、OpenCode/CodeBuddy/Qoder 适配器、根 AGENTS marker 生成、陈旧检测/`--prune` 与显式多工作区 manifest 命令已实现；Claude/Cursor/Codex 契约适配器与公共 release 上传尚未实现（upgrade 规划/写入/显式 rejects 已可用；通用 `lock.files` 模板升级延后） —— 见 [实现状态](#实现状态)）。
+> 当前版本：`0.1.0`（MCP 生命周期、`packs install`、OpenCode/CodeBuddy/Qoder 适配器、根 AGENTS marker 生成、陈旧检测/`--prune` 与显式多工作区 manifest 命令已实现；Claude/Cursor/Codex 契约适配器与公共 release 上传尚未实现（upgrade 规划/写入/显式 rejects 已可用于 packs 与已映射的 `lock.files` 模板目标；`packs install` 会记录内容匹配的 kit 模板输出） —— 见 [实现状态](#实现状态)）。
 
 ## 目录
 
@@ -52,7 +52,7 @@ AgentsKit 面向已经使用 `.agents/` 存放 Agent 治理内容（规则、技
 |---|---|---|
 | CLI / 运行时 / i18n | ✅ 已实现 | Python 3.8+ 标准库，`--lang en\|zh-CN`、`AGENTS_KIT_LANG`、`--repo` 校验、`-v/--verbose` stderr 诊断（与 JSON 兼容） |
 | `init`（MCP 骨架 + 初始规则包） | ✅ 已实现 | 写入 `.agents/targets.json`、`.agents/mcp.json`、`.agents/mcp.local.json.example`、跨平台 launcher 文件（`scripts/agents/mcp-launch.py` 核心 + 可执行 `.sh` 与 Windows `.cmd` 包装脚本），并物化声明的初始规则包（`rules/common` + `--languages rules/<lang>`）；其他预设通过 `packs install` 单独安装；`--with-hooks` 写入可执行 `.githooks/pre-commit`（运行 `check --staged`，已存在 hook 时拒绝覆盖）并打印 `core.hooksPath` 提示 |
-| `packs list` / `packs info` / `packs install` | ✅ 已实现 | `packs list [--kind KIND] [--json]` 列出 6 个 profiles 与目录条目（计数/摘要/工作流 `requires`）；`packs info <profile-or-pack-id> [--json]` 展示 profile 闭包或 pack 元数据、被依赖项、所属 profiles 与解析后的目标文件（只读，无需初始化仓库）。从逻辑 `packs/` 资产（编写 checkout 取 `.agents/` 单源；发布产物取组装后的嵌入 `packs/` 树）安装 profile/pack id（或 `--declared` 安装 `targets.json.packs` 中声明的全部 id；选择工作流技能会传递安装必需专项技能包）到 `.agents/`，支持 `--only`/`--dry-run`/`--diff`/`--force`/`--adopt`；校验 kind 目标前缀/保留文件；更新 `targets.json.packs` 与 `.agents/kit.lock` 的 `packs` 账本（由 `check` 漂移校验，包含 `PACK_SOURCE_UPDATED` 新鲜度 warning）；冲突 fail-closed 不写任何文件（`--force` 不覆盖 symlink/目录/跨 pack 冲突）；`--adopt` 将已有差异文件记录为显式本地覆盖并安装缺失 pack 文件；`--dry-run --diff` 展示覆盖与上游差异；`status --json.lock.packs_health` 报告 clean/stale/modified/missing/overridden/override_source_updated/source_unavailable 健康度；dev 模式永不写 `kit.lock`。本仓库从单源 `.agents/` 全量自举完整能力 profile，跟踪 `.agents/kit.lock`，本地项目规则位于 `.agents/rules/agentskit/`，`packs/` 仅保留薄元数据/模板层（ADR-0024/ADR-0028/ADR-0029/ADR-0030） |
+| `packs list` / `packs info` / `packs install` | ✅ 已实现 | `packs list [--kind KIND] [--json]` 列出 6 个 profiles 与目录条目（计数/摘要/工作流 `requires`）；`packs info <profile-or-pack-id> [--json]` 展示 profile 闭包或 pack 元数据、被依赖项、所属 profiles 与解析后的目标文件（只读，无需初始化仓库）。从逻辑 `packs/` 资产（编写 checkout 取 `.agents/` 单源；发布产物取组装后的嵌入 `packs/` 树）安装 profile/pack id（或 `--declared` 安装 `targets.json.packs` 中声明的全部 id；选择工作流技能会传递安装必需专项技能包）到 `.agents/`，支持 `--only`/`--dry-run`/`--diff`/`--force`/`--adopt`；校验 kind 目标前缀/保留文件；更新 `targets.json.packs` 与 `.agents/kit.lock` 的 `packs` 账本（同时为内容匹配的已知 kit 模板输出如 MCP launcher 与 `.agents/mcp.local.json.example` 记录 `files` 基线；由 `check` 漂移校验，包含 `PACK_SOURCE_UPDATED` 新鲜度 warning）；冲突 fail-closed 不写任何文件（`--force` 不覆盖 symlink/目录/跨 pack 冲突）；`--adopt` 将已有差异文件记录为显式本地覆盖并安装缺失 pack 文件；`--dry-run --diff` 展示覆盖与上游差异；`status --json.lock.packs_health` 报告 clean/stale/modified/missing/overridden/override_source_updated/source_unavailable 健康度；dev 模式永不写 `kit.lock`。本仓库从单源 `.agents/` 全量自举完整能力 profile，跟踪 `.agents/kit.lock`，本地项目规则位于 `.agents/rules/agentskit/`，`packs/` 仅保留薄元数据/模板层（ADR-0024/ADR-0028/ADR-0029/ADR-0030） |
 | `workspace` 子命令 | ✅ 已实现 | 显式 `.agents/workspace.json` schema 1（`members[]` 根 + parent + `inherit`）；`workspace list/validate/check/sync`；根拥有聚合生成层（更深优先、MCP 根覆盖最高），子成员子树（含 `.agents/`）绝不写入，记忆本地可写 + 祖先只读摘要，循环/路径/冲突/深度/源 symlink fail-closed，继承感知成员门禁与 list 有效性一致，根 marker/lock/secret/legacy/stale 检查复用，`--prune`；`--node` 用于 list/check 诊断 |
 | `adopt` | ✅ 仅 MCP/targets 迁移子集 | 检测/迁移旧 targets 路径与 schema 3、MCP schema 1 → schema 2；不做旧脚本清理 |
 | `sync`（MCP + adapters + markers） | ✅ 已实现 | 渲染 `.mcp.json` 与 `.opencode/opencode.json` 的 `mcp`（保留非 MCP 键）、启用宿主适配器：OpenCode v2 agents（`.opencode/agents`，`permissions` 数组，skills 原生读取）、CodeBuddy rules `.md` + 块列表 `paths:`/skills/agents（`.codebuddy/*`）、Qoder rules/skills/agents（`.qoder/*`）以及根 AGENTS `agents-skills`/`agents-memory` markers；可配置 `delivery`（`native\|copy\|symlink`，默认 copy）；保留二进制/可执行技能资产；拒绝源 symlink；陈旧生成产物告警（`ADAPTER_STALE`）并通过 `--prune` 清理；幂等；支持 `--dry-run`/`--diff`、P-mode、guard；`--worktrees` 逐个同步已注册 Git worktree 并为每个结果打印 `worktree:` 标题。`claude`/`cursor`/`codex` 仍为占位 |
@@ -170,7 +170,7 @@ scripts/agents/mcp-launch.sh      # POSIX 包装脚本（可执行）
 scripts/agents/mcp-launch.cmd     # Windows 包装脚本
 ```
 
-`init` 尚未写入 `.mcp.json`、`.opencode/opencode.json`、`kit.lock`、根文档或 `tools/agents-kit`；请运行 `sync` 生成 MCP 生成层（`targets.json.memory` 设置时包含派生 `memory` 服务器）、极短 memory router 与缓存资产；其他预设请用 `packs install`。对已存在 `.agents/targets.json` 或 `.agents/mcp.json` 的仓库再次执行 `init` 会退出 2。
+`init` 尚未写入 `.mcp.json`、`.opencode/opencode.json`、`kit.lock`、根文档或 `tools/agents-kit`（`packs install` 会创建 `kit.lock`，包含 pack 账本与匹配模板的 `files` 条目）；请运行 `sync` 生成 MCP 生成层（`targets.json.memory` 设置时包含派生 `memory` 服务器）、极短 memory router 与缓存资产；其他预设请用 `packs install`。对已存在 `.agents/targets.json` 或 `.agents/mcp.json` 的仓库再次执行 `init` 会退出 2。
 
 ---
 
@@ -299,5 +299,5 @@ python3 scripts/dev.py --repo /tmp/my-project check --json
 
 ### 许可
 
-- 状态：v0.1.0 已实现 MCP 生命周期、`packs install`、OpenCode/CodeBuddy/Qoder 适配器、根 AGENTS marker 生成、陈旧检测/`--prune`、显式多工作区 manifest 命令、轻量治理门禁、精选预设与本地自包含打包；Claude/Cursor/Codex 契约适配器与公共 release feed/上传尚未实现；upgrade 规划/写入/显式 rejects 已可用（通用 `lock.files` 模板升级延后）。
+- 状态：v0.1.0 已实现 MCP 生命周期、`packs install`、OpenCode/CodeBuddy/Qoder 适配器、根 AGENTS marker 生成、陈旧检测/`--prune`、显式多工作区 manifest 命令、轻量治理门禁、精选预设与本地自包含打包；Claude/Cursor/Codex 契约适配器与公共 release feed/上传尚未实现；upgrade 规划/写入/显式 rejects 已可用（packs 与已映射的 `lock.files` 模板目标；`packs install` 会在 `kit.lock.files` 记录内容匹配的 kit 模板输出）。
 - 许可：**MIT**（Copyright (c) 2026 chengxuewen）；见 [LICENSE](LICENSE)。由 [ADR-0023](docs/adr/0023-mit-license-adoption.md) 采用；第三方预设署名仍见 [packs/NOTICE.md](packs/NOTICE.md)。

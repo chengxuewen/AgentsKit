@@ -103,6 +103,73 @@ class PacksAndAdaptersTest(unittest.TestCase):
             self.assertTrue(data["ok"])
             self.assertEqual(data["findings"], [])
 
+    def test_packs_install_records_matching_template_lock_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            proc = self.run_cli(["--repo", tmp, "init", "--with-hooks"])
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            proc = self.run_cli(["--repo", tmp, "packs", "install", "skills/repo-audit"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            lock_path = os.path.join(tmp, ".agents", "kit.lock")
+            lock = self.read_json(lock_path)
+            expected_templates = [
+                ".agents/mcp.local.json.example",
+                ".githooks/pre-commit",
+                "scripts/agents/mcp-launch.py",
+                "scripts/agents/mcp-launch.sh",
+                "scripts/agents/mcp-launch.cmd",
+            ]
+            self.assertEqual(sorted(lock["files"]), sorted(expected_templates))
+            for rel in expected_templates:
+                with open(os.path.join(tmp, *rel.split("/")), "rb") as handle:
+                    digest = hashlib.sha256(handle.read()).hexdigest()
+                self.assertEqual(lock["files"][rel], digest, rel)
+            proc = self.run_cli(["--repo", tmp, "upgrade", "--dry-run", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            data = json.loads(proc.stdout)
+            template_actions = {
+                item["path"]: item for item in data["actions"] if item.get("source") == "template"
+            }
+            self.assertEqual(sorted(template_actions), sorted(expected_templates))
+            self.assertTrue(all(item["action"] == "unchanged" for item in template_actions.values()))
+            before_lock = self.read_text(lock_path)
+            proc = self.run_cli(["--repo", tmp, "packs", "install", "skills/repo-audit"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertEqual(before_lock, self.read_text(lock_path))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            self.init(tmp)
+            example_rel = ".agents/mcp.local.json.example"
+            example_path = os.path.join(tmp, *example_rel.split("/"))
+            with open(example_path, "w", encoding="utf-8") as handle:
+                handle.write("{}\n")
+            hook_rel = ".githooks/pre-commit"
+            hook_path = os.path.join(tmp, *hook_rel.split("/"))
+            os.makedirs(os.path.dirname(hook_path), exist_ok=True)
+            with open(hook_path, "w", encoding="utf-8") as handle:
+                handle.write("#!/bin/sh\nexit 0\n")
+            proc = self.run_cli(["--repo", tmp, "packs", "install", "skills/repo-audit"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            lock_path = os.path.join(tmp, ".agents", "kit.lock")
+            lock = self.read_json(lock_path)
+            self.assertNotIn(example_rel, lock["files"])
+            self.assertNotIn(hook_rel, lock["files"])
+            self.assertIn("scripts/agents/mcp-launch.sh", lock["files"])
+            self.assertEqual(self.read_text(example_path), "{}\n")
+            self.assertEqual(self.read_text(hook_path), "#!/bin/sh\nexit 0\n")
+            # Unknown entries are preserved; matching stale baselines are refreshed.
+            lock["files"]["docs/legacy.md"] = "0" * 64
+            lock["files"]["scripts/agents/mcp-launch.sh"] = "0" * 64
+            self.write_json(lock_path, lock)
+            proc = self.run_cli(["--repo", tmp, "packs", "install", "skills/repo-audit"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            updated = self.read_json(lock_path)
+            self.assertEqual(updated["files"]["docs/legacy.md"], "0" * 64)
+            with open(os.path.join(tmp, "scripts", "agents", "mcp-launch.sh"), "rb") as handle:
+                sh_sha = hashlib.sha256(handle.read()).hexdigest()
+            self.assertEqual(updated["files"]["scripts/agents/mcp-launch.sh"], sh_sha)
+            self.assertNotIn(example_rel, updated["files"])
+            self.assertNotIn(hook_rel, updated["files"])
+
     def test_packs_install_workflow_closure(self):
         with tempfile.TemporaryDirectory() as tmp:
             self.init(tmp)

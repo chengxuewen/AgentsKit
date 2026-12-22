@@ -12,7 +12,9 @@ from typing import Any, Dict, List, Optional, Tuple
 from .. import __version__
 from .. import resources
 from ..config import ConfigError, LOCK_REL, find_targets_path, load_lock, load_targets_from_path
+from ..guard import is_forbidden
 from ..i18n import Translator
+from ..kit_templates import kit_template_targets
 from ..mcp import dump_json
 from ..model import LockFile, PlannedFile, RenderPlan
 from ..plan import apply_plan, plan_diff
@@ -473,20 +475,68 @@ def _updated_targets_text(raw: Dict[str, Any], installed_ids: List[str]) -> Tupl
     return dump_json(out), True
 
 
+def _record_template_lock_files(
+    repo_abs: str,
+    existing: Dict[str, str],
+    forbidden: List[str],
+) -> Dict[str, str]:
+    """Add/refresh lock.files baselines for matching known kit template outputs.
+
+    Existing entries (including unknown paths) are preserved. Present files are
+    recorded only when they are regular in-repo files whose bytes match the
+    running kit template target; customized/unrelated files stay unmanaged.
+    """
+    files_map = dict(existing)
+    try:
+        targets = kit_template_targets()
+    except ConfigError:
+        # Custom/minimal asset trees may omit MCP catalog/templates; pack
+        # installation must still work and simply skip template tracking.
+        return files_map
+    root_abs = os.path.abspath(repo_abs)
+    root_real = os.path.realpath(root_abs)
+    for rel_path, info in sorted(targets.items()):
+        if is_forbidden(rel_path, forbidden):
+            continue
+        path = os.path.join(root_abs, *rel_path.split("/"))
+        if os.path.islink(path) or not os.path.isfile(path):
+            continue
+        try:
+            real = os.path.realpath(path)
+            if os.path.commonpath([root_real, real]) != root_real:
+                continue
+            with open(path, "rb") as handle:
+                data = handle.read()
+        except (OSError, ValueError):
+            continue
+        content = info.get("content", "")
+        content_bytes = content if isinstance(content, bytes) else str(content).encode("utf-8")
+        target_sha = _sha256_bytes(content_bytes)
+        if _sha256_bytes(data) != target_sha:
+            continue
+        if files_map.get(rel_path) != target_sha:
+            files_map[rel_path] = target_sha
+    return files_map
+
+
 def _build_lock(
     existing: Optional[LockFile],
     installed_ids: List[str],
     pack_records: Dict[str, Dict[str, str]],
+    lock_files: Optional[Dict[str, str]] = None,
 ) -> LockFile:
+    files = dict(existing.files) if existing is not None else {}
+    if lock_files is not None:
+        files = dict(lock_files)
     if existing is None:
-        lock = LockFile(schema=1, kit_version=__version__, artifact=None, sha256=None, files={}, packs={})
+        lock = LockFile(schema=1, kit_version=__version__, artifact=None, sha256=None, files=files, packs={})
     else:
         lock = LockFile(
             schema=existing.schema,
             kit_version=existing.kit_version or __version__,
             artifact=existing.artifact,
             sha256=existing.sha256,
-            files=dict(existing.files),
+            files=files,
             packs={
                 "selected": list((existing.packs or {}).get("selected") or []),
                 "files": dict((existing.packs or {}).get("files") or {}),
@@ -720,7 +770,13 @@ def run_packs_install(
                     existing_lock_text = handle.read()
             except OSError:
                 existing_lock_text = None
-        new_lock = _build_lock(lock, installed_ids, pack_records)
+        existing_lock_files = dict(lock.files) if lock is not None else {}
+        lock_files = _record_template_lock_files(
+            repo_abs,
+            existing_lock_files,
+            list(targets_raw.get("forbidden_paths") or []),
+        )
+        new_lock = _build_lock(lock, installed_ids, pack_records, lock_files=lock_files)
         new_lock_text = _lock_text(new_lock)
         if existing_lock_text != new_lock_text:
             plan_items.append(PlannedFile(lock_rel, new_lock_text, source="packs", policy="replace"))

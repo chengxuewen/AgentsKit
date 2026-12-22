@@ -366,6 +366,8 @@ def _emit_upgrade_plan(data, tr: Translator) -> None:
             line = "  %-16s %s" % (item["action"], item["path"])
             if item.get("pack"):
                 line += " [%s]" % item["pack"]
+            elif item.get("source") == "template":
+                line += " [%s]" % tr.t("upgrade.template")
             if item.get("reason"):
                 line += " - %s" % item["reason"]
             sys.stdout.write(line + "\n")
