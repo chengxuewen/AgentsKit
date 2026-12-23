@@ -597,6 +597,67 @@ class UpgradePlanTest(unittest.TestCase):
             self.assertEqual(human_blocked.returncode, 1, human_blocked.stdout + human_blocked.stderr)
             self.assertIn("upgrade blocked:", human_blocked.stdout)
 
+    def test_upgrade_apply_rolls_back_partial_writes_and_deletes_on_failure(self):
+        from unittest import mock
+
+        if ROOT not in sys.path:
+            sys.path.insert(0, ROOT)
+        from agents_kit.config import ConfigError
+        from agents_kit.i18n import Translator
+        from agents_kit.services.upgrade import apply_upgrade
+        from agents_kit.transaction import ApplyTransaction
+
+        with tempfile.TemporaryDirectory() as tmp:
+            lock_path, targets_path = self.setup_project(tmp)
+            lock = self.read_json(lock_path)
+            targets = self.read_json(targets_path)
+            lock["kit_version"] = "0.0.9"
+            targets["kit_version"] = "0.0.9"
+
+            update_rel = ".agents/rules/common/security.md"
+            update_path = os.path.join(tmp, *update_rel.split("/"))
+            update_old = "# old security v0\n"
+            with open(update_path, "w", encoding="utf-8") as handle:
+                handle.write(update_old)
+            lock["packs"]["files"][update_rel]["sha256"] = self.sha(update_old)
+
+            create_rel = ".agents/rules/common/testing.md"
+            create_path = os.path.join(tmp, *create_rel.split("/"))
+            os.unlink(create_path)
+            lock["packs"]["files"].pop(create_rel, None)
+
+            delete_rel = ".agents/rules/common/OLD.md"
+            delete_path = os.path.join(tmp, *delete_rel.split("/"))
+            delete_text = "# old removed file\n"
+            with open(delete_path, "w", encoding="utf-8") as handle:
+                handle.write(delete_text)
+            lock["packs"]["files"][delete_rel] = {
+                "sha256": self.sha(delete_text),
+                "pack": "rules/common",
+            }
+            self.write_json(lock_path, lock)
+            self.write_json(targets_path, targets)
+            before_lock = self.read_text(lock_path)
+            before_targets = self.read_text(targets_path)
+
+            with mock.patch.object(
+                ApplyTransaction, "delete", side_effect=OSError("simulated delete failure")
+            ):
+                with self.assertRaises(ConfigError) as caught:
+                    apply_upgrade(tmp, Translator("en"), to_version="0.1.0", dev_mode=False)
+            self.assertIn("simulated delete failure", str(caught.exception))
+            with open(update_path, encoding="utf-8") as handle:
+                self.assertEqual(handle.read(), update_old)
+            self.assertFalse(os.path.exists(create_path))
+            with open(delete_path, encoding="utf-8") as handle:
+                self.assertEqual(handle.read(), delete_text)
+            self.assertEqual(before_lock, self.read_text(lock_path))
+            self.assertEqual(before_targets, self.read_text(targets_path))
+            for _, _, names in os.walk(tmp):
+                for name in names:
+                    self.assertNotIn(".agents-kit-", name)
+                    self.assertFalse(name.endswith(".tmp"))
+
     def test_apply_dev_mode_flags_and_forbidden_path_guard(self):
         with tempfile.TemporaryDirectory() as tmp:
             lock_path, targets_path = self.setup_project(tmp)

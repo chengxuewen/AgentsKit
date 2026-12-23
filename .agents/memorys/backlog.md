@@ -2,7 +2,7 @@
 
 Open work after the v0.1.0 self-governance, preset, audit-remediation and CLI-completion batches:
 
-1. **Upgrade follow-ups / pack upgrade**: `upgrade` plan/apply/opt-in `.rej` candidates are implemented (ADR-0039, strict fail-closed apply, non-dev write guard); remaining: `lock.files` tracking for templates outside the known registry (matching known templates are recorded by `packs install` and mapped entries upgrade), stronger multi-file crash rollback, remote/shared pack upgrade semantics and public release upload.
+1. **Upgrade follow-ups / pack upgrade**: `upgrade` plan/apply/opt-in `.rej` candidates are implemented (ADR-0039, strict fail-closed apply, non-dev write guard); remaining: `lock.files` tracking for templates outside the known registry (matching known templates are recorded by `packs install` and mapped entries upgrade), durable crash journal across process death (caught-failure backup rollback is implemented), remote/shared pack upgrade semantics and public release upload.
 2. **Workspace expansion**: `workspace init/adopt`, shared-memory promotion workflow, workspace-level upgrade/lock and upstream AGENTS worker coordination.
 3. **Distribution**: sdist packaging is covered by MANIFEST.in/tests; still pending public package index/Gitee Release upload automation and `scripts/dev.py remote` helper.
 4. **Adapters/hosts**: Claude/Cursor/Codex contract adapters beyond disabled placeholders; optional/domain third-party packs under `packs/optional/`.

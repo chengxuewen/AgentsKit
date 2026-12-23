@@ -6,7 +6,7 @@ English | [简体中文](README.zh-CN.md)
 
 > Repo / package name: `agents-kit`; Python package: `agents_kit`; CLI: `agents-kit`; display name: **AgentsKit**.
 > Repository: <https://gitee.com/chengxuewen/AgentsKit.git>
-> Current version: `0.1.0` (MCP lifecycle, `packs install`, OpenCode/CodeBuddy/Qoder adapters, generated root AGENTS markers, stale detection/`--prune`, and explicit multi-workspace manifest commands implemented; Claude/Cursor/Codex contract adapters and public release upload are not yet implemented (upgrade dry-run/apply/opt-in rejects are available for packs and mapped `lock.files` template targets; `packs install` records matching kit template outputs) — see [Implementation Status](#implementation-status)).
+> Current version: `0.1.0` (MCP lifecycle, `packs install`, OpenCode/CodeBuddy/Qoder adapters, generated root AGENTS markers, stale detection/`--prune`, and explicit multi-workspace manifest commands implemented; Claude/Cursor/Codex contract adapters and public release upload are not yet implemented (upgrade dry-run/apply/opt-in rejects with transactional rollback are available for packs and mapped `lock.files` template targets; `packs install` records matching kit template outputs) — see [Implementation Status](#implementation-status)).
 
 ## Table of Contents
 
@@ -299,5 +299,5 @@ Guidelines (details in [AGENTS.md](AGENTS.md) and [CONSTRAINTS.md](CONSTRAINTS.m
 
 ### License
 
-- Status: v0.1.0 with MCP lifecycle, `packs install`, OpenCode/CodeBuddy/Qoder adapters, generated root AGENTS markers, stale detection/`--prune`, explicit multi-workspace manifest commands, lightweight governance gates, curated presets and local self-contained packaging implemented; Claude/Cursor/Codex contract adapters and public release feed/upload are not yet implemented; upgrade plan/apply/opt-in rejects are available (packs plus mapped `lock.files` template targets; `packs install` records matching kit template outputs in `kit.lock.files`).
+- Status: v0.1.0 with MCP lifecycle, `packs install`, OpenCode/CodeBuddy/Qoder adapters, generated root AGENTS markers, stale detection/`--prune`, explicit multi-workspace manifest commands, lightweight governance gates, curated presets and local self-contained packaging implemented; Claude/Cursor/Codex contract adapters and public release feed/upload are not yet implemented; upgrade plan/apply/opt-in rejects are available with transactional backup rollback (packs plus mapped `lock.files` template targets; `packs install` records matching kit template outputs in `kit.lock.files`).
 - License: **MIT** (Copyright (c) 2026 chengxuewen); see [LICENSE](LICENSE). Adopted by [ADR-0023](docs/adr/0023-mit-license-adoption.md); third-party preset attribution remains in [packs/NOTICE.md](packs/NOTICE.md).

@@ -6,7 +6,7 @@
 
 > 仓库 / 包名：`agents-kit`；Python 模块：`agents_kit`；CLI：`agents-kit`；展示名：**AgentsKit**。
 > 仓库地址：<https://gitee.com/chengxuewen/AgentsKit.git>
-> 当前版本：`0.1.0`（MCP 生命周期、`packs install`、OpenCode/CodeBuddy/Qoder 适配器、根 AGENTS marker 生成、陈旧检测/`--prune` 与显式多工作区 manifest 命令已实现；Claude/Cursor/Codex 契约适配器与公共 release 上传尚未实现（upgrade 规划/写入/显式 rejects 已可用于 packs 与已映射的 `lock.files` 模板目标；`packs install` 会记录内容匹配的 kit 模板输出） —— 见 [实现状态](#实现状态)）。
+> 当前版本：`0.1.0`（MCP 生命周期、`packs install`、OpenCode/CodeBuddy/Qoder 适配器、根 AGENTS marker 生成、陈旧检测/`--prune` 与显式多工作区 manifest 命令已实现；Claude/Cursor/Codex 契约适配器与公共 release 上传尚未实现（upgrade 规划/写入/显式 rejects 已可用于 packs 与已映射的 `lock.files` 模板目标（写入带事务回滚）；`packs install` 会记录内容匹配的 kit 模板输出） —— 见 [实现状态](#实现状态)）。
 
 ## 目录
 
@@ -299,5 +299,5 @@ python3 scripts/dev.py --repo /tmp/my-project check --json
 
 ### 许可
 
-- 状态：v0.1.0 已实现 MCP 生命周期、`packs install`、OpenCode/CodeBuddy/Qoder 适配器、根 AGENTS marker 生成、陈旧检测/`--prune`、显式多工作区 manifest 命令、轻量治理门禁、精选预设与本地自包含打包；Claude/Cursor/Codex 契约适配器与公共 release feed/上传尚未实现；upgrade 规划/写入/显式 rejects 已可用（packs 与已映射的 `lock.files` 模板目标；`packs install` 会在 `kit.lock.files` 记录内容匹配的 kit 模板输出）。
+- 状态：v0.1.0 已实现 MCP 生命周期、`packs install`、OpenCode/CodeBuddy/Qoder 适配器、根 AGENTS marker 生成、陈旧检测/`--prune`、显式多工作区 manifest 命令、轻量治理门禁、精选预设与本地自包含打包；Claude/Cursor/Codex 契约适配器与公共 release feed/上传尚未实现；upgrade 规划/写入/显式 rejects 已可用并带事务备份回滚（packs 与已映射的 `lock.files` 模板目标；`packs install` 会在 `kit.lock.files` 记录内容匹配的 kit 模板输出）。
 - 许可：**MIT**（Copyright (c) 2026 chengxuewen）；见 [LICENSE](LICENSE)。由 [ADR-0023](docs/adr/0023-mit-license-adoption.md) 采用；第三方预设署名仍见 [packs/NOTICE.md](packs/NOTICE.md)。

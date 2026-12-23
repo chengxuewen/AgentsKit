@@ -223,6 +223,6 @@ OpenCode 对应条目：stdio/local 使用 `command` 数组，环境变量键名
 }
 ```
 
-当前行为：存在时由 `status`/`doctor` 读取（`lock` 摘要/文件数、`kit_lock_present`）；`packs install`（非 dev 模式）写入/更新 `packs` 账本（`selected`、逐文件 `{sha256, pack}`，本地覆盖记录 `"overridden": true`），并为内容匹配的已知 kit 模板输出记录/刷新 `files` 基线（自定义/不安全/被禁止文件保持不受管理，已有/未知条目保留）；`init`、`adopt`、`sync` 不写入；`upgrade --dry-run` 只读并报告 `version_updates`/pack 基线动作；非 dev `upgrade` 写入更新 pack 账本基线、已映射 `lock.files` 模板基线与 `kit_version`（`--write-rejects` 只写 `.rej` 候选，绝不写 lock）；通用 `lock.files` 条目映射到当前运行 kit 的已知模板目标，未知路径 fail-closed；dev 模式永不修改。
+当前行为：存在时由 `status`/`doctor` 读取（`lock` 摘要/文件数、`kit_lock_present`）；`packs install`（非 dev 模式）写入/更新 `packs` 账本（`selected`、逐文件 `{sha256, pack}`，本地覆盖记录 `"overridden": true`），并为内容匹配的已知 kit 模板输出记录/刷新 `files` 基线（自定义/不安全/被禁止文件保持不受管理，已有/未知条目保留）；`init`、`adopt`、`sync` 不写入；`upgrade --dry-run` 只读并报告 `version_updates`/pack 基线动作；非 dev `upgrade` 写入以备份事务方式更新 pack 账本基线、已映射 `lock.files` 模板基线与 `kit_version`（被捕获的 IO/guard/中断失败会回滚）（`--write-rejects` 只写 `.rej` 候选，绝不写 lock）；通用 `lock.files` 条目映射到当前运行 kit 的已知模板目标，未知路径 fail-closed；dev 模式永不修改。
 
 ---

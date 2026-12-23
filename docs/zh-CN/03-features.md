@@ -14,7 +14,7 @@
 | 宿主适配 | `opencode`（原生 skills + v2 `permissions` agents）、`project`（`.mcp.json`）、`codebuddy`（rules `.md` + `paths`/skills/agents）、`qoder`（rules/skills/agents）；可配置 `delivery`（`native\|copy\|symlink`）；源 symlink 拒绝 | ✅ | Claude/Cursor/Codex 交给 rulesync/ruler |
 | 门禁 | drift、skills、rules、memory、mcp、nested | ✅ | `--strict`、报告格式扩展 |
 | 状态/诊断 | `status --json`、`doctor` | ✅ | Orca 只读面板消费 |
-| 升级 | `upgrade --to VERSION [--dry-run] [--write-rejects] [--json]`、packs 与已映射 `lock.files` 模板的 lock 哈希三方规划/写入、覆盖/冲突/版本计划（ADR-0039） | ✅ 规划/写入/显式 `.rej` 已实现（已知模板目标已映射；`packs install` 记录匹配模板；未知 `lock.files` 路径 fail-closed） | 远程 packs |
+| 升级 | `upgrade --to VERSION [--dry-run] [--write-rejects] [--json]`、packs 与已映射 `lock.files` 模板的 lock 哈希三方规划/写入、事务备份回滚、覆盖/冲突/版本计划（ADR-0039） | ✅ 规划/写入/显式 `.rej` 已实现（已知模板目标已映射；`packs install` 记录匹配模板；可捕获失败回滚；未知 `lock.files` 路径 fail-closed） | 持久化崩溃日志、远程 packs |
 | Git 集成 | `check --staged`、`check/sync --worktrees`、子模块 P-mode | ✅ `--nested`/P-mode/`--staged`（临时索引快照）与 `check/sync --worktrees` 已实现；`-v/--verbose` 诊断 | 更深入 worktree 编排 |
 | 分发/覆盖 | 版本产物、缓存、离线 wheel/vendor、dev 覆盖、`FORBID_DEV` | ✅ | `dev-remote.sh`、自动发布 |
 | 本地化 | CLI 消息/帮助 + 文档支持英文（默认）与 zh-CN | ✅ | 更多语言 / locale 感知种子包 |

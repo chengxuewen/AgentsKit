@@ -164,6 +164,73 @@ class ModelGuardTest(unittest.TestCase):
             with open(target, encoding="utf-8") as handle:
                 self.assertEqual(handle.read(), "two\n")
 
+    def test_apply_plan_rolls_back_on_mid_plan_write_failure(self):
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as tmp:
+            existing = os.path.join(tmp, "first.txt")
+            with open(existing, "w", encoding="utf-8") as handle:
+                handle.write("old\n")
+            if os.name != "nt":
+                os.chmod(existing, 0o600)
+            plan = RenderPlan(
+                files=[
+                    PlannedFile("first.txt", "new\n"),
+                    PlannedFile("nested/second.txt", "two\n"),
+                    PlannedFile("fail.txt", "boom\n"),
+                ]
+            )
+            real_replace = os.replace
+
+            def flaky_replace(src, dst):
+                if dst.endswith("fail.txt"):
+                    raise OSError("simulated write failure")
+                return real_replace(src, dst)
+
+            with mock.patch("agents_kit.transaction.os.replace", side_effect=flaky_replace):
+                with self.assertRaises(OSError):
+                    apply_plan(tmp, plan)
+            with open(existing, encoding="utf-8") as handle:
+                self.assertEqual(handle.read(), "old\n")
+            if os.name != "nt":
+                self.assertEqual(os.stat(existing).st_mode & 0o777, 0o600)
+            self.assertFalse(os.path.exists(os.path.join(tmp, "nested", "second.txt")))
+            self.assertFalse(os.path.exists(os.path.join(tmp, "nested")))
+            self.assertFalse(os.path.exists(os.path.join(tmp, "fail.txt")))
+            for _, _, names in os.walk(tmp):
+                for name in names:
+                    self.assertNotIn(".agents-kit-", name)
+                    self.assertFalse(name.endswith(".tmp"))
+
+    def test_apply_plan_rolls_back_replaced_symlink_on_failure(self):
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as tmp:
+            link = os.path.join(tmp, "link.txt")
+            try:
+                os.symlink("old-target", link)
+            except (OSError, NotImplementedError):
+                self.skipTest("symlink creation is not available on this platform")
+            plan = RenderPlan(
+                files=[
+                    PlannedFile("link.txt", "new-target", policy="symlink"),
+                    PlannedFile("fail.txt", "boom\n"),
+                ]
+            )
+            real_replace = os.replace
+
+            def flaky_replace(src, dst):
+                if dst.endswith("fail.txt"):
+                    raise OSError("simulated write failure")
+                return real_replace(src, dst)
+
+            with mock.patch("agents_kit.transaction.os.replace", side_effect=flaky_replace):
+                with self.assertRaises(OSError):
+                    apply_plan(tmp, plan)
+            self.assertTrue(os.path.islink(link))
+            self.assertEqual(os.readlink(link), "old-target")
+            self.assertFalse(os.path.exists(os.path.join(tmp, "fail.txt")))
+
     def test_model_serialization(self):
         f = Finding("DRIFT", "error", ".mcp.json", "drift")
         self.assertEqual(f.to_dict()["code"], "DRIFT")

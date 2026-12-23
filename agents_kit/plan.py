@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import difflib
 import os
-import tempfile
 from typing import Callable, List, Optional
 
 from .guard import GuardError, check_link_target, check_write_target
 from .model import RenderPlan
+from .transaction import ApplyTransaction
 
 
 def _read_text_or_empty(path: str) -> str:
@@ -83,11 +83,15 @@ def apply_plan(
     forbidden_paths: Optional[List[str]] = None,
     dry_run: bool = False,
     emit: Optional[Callable[[str], None]] = None,
+    transaction: Optional[ApplyTransaction] = None,
 ) -> List[str]:
     """Apply a RenderPlan after guard checks; returns written relative paths.
 
     All targets are guard-checked before the first write so a refused write
-    never leaves a partially applied plan behind.
+    never leaves a partially applied plan behind. Non-dry-run writes are
+    transactional: originals are snapshotted and restored if an IO/guard
+    failure interrupts the plan. Callers may pass a shared transaction to span
+    writes plus follow-up deletes and commit/rollback the whole operation.
     """
     forbidden = list(forbidden_paths or [])
     targets = []
@@ -100,67 +104,48 @@ def apply_plan(
             kind = "symlink" if item.policy == "symlink" else "file"
             raise GuardError("refusing to replace directory with %s: %s" % (kind, item.path))
         targets.append((item, target))
+    own_transaction = transaction is None
+    txn = None if dry_run else (transaction if transaction is not None else ApplyTransaction(repo))
     written: List[str] = []
-    for item, target in targets:
-        if item.policy == "symlink":
-            if os.path.islink(target) and os.readlink(target) == item.content:
+    try:
+        for item, target in targets:
+            if item.policy == "symlink":
+                if os.path.islink(target) and os.readlink(target) == item.content:
+                    continue
+                if dry_run:
+                    written.append(item.path)
+                    continue
+                assert txn is not None
+                txn.write_symlink(item.path, item.content)
+                written.append(item.path)
+                if emit:
+                    emit("linked %s" % item.path)
                 continue
+            expected = item.content if isinstance(item.content, bytes) else item.content.encode("utf-8")
+            if not os.path.islink(target) and _read_bytes_or_none(target) == expected:
+                if item.mode is None:
+                    continue
+                try:
+                    if (os.stat(target).st_mode & 0o777) == (item.mode & 0o777):
+                        continue
+                except OSError:
+                    pass
             if dry_run:
                 written.append(item.path)
                 continue
-            parent = os.path.dirname(target)
-            if parent:
-                os.makedirs(parent, exist_ok=True)
-            if os.path.lexists(target):
-                os.unlink(target)
-            try:
-                os.symlink(item.content, target)
-            except (OSError, NotImplementedError) as exc:
-                raise GuardError("cannot create symlink %s: %s" % (item.path, exc))
+            assert txn is not None
+            txn.write_bytes(item.path, expected, mode=item.mode)
             written.append(item.path)
             if emit:
-                emit("linked %s" % item.path)
-            continue
-        expected = item.content if isinstance(item.content, bytes) else item.content.encode("utf-8")
-        if not os.path.islink(target) and _read_bytes_or_none(target) == expected:
-            if item.mode is None:
-                continue
-            try:
-                if (os.stat(target).st_mode & 0o777) == (item.mode & 0o777):
-                    continue
-            except OSError:
-                pass
-        if dry_run:
-            written.append(item.path)
-            continue
-        parent = os.path.dirname(target)
-        if parent:
-            os.makedirs(parent, exist_ok=True)
-        fd, tmp = tempfile.mkstemp(prefix=".agents-kit-", suffix=".tmp", dir=parent or ".")
-        try:
-            if isinstance(item.content, bytes):
-                with os.fdopen(fd, "wb") as handle:
-                    handle.write(item.content)
-            else:
-                with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
-                    handle.write(item.content)
-            mode = 0o644
-            if os.path.exists(target):
-                try:
-                    mode = os.stat(target).st_mode & 0o777
-                except OSError:
-                    pass
-            if item.mode is not None:
-                mode = item.mode & 0o777
-            os.chmod(tmp, mode)
-            os.replace(tmp, target)
-        except Exception:
-            try:
-                os.unlink(tmp)
-            except OSError:
-                pass
-            raise
-        written.append(item.path)
-        if emit:
-            emit("wrote %s" % item.path)
+                emit("wrote %s" % item.path)
+    except BaseException as exc:
+        if own_transaction and txn is not None:
+            errors = txn.rollback()
+            if errors:
+                raise OSError(
+                    "apply failed: %s; rollback incomplete: %s" % (exc, "; ".join(errors))
+                )
+        raise
+    if own_transaction and txn is not None:
+        txn.commit()
     return written

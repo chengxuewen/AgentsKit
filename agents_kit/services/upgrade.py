@@ -15,6 +15,7 @@ from ..kit_templates import kit_template_targets
 from ..mcp import dump_json
 from ..model import PlannedFile, RenderPlan
 from ..plan import apply_plan
+from ..transaction import ApplyTransaction
 from .packs import load_pack_source_files
 
 VERSION_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]*$")
@@ -634,15 +635,29 @@ def apply_upgrade(
             )
         )
 
-    written = apply_plan(repo_abs, write_plan, forbidden_paths=forbidden, dry_run=False)
-    deleted: List[str] = []
-    for dest in sorted(delete_paths):
-        target = check_write_target(repo_abs, dest, forbidden)
-        try:
-            os.unlink(target)
-        except OSError as exc:
-            raise ConfigError("cannot delete %s: %s" % (dest, exc))
-        deleted.append(dest)
+    txn = ApplyTransaction(repo_abs)
+    try:
+        written = apply_plan(
+            repo_abs, write_plan, forbidden_paths=forbidden, dry_run=False, transaction=txn
+        )
+        deleted: List[str] = []
+        for dest in sorted(delete_paths):
+            target = check_write_target(repo_abs, dest, forbidden)
+            if os.path.islink(target) or not os.path.isfile(target):
+                raise GuardError("refusing to delete non-regular file: %s" % dest)
+            try:
+                txn.delete(dest)
+            except OSError as exc:
+                raise ConfigError("cannot delete %s: %s" % (dest, exc))
+            deleted.append(dest)
+    except BaseException as exc:
+        errors = txn.rollback()
+        if errors:
+            raise OSError(
+                "upgrade apply failed: %s; rollback incomplete: %s" % (exc, "; ".join(errors))
+            )
+        raise
+    txn.commit()
     result["applied"] = True
     result["written"] = written
     result["deleted"] = deleted
