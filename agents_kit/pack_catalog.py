@@ -1,23 +1,20 @@
-"""Install built-in preset packs into a project's canonical .agents/ tree."""
+"""Read-only preset pack catalog, source resolution and health helpers.
+
+Domain layer: gates and services may both depend on this module; it must not
+import services, gates, adapters or CLI modules.
+"""
 
 from __future__ import annotations
 
-import difflib
-import hashlib
 import os
 import posixpath
 from collections import OrderedDict
 from typing import Any, Dict, List, Optional, Tuple
 
-from .. import __version__
-from .. import resources
-from ..config import ConfigError, LOCK_REL, find_targets_path, load_lock, load_targets_from_path
-from ..guard import has_symlink_component, is_forbidden
-from ..i18n import Translator
-from ..kit_templates import kit_template_targets
-from ..mcp import dump_json
-from ..model import LockFile, PlannedFile, RenderPlan
-from ..plan import apply_plan, plan_diff
+from . import resources
+from .config import ConfigError
+from .fsutil import sha256_bytes
+from .i18n import Translator
 
 INDEX_REL = "packs/index.json"
 PROFILE_DIR_REL = "packs/profiles"
@@ -36,10 +33,6 @@ KIND_ALIASES = {
 }
 CATALOG_KIND_ALIASES = dict(KIND_ALIASES)
 CATALOG_KIND_ALIASES.update({"configs": "config", "config": "config"})
-
-
-def _sha256_bytes(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
 
 
 def load_index() -> Dict[str, Any]:
@@ -393,7 +386,7 @@ def load_pack_source_files(pack_ids: List[str]) -> Dict[str, Dict[str, Dict[str,
                 "source": source_rel,
                 "content": content,
                 "mode": mode,
-                "sha256": _sha256_bytes(content),
+                "sha256": sha256_bytes(content),
             }
         if files:
             result[pack_id] = files
@@ -435,7 +428,7 @@ def pack_health(repo: str, lock: Any) -> Dict[str, Any]:
             continue
         try:
             with open(path, "rb") as handle:
-                actual = _sha256_bytes(handle.read())
+                actual = sha256_bytes(handle.read())
         except OSError:
             health["missing"].append(dest)
             continue
@@ -448,363 +441,3 @@ def pack_health(repo: str, lock: Any) -> Dict[str, Any]:
         else:
             health["clean"] += 1
     return health
-
-
-def _read_targets_raw(repo_abs: str, tr: Translator) -> Tuple[str, Dict[str, Any]]:
-    path = find_targets_path(repo_abs)
-    if path is None:
-        raise ConfigError(tr.t("err.packs_uninitialized", repo=repo_abs))
-    config, _, _ = load_targets_from_path(path)
-    rel = os.path.relpath(path, repo_abs).replace(os.sep, "/")
-    return rel, config.raw
-
-
-def _updated_targets_text(raw: Dict[str, Any], installed_ids: List[str]) -> Tuple[str, bool]:
-    out: "OrderedDict[str, Any]" = OrderedDict()
-    for key, value in raw.items():
-        out[key] = value
-    packs = list(out.get("packs") or [])
-    changed = False
-    for pack_id in installed_ids:
-        if pack_id not in packs:
-            packs.append(pack_id)
-            changed = True
-    if not changed:
-        return dump_json(out), False
-    out["packs"] = packs
-    return dump_json(out), True
-
-
-def _record_template_lock_files(
-    repo_abs: str,
-    existing: Dict[str, str],
-    forbidden: List[str],
-) -> Dict[str, str]:
-    """Add/refresh lock.files baselines for matching known kit template outputs.
-
-    Existing entries (including unknown paths) are preserved. Present files are
-    recorded only when they are regular in-repo files whose bytes match the
-    running kit template target; customized/unrelated files stay unmanaged.
-    """
-    files_map = dict(existing)
-    try:
-        targets = kit_template_targets()
-    except ConfigError:
-        # Custom/minimal asset trees may omit MCP catalog/templates; pack
-        # installation must still work and simply skip template tracking.
-        return files_map
-    root_abs = os.path.abspath(repo_abs)
-    root_real = os.path.realpath(root_abs)
-    for rel_path, info in sorted(targets.items()):
-        if is_forbidden(rel_path, forbidden):
-            continue
-        path = os.path.join(root_abs, *rel_path.split("/"))
-        if os.path.islink(path) or not os.path.isfile(path):
-            continue
-        try:
-            real = os.path.realpath(path)
-            if os.path.commonpath([root_real, real]) != root_real:
-                continue
-            with open(path, "rb") as handle:
-                data = handle.read()
-        except (OSError, ValueError):
-            continue
-        content = info.get("content", "")
-        content_bytes = content if isinstance(content, bytes) else str(content).encode("utf-8")
-        target_sha = _sha256_bytes(content_bytes)
-        if _sha256_bytes(data) != target_sha:
-            continue
-        if files_map.get(rel_path) != target_sha:
-            files_map[rel_path] = target_sha
-    return files_map
-
-
-def _build_lock(
-    existing: Optional[LockFile],
-    installed_ids: List[str],
-    pack_records: Dict[str, Dict[str, str]],
-    lock_files: Optional[Dict[str, str]] = None,
-) -> LockFile:
-    files = dict(existing.files) if existing is not None else {}
-    if lock_files is not None:
-        files = dict(lock_files)
-    if existing is None:
-        lock = LockFile(schema=1, kit_version=__version__, artifact=None, sha256=None, files=files, packs={})
-    else:
-        lock = LockFile(
-            schema=existing.schema,
-            kit_version=existing.kit_version or __version__,
-            artifact=existing.artifact,
-            sha256=existing.sha256,
-            files=files,
-            packs={
-                "selected": list((existing.packs or {}).get("selected") or []),
-                "files": dict((existing.packs or {}).get("files") or {}),
-            },
-        )
-    packs = lock.packs
-    selected = list(packs.get("selected") or [])
-    for pack_id in installed_ids:
-        if pack_id not in selected:
-            selected.append(pack_id)
-    files_map = dict(packs.get("files") or {})
-    for path, record in list(files_map.items()):
-        if isinstance(record, dict) and record.get("pack") in installed_ids and path not in pack_records:
-            files_map.pop(path, None)
-    files_map.update(pack_records)
-    packs["selected"] = selected
-    packs["files"] = files_map
-    lock.packs = packs
-    return lock
-
-
-def _lock_text(lock: LockFile) -> str:
-    return dump_json(lock.to_dict())
-
-
-def _override_diff(dest_rel: str, local_bytes: bytes, upstream_bytes: bytes, pack_id: str) -> str:
-    try:
-        local_text = local_bytes.decode("utf-8")
-        upstream_text = upstream_bytes.decode("utf-8")
-    except UnicodeDecodeError:
-        return "Binary override differs: %s (upstream %s)\n" % (dest_rel, pack_id)
-    return "".join(
-        difflib.unified_diff(
-            local_text.splitlines(True),
-            upstream_text.splitlines(True),
-            fromfile="a/%s (local override)" % dest_rel,
-            tofile="b/%s (upstream %s)" % (dest_rel, pack_id),
-        )
-    )
-
-
-def run_packs_install(
-    repo: str,
-    tr: Translator,
-    selectors: List[str],
-    only: Optional[str] = None,
-    dry_run: bool = False,
-    show_diff: bool = False,
-    force: bool = False,
-    adopt: bool = False,
-    declared: bool = False,
-    allow_lock: bool = True,
-) -> Dict[str, Any]:
-    repo_abs = os.path.abspath(repo)
-    if not os.path.isdir(repo_abs):
-        raise ConfigError(tr.t("err.repo_not_dir", path=repo_abs))
-    targets_rel, targets_raw = _read_targets_raw(repo_abs, tr)
-    if declared:
-        if selectors:
-            raise ConfigError(tr.t("err.packs_declared_with_selectors"))
-        declared_packs = []
-        for item in targets_raw.get("packs") or []:
-            value = str(item).strip()
-            if value and value not in declared_packs:
-                declared_packs.append(value)
-        if not declared_packs:
-            raise ConfigError(tr.t("err.packs_declared_empty"))
-        selectors = declared_packs
-    index = load_index()
-    selected_entries, profiles = resolve_selectors(selectors, index, tr)
-    only_kinds = parse_only(only)
-    if only_kinds:
-        selected_entries = [e for e in selected_entries if str(e.get("kind")) in only_kinds]
-    if not selected_entries:
-        raise ConfigError(tr.t("err.packs_empty_selection"))
-    installed_ids = [str(e["id"]) for e in selected_entries]
-
-    # Build the desired source file set (source resource -> destination path).
-    desired: "OrderedDict[str, Dict[str, Any]]" = OrderedDict()
-    for entry in selected_entries:
-        entry_id = str(entry["id"])
-        for source_rel, dest_rel in _pack_files(entry):
-            if dest_rel in desired and desired[dest_rel]["source"] != source_rel:
-                raise ConfigError("pack file destination collision: %s" % dest_rel)
-            try:
-                content, mode = read_pack_file(source_rel)
-            except (OSError, ValueError) as exc:
-                raise ConfigError("cannot read pack file %s: %s" % (source_rel, exc))
-            desired[dest_rel] = {
-                "source": source_rel,
-                "pack": entry_id,
-                "content": content,
-                "mode": mode,
-                "sha256": _sha256_bytes(content),
-            }
-
-    lock = load_lock(repo_abs)
-    previous_pack_files = dict((lock.packs or {}).get("files") or {}) if lock else {}
-    conflicts: List[Dict[str, str]] = []
-    writes: "OrderedDict[str, Any]" = OrderedDict()
-    pack_records: Dict[str, Dict[str, str]] = {}
-    plan_items: List[PlannedFile] = []
-    skipped: List[str] = []
-    overwritten: List[str] = []
-    overrides: List[str] = []
-    override_diffs: List[str] = []
-
-    for dest_rel, info in desired.items():
-        target_abs = os.path.join(repo_abs, *dest_rel.split("/"))
-        action = "write"
-        existing_bytes: Optional[bytes] = None
-        if has_symlink_component(repo_abs, dest_rel):
-            conflicts.append({
-                "path": dest_rel,
-                "source": info["source"],
-                "reason": "target path traverses a symlink (not overwritable)",
-            })
-            continue
-        if os.path.isdir(target_abs):
-            conflicts.append({
-                "path": dest_rel,
-                "source": info["source"],
-                "reason": "target is a directory (not overwritable)",
-            })
-            continue
-        if os.path.isfile(target_abs):
-            try:
-                with open(target_abs, "rb") as handle:
-                    existing_bytes = handle.read()
-            except OSError as exc:
-                raise ConfigError("cannot read existing file %s: %s" % (dest_rel, exc))
-            if existing_bytes == info["content"]:
-                action = "skip"
-            else:
-                current_hash = _sha256_bytes(existing_bytes)
-                prev = previous_pack_files.get(dest_rel) or {}
-                prev_same_pack = prev.get("pack") == info["pack"]
-                if prev_same_pack and prev.get("overridden") is True and not force:
-                    overrides.append(dest_rel)
-                    if show_diff and prev.get("sha256") != info["sha256"]:
-                        override_diffs.append(
-                            _override_diff(dest_rel, existing_bytes, info["content"], info["pack"])
-                        )
-                    pack_records[dest_rel] = {
-                        "sha256": info["sha256"],
-                        "pack": info["pack"],
-                        "overridden": True,
-                    }
-                    skipped.append(dest_rel)
-                    continue
-                managed_unmodified = (
-                    bool(prev.get("sha256"))
-                    and prev.get("sha256") == current_hash
-                    and prev_same_pack
-                    and not prev.get("overridden")
-                )
-                if prev.get("pack") and not prev_same_pack and (
-                    prev.get("sha256") == current_hash or prev.get("overridden")
-                ):
-                    conflicts.append({
-                        "path": dest_rel,
-                        "source": info["source"],
-                        "reason": "target is managed by another pack (%s)" % prev.get("pack"),
-                    })
-                    continue
-                if managed_unmodified or force:
-                    action = "write"
-                    if force and not managed_unmodified:
-                        overwritten.append(dest_rel)
-                elif adopt:
-                    overrides.append(dest_rel)
-                    pack_records[dest_rel] = {
-                        "sha256": info["sha256"],
-                        "pack": info["pack"],
-                        "overridden": True,
-                    }
-                    skipped.append(dest_rel)
-                    continue
-                else:
-                    conflicts.append({
-                        "path": dest_rel,
-                        "source": info["source"],
-                        "reason": "target differs from installed pack content",
-                    })
-                    continue
-        if action == "skip":
-            skipped.append(dest_rel)
-            pack_records[dest_rel] = {"sha256": info["sha256"], "pack": info["pack"]}
-            continue
-        writes[dest_rel] = info["content"]
-        pack_records[dest_rel] = {"sha256": info["sha256"], "pack": info["pack"]}
-        plan_items.append(
-            PlannedFile(dest_rel, info["content"], source="packs", policy="replace", mode=info.get("mode"))
-        )
-
-    if conflicts:
-        # Fail closed: symlink/directory or cross-pack conflicts are never forceable;
-        # no pack file, targets or lock change is written when any conflict remains.
-        return {
-            "repo": repo_abs,
-            "profiles": profiles,
-            "installed": installed_ids,
-            "written": [],
-            "would_write": [],
-            "planned": [item.path for item in plan_items],
-            "skipped": skipped,
-            "conflicts": conflicts,
-            "overwritten": overwritten,
-            "overrides": overrides,
-            "targets_path": targets_rel,
-            "targets_updated": False,
-            "lock_written": False,
-            "lock_skipped_dev": bool(not allow_lock),
-            "dry_run": bool(dry_run),
-            "diff": "",
-        }
-
-    targets_text, targets_changed = _updated_targets_text(targets_raw, installed_ids)
-    if targets_changed:
-        plan_items.append(PlannedFile(targets_rel, targets_text, source="packs", policy="replace"))
-
-    lock_planned = False
-    lock_skipped_dev = not allow_lock
-    lock_rel = LOCK_REL.replace(os.sep, "/")
-    if allow_lock:
-        existing_lock_text = None
-        lock_abs = os.path.join(repo_abs, *lock_rel.split("/"))
-        if os.path.isfile(lock_abs):
-            try:
-                with open(lock_abs, encoding="utf-8") as handle:
-                    existing_lock_text = handle.read()
-            except OSError:
-                existing_lock_text = None
-        existing_lock_files = dict(lock.files) if lock is not None else {}
-        lock_files = _record_template_lock_files(
-            repo_abs,
-            existing_lock_files,
-            list(targets_raw.get("forbidden_paths") or []),
-        )
-        new_lock = _build_lock(lock, installed_ids, pack_records, lock_files=lock_files)
-        new_lock_text = _lock_text(new_lock)
-        if existing_lock_text != new_lock_text:
-            plan_items.append(PlannedFile(lock_rel, new_lock_text, source="packs", policy="replace"))
-            lock_planned = True
-
-    plan = RenderPlan(files=plan_items)
-    diff_text = plan_diff(repo_abs, plan) if show_diff else ""
-    if show_diff and override_diffs:
-        diff_text += "".join(override_diffs)
-    written = []
-    if plan_items:
-        forbidden = list(targets_raw.get("forbidden_paths") or [])
-        written = apply_plan(repo_abs, plan, forbidden_paths=forbidden, dry_run=bool(dry_run))
-    return {
-        "repo": repo_abs,
-        "profiles": profiles,
-        "installed": installed_ids,
-        "written": written,
-        "would_write": list(written) if dry_run else [],
-        "planned": [item.path for item in plan_items],
-        "skipped": skipped,
-        "conflicts": conflicts,
-        "overwritten": overwritten,
-        "overrides": overrides,
-        "targets_path": targets_rel,
-        "targets_updated": bool(targets_changed),
-        "lock_written": bool(lock_planned and not dry_run),
-        "lock_skipped_dev": bool(lock_skipped_dev),
-        "dry_run": bool(dry_run),
-        "diff": diff_text,
-    }

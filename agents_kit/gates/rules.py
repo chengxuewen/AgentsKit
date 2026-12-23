@@ -7,7 +7,7 @@ import re
 from typing import List
 
 from ..frontmatter import rel_path
-from ..mcp import resolve_path_context
+from ..layout import resolve_path_context
 from ..model import Finding
 from .base import Gate, GateContext
 
@@ -25,8 +25,8 @@ class RulesGate(Gate):
             target_root=options.get("target_root"),
             targets=options.get("targets"),
         )
-        source_dir = pathctx["source_dir"]
-        target_root = pathctx["target_root"]
+        source_dir = pathctx.source_dir
+        target_root = pathctx.target_root
         findings: List[Finding] = []
         if not os.path.isdir(source_dir):
             return findings
@@ -47,7 +47,7 @@ class RulesGate(Gate):
                     findings.append(Finding("RULE_EMPTY", "error", display, "rule/source Markdown file is empty"))
                     continue
                 # Check relative Markdown links inside .agents sources (repo-contained).
-                root_abs = os.path.abspath(pathctx["repo_abs"])
+                root_abs = os.path.abspath(pathctx.repo_abs)
                 for match in LINK_RE.finditer(text):
                     raw = match.group(1).strip()
                     if raw.startswith("<") and raw.endswith(">"):

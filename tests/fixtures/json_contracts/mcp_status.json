@@ -1,0 +1,22 @@
+{
+  "command": [
+    "--repo",
+    "REPO",
+    "mcp",
+    "status",
+    "--json"
+  ],
+  "description": "mcp status --json",
+  "exit_code": 0,
+  "setup": "uninitialized",
+  "types": {
+    "config": "object",
+    "consistent": "boolean",
+    "findings": "array",
+    "generated": "object",
+    "initialized": "boolean",
+    "ok": "boolean",
+    "repo": "string",
+    "servers": "array"
+  }
+}

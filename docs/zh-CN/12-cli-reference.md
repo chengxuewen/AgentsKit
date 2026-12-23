@@ -47,7 +47,7 @@
 
 ```text
 agents-kit init [--languages LANG[,LANG...]]... [--hosts opencode,project]
-                [--with-hooks] [--mcp [<逗号列表>|none|all]]
+                [--with-hooks] [--with-root-docs] [--mcp [<逗号列表>|none|all]]
                 [--memory [basic-memory|reme|sqlite-fts5|markdown|none]] [--repo PATH]
 ```
 
@@ -57,6 +57,7 @@ agents-kit init [--languages LANG[,LANG...]]... [--hosts opencode,project]
 - `--memory`：省略 = 不写 memory 字段（保留旧行为）；只写 `--memory` = `basic-memory`；其他值 `reme`、`sqlite-fts5`、`markdown`、`none`。非 `none` 后端写入 `targets.json.memory`，并向初始 packs 追加五个 `memorys/*` 与 `skills/memory-curation`。未知后端在任何写入前退出 2；随后运行 `sync` 渲染派生 MCP 条目/router/缓存资产。
 - 写入 `.agents/mcp.json` schema 2、`.agents/mcp.local.json.example`、`.agents/targets.json` 以及 launcher 文件 `scripts/agents/mcp-launch.py`（共享核心）、`scripts/agents/mcp-launch.sh`（可执行 POSIX 包装）与 `scripts/agents/mcp-launch.cmd`（Windows 包装）。所有写入目标先过 guard 再统一落盘。
 - `--with-hooks` 写入可执行 `.githooks/pre-commit`（POSIX shell hook，运行 `agents-kit --repo "$ROOT" check --staged`，或通过 `AGENTS_KIT_DEV` 回退到 `python3 -m agents_kit`）并打印 `git config core.hooksPath .githooks` 提示。若 `.githooks/pre-commit` 已存在则拒绝覆盖（写入任何文件前退出 2）。
+- `--with-root-docs` 基于 `templates/AGENTS.md.tmpl` 生成带生成标记区域的最小根 `AGENTS.md`（随后运行 `sync` 填充）；若 `AGENTS.md` 已存在则拒绝覆盖（在任何写入前退出 2）。
 - `.agents/targets.json` 或 `.agents/mcp.json` 已存在时拒绝并退出 2。
 
 ## adopt
@@ -264,5 +265,6 @@ agents-kit dev install-cache [artifact] [--allow-unverified]
 - 支持 `--json` 的命令：`check`、`status`、`doctor`、`recover`、`upgrade`（dry-run/写入/rejects）、`workspace` 动作、`packs` list/info、`mcp list`、`mcp status`。JSON 键/标识符在各语言下保持稳定英文；输出缩进且按 key 排序。
 - `check --json` 结构：`repo`、`target_root`、`targets_path`、`legacy_targets`、`findings[]`（`code`、`severity`、`path`、`message`）、`gates: {"mcp": [...], "skills": [...], "rules": [...], "memory": [...], "drift": [...]}`（`--nested` 时加 `nested`）、`errors`、`warnings`、`ok`。退出码仍按 findings（有 error 为 1）。
 - `check` 的 warning（`MCP_LEGACY_SCHEMA`）不导致失败；error 导致退出 1。
+- 统一 JSON 契约：所有 `--json` 输出中 `errors`/`warnings` 都是整数计数（不是列表）；明细位于 `findings[]`（`code`/`severity`/`path`/`message`）或按命令提供的 `error_messages[]`/`warning_findings[]`。`status --json` 提供 `errors`、`warnings` 与 `error_messages[]`；`workspace sync --json` 提供 `warnings`（计数）与 `warning_findings[]`。退出 2 的致命 JSON 信封为 `{"ok": false, "error": "<message>", "errors": 1, "warnings": 0, "error_messages": ["<message>"], "findings": []}`。契约 fixture 位于 `tests/fixtures/json_contracts/`，由 `tests/test_json_contracts.py` 校验。
 
 ---

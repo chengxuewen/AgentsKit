@@ -1,0 +1,19 @@
+{
+  "command": [
+    "--repo",
+    "REPO",
+    "check",
+    "--json"
+  ],
+  "description": "Exit-2 fatal JSON envelope (uninitialized check)",
+  "exit_code": 2,
+  "setup": "uninitialized",
+  "types": {
+    "error": "string",
+    "error_messages": "array",
+    "errors": "integer",
+    "findings": "array",
+    "ok": "boolean",
+    "warnings": "integer"
+  }
+}

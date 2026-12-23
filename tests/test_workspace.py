@@ -1336,9 +1336,8 @@ class WorkspaceTest(unittest.TestCase):
             self.write_json(child_targets_path, child_targets)
             before_lock = self.read_text(child_lock_path)
             before_targets = self.read_text(child_targets_path)
-            with mock.patch.object(
-                workspace_service,
-                "_workspace_lock_text",
+            with mock.patch(
+                "agents_kit.services.workspace.upgrade._workspace_lock_text",
                 side_effect=OSError("simulated workspace lock failure"),
             ):
                 with self.assertRaises(OSError) as caught:

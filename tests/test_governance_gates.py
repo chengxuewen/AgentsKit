@@ -175,7 +175,7 @@ class GovernanceGateTest(unittest.TestCase):
             self.assertIn("DRIFT_LOCK_INVALID", codes)
             proc = self.run_cli(["--repo", tmp, "status", "--json"])
             self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
-            self.assertTrue(any("invalid path" in err for err in self.read_json(proc)["errors"]))
+            self.assertTrue(any("invalid path" in err for err in self.read_json(proc)["error_messages"]))
             self.write(
                 tmp,
                 ".agents/kit.lock",

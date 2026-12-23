@@ -5,29 +5,25 @@ from __future__ import annotations
 import os
 from typing import Any, Dict, List, Optional
 
-from ..adapters.render import expected_adapter_plan, prune_stale_entries, stale_adapter_outputs, validate_stale_entries
+from ..adapters.render import expected_adapter_plan
 from ..config import ConfigError, find_targets_path, load_targets_from_path
+from ..desired import apply_desired_state, build_desired_state
 from ..gitutil import GitError, worktree_project_roots
 from ..guard import GuardError
 from ..i18n import Translator
+from ..layout import resolve_path_context
 from ..mcp import (
-    OPENCODE_CONFIG_REL,
     apply_memory_config,
-    expected_generated_files,
     load_catalog,
     load_effective_mcp,
     opencode_config_rel,
     opencode_mcp_format_policy,
     read_json_file,
     read_opencode_config,
-    resolve_path_context,
     resolve_servers,
     unmanaged_mcp_entries,
 )
-from ..memory import MemoryAssetError, memory_generated_files, prune_memory_cache
-from ..model import PlannedFile, RenderPlan
-from ..plan import apply_plan, plan_diff
-from ..render_docs import memory_entries_from_dir, render_root_docs, skill_entries_from_source
+from ..render_docs import memory_entries_from_dir, skill_entries_from_source
 
 
 def _load_targets_for_sync(repo_abs: str, targets_path: Optional[str], tr: Translator):
@@ -51,15 +47,15 @@ def _run_sync_at(
     force: bool = False,
 ) -> Dict[str, Any]:
     pathctx = resolve_path_context(repo, source=source, target_root=target_root, targets=targets)
-    repo_abs = pathctx["repo_abs"]
-    target_root_abs = pathctx["target_root"]
+    repo_abs = pathctx.repo_abs
+    target_root_abs = pathctx.target_root
     if not os.path.isdir(target_root_abs):
         raise ConfigError(tr.t("err.repo_not_dir", path=target_root_abs))
-    targets_cfg, targets_file, legacy_targets = _load_targets_for_sync(repo_abs, pathctx["targets_path"], tr)
+    targets_cfg, targets_file, legacy_targets = _load_targets_for_sync(repo_abs, pathctx.targets_path, tr)
     catalog = load_catalog()
     mcp_config = load_effective_mcp(pathctx)
     if not mcp_config.found:
-        raise ConfigError(tr.t("err.mcp_config_missing", path=pathctx["primary_config_path"]))
+        raise ConfigError(tr.t("err.mcp_config_missing", path=pathctx.primary_config_path))
     mcp_config = apply_memory_config(mcp_config, targets_cfg.memory)
     resolved = resolve_servers(catalog, mcp_config, target_root_abs)
     invalid = [entry for entry in resolved if entry.get("error")]
@@ -88,106 +84,55 @@ def _run_sync_at(
                 for path, names in sorted(unmanaged.items())
             )
             raise ConfigError(tr.t("err.mcp_unmanaged_entries", details=details))
-    files = expected_generated_files(
+    def _ensure_target(normalized: str) -> None:
+        if normalized == ".agents" or normalized.startswith(".agents/"):
+            raise GuardError("sync must not write canonical source: %s" % normalized)
+
+    adapter_files, adapter_warnings = expected_adapter_plan(
+        target_root_abs, targets_cfg, pathctx.source_dir
+    )
+    skills = skill_entries_from_source(pathctx.source_dir)
+    memories = memory_entries_from_dir(os.path.join(pathctx.source_dir, "memorys"))
+    state = build_desired_state(
         target_root_abs,
-        mcp_config,
-        resolved,
+        tr,
+        targets_cfg=targets_cfg,
+        mcp_config=mcp_config,
+        resolved=resolved,
         opencode_rel=opencode_rel,
         mcp_format=mcp_format,
+        memory_source_dir=pathctx.source_dir,
+        adapter_files=adapter_files,
+        adapter_warnings=adapter_warnings,
+        skills=skills,
+        memories=memories,
+        ensure_path=_ensure_target,
     )
-    plan = RenderPlan()
-    planned_paths = set()
-    for rel_path, content in files.items():
-        normalized = rel_path.replace(os.sep, "/")
-        if normalized == ".agents" or normalized.startswith(".agents/"):
-            raise GuardError("sync must not write canonical source: %s" % normalized)
-        plan.files.append(PlannedFile(normalized, content, source="mcp"))
-        planned_paths.add(normalized)
-    memory_warnings: List[Any] = []
-    try:
-        memory_files = memory_generated_files(
-            target_root_abs, pathctx["source_dir"], targets_cfg.memory, warnings=memory_warnings
-        )
-    except MemoryAssetError as exc:
-        raise ConfigError(tr.t("err.memory_asset_missing", detail=str(exc)))
-    for item in memory_files:
-        normalized = item.path.replace(os.sep, "/")
-        if normalized == ".agents" or normalized.startswith(".agents/"):
-            raise GuardError("sync must not write canonical source: %s" % normalized)
-        if normalized in planned_paths:
-            raise ConfigError("memory generated file collides with generated output: %s" % normalized)
-        plan.files.append(
-            PlannedFile(
-                normalized,
-                item.content,
-                policy=item.policy,
-                source=item.source or "memory",
-                mode=item.mode,
-            )
-        )
-        planned_paths.add(normalized)
-    adapter_files, adapter_warnings = expected_adapter_plan(
-        target_root_abs, targets_cfg, pathctx["source_dir"]
-    )
-    stale_findings, stale_entries = stale_adapter_outputs(target_root_abs, targets_cfg, adapter_files)
-    for item in adapter_files:
-        normalized = item.path.replace(os.sep, "/")
-        if normalized == ".agents" or normalized.startswith(".agents/"):
-            raise GuardError("sync must not write canonical source: %s" % normalized)
-        if normalized in planned_paths:
-            raise ConfigError("adapter output path collides with MCP generated file: %s" % normalized)
-        plan.files.append(
-            PlannedFile(
-                normalized,
-                item.content,
-                policy=item.policy,
-                source=item.source or "adapter",
-                mode=getattr(item, "mode", None),
-            )
-        )
-        planned_paths.add(normalized)
-    skills = skill_entries_from_source(pathctx["source_dir"])
-    memories = memory_entries_from_dir(os.path.join(pathctx["source_dir"], "memorys"))
-    docs = render_root_docs(target_root_abs, skills, memories, memory=targets_cfg.memory)
-    for filename, (content, _) in docs.items():
-        normalized = filename.replace(os.sep, "/")
-        if normalized == ".agents" or normalized.startswith(".agents/"):
-            raise GuardError("sync must not write canonical source: %s" % normalized)
-        if normalized in planned_paths:
-            raise ConfigError("root document collides with generated output: %s" % normalized)
-        plan.files.append(PlannedFile(normalized, content, source="docs"))
-        planned_paths.add(normalized)
-    diff_text = plan_diff(target_root_abs, plan) if show_diff else ""
     forbidden_paths = list(targets_cfg.forbidden_paths)
-    if prune and stale_entries:
-        validate_stale_entries(target_root_abs, stale_entries, forbidden_paths)
-    written = apply_plan(
+    applied = apply_desired_state(
         target_root_abs,
-        plan,
+        state,
+        memory_spec=targets_cfg.memory,
         forbidden_paths=forbidden_paths,
-        dry_run=dry_run,
-    )
-    pruned: List[str] = []
-    if prune and not dry_run:
-        pruned = prune_stale_entries(target_root_abs, stale_entries, forbidden_paths)
-    cache_pruned = prune_memory_cache(
-        target_root_abs, targets_cfg.memory, [item.path for item in plan.files], dry_run=bool(dry_run)
+        dry_run=bool(dry_run),
+        show_diff=bool(show_diff),
+        prune=bool(prune),
     )
     return {
         "repo": repo_abs,
         "target_root": target_root_abs,
         "dry_run": bool(dry_run),
-        "written": written,
-        "pruned": pruned,
-        "cache_pruned": [] if dry_run else cache_pruned,
-        "cache_would_prune": cache_pruned if dry_run else [],
-        "would_prune": [rel for rel, _ in stale_entries] if prune and dry_run else [],
-        "stale": [f.to_dict() for f in stale_findings],
-        "diff": diff_text,
+        "written": applied["written"],
+        "pruned": applied["pruned"],
+        "cache_pruned": applied["cache_pruned"],
+        "cache_would_prune": applied["cache_would_prune"],
+        "would_prune": applied["would_prune"],
+        "stale": [f.to_dict() for f in state.stale_findings],
+        "diff": applied["diff"],
         "legacy_targets": bool(legacy_targets),
         "targets_path": targets_file,
-        "planned": [item.path for item in plan.files],
-        "warnings": [f.to_dict() for f in adapter_warnings] + list(memory_warnings),
+        "planned": [item.path for item in state.plan.files],
+        "warnings": [f.to_dict() for f in state.adapter_warnings] + list(state.memory_warnings),
     }
 
 

@@ -10,14 +10,7 @@ from ..gates import GATES
 from ..gates.base import GateContext
 from ..gitutil import GitError, index_snapshot, worktree_project_roots
 from ..i18n import Translator
-from ..mcp import resolve_path_context
-
-
-def _path_within(path: str, root: str) -> bool:
-    try:
-        return os.path.commonpath([os.path.abspath(path), os.path.abspath(root)]) == os.path.abspath(root)
-    except ValueError:
-        return False
+from ..layout import path_within, resolve_path_context
 
 
 def _run_check_at(
@@ -29,10 +22,10 @@ def _run_check_at(
     nested: bool = False,
 ) -> Dict[str, Any]:
     pathctx = resolve_path_context(repo_abs, source=source, target_root=target_root, targets=targets)
-    if not os.path.isdir(pathctx["target_root"]):
-        raise ConfigError(tr.t("err.repo_not_dir", path=pathctx["target_root"]))
-    if pathctx["targets_path"]:
-        config, targets_file, legacy = load_targets_from_path(pathctx["targets_path"])
+    if not os.path.isdir(pathctx.target_root):
+        raise ConfigError(tr.t("err.repo_not_dir", path=pathctx.target_root))
+    if pathctx.targets_path:
+        config, targets_file, legacy = load_targets_from_path(pathctx.targets_path)
     else:
         targets_file = find_targets_path(repo_abs)
         if targets_file is None:
@@ -63,7 +56,7 @@ def _run_check_at(
     warnings = len([f for f in all_findings if f.severity == "warning"])
     return {
         "repo": repo_abs,
-        "target_root": pathctx["target_root"],
+        "target_root": pathctx.target_root,
         "targets_path": targets_file,
         "legacy_targets": bool(legacy),
         "findings": finding_dicts,
@@ -138,7 +131,7 @@ def run_check(
                 if not value:
                     continue
                 candidate = os.path.abspath(os.path.join(snapshot_abs, value))
-                if not _path_within(candidate, snapshot_abs):
+                if not path_within(candidate, snapshot_abs):
                     raise ConfigError(
                         "check --staged path escapes the staged repository: --%s=%s" % (flag, value)
                     )
@@ -154,7 +147,7 @@ def run_check(
         raise ConfigError(tr.t("err.staged_unavailable", detail=str(exc)))
     data["staged"] = True
     data["repo"] = repo_abs
-    data["target_root"] = original_pathctx["target_root"]
+    data["target_root"] = original_pathctx.target_root
     if data.get("targets_path"):
         rel_targets = os.path.relpath(data["targets_path"], snapshot_abs)
         data["targets_path"] = os.path.normpath(os.path.join(repo_abs, rel_targets))

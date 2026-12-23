@@ -1,0 +1,23 @@
+{
+  "command": [
+    "--repo",
+    "REPO",
+    "mcp",
+    "list",
+    "--json"
+  ],
+  "description": "mcp list --json",
+  "exit_code": 0,
+  "setup": "uninitialized",
+  "types": {
+    "allow_fetch": "boolean",
+    "catalog_schema": "integer",
+    "config_path": "null",
+    "config_present": "boolean",
+    "launcher": "string",
+    "legacy_schema": "boolean",
+    "offline_forced": "boolean",
+    "repo": "string",
+    "servers": "array"
+  }
+}

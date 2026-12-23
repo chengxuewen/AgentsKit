@@ -7,7 +7,7 @@ import re
 from typing import Dict, List
 
 from ..frontmatter import as_list, parse_frontmatter, rel_path
-from ..mcp import resolve_path_context
+from ..layout import resolve_path_context
 from ..model import Finding
 from .base import Gate, GateContext
 
@@ -34,8 +34,8 @@ class SkillsGate(Gate):
             target_root=options.get("target_root"),
             targets=options.get("targets"),
         )
-        source_dir = pathctx["source_dir"]
-        target_root = pathctx["target_root"]
+        source_dir = pathctx.source_dir
+        target_root = pathctx.target_root
         findings: List[Finding] = []
         skills_dir = os.path.join(source_dir, "skills")
         names: Dict[str, str] = {}

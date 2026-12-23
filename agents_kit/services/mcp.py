@@ -23,15 +23,15 @@ from ..mcp import (
     mcp_offline_forced,
     opencode_config_rel,
     read_json_file,
-    resolve_path_context,
     resolve_servers,
 )
+from ..layout import PathContext, resolve_path_context
 from ..model import PlannedFile, ProjectConfig, RenderPlan
 from ..plan import apply_plan
 
 
-def _load_target_config(pathctx: Dict[str, Any], repo_abs: str):
-    target_path = pathctx.get("targets_path") or find_targets_path(repo_abs)
+def _load_target_config(pathctx: PathContext, repo_abs: str):
+    target_path = pathctx.targets_path or find_targets_path(repo_abs)
     if not target_path:
         return None
     cfg, _, _ = load_targets_from_path(target_path)
@@ -62,11 +62,11 @@ def _public_entry(entry: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def _config_summary(config, pathctx: Dict[str, Any], resolved: List[Dict[str, Any]]) -> Dict[str, Any]:
+def _config_summary(config, pathctx: PathContext, resolved: List[Dict[str, Any]]) -> Dict[str, Any]:
     config_path = None
     if config.found and config.path:
         try:
-            config_path = os.path.relpath(config.path, pathctx["repo_abs"]).replace(os.sep, "/")
+            config_path = os.path.relpath(config.path, pathctx.repo_abs).replace(os.sep, "/")
         except ValueError:
             config_path = config.path
     return {
@@ -93,13 +93,13 @@ def collect_mcp_list(
     pathctx = resolve_path_context(repo, source=source, target_root=target_root, targets=targets)
     catalog = load_catalog()
     config = load_effective_mcp(pathctx)
-    target_cfg = _load_target_config(pathctx, pathctx["repo_abs"])
+    target_cfg = _load_target_config(pathctx, pathctx.repo_abs)
     if target_cfg is not None:
         config = apply_memory_config(config, target_cfg.memory)
-    resolved = resolve_servers(catalog, config, pathctx["target_root"])
+    resolved = resolve_servers(catalog, config, pathctx.target_root)
     config_info = _config_summary(config, pathctx, resolved)
     return {
-        "repo": pathctx["repo_abs"],
+        "repo": pathctx.repo_abs,
         "catalog_schema": catalog.get("schema", 2),
         "config_path": config_info.get("path"),
         "config_present": config_info.get("present"),
@@ -124,7 +124,7 @@ def collect_mcp_status(
     target_cfg = _load_target_config(pathctx, repo_abs)
     if target_cfg is not None:
         config = apply_memory_config(config, target_cfg.memory)
-    resolved = resolve_servers(catalog, config, pathctx["target_root"])
+    resolved = resolve_servers(catalog, config, pathctx.target_root)
     initialized = find_targets_path(repo_abs) is not None
     gate_ctx = GateContext(
         repo=repo_abs,
@@ -133,7 +133,7 @@ def collect_mcp_status(
     )
     findings = McpGate().validate(gate_ctx)
     finding_dicts = [f.to_dict() for f in findings]
-    target_root_abs = pathctx["target_root"]
+    target_root_abs = pathctx.target_root
     opencode_rel = opencode_config_rel(target_cfg, target_root_abs)
     mcp_json_exists = os.path.isfile(os.path.join(target_root_abs, MCP_PROJECT_REL))
     opencode_exists = os.path.isfile(os.path.join(target_root_abs, *opencode_rel.split("/")))

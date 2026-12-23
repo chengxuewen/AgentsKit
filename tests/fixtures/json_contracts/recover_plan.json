@@ -1,0 +1,30 @@
+{
+  "command": [
+    "--repo",
+    "REPO",
+    "recover",
+    "--json"
+  ],
+  "description": "recover --json read-only plan with no journal",
+  "exit_code": 0,
+  "setup": "uninitialized",
+  "types": {
+    "cleaned": "boolean",
+    "created_dirs": "array",
+    "entries": "array",
+    "journal_path": "string",
+    "ok": "boolean",
+    "orphan_cleaned": "boolean",
+    "present": "boolean",
+    "removed_dirs": "array",
+    "repo": "string",
+    "restored": "array",
+    "schema": "integer",
+    "state": "string",
+    "transaction_id": "string",
+    "would_clean_orphan": "boolean",
+    "would_remove_dirs": "array",
+    "would_restore": "array",
+    "write": "boolean"
+  }
+}

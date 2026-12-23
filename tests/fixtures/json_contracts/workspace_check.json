@@ -1,0 +1,23 @@
+{
+  "command": [
+    "--repo",
+    "REPO",
+    "workspace",
+    "check",
+    "--json"
+  ],
+  "description": "workspace check --json",
+  "exit_code": 0,
+  "setup": "workspace_synced",
+  "types": {
+    "errors": "integer",
+    "findings": "array",
+    "manifest": "string",
+    "memory": "object",
+    "node": "null",
+    "ok": "boolean",
+    "repo": "string",
+    "root_id": "string",
+    "warnings": "integer"
+  }
+}

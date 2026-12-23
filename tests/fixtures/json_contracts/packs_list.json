@@ -1,0 +1,18 @@
+{
+  "command": [
+    "packs",
+    "list",
+    "--json"
+  ],
+  "description": "packs list --json catalog listing",
+  "exit_code": 0,
+  "setup": "uninitialized",
+  "types": {
+    "counts": "object",
+    "entries": "array",
+    "kind": "null",
+    "profiles": "array",
+    "schema": "integer",
+    "total": "integer"
+  }
+}

@@ -18,9 +18,9 @@ from agents_kit.mcp import (  # noqa: E402
     load_effective_mcp,
     load_mcp_config,
     migrate_schema1_to_schema2,
-    resolve_path_context,
     resolve_servers,
 )
+from agents_kit.layout import resolve_path_context  # noqa: E402
 
 
 class CliMixin:

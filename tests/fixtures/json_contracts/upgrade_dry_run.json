@@ -1,0 +1,31 @@
+{
+  "command": [
+    "--repo",
+    "REPO",
+    "upgrade",
+    "--dry-run",
+    "--json"
+  ],
+  "description": "upgrade --dry-run --json against the repository itself",
+  "exit_code": 0,
+  "setup": "root",
+  "types": {
+    "actions": "array",
+    "conflicts": "array",
+    "counts": "object",
+    "current_version": "string",
+    "dev_mode": "boolean",
+    "dry_run": "boolean",
+    "lock_path": "string",
+    "ok": "boolean",
+    "repo": "string",
+    "schema": "integer",
+    "sync_after_apply": "boolean",
+    "target_version": "string",
+    "targets_path": "string",
+    "targets_version": "string",
+    "tool_version": "string",
+    "unavailable_packs": "array",
+    "version_updates": "object"
+  }
+}

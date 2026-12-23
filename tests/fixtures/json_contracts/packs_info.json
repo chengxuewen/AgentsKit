@@ -1,0 +1,25 @@
+{
+  "command": [
+    "packs",
+    "info",
+    "--json",
+    "rules/common"
+  ],
+  "description": "packs info --json pack detail",
+  "exit_code": 0,
+  "setup": "uninitialized",
+  "types": {
+    "category": "string",
+    "files": "array",
+    "id": "string",
+    "installable": "boolean",
+    "kind": "string",
+    "path": "string",
+    "profiles": "array",
+    "required_by": "array",
+    "schema": "integer",
+    "summary": "string",
+    "tags": "array",
+    "type": "string"
+  }
+}

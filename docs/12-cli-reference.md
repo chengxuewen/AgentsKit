@@ -48,7 +48,7 @@ Exit codes:
 
 ```text
 agents-kit init [--languages LANG[,LANG...]]... [--hosts opencode,project]
-                [--with-hooks] [--mcp [<comma-list>|none|all]]
+                [--with-hooks] [--with-root-docs] [--mcp [<comma-list>|none|all]]
                 [--memory [basic-memory|reme|sqlite-fts5|markdown|none]] [--repo PATH]
 ```
 
@@ -58,6 +58,7 @@ agents-kit init [--languages LANG[,LANG...]]... [--hosts opencode,project]
 - `--memory`: omitted = no memory field (legacy behavior); bare `--memory` = `basic-memory`; other values `reme`, `sqlite-fts5`, `markdown`, `none`. Non-`none` backends write `targets.json.memory` and append the five `memorys/*` packs + `skills/memory-curation` to initial packs. Unknown backend exits 2 before writing; run `sync` next to render the derived MCP entry/router/cache assets.
 - Writes `.agents/mcp.json` schema 2, `.agents/mcp.local.json.example`, `.agents/targets.json`, and launcher files `scripts/agents/mcp-launch.py` (shared core), `scripts/agents/mcp-launch.sh` (executable POSIX wrapper), and `scripts/agents/mcp-launch.cmd` (Windows wrapper). All targets are guard-checked before any write.
 - `--with-hooks` writes executable `.githooks/pre-commit` (a POSIX shell hook running `agents-kit --repo "$ROOT" check --staged`, or `python3 -m agents_kit` with `AGENTS_KIT_DEV` fallback) and prints the `git config core.hooksPath .githooks` hint. It refuses to overwrite an existing `.githooks/pre-commit` (exits 2 before any writes).
+- `--with-root-docs` writes a minimal root `AGENTS.md` from `templates/AGENTS.md.tmpl` with generated marker regions (run `sync` next to populate them); it refuses to overwrite an existing `AGENTS.md` (exits 2 before any writes).
 - Refuses and exits 2 if `.agents/targets.json` or `.agents/mcp.json` already exists.
 
 ## adopt
@@ -265,5 +266,6 @@ agents-kit dev install-cache [artifact] [--allow-unverified]
 - `--json` is supported on `check`, `status`, `doctor`, `recover`, `upgrade` (dry-run/apply/rejects), `workspace` actions, `packs` list/info, `mcp list`, and `mcp status`. JSON keys/identifiers remain stable English across locales; output is indented and sorted by key.
 - `check --json` shape: `repo`, `target_root`, `targets_path`, `legacy_targets`, `findings[]` (`code`, `severity`, `path`, `message`), `gates: {"mcp": [...], "skills": [...], "rules": [...], "memory": [...], "drift": [...]}` (plus `nested` when `--nested`), `errors`, `warnings`, `ok`. Exit status still follows findings (`1` on errors).
 - `check` warnings (`MCP_LEGACY_SCHEMA`) do not fail the command; errors do.
+- Canonical JSON contract: in every `--json` response, `errors` and `warnings` are integer counts (not lists); details live in `findings[]` (`code`/`severity`/`path`/`message`) or `error_messages[]` / `warning_findings[]` where present. `status --json` exposes `errors`, `warnings`, and `error_messages[]`; `workspace sync --json` exposes `warnings` (count) plus `warning_findings[]`. An exit-2 fatal JSON envelope is `{"ok": false, "error": "<message>", "errors": 1, "warnings": 0, "error_messages": ["<message>"], "findings": []}`. Contract fixtures live in `tests/fixtures/json_contracts/` and are enforced by `tests/test_json_contracts.py`.
 
 ---

@@ -11,12 +11,12 @@ from ..mcp import (
     load_catalog,
     load_effective_mcp,
     mcp_summary,
-    resolve_path_context,
     resolve_servers,
 )
+from ..layout import resolve_path_context
 from ..memory import memory_status_summary
 from ..model import KitInfo
-from .packs import pack_health
+from ..pack_catalog import pack_health
 
 
 def _collect_mcp_summary(repo_abs: str, memory=None) -> Dict[str, Any]:
@@ -25,7 +25,7 @@ def _collect_mcp_summary(repo_abs: str, memory=None) -> Dict[str, Any]:
         catalog = load_catalog()
         config = load_effective_mcp(pathctx)
         config = apply_memory_config(config, memory)
-        resolved = resolve_servers(catalog, config, pathctx["target_root"]) if config.found else []
+        resolved = resolve_servers(catalog, config, pathctx.target_root) if config.found else []
         summary = mcp_summary(pathctx, catalog, config, resolved)
         summary["migration_needed"] = bool(config.legacy)
         return summary
@@ -43,8 +43,14 @@ def collect_status(repo: str, info: KitInfo) -> Dict[str, Any]:
         "lock": None,
         "mcp": None,
         "memory": None,
-        "errors": [],
+        "errors": 0,
+        "warnings": 0,
+        "error_messages": [],
     }
+
+    def _record_error(message: str) -> None:
+        result["errors"] += 1
+        result["error_messages"].append(message)
     loaded_config = None
     try:
         if find_targets_path(repo_abs) is None:
@@ -53,7 +59,7 @@ def collect_status(repo: str, info: KitInfo) -> Dict[str, Any]:
     except FileNotFoundError:
         pass  # uninitialized project is a normal status, not an error
     except ConfigError as exc:
-        result["errors"].append(str(exc))
+        _record_error(str(exc))
     else:
         result["initialized"] = True
         loaded_config = config
@@ -74,11 +80,11 @@ def collect_status(repo: str, info: KitInfo) -> Dict[str, Any]:
         repo_abs, loaded_config.memory if loaded_config is not None else None
     )
     if isinstance(result["mcp"], dict) and result["mcp"].get("error"):
-        result["errors"].append(str(result["mcp"]["error"]))
+        _record_error(str(result["mcp"]["error"]))
     try:
         lock = load_lock(repo_abs)
     except ConfigError as exc:
-        result["errors"].append(str(exc))
+        _record_error(str(exc))
     else:
         if lock is not None:
             packs_data = lock.packs or {}

@@ -1,0 +1,16 @@
+{
+  "command": [
+    "--repo",
+    "REPO",
+    "doctor",
+    "--json"
+  ],
+  "description": "doctor --json",
+  "exit_code": 0,
+  "setup": "uninitialized",
+  "types": {
+    "checks": "array",
+    "ok": "boolean",
+    "repo": "string"
+  }
+}

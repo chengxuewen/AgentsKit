@@ -1,0 +1,22 @@
+{
+  "command": [
+    "--repo",
+    "REPO",
+    "workspace",
+    "list",
+    "--json"
+  ],
+  "description": "workspace list --json",
+  "exit_code": 0,
+  "setup": "workspace_synced",
+  "types": {
+    "errors": "integer",
+    "findings": "array",
+    "manifest": "string",
+    "members": "array",
+    "repo": "string",
+    "root_id": "string",
+    "valid": "boolean",
+    "warnings": "integer"
+  }
+}

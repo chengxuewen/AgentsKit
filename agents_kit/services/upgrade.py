@@ -2,35 +2,25 @@
 
 from __future__ import annotations
 
-import hashlib
 import os
 import re
 from typing import Any, Dict, List, Optional
 
 from .. import __version__
 from ..config import ConfigError, LOCK_REL, find_targets_path, load_lock, load_targets_from_path, validate_pack_lock_path
+from ..fsutil import sha256_bytes
 from ..guard import GuardError, check_write_target
 from ..i18n import Translator
 from ..kit_templates import kit_template_targets
+from ..layout import path_within
 from ..mcp import dump_json
 from ..model import PlannedFile, RenderPlan
 from ..plan import apply_plan
 from ..transaction import ApplyTransaction
-from .packs import load_pack_source_files
+from ..pack_catalog import load_pack_source_files
 
 VERSION_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]*$")
 ACTION_ORDER = ("unchanged", "create", "update", "delete", "preserve_override", "conflict")
-
-
-def _sha256_bytes(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
-
-
-def _path_within(path: str, root: str) -> bool:
-    try:
-        return os.path.commonpath([os.path.abspath(path), os.path.abspath(root)]) == os.path.abspath(root)
-    except ValueError:
-        return False
 
 
 def _entry(
@@ -75,7 +65,7 @@ def _local_state(repo_abs: str, rel_path: str) -> Dict[str, Any]:
     if os.path.isdir(full):
         return {"kind": "directory"}
     real = os.path.realpath(full)
-    if not _path_within(real, os.path.realpath(repo_abs)):
+    if not path_within(real, os.path.realpath(repo_abs)):
         return {"kind": "escape"}
     if not os.path.isfile(full):
         return {"kind": "other"}
@@ -84,10 +74,23 @@ def _local_state(repo_abs: str, rel_path: str) -> Dict[str, Any]:
             data = handle.read()
     except OSError as exc:
         return {"kind": "unreadable", "detail": str(exc)}
-    return {"kind": "file", "sha256": _sha256_bytes(data)}
+    return {"kind": "file", "sha256": sha256_bytes(data)}
 
 
-def _build_plan(
+def validate_upgrade_version(tr: Translator, to_version: Optional[str] = None) -> str:
+    """Validate and return the requested target version (must match the running kit)."""
+    raw_target = "" if to_version is None else str(to_version).strip()
+    target_version = raw_target or __version__
+    if not VERSION_RE.match(target_version):
+        raise ConfigError(tr.t("err.upgrade_version_invalid", version=raw_target or target_version))
+    if target_version != __version__:
+        raise ConfigError(
+            tr.t("err.upgrade_version_mismatch", target=target_version, running=__version__)
+        )
+    return target_version
+
+
+def build_upgrade_plan(
     repo: str,
     tr: Translator,
     to_version: Optional[str] = None,
@@ -97,14 +100,7 @@ def _build_plan(
     repo_abs = os.path.abspath(repo)
     if not os.path.isdir(repo_abs):
         raise ConfigError(tr.t("err.repo_not_dir", path=repo_abs))
-    raw_target = "" if to_version is None else str(to_version).strip()
-    target_version = raw_target or __version__
-    if not VERSION_RE.match(target_version):
-        raise ConfigError(tr.t("err.upgrade_version_invalid", version=raw_target or target_version))
-    if target_version != __version__:
-        raise ConfigError(
-            tr.t("err.upgrade_version_mismatch", target=target_version, running=__version__)
-        )
+    target_version = validate_upgrade_version(tr, to_version)
     targets_path = find_targets_path(repo_abs)
     if targets_path is None:
         raise ConfigError(tr.t("err.upgrade_uninitialized", repo=repo_abs))
@@ -359,7 +355,7 @@ def _build_plan(
                 continue
             content = target.get("content", "")
             content_bytes = content if isinstance(content, bytes) else str(content).encode("utf-8")
-            new_sha = _sha256_bytes(content_bytes)
+            new_sha = sha256_bytes(content_bytes)
             generic_desired[rel_path] = {
                 "sha256": new_sha,
                 "content": content_bytes,
@@ -502,7 +498,7 @@ def plan_upgrade(
     dev_mode: bool = False,
 ) -> Dict[str, Any]:
     """Compute a fail-closed, read-only upgrade plan (no writes)."""
-    plan, _context = _build_plan(repo, tr, to_version=to_version, dev_mode=dev_mode)
+    plan, _context = build_upgrade_plan(repo, tr, to_version=to_version, dev_mode=dev_mode)
     return plan
 
 
@@ -516,7 +512,7 @@ def _write_result_base(plan: Dict[str, Any], mode: str) -> Dict[str, Any]:
     return result
 
 
-def _prepare_apply(plan: Dict[str, Any], context: Dict[str, Any]) -> Dict[str, Any]:
+def prepare_upgrade_apply(plan: Dict[str, Any], context: Dict[str, Any]) -> Dict[str, Any]:
     """Build the guarded RenderPlan/delete list for a clean upgrade plan."""
     repo_abs = context["repo_abs"]
     targets_cfg = context["targets_cfg"]
@@ -641,14 +637,14 @@ def apply_upgrade(
     """Apply a clean upgrade plan atomically (fail closed on conflicts/dev)."""
     if dev_mode:
         raise ConfigError(tr.t("err.upgrade_dev_refused"))
-    plan, context = _build_plan(repo, tr, to_version=to_version, dev_mode=False)
+    plan, context = build_upgrade_plan(repo, tr, to_version=to_version, dev_mode=False)
     result = _write_result_base(plan, "apply")
     result["lock_updated"] = False
     result["targets_updated"] = False
     if not plan["ok"]:
         return result
     repo_abs = context["repo_abs"]
-    prepared = _prepare_apply(plan, context)
+    prepared = prepare_upgrade_apply(plan, context)
     write_plan = prepared["write_plan"]
     delete_paths = prepared["delete_paths"]
     forbidden = prepared["forbidden"]
@@ -685,7 +681,7 @@ def apply_upgrade(
     return result
 
 
-def _build_reject_plan(repo_abs: str, plan: Dict[str, Any], context: Dict[str, Any]):
+def build_upgrade_reject_plan(repo_abs: str, plan: Dict[str, Any], context: Dict[str, Any]):
     """Build the RenderPlan/report for opt-in .rej candidates."""
     desired = context["desired"]
     generic_desired = context["generic_desired"]
@@ -725,14 +721,14 @@ def write_upgrade_rejects(
     """Write opt-in .rej candidates for conflicts without modifying managed files."""
     if dev_mode:
         raise ConfigError(tr.t("err.upgrade_dev_refused"))
-    plan, context = _build_plan(repo, tr, to_version=to_version, dev_mode=False)
+    plan, context = build_upgrade_plan(repo, tr, to_version=to_version, dev_mode=False)
     result = _write_result_base(plan, "write-rejects")
     result["rejects"] = []
     result["rejects_skipped"] = []
     repo_abs = context["repo_abs"]
     targets_cfg = context["targets_cfg"]
     forbidden = list(targets_cfg.forbidden_paths or [])
-    reject_plan, reject_map, skipped = _build_reject_plan(repo_abs, plan, context)
+    reject_plan, reject_map, skipped = build_upgrade_reject_plan(repo_abs, plan, context)
     written = apply_plan(repo_abs, reject_plan, forbidden_paths=forbidden, dry_run=False)
     result["written"] = written
     result["rejects"] = reject_map

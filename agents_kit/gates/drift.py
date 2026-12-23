@@ -9,7 +9,8 @@ from typing import Any, List, Tuple
 
 from ..adapters.render import expected_adapter_plan, stale_adapter_outputs
 from ..config import ConfigError, load_lock
-from ..mcp import resolve_path_context
+from ..pack_catalog import pack_health
+from ..layout import resolve_path_context
 from ..model import Finding
 from ..transaction import JOURNAL_MANIFEST_REL, load_journal
 from ..render_docs import (
@@ -174,8 +175,6 @@ def lock_findings(repo: str) -> List[Finding]:
 
 def _pack_source_findings(repo: str, lock: Any) -> List[Finding]:
     """Warn when current pack sources differ from recorded ledger baselines (ADR-0028)."""
-    from ..services.packs import pack_health
-
     files_map = (lock.packs or {}).get("files") or {}
     if not files_map:
         return []
@@ -320,8 +319,8 @@ class DriftGate(Gate):
             target_root=options.get("target_root"),
             targets=options.get("targets"),
         )
-        target_root = pathctx["target_root"]
-        source_dir = pathctx["source_dir"]
+        target_root = pathctx.target_root
+        source_dir = pathctx.source_dir
         skills = skill_entries_from_source(source_dir)
         memories = memory_entries_from_dir(os.path.join(source_dir, "memorys"))
         findings: List[Finding] = marker_findings(target_root, skills, memories, memory=ctx.config.memory)

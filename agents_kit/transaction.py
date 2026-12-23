@@ -10,6 +10,7 @@ import shutil
 import tempfile
 from typing import Any, Dict, List, Optional
 
+from .fsutil import read_bytes_or_none
 from .guard import GuardError, is_forbidden
 
 JOURNAL_REL = ".cache/agents-kit/transaction"
@@ -101,14 +102,6 @@ def _write_durable(path: str, data: bytes, sync_parent: bool = True) -> None:
         except OSError:
             pass
         raise
-
-
-def _read_bytes_or_none(path: str) -> Optional[bytes]:
-    try:
-        with open(path, "rb") as handle:
-            return handle.read()
-    except OSError:
-        return None
 
 
 def _write_backup(path: str, data: bytes) -> None:
@@ -777,7 +770,7 @@ class ApplyTransaction:
             mode = int(state.get("mode", 0o644))
             if os.path.isfile(target) and not os.path.islink(target):
                 try:
-                    current = _read_bytes_or_none(target)
+                    current = read_bytes_or_none(target)
                     current_mode = os.stat(target).st_mode & 0o777
                 except OSError:
                     current = None

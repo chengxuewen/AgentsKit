@@ -26,9 +26,9 @@ from ..mcp import (
     read_opencode_config,
     render_mcp_json,
     render_opencode_target,
-    resolve_path_context,
     resolve_servers,
 )
+from ..layout import resolve_path_context
 from ..model import Finding
 from .base import Gate, GateContext
 
@@ -356,7 +356,7 @@ class McpGate(Gate):
             target_root=options.get("target_root"),
             targets=options.get("targets"),
         )
-        target_root = pathctx["target_root"]
+        target_root = pathctx.target_root
         findings: List[Finding] = []
         catalog = load_catalog()
         config = load_effective_mcp(pathctx)
@@ -394,7 +394,7 @@ class McpGate(Gate):
                 target_root,
                 resolved,
                 config.launcher,
-                source_dir=pathctx["source_dir"],
+                source_dir=pathctx.source_dir,
                 opencode_rel=opencode_rel,
                 mcp_format=opencode_mcp_format_policy(ctx.config),
             )

@@ -25,7 +25,8 @@ from ..mcp import (
 from ..memory import DEFAULT_MEMORY_BACKEND, memory_install_hint, parse_memory_config
 from ..model import MemorySpec, PlannedFile, RenderPlan
 from ..plan import apply_plan
-from .packs import load_index, pack_files, read_pack_file
+from ..pack_catalog import load_index, pack_files, read_pack_file
+from ..render_docs import render_memory_section, render_skills_section
 
 
 def _default_targets(languages: List[str], hosts_value: str, tr: Translator) -> Dict[str, Any]:
@@ -127,6 +128,7 @@ def run_init(
     mcp: Optional[str] = None,
     memory: Optional[str] = None,
     with_hooks: bool = False,
+    with_root_docs: bool = False,
 ) -> Dict[str, Any]:
     repo_abs = os.path.abspath(repo)
     if not os.path.isdir(repo_abs):
@@ -204,6 +206,24 @@ def run_init(
         hook_abs = os.path.join(repo_abs, *hook_rel.split("/"))
         if os.path.lexists(hook_abs):
             raise ConfigError(tr.t("err.init_hook_exists", path=hook_rel))
+    root_doc_rel = "AGENTS.md"
+    if with_root_docs:
+        root_doc_abs = os.path.join(repo_abs, root_doc_rel)
+        if os.path.lexists(root_doc_abs):
+            raise ConfigError(tr.t("err.init_root_doc_exists", path=root_doc_rel))
+        try:
+            template = resources.read_text("templates/AGENTS.md.tmpl")
+        except (OSError, ValueError) as exc:
+            raise ConfigError("cannot read root document template: %s" % exc)
+        project_name = os.path.basename(os.path.normpath(repo_abs)) or "Project"
+        content = template.replace("{{PROJECT_NAME}}", project_name)
+        content = content.replace(
+            "{{OVERVIEW}}",
+            "Repository agent governance hub. Keep `.agents/` as the canonical source and edit only outside generated markers.",
+        )
+        content = content.replace("{{SKILLS_TABLE}}", render_skills_section([], "en"))
+        content = content.replace("{{MEMORY_DIGEST}}", render_memory_section([], "en", memory=memory_spec))
+        plan.files.append(PlannedFile(root_doc_rel, content, source="init"))
     for rel_path, content in launcher_files.items():
         plan.files.append(
             PlannedFile(rel_path, content, source="init", mode=launcher_mode(rel_path))
@@ -235,6 +255,7 @@ def run_init(
                 pass
     return {
         "hook_path": hook_rel if with_hooks else None,
+        "root_docs": [root_doc_rel] if with_root_docs else [],
         "repo": repo_abs,
         "written": written,
         "mcp_enabled": [name for name, enabled in selection.items() if enabled],

@@ -46,7 +46,8 @@ class CliTest(unittest.TestCase):
             self.assertEqual(data["tool"]["name"], "agents-kit")
             self.assertEqual(data["tool"]["version"], "0.1.0")
             self.assertFalse(data["initialized"])
-            self.assertEqual(data["errors"], [])
+            self.assertEqual(data["errors"], 0)
+            self.assertEqual(data["error_messages"], [])
             self.assertFalse(data["mcp"]["config_present"])
             self.assertEqual(data["mcp"]["total"], 0)
             self.assertEqual(data["mcp"]["enabled"], [])
@@ -108,6 +109,31 @@ class CliTest(unittest.TestCase):
             proc = self.run_cli(["--repo", tmp, "adopt", "--check"])
             self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
             self.assertIn("error:", proc.stdout)
+
+    def test_init_with_root_docs_creates_agents_md_and_refuses_overwrite(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            proc = self.run_cli(["--repo", tmp, "init", "--with-root-docs"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            agents_md = os.path.join(tmp, "AGENTS.md")
+            self.assertTrue(os.path.isfile(agents_md))
+            with open(agents_md, encoding="utf-8") as handle:
+                content = handle.read()
+            self.assertIn("<!-- BEGIN:agents-skills -->", content)
+            self.assertIn("<!-- BEGIN:agents-memory -->", content)
+            self.assertNotIn("{{", content)
+            proc = self.run_cli(["--repo", tmp, "sync"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            proc = self.run_cli(["--repo", tmp, "check", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertTrue(json.loads(proc.stdout)["ok"])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            with open(os.path.join(tmp, "AGENTS.md"), "w", encoding="utf-8") as handle:
+                handle.write("# Existing\n")
+            proc = self.run_cli(["--repo", tmp, "init", "--with-root-docs"])
+            self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+            self.assertIn("AGENTS.md already exists", proc.stderr)
+            self.assertFalse(os.path.exists(os.path.join(tmp, ".agents", "targets.json")))
 
     def test_default_locale_is_english(self):
         proc = self.run_cli(["status", "--repo", ROOT])
@@ -507,7 +533,7 @@ class CliTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             stdout = io.StringIO()
             stderr = io.StringIO()
-            with mock.patch.object(cli_mod, "run_check", side_effect=OSError("disk full")):
+            with mock.patch("agents_kit.cli.dispatch.run_check", side_effect=OSError("disk full")):
                 with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
                     rc = cli_mod.main(["--repo", tmp, "check", "--json"])
             self.assertEqual(rc, 2)

@@ -1,0 +1,23 @@
+{
+  "command": [
+    "--repo",
+    "REPO",
+    "status",
+    "--json"
+  ],
+  "description": "status --json in an uninitialized repo",
+  "exit_code": 0,
+  "setup": "uninitialized",
+  "types": {
+    "config": "null",
+    "error_messages": "array",
+    "errors": "integer",
+    "initialized": "boolean",
+    "lock": "null",
+    "mcp": "object",
+    "memory": "null",
+    "repo": "string",
+    "tool": "object",
+    "warnings": "integer"
+  }
+}

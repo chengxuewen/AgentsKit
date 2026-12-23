@@ -1,0 +1,29 @@
+{
+  "command": [
+    "--repo",
+    "REPO",
+    "workspace",
+    "sync",
+    "--dry-run",
+    "--json"
+  ],
+  "description": "workspace sync --dry-run --json",
+  "exit_code": 0,
+  "setup": "workspace_synced",
+  "types": {
+    "cache_pruned": "array",
+    "cache_would_prune": "array",
+    "diff": "string",
+    "dry_run": "boolean",
+    "members": "array",
+    "planned": "array",
+    "pruned": "array",
+    "repo": "string",
+    "root": "string",
+    "stale": "array",
+    "warning_findings": "array",
+    "warnings": "integer",
+    "would_prune": "array",
+    "written": "array"
+  }
+}

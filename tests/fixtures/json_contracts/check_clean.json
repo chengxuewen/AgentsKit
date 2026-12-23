@@ -1,0 +1,23 @@
+{
+  "command": [
+    "--repo",
+    "REPO",
+    "check",
+    "--json"
+  ],
+  "description": "check --json after init and sync",
+  "exit_code": 0,
+  "setup": "synced",
+  "types": {
+    "errors": "integer",
+    "findings": "array",
+    "gates": "object",
+    "legacy_targets": "boolean",
+    "ok": "boolean",
+    "repo": "string",
+    "staged": "boolean",
+    "target_root": "string",
+    "targets_path": "string",
+    "warnings": "integer"
+  }
+}

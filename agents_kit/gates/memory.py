@@ -6,7 +6,7 @@ import os
 from typing import List
 
 from ..frontmatter import rel_path
-from ..mcp import resolve_path_context
+from ..layout import resolve_path_context
 from ..model import Finding
 from .base import Gate, GateContext
 
@@ -24,8 +24,8 @@ class MemoryGate(Gate):
             target_root=options.get("target_root"),
             targets=options.get("targets"),
         )
-        source_dir = pathctx["source_dir"]
-        target_root = pathctx["target_root"]
+        source_dir = pathctx.source_dir
+        target_root = pathctx.target_root
         memory_dir = os.path.join(source_dir, "memorys")
         findings: List[Finding] = []
         memory = getattr(ctx.config, "memory", None) if ctx.config is not None else None

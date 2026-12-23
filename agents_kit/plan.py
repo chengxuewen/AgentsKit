@@ -6,6 +6,7 @@ import difflib
 import os
 from typing import Callable, List, Optional
 
+from .fsutil import read_bytes_or_none
 from .guard import GuardError, check_link_target, check_write_target, has_symlink_component
 from .model import RenderPlan
 from .transaction import ApplyTransaction
@@ -17,14 +18,6 @@ def _read_text_or_empty(path: str) -> str:
             return handle.read()
     except (OSError, UnicodeDecodeError):
         return ""
-
-
-def _read_bytes_or_none(path: str):
-    try:
-        with open(path, "rb") as handle:
-            return handle.read()
-    except OSError:
-        return None
 
 
 def _parent_has_symlink(repo: str, rel_path: str) -> bool:
@@ -59,7 +52,7 @@ def plan_diff(repo: str, plan: RenderPlan) -> str:
             chunks.append("+planned content (%d bytes/chars)\n" % len(item.content))
             continue
         if isinstance(item.content, bytes):
-            old_bytes = _read_bytes_or_none(target)
+            old_bytes = read_bytes_or_none(target)
             if old_bytes == item.content:
                 continue
             chunks.append("--- a/%s\n+++ b/%s\n" % (item.path, item.path))
@@ -81,7 +74,7 @@ def plan_diff(repo: str, plan: RenderPlan) -> str:
                 )
             )
             continue
-        old_bytes = _read_bytes_or_none(target)
+        old_bytes = read_bytes_or_none(target)
         if old_bytes is not None and old_bytes == item.content.encode("utf-8"):
             continue
         old = _read_text_or_empty(target)
@@ -97,7 +90,7 @@ def plan_diff(repo: str, plan: RenderPlan) -> str:
 
 def _file_change_needed(target: str, item) -> bool:
     expected = item.content if isinstance(item.content, bytes) else item.content.encode("utf-8")
-    if not os.path.islink(target) and _read_bytes_or_none(target) == expected:
+    if not os.path.islink(target) and read_bytes_or_none(target) == expected:
         if item.mode is None:
             return False
         try:

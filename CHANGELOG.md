@@ -2,6 +2,17 @@
 
 所有显著变更记录于此，格式参考 Keep a Changelog，版本遵循 SemVer。
 
+## [Unreleased]
+
+### Changed
+- 架构重构与 onboarding 批次（2026-12-23，Phase 1 边界/契约/模块化）：
+  - 基础层与模块拆分：新增 `agents_kit/layout.py`（`PathContext` dataclass + `resolve_path_context`/`path_within`）与 `agents_kit/fsutil.py`（`sha256_bytes`/`read_bytes_or_none`），消除重复 helper；`pack_health` 与只读 pack 目录/来源解析迁入 `agents_kit/pack_catalog.py`；`mcp.py` 拆为 `mcp/{constants,catalog,config,resolve,render,launcher,migrate}.py` + 门面；`services/workspace.py` 拆为 `services/workspace/{common,check,sync,bootstrap,upgrade,memory}.py` + 门面；`services/packs.py` 拆为 `services/packs/{lock,install}.py` + 门面；`cli.py` 拆为 `cli/{parser,emit,dispatch}.py` + 门面（公开导入保持兼容）；新增 AST import-boundary 测试与 workspace 仅使用公开 upgrade planner API 测试（`tests/test_boundaries.py`）。
+  - 单一 DesiredState 构建/应用：新增 `agents_kit/desired.py`（`build_desired_state`/`apply_desired_state`），单项目 `sync` 与 `workspace sync` 共用同一构建/应用路径；新增 `tests/test_desired_parity.py` 校验 root-only workspace 与单项目生成结果一致。
+  - JSON/退出码契约：所有 `--json` 输出统一 `errors`/`warnings` 为整数计数（`status --json` 改为计数并新增 `error_messages[]`；`workspace sync --json` 新增 `warning_findings[]`；exit-2 致命信封改为 `errors: 1` + `error_messages[]`）；新增 14 个逐命令 golden fixtures（`tests/fixtures/json_contracts/`）与 `tests/test_json_contracts.py`；修复剩余硬编码英文 CLI 文案（workspace adopt 成员行、packs info 文件行、mcp status 生成层行）。
+
+### Added
+- Onboarding 与资产一致性：`init --with-root-docs` 基于 `templates/AGENTS.md.tmpl` 生成带生成标记的最小根 `AGENTS.md`（已存在则拒绝覆盖，随 `sync` 填充）；删除未使用的 `templates/SKILL.md.tmpl` 与 `templates/CONSTRAINTS.md.tmpl`；修复 `packs/targets/default.json` 英文 locale 下的中文 `notes`/`reason`；新增 `scripts/agents/memory-cache.py` 与模板字节一致测试、adapter capability/validate conformance 测试；文档/架构清单/CLI 参考/PROTOCOL/README/memory 同步更新（测试总计 227）。
+
 ## [0.1.0] - 2026-12-23
 
 ### Added
