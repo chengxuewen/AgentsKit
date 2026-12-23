@@ -6,7 +6,7 @@
 
 > 仓库 / 包名：`agents-kit`；Python 模块：`agents_kit`；CLI：`agents-kit`；展示名：**AgentsKit**。
 > 仓库地址：<https://gitee.com/chengxuewen/AgentsKit.git>
-> 当前版本：`0.1.0`（MCP 生命周期、`packs install`、OpenCode/CodeBuddy/Qoder 适配器、根 AGENTS marker 生成、陈旧检测/`--prune` 与显式多工作区 manifest 命令已实现；Claude/Cursor/Codex 契约适配器与公共 release 上传尚未实现（upgrade 规划/写入/显式 rejects 已可用于 packs 与已映射的 `lock.files` 模板目标（写入带事务回滚）；`packs install` 会记录内容匹配的 kit 模板输出） —— 见 [实现状态](#实现状态)）。
+> 当前版本：`0.1.0`（MCP 生命周期、`packs install`、OpenCode/CodeBuddy/Qoder 适配器、根 AGENTS marker 生成、陈旧检测/`--prune`、显式多工作区 manifest 命令与持久化事务日志/`recover` 已实现；Claude/Cursor/Codex 契约适配器与公共 release 上传尚未实现（upgrade 规划/写入/显式 rejects 已可用于 packs 与已映射的 `lock.files` 模板目标（写入带持久化日志/回滚）；`packs install` 会记录内容匹配的 kit 模板输出） —— 见 [实现状态](#实现状态)）。
 
 ## 目录
 
@@ -60,7 +60,8 @@ AgentsKit 面向已经使用 `.agents/` 存放 Agent 治理内容（规则、技
 | `mcp` 子命令 | ✅ 已实现 | `list`、`status`、`enable`、`disable` |
 | Launcher | ✅ 已实现 | `init` 生成跨平台 `scripts/agents/mcp-launch.py` 核心及 POSIX `.sh` / Windows `.cmd` 包装脚本；解析 catalog/项目/本地配置并 exec/spawn；不做网关 |
 | `status` / `doctor` | ✅ 已实现 | 只读项目/lock/MCP 摘要与环境/MCP 依赖检查 |
-| `upgrade` | ✅ dry-run/写入/显式 rejects | `--dry-run [--json]` 返回只读哈希三方计划；非 dev `upgrade` 对干净计划 fail-closed 写入（冲突零写入）；`--write-rejects` 只写 `.rej` 候选（ADR-0039） |
+| `upgrade` | ✅ dry-run/写入/显式 rejects | `--dry-run [--json]` 返回只读哈希三方计划；非 dev `upgrade` 对干净计划 fail-closed 写入（冲突零写入）；`--write-rejects` 只写 `.rej` 候选（ADR-0039）；写入使用持久化事务日志 |
+| `recover` | ✅ 已实现 | 默认只读的 `recover [--write] [--json]` 检查/恢复 `.cache/agents-kit/transaction/` 下中断的持久化事务（校验路径与备份哈希/大小、committed 仅清理、损坏 fail-closed）；`check`/`workspace check` 报告 `TRANSACTION_JOURNAL_PENDING`/`INVALID`（ADR-0043） |
 | `dev install-cache` | ✅ 已实现 | 校验 `agents-kit-<version>.pyz` 文件名并要求同级 `SHA256SUMS`（开发可用 `--allow-unverified`），原子复制到 `AGENTS_KIT_CACHE` / `~/.cache/agents-kit/<version>/`，幂等 |
 | 独立打包 | ✅ 已实现（本地构建） | `scripts/build_release.py` / `scripts/build-release.sh\|.cmd` 生成内嵌组装后的完整逻辑 `packs/` 树 + `templates/`（`agents_kit/_assets`）的自包含 `.pyz`；`setup.py` 同样嵌入组装资产到 wheel；`agents_kit/resources.py` 按 env → 包资源 → checkout 解析（checkout 将逻辑 pack 内容映射到 `.agents/`）；尚未发布公共 feed |
 | 宿主适配器 | ✅ 已实现（3 个宿主） | OpenCode（原生 skills、v2 `permissions` agents）、CodeBuddy（`.md` rules + 块列表 `paths:`、复制 skills、渲染 agents）、Qoder（复制 rules/skills、渲染 agents）；统一执行只读权限降级并拒绝源 symlink。`claude`/`cursor`/`codex` 仍为默认禁用的接口骨架 |
@@ -68,7 +69,7 @@ AgentsKit 面向已经使用 `.agents/` 存放 Agent 治理内容（规则、技
 | 自治理与提交 lint | ✅ 已实现 | 本仓库 `.agents/` 树（targets/MCP/rules/skills/role/memorys）、`docs/commit-conventions.*`、`scripts/commit-lint.py`、`.commitlint.json`、`.githooks` 与 `scripts/install-hooks.sh`；AGENTS marker 区域由 `sync`/`check` 生成并校验漂移 |
 | 外部生态扫描 | ✅ 已实现（仓库工具） | `scripts/ecosystem_scan.py` + `ecosystem-scan.sh\|.cmd` + `.agents/ecosystem-sources.json` watchlist：确定性本地/缓存扫描外部技能/Agent 仓库（revision/license/插件信号/技能、角色、专家团、规则、脚本、文档/风险模式/基于本仓库目录与别名的技能重叠），将 JSON/Markdown 报告写入被 git 忽略的 `.cache/agents-kit/ecosystem-scan/`；支持 `--offline`、`--strict`；不执行抓取代码、不新增核心 CLI/网络/daemon；`ecosystem-scan` skill 负责分诊/采纳，外部 cron/自动化负责定期运行（ADR-0035） |
 
-决策记录见 [ADR-0007](docs/zh-CN/adr/0007-opencode-mcp-format-compatibility.md) 至 [ADR-0038](docs/zh-CN/adr/0038-docs-and-cli-help-ia.md)（涵盖评审后加固、审计/裁决技能、MIT 许可、packs 自举/单源编写、分层/最小记忆集成、MCP launcher 默认 fetch + 离线开关策略、单人完整产品交付流程预设、反 AI 同质化视觉设计闭环、mattpocock/skills 工程纪律移植、外部生态扫描工作流、首批生态扫描采纳、分层工作流入口技能模型与文档/CLI 帮助信息架构），剩余工作跟踪于 [.agents/memorys/backlog.md](.agents/memorys/backlog.md)。上表仅描述当前 v0.1.0 代码行为。
+决策记录见 [ADR-0007](docs/zh-CN/adr/0007-opencode-mcp-format-compatibility.md) 至 [ADR-0043](docs/zh-CN/adr/0043-durable-transaction-journal.md)（涵盖评审后加固、审计/裁决技能、MIT 许可、packs 自举/单源编写、分层/最小记忆集成、MCP launcher 默认 fetch + 离线开关策略、单人完整产品交付流程预设、反 AI 同质化视觉设计闭环、mattpocock/skills 工程纪律移植、外部生态扫描工作流、首批生态扫描采纳、分层工作流入口技能模型与文档/CLI 帮助信息架构），剩余工作跟踪于 [.agents/memorys/backlog.md](.agents/memorys/backlog.md)。上表仅描述当前 v0.1.0 代码行为。
 
 内置预设在 [`.agents/`](.agents/targets.json) 下单源编写（规则/技能/角色/专家团内容；[ADR-0029](docs/adr/0029-single-source-preset-authoring-under-dot-agents.md)）；[`packs/`](packs/README.md) 是薄目录/分发层，包含 5 个记忆模板、机器可读 [`index.json`](packs/index.json)、6 个 [`profiles`](packs/profiles/full.json)、[`optional/`](packs/optional/README.md)、元数据与分类文档。技能库采用两层结构（[docs/zh-CN/11-workflow-layering.md](docs/zh-CN/11-workflow-layering.md)、[ADR-0037](docs/zh-CN/adr/0037-layered-workflow-entry-skills.md)）：8 个薄工作流入口技能（`deliver-feature`、`review-change`、`debug-fix`、`refactor-architecture`、`ui-delivery`、`security-release`、`research-decide`、`docs-governance`）按需编排 48 个仍可直接调用的专项技能；安装工作流包会自动安装必需专项技能包。发布构建按索引条目从 `.agents/` 组装完整逻辑 `packs/` 资产树，消费方继续使用稳定的嵌入 packs 布局并通过 `agents-kit packs install <profile|pack-id...>` 安装（profile 已对工作流 `requires` 及角色/团队/技能引用闭合）。调研记录见 [docs/zh-CN/09-preset-landscape.md](docs/zh-CN/09-preset-landscape.md)，评测指引见 [packs/EVALUATION.md](packs/EVALUATION.md)，来源署名见 [packs/NOTICE.md](packs/NOTICE.md)。
 
@@ -299,5 +300,5 @@ python3 scripts/dev.py --repo /tmp/my-project check --json
 
 ### 许可
 
-- 状态：v0.1.0 已实现 MCP 生命周期、`packs install`、OpenCode/CodeBuddy/Qoder 适配器、根 AGENTS marker 生成、陈旧检测/`--prune`、显式多工作区 manifest 命令（含 `workspace lock` 账本快照与原子 `workspace upgrade`）、轻量治理门禁、精选预设与本地自包含打包；Claude/Cursor/Codex 契约适配器与公共 release feed/上传尚未实现；upgrade 规划/写入/显式 rejects 已可用并带事务备份回滚（packs 与已映射的 `lock.files` 模板目标；`packs install` 会在 `kit.lock.files` 记录内容匹配的 kit 模板输出）。
+- 状态：v0.1.0 已实现 MCP 生命周期、`packs install`、OpenCode/CodeBuddy/Qoder 适配器、根 AGENTS marker 生成、陈旧检测/`--prune`、显式多工作区 manifest 命令（含 `workspace lock` 账本快照与原子 `workspace upgrade`）、持久化事务日志/`recover`、轻量治理门禁、精选预设与本地自包含打包；Claude/Cursor/Codex 契约适配器与公共 release feed/上传尚未实现；upgrade 规划/写入/显式 rejects 已可用并带持久化日志/回滚（packs 与已映射的 `lock.files` 模板目标；`packs install` 会在 `kit.lock.files` 记录内容匹配的 kit 模板输出）。
 - 许可：**MIT**（Copyright (c) 2026 chengxuewen）；见 [LICENSE](LICENSE)。由 [ADR-0023](docs/adr/0023-mit-license-adoption.md) 采用；第三方预设署名仍见 [packs/NOTICE.md](packs/NOTICE.md)。

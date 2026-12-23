@@ -654,6 +654,7 @@ def apply_upgrade(
 
     txn = ApplyTransaction(repo_abs)
     try:
+        txn.prepare([item.path for item in write_plan.files] + list(delete_paths))
         written = apply_plan(
             repo_abs, write_plan, forbidden_paths=forbidden, dry_run=False, transaction=txn
         )

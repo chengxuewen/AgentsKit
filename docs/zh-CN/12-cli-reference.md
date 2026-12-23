@@ -167,7 +167,7 @@ agents-kit check [--staged] [--worktrees] [--nested] [--json]
 
 - 严格只读；需要 `.agents/targets.json`（或 `--targets`），未初始化/JSON 非法/不支持 schema 退出 2。
 - 运行 `mcp`、`skills`、`rules`、`memory`、`drift` 门禁；`--nested` 额外运行只读嵌套项目报告（仅 warning）。`--staged` 临时导出 Git 索引快照校验且不触碰工作树（只读 git 导出；非 Git 或索引不可读退出 2；`--source`/`--target-root`/`--targets` 必须为仓库相对路径且不得越出快照；JSON 增加 `"staged": true` 并将结果路径映射回 `--repo`）。`--worktrees` 校验所有已注册 Git worktree（保留仓库子目录映射），返回 `worktrees[]` 逐 worktree 结果与带 `worktree` 的顶层扁平 `findings`；不能与 `--staged` 同时使用（退出 2），非 Git 或 worktree 列表不可读时退出 2。
-- 校验内容：`.agents/mcp.json` schema/字段（旧 schema 1 给 warning）、内置/自定义选择合法、启用项 launcher 存在、`local-mcap` 有 provider 或显式 command、生成层 `.mcp.json` 与 opencode `mcp` 与选择一致、禁用项无残留、生成层无 `.agents/mcp.local.json`/secret 类泄漏，以及 adapter 输出/软链漂移（`ADAPTER_GENERATED_MISSING`、`ADAPTER_DRIFT`、`ADAPTER_CONFIG_INVALID` 与 `ADAPTER_SURFACE_UNSUPPORTED`/`ADAPTER_UNKNOWN_HOST` 警告）。
+- 校验内容：`.agents/mcp.json` schema/字段（旧 schema 1 给 warning）、内置/自定义选择合法、启用项 launcher 存在、`local-mcap` 有 provider 或显式 command、生成层 `.mcp.json` 与 opencode `mcp` 与选择一致、禁用项无残留、生成层无 `.agents/mcp.local.json`/secret 类泄漏，以及 adapter 输出/软链漂移（`ADAPTER_GENERATED_MISSING`、`ADAPTER_DRIFT`、`ADAPTER_CONFIG_INVALID` 与 `ADAPTER_SURFACE_UNSUPPORTED`/`ADAPTER_UNKNOWN_HOST` 警告）。drift 门禁还会只读报告待恢复/无效的持久化事务日志（`TRANSACTION_JOURNAL_PENDING`/`TRANSACTION_JOURNAL_INVALID`），不恢复任何文件。
 - 人类输出打印 `check: ok`（中文 `check：通过`）或 finding 行；`--json` 输出结构化 findings。
 - 退出 `0` 无问题或仅 warning；`1` 存在 error finding；`2` 用法/配置/guard 错误。
 
@@ -189,6 +189,8 @@ Finding 代码：
 | `ADAPTER_CONFIG_INVALID` | error | 宿主路径越出目标根或 `delivery` 配置非法/不支持 |
 | `ADAPTER_SURFACE_UNSUPPORTED` | warning | 声明的宿主 surface 未实现，已跳过 |
 | `ADAPTER_UNKNOWN_HOST` | warning | 启用的宿主 kind 未知，已跳过 |
+| `TRANSACTION_JOURNAL_PENDING` | error | `.cache/agents-kit/transaction/` 存在 active 或残留 committed 事务日志；用 `recover` 检查后 `recover --write` 恢复/清理 |
+| `TRANSACTION_JOURNAL_INVALID` | error | 事务日志清单、路径或备份损坏/不安全；检查修复后再恢复（`recover` 退出 2 fail-closed） |
 
 ## status
 
@@ -233,9 +235,20 @@ agents-kit upgrade [--to VERSION] [--dry-run] [--write-rejects] [--json] [--repo
 - `--to VERSION` 可选（默认当前运行 kit 版本），且必须与运行 kit 产物的基础版本一致，因为目标内容来自其嵌入资产；不会联网拉取/下载。非法版本退出 2；不匹配时退出 2 并指出当前运行版本。需要已初始化的 `.agents/targets.json` 与 `.agents/kit.lock`；缺少/非法配置或 lock 退出 2。
 - 对所选 pack 的 `lock.packs.files` 基线、当前本地文件与目标 pack 文件做比较，动作有 `unchanged`、`create`、`update`、`delete`、`preserve_override`、`conflict`（保留已记录覆盖；本地/上游分歧、文件缺失、未登记差异文件、symlink/目录/越界目标、不可用 pack、所有权/目标冲突以冲突 fail-closed）。
 - 已有通用 `lock.files` 条目会映射到当前运行 kit 的确定性模板目标（`.agents/mcp.local.json.example`、`.githooks/pre-commit`、`scripts/agents/mcp-launch.py`/`.sh`/`.cmd`），使用 `unchanged`/`update`/`conflict` 动作并带 `source: "template"`：本地 == 目标为 unchanged；本地 == 基线且目标不同为 update；上游未变时保留本地修改并保持 unchanged；未知路径、本地缺失/不安全、本地与上游分歧以及与 pack 账本冲突以冲突 fail-closed。`packs install` 会为内容匹配的已知模板输出写入 `lock.files`；`init` 仍不写 `kit.lock`。
-- 干净的写入先预检全部 guard、将原始目标快照到私有备份目录，再原子写入/更新创建与更新文件（pack 与已映射模板文件，保留可执行/模板 mode）、仅删除匹配基线的普通文件、保留覆盖并刷新其账本基线、更新 pack 账本记录、已映射 `lock.files` 基线及按需更新 `kit.lock`/`targets.json` 的 `kit_version`，且不自动 `sync`。写入与删除共享同一个备份事务：任何被捕获的 IO/guard/中断失败都会按逆序回滚已替换/创建/删除的文件、symlink、mode 与新建空目录；回滚不完整会报告组合错误（退出 2）。该回滚不是进程被杀/断电时的持久化日志，异常终止后请重试/检查。校验/冲突失败不写任何文件；guard 错误退出 2。
+- 干净的写入先预检全部 guard、将原始目标快照到 `.cache/agents-kit/transaction/` 下的持久化仓库内日志（首次修改前 fsync 备份 + active 清单），再原子写入/更新创建与更新文件（pack 与已映射模板文件，保留可执行/模板 mode）、仅删除匹配基线的普通文件、保留覆盖并刷新其账本基线、更新 pack 账本记录、已映射 `lock.files` 基线及按需更新 `kit.lock`/`targets.json` 的 `kit_version`，且不自动 `sync`。写入与删除共享同一个持久化事务：任何被捕获的 IO/guard/中断失败都会按逆序回滚已替换/创建/删除的文件、symlink、mode 与新建空目录（内容已匹配时跳过）；回滚不完整会报告组合错误（退出 2）并保留日志供恢复。进程死亡留下 active 日志，`check` 报告该状态，`recover`/`recover --write` 检查恢复或清理（ADR-0043）。校验/冲突失败不写任何文件；guard 错误退出 2。
 - reject 候选写入同样是事务性的，中途失败会回滚。人类输出按模式区分（plan/apply/rejects）；已映射模板的计划动作带 `[模板]` 标签。`--json` 返回计划字段，另外：apply 增加 `mode: "apply"`、`dry_run: false`、`applied`、`written`、`deleted`、`lock_updated`、`targets_updated`；rejects 增加 `mode: "write-rejects"`、`dry_run: false`、`applied: false`、`rejects[]`（`path`/`reject_path`）、`rejects_skipped[]`、`written[]`，并覆盖有目标内容的 pack 与已映射模板冲突。
 - 退出码：dry-run `0` 无问题 / `1` 冲突或不可用 pack；apply `0` 已应用（含无变化）/ `1` 被阻止；write-rejects `0` 操作成功（查看 `rejects`/`conflicts` 了解剩余冲突）；`2` 用法/配置/版本/lock/guard 错误。写入完成（或解决 rejects）后运行 `sync` 再 `check`。
+
+## recover
+
+```text
+agents-kit recover [--write] [--json] [--repo PATH]
+```
+
+- 检查或恢复 `.cache/agents-kit/transaction/` 下中断的持久化事务日志（ADR-0043）。默认只读规划；`--write` 恢复 active 条目并清理日志。可在任意已存在仓库目录运行，绝不由 `check`/`sync`/`upgrade` 隐式触发。
+- 日志包含 `journal.json`（schema 1：`transaction_id`、`state: active|committed`、有序 `entries[]` 含 `path`/`kind` 以及 file 的 `backup`/`mode`/`sha256`/`size` 或 symlink 的 `link`，另含 `created_dirs[]`）与 `backup-N.bin`。`recover` 恢复前校验 schema、安全仓库相对路径（拒绝绝对/穿越/盘符/冒号/越界/日志冲突路径）、日志祖先非 symlink，以及 active 备份大小/SHA-256。
+- 规划 JSON：`schema`、`repo`、`journal_path`、`present`、`write`、`ok`、`transaction_id`、`state`、`entries[]`（`path`、`kind`、`action: restore|remove|cleanup`）、`created_dirs[]`、`would_restore[]`、`would_remove_dirs[]`、`restored[]`、`removed_dirs[]`、`cleaned`、`orphan_cleaned`、`would_clean_orphan`；committed 日志额外暴露 `would_cleanup`。`--write` 按逆序恢复 active 条目、移除空的新建目录并清理日志（`restored[]`、`removed_dirs[]`、`cleaned: true`）。committed 日志仅清理（`cleaned: true`，不恢复文件）。无清单的日志目录报告为孤立目录，仅 `--write` 时移除（`orphan_cleaned: true`）。清单损坏、路径不安全、备份缺失/symlink 或哈希/大小不匹配退出 2，文件与日志保持不动。恢复幂等；残留日志会使新写入事务退出 2 并提示 `recover --write`。
+- `check`（drift 门禁）与 `workspace check` 只读报告 `TRANSACTION_JOURNAL_PENDING`/`TRANSACTION_JOURNAL_INVALID`；出现这些 finding 时 `check` 退出 1。
 
 ## dev
 
@@ -247,7 +260,7 @@ agents-kit dev install-cache [artifact] [--allow-unverified]
 
 ## JSON 输出与 findings
 
-- 支持 `--json` 的命令：`check`、`status`、`doctor`、`upgrade --dry-run`、`mcp list`、`mcp status`。JSON 键/标识符在各语言下保持稳定英文；输出缩进且按 key 排序。
+- 支持 `--json` 的命令：`check`、`status`、`doctor`、`recover`、`upgrade`（dry-run/写入/rejects）、`workspace` 动作、`packs` list/info、`mcp list`、`mcp status`。JSON 键/标识符在各语言下保持稳定英文；输出缩进且按 key 排序。
 - `check --json` 结构：`repo`、`target_root`、`targets_path`、`legacy_targets`、`findings[]`（`code`、`severity`、`path`、`message`）、`gates: {"mcp": [...], "skills": [...], "rules": [...], "memory": [...], "drift": [...]}`（`--nested` 时加 `nested`）、`errors`、`warnings`、`ok`。退出码仍按 findings（有 error 为 1）。
 - `check` 的 warning（`MCP_LEGACY_SCHEMA`）不导致失败；error 导致退出 1。
 

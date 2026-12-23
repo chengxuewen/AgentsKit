@@ -74,3 +74,4 @@
 | [ADR-0040](adr/0040-workspace-init-and-adopt.md) | 工作区引导：仅根成员 `workspace init`；默认只读的 `workspace adopt` 发现嵌套真实 `.agents/` 成员、确定 id/父级、默认全继承、不覆盖也不写子成员树 |
 | [ADR-0041](adr/0041-workspace-memory-promotion.md) | 显式工作区记忆 promote：默认规划的 `workspace promote-memory`、幂等 merge/copy 与冲突 fail-closed、带 guard 事务仅写目标记忆；默认摘要保持只读 |
 | [ADR-0042](adr/0042-workspace-upgrade-and-lock-ledger.md) | 工作区锁账本与混版本/漂移风险：根 `.agents/workspace.lock` 快照、`workspace check` 成员账本校验、显式原子 `workspace upgrade`（阻塞成员 fail-closed、共享事务回滚、`.rej` 候选） |
+| [ADR-0043](adr/0043-durable-transaction-journal.md) | 持久化崩溃恢复：写入前建立仓库内 fsync 事务日志与 active/committed 清单，`recover [--write]` 校验恢复/清理，`check` 只读报告待恢复/无效日志，损坏日志 fail-closed |

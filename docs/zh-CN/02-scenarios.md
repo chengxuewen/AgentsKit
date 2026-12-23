@@ -50,6 +50,7 @@ agents-kit check
 ```
 
 - `upgrade` 对 packs 与已映射 `lock.files` 模板目标提供只读哈希三方计划（`--dry-run`）、干净计划的严格 fail-closed 写入（冲突/不可用 pack 零改动阻止）与显式 `--write-rejects` `.rej` 候选（ADR-0039）；未知 `lock.files` 路径 fail-closed。`packs install --declared` 仍是当前 kit 的直接刷新路径。
+- 中断的多文件写入会在 `.cache/agents-kit/transaction/` 留下持久化日志；`check` 报告 `TRANSACTION_JOURNAL_PENDING`，`agents-kit recover`（默认规划，`--write` 恢复）负责崩溃恢复（ADR-0043）。
 - 生成层同步变化与 `kit.lock` 一起提交，可 review、可回滚。
 
 ---

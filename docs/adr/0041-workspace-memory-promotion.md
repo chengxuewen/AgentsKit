@@ -21,4 +21,4 @@ ADR-0020 keeps each workspace member's `.agents/memorys/` locally writable and e
 - Users gain an explicit, deterministic and idempotent way to propagate shared root/ancestor memory into children or promote child memory upward/sideways without sacrificing local ownership or default read-only summaries.
 - Copy overwrites require `--force`; conflicts fail closed; writes are transactional and guarded; source members stay untouched.
 - Default `workspace list/check/sync` behavior and single-project memory boundaries are preserved.
-- Remaining backlog: workspace-level upgrade/lock bookkeeping, upstream AGENTS worker coordination and durable crash journal across process death.
+- Remaining backlog: upstream AGENTS worker coordination (workspace-level upgrade/lock bookkeeping implemented by ADR-0042; durable crash recovery by ADR-0043).

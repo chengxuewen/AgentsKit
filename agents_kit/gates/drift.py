@@ -11,6 +11,7 @@ from ..adapters.render import expected_adapter_plan, stale_adapter_outputs
 from ..config import ConfigError, load_lock
 from ..mcp import resolve_path_context
 from ..model import Finding
+from ..transaction import JOURNAL_MANIFEST_REL, load_journal
 from ..render_docs import (
     ROOT_DOCS,
     memory_entries_from_dir,
@@ -97,6 +98,35 @@ def marker_findings(
                 )
             )
     return findings
+
+
+def journal_findings(repo: str) -> List[Finding]:
+    """Report a pending durable transaction journal; read-only."""
+    manifest = os.path.join(repo, *JOURNAL_MANIFEST_REL.split("/"))
+    if not os.path.lexists(manifest):
+        return []
+    try:
+        data = load_journal(repo)
+    except OSError as exc:
+        return [
+            Finding(
+                "TRANSACTION_JOURNAL_INVALID",
+                "error",
+                JOURNAL_MANIFEST_REL,
+                "invalid transaction journal: %s; inspect with agents-kit recover" % exc,
+            )
+        ]
+    if data is None:
+        return []
+    if data.get("state") == "committed":
+        message = (
+            "committed transaction journal remains; run agents-kit recover --write to remove leftovers"
+        )
+    else:
+        message = (
+            "unfinished transaction journal (state=active); run agents-kit recover --write to restore original files"
+        )
+    return [Finding("TRANSACTION_JOURNAL_PENDING", "error", JOURNAL_MANIFEST_REL, message)]
 
 
 def lock_findings(repo: str) -> List[Finding]:
@@ -296,6 +326,7 @@ class DriftGate(Gate):
         memories = memory_entries_from_dir(os.path.join(source_dir, "memorys"))
         findings: List[Finding] = marker_findings(target_root, skills, memories, memory=ctx.config.memory)
         findings.extend(lock_findings(target_root))
+        findings.extend(journal_findings(target_root))
         findings.extend(pack_declaration_findings(target_root, list(ctx.config.packs or [])))
         try:
             adapter_files, adapter_warnings = expected_adapter_plan(

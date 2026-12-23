@@ -47,4 +47,5 @@
 | [0040](0040-workspace-init-and-adopt.md) | Accepted（ADR-0020 后续） | 工作区引导：仅根成员 `workspace init`；默认只读的发现式 `workspace adopt` 仅写入 `.agents/workspace.json`，为嵌套真实 `.agents/` 成员生成确定 id/父级/默认全继承，跳过 symlink 源，不覆盖已有 manifest |
 | [0041](0041-workspace-memory-promotion.md) | Accepted（ADR-0020 后续） | 显式 `workspace promote-memory --from --to --files [--mode merge\|copy] [--force] [--write]`：默认规划、幂等 merge/copy、冲突 fail-closed、带 guard 事务写目标成员记忆；默认工作区摘要保持只读 |
 | [0042](0042-workspace-upgrade-and-lock-ledger.md) | Accepted（ADR-0020/0039/0041 后续） | `workspace lock` 根 `.agents/workspace.lock` 快照；`workspace check` 成员 lock/pack 漂移与账本 stale/drift 检查；跨已初始化成员原子 `workspace upgrade`（事务回滚、带工作区前缀 `.rej` 候选） |
+| [0043](0043-durable-transaction-journal.md) | Accepted（ADR-0039/0042 后续） | `.cache/agents-kit/transaction/` 仓库内持久化事务日志（fsync 备份 + active/committed 清单、首次修改前快照）；`recover [--write] [--json]` 校验规划/恢复/清理与损坏 fail-closed；`check`/workspace check 报告待恢复/无效日志；已捕获回滚与回滚不完整保留 |
 新增 ADR 使用 `NNNN-title.md`，包含：状态、背景、决策、后果。

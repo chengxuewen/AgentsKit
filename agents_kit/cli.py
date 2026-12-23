@@ -37,6 +37,7 @@ from .services.status import collect_status
 from .services.stub import ServiceNotImplemented, not_implemented
 from .services.upgrade import ACTION_ORDER, apply_upgrade, plan_upgrade, write_upgrade_rejects
 from .services.sync import run_sync
+from .transaction import recover_transaction
 
 
 def _add_common(parser: argparse.ArgumentParser, suppress: bool, tr: Translator, compact: bool = False) -> None:
@@ -274,6 +275,10 @@ def build_parser(tr: Translator) -> argparse.ArgumentParser:
     p_ws_sync.add_argument("--diff", action="store_true", help=tr.t("arg.diff"))
     p_ws_sync.add_argument("--json", dest="as_json", action="store_true", help=tr.t("arg.json"))
     p_ws_sync.add_argument("--node", default=None, help=tr.t("arg.workspace_node"))
+
+    p_recover = add("recover", "cmd.recover", "epilog.recover")
+    p_recover.add_argument("--write", action="store_true", help=tr.t("arg.recover_write"))
+    p_recover.add_argument("--json", dest="as_json", action="store_true", help=tr.t("arg.json"))
 
     p_upgrade = add("upgrade", "cmd.upgrade", "epilog.upgrade")
     p_upgrade.add_argument("--to", dest="to_version", default=None, help=tr.t("arg.to_version"))
@@ -524,6 +529,53 @@ def _emit_workspace_upgrade_rejects(data, tr: Translator) -> None:
         )
     if data.get("conflicts"):
         sys.stdout.write(tr.t("upgrade.next_after_rejects", target=data["target_version"]) + "\n")
+
+
+def _emit_recover_result(data, tr: Translator) -> None:
+    if not data.get("present"):
+        if data.get("orphan_cleaned"):
+            sys.stdout.write(tr.t("recover.orphan_cleaned") + "\n")
+        else:
+            sys.stdout.write(tr.t("recover.none") + "\n")
+        return
+    sys.stdout.write(tr.t("recover.title", path=data.get("journal_path", "-")) + "\n")
+    sys.stdout.write(
+        tr.t(
+            "recover.state",
+            state=data.get("state", "-"),
+            transaction=data.get("transaction_id", "-"),
+        )
+        + "\n"
+    )
+    for item in data.get("entries") or []:
+        sys.stdout.write(
+            tr.t("recover.entry", action=item.get("action", "-"), path=item.get("path", "-")) + "\n"
+        )
+    if data.get("state") == "committed":
+        sys.stdout.write(tr.t("recover.committed") + "\n")
+    if data.get("write"):
+        if data.get("state") == "committed":
+            sys.stdout.write(tr.t("recover.cleaned") + "\n")
+        else:
+            sys.stdout.write(
+                tr.t(
+                    "recover.restored",
+                    restored=len(data.get("restored") or []),
+                    dirs=len(data.get("removed_dirs") or []),
+                )
+                + "\n"
+            )
+    elif data.get("state") == "committed":
+        sys.stdout.write(tr.t("recover.plan_cleanup") + "\n")
+    else:
+        sys.stdout.write(
+            tr.t(
+                "recover.plan",
+                restored=len(data.get("would_restore") or []),
+                dirs=len(data.get("would_remove_dirs") or []),
+            )
+            + "\n"
+        )
 
 
 def _emit_upgrade_plan(data, tr: Translator) -> None:
@@ -1309,6 +1361,14 @@ def main(argv: Optional[List[str]] = None) -> int:
             except ServiceNotImplemented:
                 sys.stderr.write("agents-kit: %s\n" % tr.t("err.not_implemented", command="dev"))
                 return 2
+
+        if command == "recover":
+            data = recover_transaction(repo, write=bool(getattr(args, "write", False)))
+            if args.as_json:
+                _print_json(data)
+            else:
+                _emit_recover_result(data, tr)
+            return 0
 
         if command == "upgrade":
             dry_run = bool(getattr(args, "dry_run", False))

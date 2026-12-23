@@ -21,4 +21,4 @@ ADR-0020 保持各工作区成员的 `.agents/memorys/` 仅在本地可写，祖
 - 用户获得显式、确定且幂等的方式把根/祖先共享记忆传播到子节点，或将子节点记忆向上/横向 promote，同时保留本地所有权与默认只读摘要。
 - copy 覆盖必须 `--force`；冲突 fail-closed；写入事务化并受 guard 保护；源成员不被修改。
 - 默认 `workspace list/check/sync` 行为与单项目记忆边界保持不变。
-- 剩余 backlog：工作区级 upgrade/lock 记账、上游 AGENTS worker 协调、跨进程死亡持久化崩溃日志。
+- 剩余 backlog：上游 AGENTS worker 协调（工作区级 upgrade/lock 记账已由 ADR-0042 实现；持久化崩溃恢复已由 ADR-0043 实现）。

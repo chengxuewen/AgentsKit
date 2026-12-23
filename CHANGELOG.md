@@ -17,6 +17,11 @@
   - 补充测试：profile 全工作流与 ADR-0034 技能矩阵、中文 AGENTS 分组顺序、workflow Phase Flow/fallback/无反引号畸形、门禁 self/dup/empty/invalid requires、workspace 继承 requires、ecosystem cache 输出/确定性/strict/BSD/风险上限；`ecosystem_scan.py` 拆分作为维护性后续记入 backlog。总计 150 tests。
 
 ### Changed
+- 持久化事务日志与崩溃恢复（ADR-0043，2026-12-23）：
+  - 重写 `agents_kit/transaction.py`：`ApplyTransaction` 在首次修改前把变更的写入/删除/账本路径快照到仓库内 `.cache/agents-kit/transaction/`（`journal.json` schema 1、`transaction_id`、`state: active|committed`、有序 `entries[]` 含 path/kind/file backup+mode+sha256+size/symlink link、`created_dirs[]` + `backup-N.bin`），备份与清单 fsync 后原子发布；`apply_plan`、单项目 `upgrade`、`workspace upgrade` 在写入前 prepare 全部路径，创建父目录前记录；捕获失败立即回滚并清理日志（内容已匹配跳过），回滚不完整保留 active 日志/备份；提交先持久化 committed 再清理；存在 active/残留日志时新写入事务退出 2 并提示恢复。
+  - 新增顶层 `recover [--write] [--json]`（默认只读规划）：校验 schema、安全相对路径、日志祖先非 symlink 及 active 备份大小/SHA-256；`--write` 逆序恢复文件/symlink/mode、移除空新建目录并清理日志；committed 日志仅清理；无清单孤立目录仅 `--write` 清理；清单/备份损坏或路径不安全退出 2 fail-closed 且不改文件；JSON 契约与中英文人类输出/帮助文档。
+  - `drift` 门禁与 `workspace check` 只读报告 `TRANSACTION_JOURNAL_PENDING`/`TRANSACTION_JOURNAL_INVALID`（成员路径带工作区前缀）；`status`/`doctor` 保持只读不变。
+  - 新增 ADR-0043 中英镜像与索引/风险条目；更新 PROTOCOL、CLI/配置参考、README、MANUAL、docs 02/03/04/05/06/08/12/13/14、ADR-0039/0041/0042 后续说明、i18n 与 memory；新增真实进程死亡恢复、committed 清理、损坏 fail-closed、孤立目录、check finding 与帮助测试（198 tests）。
 - 工作区升级与锁账本（ADR-0042，2026-12-23）：
   - 新增 `workspace lock [--write] [--json]`：默认只读规划，校验 manifest 后生成根 `.agents/workspace.lock` schema 1（`schema`/`kit_version`/`manifest_sha256`/有序 `members[]` 锁路径、存在性、sha256、版本）；`--write` 仅通过带 guard 的事务计划写入并遵循根 `forbidden_paths`；成员锁非法退出 2；纯源成员记录缺失锁。
   - `workspace check` 校验可选 `workspace.lock`（`WORKSPACE_LOCK_INVALID`/`WORKSPACE_LOCK_STALE`/`WORKSPACE_LOCK_DRIFT`），并对非根成员执行 lock/pack 账本与 pack 声明检查（finding 路径带工作区前缀）。

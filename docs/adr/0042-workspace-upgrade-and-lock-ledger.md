@@ -19,4 +19,4 @@ Multi-workspace member `.agents/kit.lock` and pack ledgers were only checked for
 
 - Workspaces can snapshot member lock state, detect member pack/lock drift and stale ledgers, and upgrade all initialized members plus the workspace ledger atomically with rollback.
 - Members remain in control of their own `.agents/` and locks; source-only members are skipped explicitly, incomplete initialization blocks with zero writes, and conflicts remain fail-closed with optional `.rej` candidates.
-- Remaining backlog: durable crash journal across process death, upstream AGENTS worker coordination and explicit template tracking outside the known registry.
+- Remaining backlog: upstream AGENTS worker coordination and explicit template tracking outside the known registry (durable crash journal across process death implemented by ADR-0043).

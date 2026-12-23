@@ -22,6 +22,7 @@ from ..config import (
 from ..gates.base import GateContext
 from ..gates.drift import (
     adapter_output_findings,
+    journal_findings,
     lock_findings,
     marker_findings,
     pack_declaration_findings,
@@ -506,7 +507,7 @@ def workspace_check(
     for member in selected:
         findings.extend(_member_gate_findings(model, member, resolve_memo))
         if member.id != model.root_id:
-            for finding in lock_findings(member.abs_path):
+            for finding in lock_findings(member.abs_path) + journal_findings(member.abs_path):
                 findings.append(
                     Finding(
                         finding.code,
@@ -579,6 +580,7 @@ def workspace_check(
             )
         )
         findings.extend(lock_findings(root_abs))
+        findings.extend(journal_findings(root_abs))
         if root_config is not None:
             findings.extend(pack_declaration_findings(root_abs, list(root_config.packs or [])))
         findings.extend(_workspace_lock_findings(root_abs, model))
@@ -1326,6 +1328,11 @@ def apply_workspace_upgrade(
 
     txn = ApplyTransaction(repo_abs)
     try:
+        txn.prepare(
+            [item.path for item in global_plan.files]
+            + [ws_dest for _member, ws_dest in delete_entries]
+            + [WORKSPACE_LOCK_REL]
+        )
         written = apply_plan(
             repo_abs, global_plan, forbidden_paths=root_forbidden, dry_run=False, transaction=txn
         )

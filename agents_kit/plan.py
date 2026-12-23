@@ -1,4 +1,4 @@
-"""RenderPlan application helpers (write path guarded, skeleton)."""
+"""RenderPlan application helpers (write path guarded, transactional)."""
 
 from __future__ import annotations
 
@@ -77,6 +77,19 @@ def plan_diff(repo: str, plan: RenderPlan) -> str:
     return "".join(chunks)
 
 
+def _file_change_needed(target: str, item) -> bool:
+    expected = item.content if isinstance(item.content, bytes) else item.content.encode("utf-8")
+    if not os.path.islink(target) and _read_bytes_or_none(target) == expected:
+        if item.mode is None:
+            return False
+        try:
+            if (os.stat(target).st_mode & 0o777) == (item.mode & 0o777):
+                return False
+        except OSError:
+            pass
+    return True
+
+
 def apply_plan(
     repo: str,
     plan: RenderPlan,
@@ -88,10 +101,11 @@ def apply_plan(
     """Apply a RenderPlan after guard checks; returns written relative paths.
 
     All targets are guard-checked before the first write so a refused write
-    never leaves a partially applied plan behind. Non-dry-run writes are
-    transactional: originals are snapshotted and restored if an IO/guard
-    failure interrupts the plan. Callers may pass a shared transaction to span
-    writes plus follow-up deletes and commit/rollback the whole operation.
+    never leaves a partially applied plan behind. Non-dry-run writes use a
+    durable write-ahead transaction: originals are fsynced to the repo-local
+    journal before mutation and restored on caught failures; process death
+    leaves a recoverable journal. Callers may pass a shared transaction to
+    span writes plus follow-up deletes and commit/rollback the whole operation.
     """
     forbidden = list(forbidden_paths or [])
     targets = []
@@ -104,48 +118,43 @@ def apply_plan(
             kind = "symlink" if item.policy == "symlink" else "file"
             raise GuardError("refusing to replace directory with %s: %s" % (kind, item.path))
         targets.append((item, target))
+    actions = []
+    for item, target in targets:
+        if item.policy == "symlink":
+            if os.path.islink(target) and os.readlink(target) == item.content:
+                continue
+        elif not _file_change_needed(target, item):
+            continue
+        actions.append((item, target))
+    if dry_run:
+        return [item.path for item, _target in actions]
+    if not actions:
+        return []
     own_transaction = transaction is None
-    txn = None if dry_run else (transaction if transaction is not None else ApplyTransaction(repo))
+    txn = transaction if transaction is not None else ApplyTransaction(repo)
     written: List[str] = []
     try:
-        for item, target in targets:
+        txn.prepare([item.path for item, _target in actions])
+        for item, target in actions:
             if item.policy == "symlink":
-                if os.path.islink(target) and os.readlink(target) == item.content:
-                    continue
-                if dry_run:
-                    written.append(item.path)
-                    continue
-                assert txn is not None
                 txn.write_symlink(item.path, item.content)
                 written.append(item.path)
                 if emit:
                     emit("linked %s" % item.path)
                 continue
             expected = item.content if isinstance(item.content, bytes) else item.content.encode("utf-8")
-            if not os.path.islink(target) and _read_bytes_or_none(target) == expected:
-                if item.mode is None:
-                    continue
-                try:
-                    if (os.stat(target).st_mode & 0o777) == (item.mode & 0o777):
-                        continue
-                except OSError:
-                    pass
-            if dry_run:
-                written.append(item.path)
-                continue
-            assert txn is not None
             txn.write_bytes(item.path, expected, mode=item.mode)
             written.append(item.path)
             if emit:
                 emit("wrote %s" % item.path)
     except BaseException as exc:
-        if own_transaction and txn is not None:
+        if own_transaction:
             errors = txn.rollback()
             if errors:
                 raise OSError(
                     "apply failed: %s; rollback incomplete: %s" % (exc, "; ".join(errors))
                 )
         raise
-    if own_transaction and txn is not None:
+    if own_transaction:
         txn.commit()
     return written

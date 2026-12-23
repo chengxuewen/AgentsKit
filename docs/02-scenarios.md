@@ -48,6 +48,7 @@ agents-kit check
 ```
 
 - `upgrade` provides a read-only hash-based 3-way plan (`--dry-run`), strict fail-closed apply of clean plans (conflicts/unavailable packs block with zero writes) and opt-in `--write-rejects` `.rej` candidates (ADR-0039) for packs and mapped `lock.files` template targets; unknown `lock.files` paths fail closed. `packs install --declared` remains the direct current-kit refresh path.
+- Interrupted multi-file writes leave a durable journal under `.cache/agents-kit/transaction/`; `check` reports `TRANSACTION_JOURNAL_PENDING` and `agents-kit recover` (plan by default, `--write` restores) handles crash recovery (ADR-0043).
 - Generated changes and `kit.lock` are committed together for review/rollback.
 
 ## Scenario 3: Adopting Existing Repos
