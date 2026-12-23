@@ -97,7 +97,7 @@ Constraints: submodule owns its source; parent owns its host declarations and ge
 ## Scenario 6: Worktrees and Nested Projects
 
 - **Worktrees**: `agents-kit check --worktrees` validates generated layers across all registered Git worktrees of the repo (JSON returns per-worktree results and flattened findings), catching cases like missing `.mcp.json` in ms_rtc `deck`; `sync --worktrees` runs sync sequentially in each worktree (preview with `--dry-run --diff`). Memory stays committed as today, no lock service.
-- **Nested projects (MSRCS)**: `agents-kit check --nested` remains the lightweight read-only report; explicit multi-level collaboration uses `.agents/workspace.json` plus `agents-kit workspace init` / `workspace adopt --check/--write` / `validate/check/sync` (adopt discovers nested real `.agents/` members without overwriting existing manifests; root owns aggregated generated layer, children stay read-only).
+- **Nested projects (MSRCS)**: `agents-kit check --nested` remains the lightweight read-only report; explicit multi-level collaboration uses `.agents/workspace.json` plus `agents-kit workspace init` / `workspace adopt --check/--write` / `lock --write` / `upgrade` / `promote-memory --from --to --files --write` / `validate/check/sync` (adopt discovers nested real `.agents/` members without overwriting existing manifests; lock snapshots member lock state in root `.agents/workspace.lock`; upgrade atomically upgrades initialized members and refreshes the ledger with fail-closed blocked members and `.rej` candidates; promote-memory is the only explicit memory copy/merge path with plan-by-default/conflict fail-closed; root owns aggregated generated layer, children stay read-only for default sync).
 
 ## Scenario 7: Offline / Intranet Hosts
 

@@ -21,12 +21,17 @@ from .services.mcp import collect_mcp_list, collect_mcp_status, set_mcp_enabled
 from .services.cache import install_cache
 from .services.packs import collect_pack_info, collect_packs_list, run_packs_install
 from .services.workspace import (
+    apply_workspace_upgrade,
+    plan_workspace_upgrade,
     workspace_adopt,
     workspace_check,
     workspace_init,
     workspace_list,
+    workspace_lock,
+    workspace_promote_memory,
     workspace_sync,
     workspace_validate,
+    write_workspace_upgrade_rejects,
 )
 from .services.status import collect_status
 from .services.stub import ServiceNotImplemented, not_implemented
@@ -214,14 +219,16 @@ def build_parser(tr: Translator) -> argparse.ArgumentParser:
         dest="workspace_command", metavar="<action>", title=tr.t("help.actions")
     )
 
-    def add_ws_action(name: str, help_key: str):
-        action = ws_sub.add_parser(
-            name,
-            help=tr.t(help_key),
-            description=tr.t(help_key),
-            formatter_class=_Formatter,
-            add_help=False,
-        )
+    def add_ws_action(name: str, help_key: str, epilog_key: str = None):
+        kwargs = {
+            "help": tr.t(help_key),
+            "description": tr.t(help_key),
+            "formatter_class": _Formatter,
+            "add_help": False,
+        }
+        if epilog_key:
+            kwargs["epilog"] = tr.t(epilog_key)
+        action = ws_sub.add_parser(name, **kwargs)
         action.add_argument("-h", "--help", action="help", help=tr.t("arg.help"))
         _add_common(action, suppress=True, tr=tr, compact=True)
         return action
@@ -236,6 +243,23 @@ def build_parser(tr: Translator) -> argparse.ArgumentParser:
     p_ws_adopt.add_argument("--id", dest="workspace_id", default=None, help=tr.t("arg.workspace_id"))
     p_ws_adopt.add_argument("--inherit", default=None, help=tr.t("arg.workspace_inherit"))
     p_ws_adopt.add_argument("--json", dest="as_json", action="store_true", help=tr.t("arg.json"))
+    p_ws_promote = add_ws_action("promote-memory", "workspace.action.promote_memory")
+    p_ws_promote.add_argument("--from", dest="source_member", default=None, help=tr.t("arg.workspace_from"))
+    p_ws_promote.add_argument("--to", dest="target_member", default=None, help=tr.t("arg.workspace_to"))
+    p_ws_promote.add_argument("--files", default=None, help=tr.t("arg.workspace_memory_files"))
+    p_ws_promote.add_argument("--mode", default="merge", help=tr.t("arg.workspace_memory_mode"))
+    p_ws_promote.add_argument("--force", action="store_true", help=tr.t("arg.workspace_force"))
+    p_ws_promote.add_argument("--write", action="store_true", help=tr.t("arg.workspace_write"))
+    p_ws_promote.add_argument("--diff", action="store_true", help=tr.t("arg.diff"))
+    p_ws_promote.add_argument("--json", dest="as_json", action="store_true", help=tr.t("arg.json"))
+    p_ws_lock = add_ws_action("lock", "workspace.action.lock")
+    p_ws_lock.add_argument("--write", action="store_true", help=tr.t("arg.workspace_write"))
+    p_ws_lock.add_argument("--json", dest="as_json", action="store_true", help=tr.t("arg.json"))
+    p_ws_upgrade = add_ws_action("upgrade", "workspace.action.upgrade", "epilog.workspace_upgrade")
+    p_ws_upgrade.add_argument("--to", dest="to_version", default=None, help=tr.t("arg.to_version"))
+    p_ws_upgrade.add_argument("--dry-run", action="store_true", help=tr.t("arg.dry_run"))
+    p_ws_upgrade.add_argument("--write-rejects", dest="write_rejects", action="store_true", help=tr.t("arg.write_rejects"))
+    p_ws_upgrade.add_argument("--json", dest="as_json", action="store_true", help=tr.t("arg.json"))
     p_ws_list = add_ws_action("list", "workspace.action.list")
     p_ws_list.add_argument("--json", dest="as_json", action="store_true", help=tr.t("arg.json"))
     p_ws_list.add_argument("--node", default=None, help=tr.t("arg.workspace_node"))
@@ -348,6 +372,158 @@ def _emit_sync_result(data, tr: Translator, show_diff: bool = False, prune: bool
         sys.stdout.write(tr.t("msg.cache_pruned", path=path) + "\n")
     for path in data.get("cache_would_prune") or []:
         sys.stdout.write(tr.t("msg.cache_would_prune", path=path) + "\n")
+
+
+def _emit_workspace_lock(data, tr: Translator) -> None:
+    sys.stdout.write(tr.t("workspace.lock_title", path=data["lock_path"]) + "\n")
+    for member in data.get("members") or []:
+        sys.stdout.write(
+            tr.t(
+                "workspace.lock_member",
+                id=member.get("id", "-"),
+                path=member.get("path", "-"),
+                present=tr.t("yes") if member.get("lock_present") else tr.t("no"),
+                version=member.get("kit_version") or "-",
+            )
+            + "\n"
+        )
+    for path in data.get("written") or []:
+        sys.stdout.write(tr.t("msg.wrote", path=path) + "\n")
+    for path in data.get("would_write") or []:
+        sys.stdout.write(tr.t("msg.would_write", path=path) + "\n")
+    if not data.get("written") and not data.get("would_write"):
+        sys.stdout.write(tr.t("workspace.lock_no_changes") + "\n")
+
+
+def _emit_workspace_upgrade_plan(data, tr: Translator) -> None:
+    sys.stdout.write(tr.t("workspace.upgrade_title", repo=data["repo"]) + "\n")
+    sys.stdout.write(
+        tr.t(
+            "workspace.upgrade_versions",
+            tool=data["tool_version"],
+            target=data["target_version"],
+        )
+        + "\n"
+    )
+    if data.get("dev_mode"):
+        sys.stdout.write(tr.t("upgrade.dev_mode") + "\n")
+    summary = ", ".join(
+        "%s=%d" % (name, int(data["counts"].get(name, 0))) for name in ACTION_ORDER
+    )
+    sys.stdout.write(tr.t("upgrade.counts", value=summary) + "\n")
+    for member in data.get("members") or []:
+        line = tr.t(
+            "workspace.upgrade_member",
+            id=member.get("id", "-"),
+            path=member.get("path", "-"),
+            status=member.get("status", "-"),
+        )
+        if member.get("reason"):
+            line += " - %s" % member["reason"]
+        sys.stdout.write(line + "\n")
+        for item in member.get("actions") or []:
+            if item.get("action") == "unchanged":
+                continue
+            action_line = "  %-16s %s" % (
+                item.get("action"),
+                (
+                    item.get("path", "")
+                    if member.get("path", ".") == "."
+                    else member.get("path", ".").rstrip("/") + "/" + item.get("path", "")
+                ),
+            )
+            if item.get("pack"):
+                action_line += " [%s]" % item["pack"]
+            elif item.get("source") == "template":
+                action_line += " [%s]" % tr.t("upgrade.template")
+            if item.get("reason"):
+                action_line += " - %s" % item["reason"]
+            sys.stdout.write(action_line + "\n")
+    if not any(item.get("action") != "unchanged" for item in data.get("actions") or []):
+        sys.stdout.write(tr.t("upgrade.no_changes") + "\n")
+    if data.get("unavailable_packs"):
+        sys.stdout.write(
+            tr.t("upgrade.unavailable_packs", value=", ".join(data["unavailable_packs"])) + "\n"
+        )
+    sys.stdout.write(tr.t("upgrade.conflicts", count=len(data.get("conflicts") or [])) + "\n")
+    if data.get("sync_after_apply"):
+        sys.stdout.write(tr.t("workspace.upgrade_next_sync") + "\n")
+
+
+def _emit_workspace_upgrade_apply(data, tr: Translator) -> None:
+    sys.stdout.write(tr.t("workspace.upgrade_apply_title", repo=data["repo"]) + "\n")
+    if not data.get("applied"):
+        for item in data.get("conflicts") or []:
+            line = "  conflict         %s" % item.get("path", "")
+            if item.get("reason"):
+                line += " - %s" % item["reason"]
+            sys.stdout.write(line + "\n")
+        for item in data.get("blocked") or []:
+            sys.stdout.write(
+                "  blocked          %s - %s" % (item.get("id", ""), item.get("reason", ""))
+                + "\n"
+            )
+        if data.get("unavailable_packs"):
+            sys.stdout.write(
+                tr.t("upgrade.unavailable_packs", value=", ".join(data["unavailable_packs"])) + "\n"
+            )
+        sys.stdout.write(
+            tr.t(
+                "workspace.upgrade_blocked",
+                conflicts=len(data.get("conflicts") or []),
+                blocked=len(data.get("blocked") or []),
+                unavailable=len(data.get("unavailable_packs") or []),
+            )
+            + "\n"
+        )
+        return
+    for path in data.get("written") or []:
+        sys.stdout.write(tr.t("msg.wrote", path=path) + "\n")
+    for path in data.get("deleted") or []:
+        sys.stdout.write(tr.t("upgrade.deleted", path=path) + "\n")
+    sys.stdout.write(
+        tr.t(
+            "workspace.upgrade_applied",
+            written=len(data.get("written") or []),
+            deleted=len(data.get("deleted") or []),
+            lock=tr.t("yes") if data.get("workspace_lock_updated") else tr.t("no"),
+        )
+        + "\n"
+    )
+    if data.get("sync_after_apply"):
+        sys.stdout.write(tr.t("workspace.upgrade_next_sync") + "\n")
+
+
+def _emit_workspace_upgrade_rejects(data, tr: Translator) -> None:
+    sys.stdout.write(tr.t("workspace.upgrade_rejects_title", repo=data["repo"]) + "\n")
+    rejects = data.get("rejects") or []
+    skipped = data.get("rejects_skipped") or []
+    if not rejects and not skipped:
+        sys.stdout.write(tr.t("upgrade.no_rejects") + "\n")
+    for item in rejects:
+        sys.stdout.write(
+            tr.t(
+                "upgrade.reject_written",
+                path=item.get("path", ""),
+                reject=item.get("reject_path", ""),
+            )
+            + "\n"
+        )
+    for item in skipped:
+        sys.stdout.write(
+            tr.t(
+                "upgrade.reject_skipped",
+                path=item.get("path", ""),
+                reason=item.get("reason", ""),
+            )
+            + "\n"
+        )
+    if data.get("unavailable_packs"):
+        sys.stdout.write(
+            tr.t("upgrade.unavailable_packs", value=", ".join(data["unavailable_packs"])) + "\n"
+        )
+    if data.get("conflicts"):
+        sys.stdout.write(tr.t("upgrade.next_after_rejects", target=data["target_version"]) + "\n")
 
 
 def _emit_upgrade_plan(data, tr: Translator) -> None:
@@ -731,6 +907,109 @@ def main(argv: Optional[List[str]] = None) -> int:
                     for line in _human_findings(data.get("findings") or [], tr):
                         sys.stdout.write(line + "\n")
                 return 0 if data.get("valid", True) else 1
+            if action == "promote-memory":
+                data = workspace_promote_memory(
+                    repo,
+                    tr,
+                    source_member=getattr(args, "source_member", None),
+                    target_member=getattr(args, "target_member", None),
+                    files=getattr(args, "files", None),
+                    mode=getattr(args, "mode", "merge"),
+                    force=bool(getattr(args, "force", False)),
+                    write=bool(getattr(args, "write", False)),
+                    show_diff=bool(getattr(args, "diff", False)),
+                )
+                if args.as_json:
+                    _print_json(data)
+                else:
+                    if args.diff and data.get("diff"):
+                        sys.stdout.write(data["diff"])
+                        if not data["diff"].endswith("\n"):
+                            sys.stdout.write("\n")
+                    sys.stdout.write(
+                        tr.t(
+                            "workspace.promote_title",
+                            source=data.get("from", "-"),
+                            target=data.get("to", "-"),
+                            mode=data.get("mode", "merge"),
+                        )
+                        + "\n"
+                    )
+                    for item in data.get("files") or []:
+                        line = tr.t(
+                            "workspace.promote_file",
+                            action=item.get("action", "-"),
+                            path=item.get("target_path", "-"),
+                        )
+                        if item.get("reason"):
+                            line += " - %s" % item["reason"]
+                        sys.stdout.write(line + "\n")
+                    if data.get("conflicts"):
+                        sys.stdout.write(
+                            tr.t("workspace.promote_conflicts", count=len(data["conflicts"])) + "\n"
+                        )
+                    for path in data.get("written") or []:
+                        sys.stdout.write(tr.t("msg.wrote", path=path) + "\n")
+                    for path in data.get("would_write") or []:
+                        sys.stdout.write(tr.t("msg.would_write", path=path) + "\n")
+                    if data.get("ok") and not data.get("written") and not data.get("would_write"):
+                        sys.stdout.write(tr.t("workspace.promote_no_changes") + "\n")
+                    if data.get("ok") and data.get("applied"):
+                        sys.stdout.write(tr.t("workspace.promote_next_done", node=data.get("to", "-")) + "\n")
+                    elif data.get("ok") and data.get("would_write"):
+                        sys.stdout.write(tr.t("workspace.promote_next_write", node=data.get("to", "-")) + "\n")
+                return 0 if data.get("ok") else 1
+            if action == "lock":
+                data = workspace_lock(
+                    repo,
+                    tr,
+                    write=bool(getattr(args, "write", False)),
+                )
+                if args.as_json:
+                    _print_json(data)
+                else:
+                    _emit_workspace_lock(data, tr)
+                return 0
+            if action == "upgrade":
+                dry_run = bool(getattr(args, "dry_run", False))
+                write_rejects = bool(getattr(args, "write_rejects", False))
+                if dry_run and write_rejects:
+                    raise ConfigError(tr.t("err.upgrade_write_rejects_dry_run"))
+                if dry_run:
+                    data = plan_workspace_upgrade(
+                        repo,
+                        tr,
+                        to_version=getattr(args, "to_version", None),
+                        dev_mode=(info.source == "dev"),
+                    )
+                    if args.as_json:
+                        _print_json(data)
+                    else:
+                        _emit_workspace_upgrade_plan(data, tr)
+                    return 0 if data.get("ok") else 1
+                if write_rejects:
+                    data = write_workspace_upgrade_rejects(
+                        repo,
+                        tr,
+                        to_version=getattr(args, "to_version", None),
+                        dev_mode=(info.source == "dev"),
+                    )
+                    if args.as_json:
+                        _print_json(data)
+                    else:
+                        _emit_workspace_upgrade_rejects(data, tr)
+                    return 0
+                data = apply_workspace_upgrade(
+                    repo,
+                    tr,
+                    to_version=getattr(args, "to_version", None),
+                    dev_mode=(info.source == "dev"),
+                )
+                if args.as_json:
+                    _print_json(data)
+                else:
+                    _emit_workspace_upgrade_apply(data, tr)
+                return 0 if data.get("applied") else 1
             if action == "list":
                 data = workspace_list(repo, tr, node_id=args.node)
                 if args.as_json:

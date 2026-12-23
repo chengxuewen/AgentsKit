@@ -166,5 +166,5 @@ agents-kit --repo /work/demo check --json
 - `init --memory` 对 MCP 后端会向 `.gitignore` 加入 `.cache/agents-kit/`（`markdown`/`none` 不修改 `.gitignore`）；使用缓存的已有项目需确保该路径被忽略。`sync` 只写 `.cache/agents-kit/memory/` 下的派生缓存/镜像/sidecar 文件，绝不写 `.agents/memorys/`。
 - 缓存/sidecar 故障降级到冷 Markdown `grep`/直接读取；`agents-kit check` 保持只读且不依赖缓存/外部引擎。冷源修改/删除后重建缓存，或再次 `sync` 刷新 Basic Memory 镜像。
 - `basic-memory` 仅将 `.agents/memorys/*.md` 镜像到可丢弃缓存工作区（跳过 secret-like/二进制/超大文件）；引擎绝不修改规范文件。`reme` 的冷源导入/配置属于外部手工步骤。
-- 工作区：各节点 `.agents/memorys/` 本地可写；祖先记忆在 `workspace list`/`workspace check --json` 仅只读摘要；不自动合并/跨节点写入。工作区源树拒绝 symlink（含 `.agents/memorys/` 与顶层 `.agents/*` 文件）；工作区根 memory 配置派生根生成层 MCP/router，并将非法根 targets/配置报告为 finding。
+- 工作区：各节点 `.agents/memorys/` 本地可写；祖先记忆在 `workspace list`/`workspace check --json` 仅只读摘要；不自动合并/跨节点复制。显式 `workspace promote-memory --from MEMBER --to MEMBER --files LIST [--mode merge|copy] [--force] [--write]` 是唯一 promote 路径（ADR-0041）：默认只读规划、幂等 merge 或强制 copy、冲突 fail-closed 零写入、带 guard 事务仅写目标记忆。工作区源树拒绝 symlink（含 `.agents/memorys/` 与顶层 `.agents/*` 文件）；工作区根 memory 配置派生根生成层 MCP/router，并将非法根 targets/配置报告为 finding。
 - 测试：`tests/test_memory_integration.py` 与 `tests/test_memory_cache.py`；决策：[ADR-0026](adr/0026-memory-architecture.md)、[ADR-0027](adr/0027-minimal-memory-backend-integration.md)。

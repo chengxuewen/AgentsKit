@@ -45,4 +45,6 @@
 | [0039](0039-upgrade-plan-and-3way-contract.md) | Accepted（规划 + 写入/rejects + 已映射/已记录 `lock.files` 模板已实现） | 显式升级契约：运行产物版本断言、只读哈希三方规划、严格 fail-closed 写入（冲突零写入）、显式 `--write-rejects` `.rej` 候选、dev 护栏；已知 `lock.files` 模板目标已映射并由非 dev `packs install` 记录（未知路径 fail-closed；未匹配模板保持不受管理）；可捕获写入失败时事务备份回滚 |
 
 | [0040](0040-workspace-init-and-adopt.md) | Accepted（ADR-0020 后续） | 工作区引导：仅根成员 `workspace init`；默认只读的发现式 `workspace adopt` 仅写入 `.agents/workspace.json`，为嵌套真实 `.agents/` 成员生成确定 id/父级/默认全继承，跳过 symlink 源，不覆盖已有 manifest |
+| [0041](0041-workspace-memory-promotion.md) | Accepted（ADR-0020 后续） | 显式 `workspace promote-memory --from --to --files [--mode merge\|copy] [--force] [--write]`：默认规划、幂等 merge/copy、冲突 fail-closed、带 guard 事务写目标成员记忆；默认工作区摘要保持只读 |
+| [0042](0042-workspace-upgrade-and-lock-ledger.md) | Accepted（ADR-0020/0039/0041 后续） | `workspace lock` 根 `.agents/workspace.lock` 快照；`workspace check` 成员 lock/pack 漂移与账本 stale/drift 检查；跨已初始化成员原子 `workspace upgrade`（事务回滚、带工作区前缀 `.rej` 候选） |
 新增 ADR 使用 `NNNN-title.md`，包含：状态、背景、决策、后果。

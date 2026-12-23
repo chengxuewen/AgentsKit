@@ -147,7 +147,7 @@ python3 -m agents_kit --repo /path/to/parent check --json \
 - P-mode 路径相对 `--repo` 解析（或绝对路径）。
 - MCP 合并顺序：catalog 默认 < 项目 `<source>/mcp.json` < 父仓 `<target-root>/.agents/mcp.json` 覆盖。
 - 父仓拥有 `--target-root` 下的生成产物；绝不写入子模块源 `.agents/`。
-- P-mode 渲染 MCP 与启用宿主 adapter 到目标根；子模块源 `.agents/` 保持只读。显式多级子模块/嵌套工作区请使用 `agents-kit workspace init`（仅根）或 `workspace adopt --check/--write`（发现嵌套真实 `.agents/` 成员）配合 `.agents/workspace.json`，无需串联 P-mode 参数。
+- P-mode 渲染 MCP 与启用宿主 adapter 到目标根；子模块源 `.agents/` 保持只读。显式多级子模块/嵌套工作区请使用 `agents-kit workspace init`（仅根）、`workspace adopt --check/--write`（发现嵌套真实 `.agents/` 成员）、`workspace lock --write`（根成员锁账本）、`workspace upgrade`（原子成员升级/账本刷新）或 `workspace promote-memory`（显式记忆合并/复制）配合 `.agents/workspace.json`，无需串联 P-mode 参数。
 
 ### 开发态覆盖已安装 / 项目入口
 
@@ -202,7 +202,7 @@ python3 -m agents_kit --lang zh-CN --help
 | `check` 报治理 finding | 按 finding 的 code/path 修复；门禁覆盖 MCP 与轻量 skills/rules/memory/drift（含 adapter 漂移/陈旧、根 marker 内容与 pack 账本），`--nested` 仅报告嵌套项目；`upgrade` 可规划/写入升级与显式 rejects（packs + 已映射 `lock.files` 模板；未知 `lock.files` fail-closed） |
 | `packs install` 冲突（退出 1） | 已有文件与预设内容不同、由其他 pack 管理，或目标是 symlink/目录；冲突 fail-closed 不写任何文件；先检查报告路径（symlink/目录与跨 pack 冲突不可强制） |
 | `ADAPTER_STALE` | kit 生成宿主产物不再有 `.agents/` 源对应；确认后运行 `sync --prune` 或 `workspace sync --prune` |
-| `WORKSPACE_*` 错误 | 修复 `.agents/workspace.json` 成员/路径/父级/循环/深度或报告的聚合冲突；可用 `workspace init` 或 `workspace adopt --check`/`--write` 引导（绝不覆盖已有 manifest）；`workspace validate` 给出准确 code/path；校验通过前 `workspace sync` 拒绝写入 |
+| `WORKSPACE_*` 错误 | 修复 `.agents/workspace.json` 成员/路径/父级/循环/深度或报告的聚合冲突；可用 `workspace init` 或 `workspace adopt --check`/`--write` 引导（绝不覆盖已有 manifest）；通过 `workspace lock --write` 或 `workspace upgrade` 刷新根 `.agents/workspace.lock`；共享记忆仅通过显式 `workspace promote-memory`（默认规划、`--write` 应用、copy 覆盖需 `--force`）；`workspace validate` 给出准确 code/path；校验通过前 `workspace sync` 拒绝写入 |
 | `ADAPTER_DRIFT` / `ADAPTER_GENERATED_MISSING` | 宿主 adapter 生成物不一致或缺失；修改 `.agents/` 源（或 `targets.json` 的路径/投递方式）后运行 `sync` |
 | `sync`/`check` 在 checkout 可用，复制独立 pyz/wheel 后失败 | 使用当前 `scripts/build_release.py`/`pip wheel` 重新构建（已内嵌资产）；检查 `AGENTS_KIT_ASSETS` 是否指向了过期/不完整目录 |
 | `AGENTS_KIT_FORBID_DEV=1` 报错（退出 2） | 取消 `AGENTS_KIT_DEV`/`AGENTS_KIT_BIN`/`--kit-bin`；CI/生产策略禁止覆盖 |

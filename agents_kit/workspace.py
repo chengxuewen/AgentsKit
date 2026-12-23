@@ -15,7 +15,9 @@ from .mcp import DEFAULT_LAUNCHER, McpConfig, load_mcp_config, merge_server_dict
 from .model import Finding
 
 WORKSPACE_REL = ".agents/workspace.json"
+WORKSPACE_LOCK_REL = ".agents/workspace.lock"
 WORKSPACE_SCHEMA = 1
+WORKSPACE_LOCK_SCHEMA = 1
 MAX_DEPTH = 16
 SURFACES = ("mcp", "rules", "skills", "agents", "teams")
 MEMBER_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")

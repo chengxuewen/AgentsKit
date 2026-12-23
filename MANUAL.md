@@ -73,6 +73,9 @@ agents-kit check              # read-only gates (MCP + adapter drift + lightweig
 agents-kit check --json        # CI / full local check; findings as JSON
 agents-kit workspace init      # create root-only .agents/workspace.json manifest
 agents-kit workspace adopt --write  # discover nested real .agents/ members and write manifest
+agents-kit workspace lock --write  # record root .agents/workspace.lock member-lock snapshot
+agents-kit workspace upgrade --dry-run  # plan workspace-wide member upgrades and ledger refresh
+agents-kit workspace promote-memory --from root --to child --files status --write  # explicit memory promotion
 agents-kit workspace list      # explicit multi-workspace members/inheritance/memory summaries
 agents-kit workspace check --json  # workspace member gates + root generated-layer drift
 agents-kit workspace sync      # render root generated layer from aggregated workspace sources
@@ -191,7 +194,7 @@ Zero third-party dependencies; code must stay compatible with Python 3.8+.
 
 ### 2.2 Overriding installed versions (no lock change, no reinstall)
 
-`--repo PATH` selects the target project/workspace root (default cwd; absolute/relative, must be a directory; accepted before or after subcommands). It is not a P-mode path override (`--source`/`--target-root`/`--targets` are used by `sync`/`check` for single-hop submodule layouts) and does not replace `AGENTS_KIT_DEV` (which chooses which AgentsKit implementation runs). Multi-level submodule/nested workspaces use `<root>/.agents/workspace.json` with `agents-kit workspace init/adopt/list/validate/check/sync`: `init` creates a root-only manifest, read-only-by-default `adopt --write` discovers nested real `.agents/` members (never overwrites an existing manifest), children stay read-only, the root owns the aggregated generated layer, and ancestor memory is exposed only as read-only excerpts. `-h`/`--help` explains this in English and zh-CN.
+`--repo PATH` selects the target project/workspace root (default cwd; absolute/relative, must be a directory; accepted before or after subcommands). It is not a P-mode path override (`--source`/`--target-root`/`--targets` are used by `sync`/`check` for single-hop submodule layouts) and does not replace `AGENTS_KIT_DEV` (which chooses which AgentsKit implementation runs). Multi-level submodule/nested workspaces use `<root>/.agents/workspace.json` with `agents-kit workspace init/adopt/lock/upgrade/promote-memory/list/validate/check/sync`: `init` creates a root-only manifest, read-only-by-default `adopt --write` discovers nested real `.agents/` members (never overwrites an existing manifest), plan-by-default `lock --write` records root `.agents/workspace.lock`, explicit `workspace upgrade` atomically upgrades initialized members and refreshes the ledger (non-dev apply; source-only skipped; incomplete members block; `.rej` candidates available), explicit `promote-memory --write` merges/copies selected memory files to a target member (plan default; copy overwrites require `--force`; conflicts fail closed), children stay read-only for default workspace sync, the root owns the aggregated generated layer, `workspace check` verifies member lock/pack drift and ledger consistency, and ancestor memory is exposed only as read-only excerpts unless explicitly promoted. `-h`/`--help` explains this in English and zh-CN.
 
 ```bash
 # Operate on any onboarded project directly from source (global --repo)

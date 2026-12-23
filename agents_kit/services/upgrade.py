@@ -516,21 +516,8 @@ def _write_result_base(plan: Dict[str, Any], mode: str) -> Dict[str, Any]:
     return result
 
 
-def apply_upgrade(
-    repo: str,
-    tr: Translator,
-    to_version: Optional[str] = None,
-    dev_mode: bool = False,
-) -> Dict[str, Any]:
-    """Apply a clean upgrade plan atomically (fail closed on conflicts/dev)."""
-    if dev_mode:
-        raise ConfigError(tr.t("err.upgrade_dev_refused"))
-    plan, context = _build_plan(repo, tr, to_version=to_version, dev_mode=False)
-    result = _write_result_base(plan, "apply")
-    result["lock_updated"] = False
-    result["targets_updated"] = False
-    if not plan["ok"]:
-        return result
+def _prepare_apply(plan: Dict[str, Any], context: Dict[str, Any]) -> Dict[str, Any]:
+    """Build the guarded RenderPlan/delete list for a clean upgrade plan."""
     repo_abs = context["repo_abs"]
     targets_cfg = context["targets_cfg"]
     lock = context["lock"]
@@ -621,19 +608,49 @@ def apply_upgrade(
     if plan["version_updates"]["lock"]:
         lock.kit_version = plan["target_version"]
     lock_text = dump_json(lock.to_dict())
-    lock_rel = result["lock_path"]
+    lock_rel = LOCK_REL.replace(os.sep, "/")
     write_plan.files.append(PlannedFile(lock_rel, lock_text, source="upgrade", policy="replace"))
+    targets_rel = context["targets_rel"]
     if plan["version_updates"]["targets"]:
         raw_targets = dict(targets_cfg.raw)
         raw_targets["kit_version"] = plan["target_version"]
         write_plan.files.append(
             PlannedFile(
-                result["targets_path"],
+                targets_rel,
                 dump_json(raw_targets),
                 source="upgrade",
                 policy="replace",
             )
         )
+    return {
+        "write_plan": write_plan,
+        "delete_paths": sorted(delete_paths),
+        "lock_rel": lock_rel,
+        "targets_rel": targets_rel,
+        "forbidden": forbidden,
+    }
+
+
+def apply_upgrade(
+    repo: str,
+    tr: Translator,
+    to_version: Optional[str] = None,
+    dev_mode: bool = False,
+) -> Dict[str, Any]:
+    """Apply a clean upgrade plan atomically (fail closed on conflicts/dev)."""
+    if dev_mode:
+        raise ConfigError(tr.t("err.upgrade_dev_refused"))
+    plan, context = _build_plan(repo, tr, to_version=to_version, dev_mode=False)
+    result = _write_result_base(plan, "apply")
+    result["lock_updated"] = False
+    result["targets_updated"] = False
+    if not plan["ok"]:
+        return result
+    repo_abs = context["repo_abs"]
+    prepared = _prepare_apply(plan, context)
+    write_plan = prepared["write_plan"]
+    delete_paths = prepared["delete_paths"]
+    forbidden = prepared["forbidden"]
 
     txn = ApplyTransaction(repo_abs)
     try:
@@ -641,7 +658,7 @@ def apply_upgrade(
             repo_abs, write_plan, forbidden_paths=forbidden, dry_run=False, transaction=txn
         )
         deleted: List[str] = []
-        for dest in sorted(delete_paths):
+        for dest in delete_paths:
             target = check_write_target(repo_abs, dest, forbidden)
             if os.path.islink(target) or not os.path.isfile(target):
                 raise GuardError("refusing to delete non-regular file: %s" % dest)
@@ -661,9 +678,40 @@ def apply_upgrade(
     result["applied"] = True
     result["written"] = written
     result["deleted"] = deleted
-    result["lock_updated"] = lock_rel in written
-    result["targets_updated"] = result["targets_path"] in written
+    result["lock_updated"] = prepared["lock_rel"] in written
+    result["targets_updated"] = prepared["targets_rel"] in written
     return result
+
+
+def _build_reject_plan(repo_abs: str, plan: Dict[str, Any], context: Dict[str, Any]):
+    """Build the RenderPlan/report for opt-in .rej candidates."""
+    desired = context["desired"]
+    generic_desired = context["generic_desired"]
+    reject_plan = RenderPlan()
+    reject_map: List[Dict[str, str]] = []
+    skipped: List[Dict[str, str]] = []
+    for item in plan["conflicts"]:
+        dest = item["path"]
+        info = desired.get(dest) or generic_desired.get(dest)
+        if info is None:
+            skipped.append({"path": dest, "reason": "no target content available"})
+            continue
+        local = _local_state(repo_abs, dest)
+        if local["kind"] in ("symlink", "directory", "escape", "unreadable", "other"):
+            skipped.append({"path": dest, "reason": "target path is not a regular local file"})
+            continue
+        rej_path = dest + ".rej"
+        reject_plan.files.append(
+            PlannedFile(
+                rej_path,
+                info.get("content", b""),
+                source="upgrade-reject",
+                policy="replace",
+                mode=info.get("mode"),
+            )
+        )
+        reject_map.append({"path": dest, "reject_path": rej_path})
+    return reject_plan, reject_map, skipped
 
 
 def write_upgrade_rejects(
@@ -681,37 +729,10 @@ def write_upgrade_rejects(
     result["rejects_skipped"] = []
     repo_abs = context["repo_abs"]
     targets_cfg = context["targets_cfg"]
-    desired = context["desired"]
-    generic_desired = context["generic_desired"]
     forbidden = list(targets_cfg.forbidden_paths or [])
-    reject_plan = RenderPlan()
-    reject_map: List[Dict[str, str]] = []
-    for item in plan["conflicts"]:
-        dest = item["path"]
-        info = desired.get(dest) or generic_desired.get(dest)
-        if info is None:
-            result["rejects_skipped"].append(
-                {"path": dest, "reason": "no target content available"}
-            )
-            continue
-        local = _local_state(repo_abs, dest)
-        if local["kind"] in ("symlink", "directory", "escape", "unreadable", "other"):
-            result["rejects_skipped"].append(
-                {"path": dest, "reason": "target path is not a regular local file"}
-            )
-            continue
-        rej_path = dest + ".rej"
-        reject_plan.files.append(
-            PlannedFile(
-                rej_path,
-                info.get("content", b""),
-                source="upgrade-reject",
-                policy="replace",
-                mode=info.get("mode"),
-            )
-        )
-        reject_map.append({"path": dest, "reject_path": rej_path})
+    reject_plan, reject_map, skipped = _build_reject_plan(repo_abs, plan, context)
     written = apply_plan(repo_abs, reject_plan, forbidden_paths=forbidden, dry_run=False)
     result["written"] = written
     result["rejects"] = reject_map
+    result["rejects_skipped"] = skipped
     return result

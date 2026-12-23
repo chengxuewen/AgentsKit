@@ -109,6 +109,10 @@ agents-kit packs install --declared [--only rules,skills,agents,teams,memorys] [
 agents-kit workspace init     [--id ROOT_ID] [--dry-run] [--json] [--repo PATH]
 agents-kit workspace adopt    [--check|--write] [--id ROOT_ID] [--inherit SURFACES|all|none]
                               [--json] [--repo PATH]
+agents-kit workspace lock      [--write] [--json] [--repo PATH]
+agents-kit workspace upgrade   [--to VERSION] [--dry-run] [--write-rejects] [--json] [--repo PATH]
+agents-kit workspace promote-memory --from MEMBER --to MEMBER --files LIST [--mode merge|copy]
+                              [--force] [--write] [--diff] [--json] [--repo PATH]
 agents-kit workspace list     [--node ID] [--json] [--repo PATH]
 agents-kit workspace validate [--json] [--repo PATH]
 agents-kit workspace check    [--node ID] [--json] [--repo PATH]
@@ -117,11 +121,14 @@ agents-kit workspace sync     [--node ID] [--dry-run] [--diff] [--json] [--repo 
 
 - `workspace init` 创建仅含根成员的 schema 1 `.agents/workspace.json`（`path: "."`、`parent: null`、`inherit: []`），要求已存在的真实根 `.agents/` 目录（targets/MCP 仍由 `agents-kit init` 创建），拒绝覆盖已有 manifest，支持 `--id ROOT_ID`（默认取通过校验的仓库目录名或 `root`）与 `--dry-run`/`--json`。JSON：`repo`、`manifest`、`root_id`、`members`、`dry_run`、`written`。
 - `workspace adopt` 默认只读（`--check`）；仅当 manifest 不存在时 `--write` 才创建 `.agents/workspace.json`。它发现包含真实 `.agents/` 目录的非隐藏/非构建嵌套目录（跳过 symlink 目录；symlink `.agents/` 记录到 `skipped`），parent 取最近已发现祖先（否则为根），从叶目录名派生唯一确定 id（冲突追加 `-2`、`-3`），拒绝大小写不敏感的重复路径或深度 > 16，非根成员 `inherit` 默认包含全部 surface（`mcp,rules,skills,agents,teams`）；`--inherit none` 写 `[]`，也可传逗号列表。已有 manifest 绝不覆盖：adopt 只校验并报告（`manifest_present: true`、`migratable: false`、`valid`、findings、`written: []`；校验错误退出 1，格式/配置错误退出 2）。JSON 含 `repo`、`manifest`、`manifest_present`、`migratable`、`valid`、`root_id`、`members`、`findings`、`skipped`、`would_write`、`written`；写入经 guard/事务且只触碰 `.agents/workspace.json`（遵循根 `forbidden_paths`）。`--check` 与 `--write` 互斥。
+- `workspace lock` 是默认只读的根账本快照命令（ADR-0042）：校验 manifest 后生成 `.agents/workspace.lock` schema 1（`schema`、`kit_version`、`manifest_sha256`、有序 `members[]` `{id,path,lock_path,lock_present,lock_sha256,kit_version}`），仅 `--write` 通过带 guard 的事务计划写入并遵循根 `forbidden_paths`；纯源成员记录 `lock_present: false`、`lock_sha256: null`、`kit_version: ""`；成员锁非法退出 2。JSON：`repo`、`lock_path`、`write`、`kit_version`、`manifest_sha256`、`members`、`would_write`、`written`。
+- `workspace upgrade [--to VERSION] [--dry-run] [--write-rejects] [--json]` 是显式工作区升级路径（ADR-0042）：校验工作区（manifest + 聚合/MCP），沿用 `upgrade` 的 `--to` 断言与按成员的基于哈希三方规划；纯源成员（targets 与 lock 皆无）跳过；只有其一的成员阻塞（退出 1、零写入）。聚合 JSON：`schema`、`dry_run`、`repo`、`manifest`、`workspace_lock_path`、`tool_version`、`target_version`、`dev_mode`、`ok`、`members[]`（已规划成员保留单项目规划字段并加 `id`/`path`/`status`）、`skipped[]`、`blocked[]`、`actions[]`、`counts`、`conflicts[]`、`unavailable_packs[]`、`sync_after_apply`；聚合 actions/conflicts 增加 `member`、`member_path`、`member_relative_path` 与工作区相对 `path`。干净写入需非 dev（dev 退出 2），预检成员/根 `forbidden_paths`，在一个工作区根 `ApplyTransaction` 内写入/删除全部成员并刷新 `.agents/workspace.lock`（失败回滚）；写入 JSON 增加 `mode: "apply"`、`dry_run: false`、`applied`、`written`、`deleted`、`workspace_lock_updated` 以及成员级 `applied`/`written`/`deleted`/`lock_updated`/`targets_updated`。重复应用幂等且绝不自动 sync。`--write-rejects`（不能与 `--dry-run` 同用）写带工作区前缀的 `.rej` 候选，不触碰受管理文件/成员锁/targets/workspace.lock，报告 `rejects[]`/`rejects_skipped[]`。
+- `workspace promote-memory` 是显式工作区记忆共享/promote 路径（ADR-0041）；默认只读规划，`--write` 通过带 guard 的事务仅写目标成员的 `.agents/memorys/<name>`。`--from`/`--to` 必须是不同的合法成员；`--files` 需要简单 `.md` basename（不带后缀会补 `.md`）；源文件必须是真实、非 symlink、非空 UTF-8 文件。`--mode merge`（默认）创建缺失目标；已包含相同源文本时保持不变（幂等）；否则以空行分隔追加源内容。`--mode copy` 创建/保留一致目标，不同目标仅在 `--force` 时覆盖，否则冲突。任何冲突阻止全部写入（退出 1）；配置/校验/参数/源文件/guard/forbidden 错误退出 2。JSON：`repo`、`from`、`to`、`mode`、`force`、`write`、`ok`、`applied`、`files[]`（动作 create/update/unchanged/conflict）、`counts`、`conflicts[]`、`diff`、`would_write[]`、`written[]`。`--diff` 输出规划变更的 unified diff。
 - 显式多级 manifest：`<root>/.agents/workspace.json` schema 1，包含唯一根成员（`path: "."`、`parent: null`、`inherit: []`）与子/孙成员 `{id, path, parent, inherit}`；`inherit` 是 `mcp,rules,skills,agents,teams` 的显式子集（默认不继承，沿边传播）。
 - 校验保证 id/路径唯一、路径不越界、成员 `.agents/` 存在（源节点 targets/mcp 可选）、父链到根、无循环、深度 <= 16、同深度聚合无冲突；失败 fail-closed（`validate`/`check` 退出 1，`sync` 退出 2 且不写入）。
-- `workspace list` 展示成员、继承、解析来源与只读祖先记忆摘要（`--node` 过滤）；`workspace check` 运行成员级 skills/rules/memory 门禁并校验根生成层 adapter/MCP 漂移（`--node` 限定成员诊断）。
+- `workspace list` 展示成员、继承、解析来源与只读祖先记忆摘要（`--node` 过滤）；`workspace check` 运行成员级 skills/rules/memory 门禁并校验根生成层 adapter/MCP 漂移、非根成员 lock/pack 与 pack 声明检查（路径带工作区前缀）以及可选 `.agents/workspace.lock` 校验（`WORKSPACE_LOCK_INVALID`/`WORKSPACE_LOCK_STALE`/`WORKSPACE_LOCK_DRIFT`；`--node` 限定成员诊断）。
 - `workspace sync` 将所有成员 rules/skills/agents/teams 聚合进根生成层（更深/更具体成员优先；同深度内容不同为 `WORKSPACE_CONFLICT`），MCP 按深度合并非根成员并由根 `.agents/mcp.json` 最后覆盖；不写子成员 `.agents/` 或子宿主生成层。聚合源不支持 symlink 投递。
-- 记忆保持节点本地可写；祖先记忆仅在 JSON 摘要中只读展示，不复制、不自动合并。现有单项目 `sync`/`check` 不自动探测 manifest。
+- 记忆保持节点本地可写；祖先记忆仅在 JSON 摘要中只读展示，不自动复制/合并；显式共享/promote 使用默认规划、`--write` 写入且冲突 fail-closed 的 `workspace promote-memory`。现有单项目 `sync`/`check` 不自动探测 manifest。
 
 ## sync
 

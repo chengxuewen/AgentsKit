@@ -17,6 +17,15 @@
   - 补充测试：profile 全工作流与 ADR-0034 技能矩阵、中文 AGENTS 分组顺序、workflow Phase Flow/fallback/无反引号畸形、门禁 self/dup/empty/invalid requires、workspace 继承 requires、ecosystem cache 输出/确定性/strict/BSD/风险上限；`ecosystem_scan.py` 拆分作为维护性后续记入 backlog。总计 150 tests。
 
 ### Changed
+- 工作区升级与锁账本（ADR-0042，2026-12-23）：
+  - 新增 `workspace lock [--write] [--json]`：默认只读规划，校验 manifest 后生成根 `.agents/workspace.lock` schema 1（`schema`/`kit_version`/`manifest_sha256`/有序 `members[]` 锁路径、存在性、sha256、版本）；`--write` 仅通过带 guard 的事务计划写入并遵循根 `forbidden_paths`；成员锁非法退出 2；纯源成员记录缺失锁。
+  - `workspace check` 校验可选 `workspace.lock`（`WORKSPACE_LOCK_INVALID`/`WORKSPACE_LOCK_STALE`/`WORKSPACE_LOCK_DRIFT`），并对非根成员执行 lock/pack 账本与 pack 声明检查（finding 路径带工作区前缀）。
+  - 新增 `workspace upgrade [--to VERSION] [--dry-run] [--write-rejects] [--json]`：校验工作区（manifest + 聚合/MCP），按单项目 `upgrade` 三方契约规划已初始化成员，纯源跳过，仅缺其一成员阻塞（退出 1 零写入）；聚合 JSON 带 member/workspace 路径映射；干净写入仅限非 dev，预检成员/根 `forbidden_paths` 并在单个工作区根 `ApplyTransaction` 内完成所有成员写入/删除与 `.agents/workspace.lock` 刷新，失败回滚全部；重复应用幂等不自动 sync；`--write-rejects` 写工作区前缀 `.rej` 候选且不改受管理文件/账本。
+  - 新增 ADR-0042 中英镜像与索引/风险条目；更新 PROTOCOL、CLI 参考、README、MANUAL、docs 02/03/04/06/08/14、i18n 与 memory；新增 lock/check/upgrade/blocked/rejects/rollback 测试；总计 194 tests。
+- 工作区共享记忆显式 promote（ADR-0041，2026-12-23）：
+  - 新增 `workspace promote-memory --from MEMBER --to MEMBER --files LIST [--mode merge|copy] [--force] [--write] [--diff] [--json]`：默认只读规划，`--write` 通过带 guard 的事务仅写目标成员 `.agents/memorys/<name>`；校验不同合法成员、简单 `.md` 文件名、源为非空真实 UTF-8 文件、目标成员/根 `forbidden_paths`。
+  - `merge`（默认）创建缺失目标或幂等追加缺失源文本一次；`copy` 创建/保留一致目标，覆盖不同目标需显式 `--force`；任何冲突（含 copy 无 `--force` 或非普通/不可读目标）阻止全部写入并退出 1；manifest/校验/参数/源文件/guard 错误退出 2；人类输出与 JSON 字段本地化/结构化；默认 `workspace list/check/sync` 的祖先记忆摘要保持只读，不自动复制/合并。
+  - 新增 ADR-0041 中英镜像与索引/汇总条目；更新 PROTOCOL、CLI 参考、README、MANUAL、docs 02/03/04/06/08/10/14、i18n 与 memory；新增 merge/copy/上行/冲突/错误/forbidden 测试；总计 191 tests。
 - 工作区引导命令 `workspace init` 与发现式 `workspace adopt`（ADR-0040，2026-12-23）：
   - `workspace init [--id ROOT_ID] [--dry-run] [--json]`：要求已有真实根 `.agents/` 目录，写入仅含根成员的 schema 1 `.agents/workspace.json`，拒绝覆盖已有 manifest；根 id 默认取通过校验的仓库目录名或 `root`。
   - `workspace adopt [--check|--write] [--id ROOT_ID] [--inherit SURFACES|all|none] [--json]`：默认只读；发现嵌套真实 `.agents/` 成员（跳过隐藏/构建目录与 symlink 目录，记录 symlinked `.agents/` 到 `skipped`），以最近祖先为 parent，叶目录名生成确定唯一 id（冲突后缀 `-2`/`-3`），子成员默认继承全部 surface（可设 `none` 或逗号列表），写入前拒绝大小写不敏感重复路径/深度 > 16；已有 manifest 只校验不覆盖（校验错误退出 1，格式/配置错误退出 2）；`--write` 仅通过带 guard 的事务写入 `.agents/workspace.json`（遵循根 `forbidden_paths`），不改成员/宿主/生成层/lock。

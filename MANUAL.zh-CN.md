@@ -73,6 +73,9 @@ agents-kit check              # 只读门禁（MCP + adapter 漂移 + 轻量治�
 agents-kit check --json        # CI / 本地全量校验；findings 以 JSON 输出
 agents-kit workspace init      # 创建仅含根成员的 .agents/workspace.json 清单
 agents-kit workspace adopt --write  # 发现嵌套真实 .agents/ 成员并写入清单
+agents-kit workspace lock --write  # 记录根 .agents/workspace.lock 成员锁快照
+agents-kit workspace upgrade --dry-run  # 规划工作区成员升级与账本刷新
+agents-kit workspace promote-memory --from root --to child --files status --write  # 显式记忆 promote
 agents-kit workspace list      # 显式多工作区成员/继承/记忆摘要
 agents-kit workspace check --json  # 工作区成员门禁 + 根生成层漂移
 agents-kit workspace sync      # 按聚合后的工作区源渲染根生成层
@@ -191,7 +194,7 @@ python3 -m unittest discover -s tests
 
 ### 2.2 覆盖已安装项目测试（不改 lock、不动安装包）
 
-`--repo PATH` 选择目标项目/工作区根目录（默认当前目录；可为绝对或相对路径，必须是已存在目录；可放在子命令前后）。它不是 P-mode 路径覆盖（`--source`/`--target-root`/`--targets` 用于 `sync`/`check` 的单跳子模块布局），也不替代 `AGENTS_KIT_DEV`（选择运行哪个 AgentsKit 实现）。多级子模块/嵌套工作区使用 `<root>/.agents/workspace.json` 与 `agents-kit workspace init/adopt/list/validate/check/sync`：`init` 创建仅含根成员的清单，默认只读的 `adopt --write` 发现嵌套真实 `.agents/` 成员（绝不覆盖已有 manifest），子成员只读，根拥有聚合生成层，祖先记忆只以只读摘要展示。`-h`/`--help` 以英文和 zh-CN 说明。
+`--repo PATH` 选择目标项目/工作区根目录（默认当前目录；可为绝对或相对路径，必须是已存在目录；可放在子命令前后）。它不是 P-mode 路径覆盖（`--source`/`--target-root`/`--targets` 用于 `sync`/`check` 的单跳子模块布局），也不替代 `AGENTS_KIT_DEV`（选择运行哪个 AgentsKit 实现）。多级子模块/嵌套工作区使用 `<root>/.agents/workspace.json` 与 `agents-kit workspace init/adopt/lock/upgrade/promote-memory/list/validate/check/sync`：`init` 创建仅含根成员的清单，默认只读的 `adopt --write` 发现嵌套真实 `.agents/` 成员（绝不覆盖已有 manifest），默认规划的 `lock --write` 记录根 `.agents/workspace.lock`，显式 `workspace upgrade` 原子升级已初始化成员并刷新账本（非 dev 写入；纯源跳过；不完整成员阻塞；可选 `.rej` 候选），显式 `promote-memory --write` 可把所选记忆文件合并/复制到目标成员（默认只读规划；copy 覆盖需 `--force`；冲突 fail-closed），默认 workspace sync 下子成员保持只读，根拥有聚合生成层，`workspace check` 校验成员 lock/pack 漂移与账本一致性，祖先记忆默认仅以只读摘要展示，除非显式 promote。`-h`/`--help` 以英文和 zh-CN 说明。
 
 ```bash
 # 直接以源码 CLI 操作任意已接入项目（全局 --repo）

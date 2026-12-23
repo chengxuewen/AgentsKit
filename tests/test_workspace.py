@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import subprocess
@@ -52,6 +53,10 @@ class WorkspaceTest(unittest.TestCase):
     def read_text(self, path):
         with open(path, encoding="utf-8") as handle:
             return handle.read()
+
+    def file_sha(self, path):
+        with open(path, "rb") as handle:
+            return hashlib.sha256(handle.read()).hexdigest()
 
     def write_memory(self, member_root, label):
         for name in MEMORY_FILES:
@@ -378,6 +383,239 @@ class WorkspaceTest(unittest.TestCase):
                 any(item["path"] == "linked/.agents" for item in data["skipped"]),
                 data["skipped"],
             )
+
+    def test_workspace_promote_memory_plan_merge_copy_and_bidirectional(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.init_root(tmp)
+            child = os.path.join(tmp, "child")
+            os.makedirs(os.path.join(child, ".agents", "memorys"))
+            self.write(tmp, ".agents/memorys/status.md", "# Root status\n\nShared root insight.\n")
+            self.write(tmp, ".agents/memorys/decisions.md", "# Root decisions\n\nShared decision.\n")
+            self.write(child, ".agents/memorys/status.md", "# Child status\n\nChild local note.\n")
+            self.manifest(
+                tmp,
+                [
+                    {"id": "root", "path": ".", "parent": None, "inherit": []},
+                    {"id": "child", "path": "child", "parent": "root", "inherit": ["rules", "skills"]},
+                ],
+            )
+            child_status = os.path.join(child, ".agents", "memorys", "status.md")
+            child_decisions = os.path.join(child, ".agents", "memorys", "decisions.md")
+            before_child = self.read_text(child_status)
+
+            proc = self.run_cli(
+                [
+                    "--repo", tmp, "workspace", "promote-memory",
+                    "--from", "root", "--to", "child", "--files", "status,decisions",
+                    "--diff", "--json",
+                ]
+            )
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            data = json.loads(proc.stdout)
+            self.assertFalse(data["write"])
+            self.assertFalse(data["applied"])
+            self.assertTrue(data["ok"])
+            self.assertEqual(data["counts"]["update"], 1)
+            self.assertEqual(data["counts"]["create"], 1)
+            self.assertEqual(
+                sorted(data["would_write"]),
+                ["child/.agents/memorys/decisions.md", "child/.agents/memorys/status.md"],
+            )
+            self.assertEqual(data["written"], [])
+            self.assertIn("# Root status", data["diff"])
+            self.assertEqual(before_child, self.read_text(child_status))
+            self.assertFalse(os.path.exists(child_decisions))
+
+            proc = self.run_cli(
+                [
+                    "--repo", tmp, "workspace", "promote-memory",
+                    "--from", "root", "--to", "child", "--files", "status,decisions",
+                    "--write", "--json",
+                ]
+            )
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            data = json.loads(proc.stdout)
+            self.assertTrue(data["write"])
+            self.assertTrue(data["applied"])
+            self.assertEqual(
+                sorted(data["written"]),
+                ["child/.agents/memorys/decisions.md", "child/.agents/memorys/status.md"],
+            )
+            merged = self.read_text(child_status)
+            self.assertIn("# Child status", merged)
+            self.assertIn("# Root status", merged)
+            self.assertLess(merged.index("# Child status"), merged.index("# Root status"))
+            self.assertEqual(
+                self.read_text(child_decisions),
+                "# Root decisions\n\nShared decision.\n",
+            )
+
+            proc = self.run_cli(
+                [
+                    "--repo", tmp, "workspace", "promote-memory",
+                    "--from", "root", "--to", "child", "--files", "status,decisions",
+                    "--write", "--json",
+                ]
+            )
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            data = json.loads(proc.stdout)
+            self.assertEqual(data["counts"]["unchanged"], 2)
+            self.assertEqual(data["written"], [])
+            self.assertEqual(data["would_write"], [])
+
+            # Copy mode conflicts on a differing target unless --force is explicit.
+            before_child = self.read_text(child_status)
+            proc = self.run_cli(
+                [
+                    "--repo", tmp, "workspace", "promote-memory",
+                    "--from", "root", "--to", "child", "--files", "status",
+                    "--mode", "copy", "--write", "--json",
+                ]
+            )
+            self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+            data = json.loads(proc.stdout)
+            self.assertFalse(data["ok"])
+            self.assertFalse(data["applied"])
+            self.assertEqual(data["written"], [])
+            self.assertEqual(data["would_write"], [])
+            self.assertEqual(data["counts"]["conflict"], 1)
+            self.assertIn("--force", data["conflicts"][0]["reason"])
+            self.assertEqual(before_child, self.read_text(child_status))
+
+            proc = self.run_cli(
+                [
+                    "--repo", tmp, "workspace", "promote-memory",
+                    "--from", "root", "--to", "child", "--files", "status",
+                    "--mode", "copy", "--force", "--write", "--json",
+                ]
+            )
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            data = json.loads(proc.stdout)
+            self.assertEqual(data["written"], ["child/.agents/memorys/status.md"])
+            self.assertEqual(
+                self.read_text(child_status),
+                "# Root status\n\nShared root insight.\n",
+            )
+            proc = self.run_cli(
+                [
+                    "--repo", tmp, "workspace", "promote-memory",
+                    "--from", "root", "--to", "child", "--files", "status",
+                    "--mode", "copy", "--json",
+                ]
+            )
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertEqual(json.loads(proc.stdout)["counts"]["unchanged"], 1)
+
+            # Descendant -> ancestor promotion is explicit too.
+            self.write(child, ".agents/memorys/decisions.md", "# Child decision\n\nPromote upward.\n")
+            proc = self.run_cli(
+                [
+                    "--repo", tmp, "workspace", "promote-memory",
+                    "--from", "child", "--to", "root", "--files", "decisions",
+                    "--mode", "copy", "--force", "--write", "--json",
+                ]
+            )
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertEqual(
+                self.read_text(os.path.join(tmp, ".agents", "memorys", "decisions.md")),
+                "# Child decision\n\nPromote upward.\n",
+            )
+            human = self.run_cli(
+                [
+                    "--repo", tmp, "workspace", "promote-memory",
+                    "--from", "root", "--to", "child", "--files", "status",
+                ]
+            )
+            self.assertEqual(human.returncode, 0, human.stdout + human.stderr)
+            self.assertIn("Workspace memory promote (root -> child, mode=merge)", human.stdout)
+            self.assertIn("unchanged child/.agents/memorys/status.md", human.stdout)
+            zh = self.run_cli(
+                [
+                    "--lang", "zh-CN", "--repo", tmp, "workspace", "promote-memory",
+                    "--from", "root", "--to", "child", "--files", "status",
+                ]
+            )
+            self.assertEqual(zh.returncode, 0, zh.stdout + zh.stderr)
+            self.assertIn("工作区记忆 promote", zh.stdout)
+
+    def test_workspace_promote_memory_errors_and_forbidden(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.init_root(tmp)
+            child = os.path.join(tmp, "child")
+            os.makedirs(os.path.join(child, ".agents", "memorys"))
+            self.write(tmp, ".agents/memorys/status.md", "# Root status\n\nShared.\n")
+            self.write(tmp, ".agents/memorys/empty.md", "   \n")
+            self.manifest(
+                tmp,
+                [
+                    {"id": "root", "path": ".", "parent": None, "inherit": []},
+                    {"id": "child", "path": "child", "parent": "root", "inherit": []},
+                ],
+            )
+            cases = [
+                (["--to", "child", "--files", "status"], "requires --from MEMBER and --to MEMBER"),
+                (["--from", "root", "--files", "status"], "requires --from MEMBER and --to MEMBER"),
+                (["--from", "root", "--to", "child"], "requires --files"),
+                (["--from", "root", "--to", "root", "--files", "status"], "must be different members"),
+                (["--from", "root", "--to", "missing", "--files", "status"], "workspace member not found"),
+                (["--from", "root", "--to", "child", "--files", "../bad"], "memory file name"),
+                (["--from", "root", "--to", "child", "--files", "status", "--mode", "bogus"], "--mode"),
+                (["--from", "root", "--to", "child", "--files", "missing"], "source memory file not found"),
+                (["--from", "root", "--to", "child", "--files", "empty"], "source memory file is empty"),
+            ]
+            for extra, expected in cases:
+                proc = self.run_cli(["--repo", tmp, "workspace", "promote-memory"] + extra)
+                self.assertEqual(proc.returncode, 2, " ".join(extra) + proc.stdout + proc.stderr)
+                self.assertIn(expected, proc.stderr)
+
+            target_path = os.path.join(child, ".agents", "memorys", "status.md")
+            self.write(
+                child,
+                ".agents/targets.json",
+                json.dumps({
+                    "schema": 3,
+                    "hosts": [],
+                    "forbidden_paths": [".agents/memorys/status.md"],
+                }),
+            )
+            proc = self.run_cli(
+                [
+                    "--repo", tmp, "workspace", "promote-memory",
+                    "--from", "root", "--to", "child", "--files", "status", "--write",
+                ]
+            )
+            self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+            self.assertIn("target memory path is forbidden", proc.stderr)
+            self.assertFalse(os.path.exists(target_path))
+
+            self.write(
+                child,
+                ".agents/targets.json",
+                json.dumps({"schema": 3, "hosts": []}),
+            )
+            os.makedirs(target_path)
+            proc = self.run_cli(
+                [
+                    "--repo", tmp, "workspace", "promote-memory",
+                    "--from", "root", "--to", "child", "--files", "status", "--write", "--json",
+                ]
+            )
+            self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+            data = json.loads(proc.stdout)
+            self.assertFalse(data["ok"])
+            self.assertEqual(data["counts"]["conflict"], 1)
+            self.assertIn("not a regular file", data["conflicts"][0]["reason"])
+            self.assertEqual(data["written"], [])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            proc = self.run_cli(
+                [
+                    "--repo", tmp, "workspace", "promote-memory",
+                    "--from", "root", "--to", "child", "--files", "status",
+                ]
+            )
+            self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+            self.assertIn("workspace manifest not found", proc.stderr)
 
     def test_workspace_manifest_validation_and_cycle_fail_closed(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -782,6 +1020,340 @@ class WorkspaceTest(unittest.TestCase):
             self.assertEqual(proc.returncode, 1)
             codes = [f["code"] for f in json.loads(proc.stdout)["findings"]]
             self.assertIn("WORKSPACE_DUPLICATE_PATH", codes)
+
+
+    def test_workspace_lock_snapshot_check_upgrade_and_drift(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.init_root(tmp)
+            child = os.path.join(tmp, "child")
+            os.makedirs(child)
+            self.init_root(child)
+            self.manifest(
+                tmp,
+                [
+                    {"id": "root", "path": ".", "parent": None, "inherit": []},
+                    {"id": "child", "path": "child", "parent": "root", "inherit": ["rules", "skills"]},
+                ],
+            )
+            proc = self.run_cli(["--repo", tmp, "workspace", "sync"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            lock_rel = os.path.join(tmp, ".agents", "workspace.lock")
+            self.assertFalse(os.path.exists(lock_rel))
+            proc = self.run_cli(["--repo", tmp, "workspace", "lock", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            data = json.loads(proc.stdout)
+            self.assertFalse(data["write"])
+            self.assertEqual(data["would_write"], [".agents/workspace.lock"])
+            self.assertEqual(data["written"], [])
+            self.assertFalse(os.path.exists(lock_rel))
+            proc = self.run_cli(["--repo", tmp, "workspace", "lock", "--write", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            data = json.loads(proc.stdout)
+            self.assertEqual(data["written"], [".agents/workspace.lock"])
+            self.assertEqual([m["id"] for m in data["members"]], ["root", "child"])
+            self.assertTrue(all(m["lock_present"] for m in data["members"]))
+            self.assertTrue(all(m["kit_version"] == "0.1.0" for m in data["members"]))
+            ws_lock = self.read_json(lock_rel)
+            self.assertEqual(ws_lock["schema"], 1)
+            self.assertEqual(ws_lock["kit_version"], "0.1.0")
+            self.assertEqual(
+                ws_lock["manifest_sha256"],
+                self.file_sha(os.path.join(tmp, ".agents", "workspace.json")),
+            )
+            proc = self.run_cli(["--repo", tmp, "workspace", "lock"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertIn("no workspace lock changes", proc.stdout)
+            zh = self.run_cli(["--lang", "zh-CN", "--repo", tmp, "workspace", "lock"])
+            self.assertEqual(zh.returncode, 0, zh.stdout + zh.stderr)
+            self.assertIn("无工作区锁变更", zh.stdout)
+            proc = self.run_cli(["--repo", tmp, "workspace", "check", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
+            # Member pack ledger drift is checked with member-prefixed finding paths.
+            child_lock_path = os.path.join(child, ".agents", "kit.lock")
+            child_pack_files = sorted(self.read_json(child_lock_path)["packs"]["files"])
+            child_pack_rel = child_pack_files[0]
+            child_pack_path = os.path.join(child, *child_pack_rel.split("/"))
+            original_pack = self.read_text(child_pack_path)
+            with open(child_pack_path, "a", encoding="utf-8") as handle:
+                handle.write("\nchild tamper\n")
+            proc = self.run_cli(["--repo", tmp, "workspace", "check", "--json"])
+            self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+            findings = json.loads(proc.stdout)["findings"]
+            pack_drift = [f for f in findings if f["code"] == "DRIFT_PACK_MISMATCH"]
+            self.assertTrue(pack_drift)
+            self.assertEqual(pack_drift[0]["path"], "child/" + child_pack_rel)
+            with open(child_pack_path, "w", encoding="utf-8") as handle:
+                handle.write(original_pack)
+            proc = self.run_cli(["--repo", tmp, "workspace", "check", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
+            # Member kit.lock changes cause workspace-lock drift until refreshed.
+            child_lock = self.read_json(child_lock_path)
+            child_lock["kit_version"] = "0.0.9"
+            self.write_json(child_lock_path, child_lock)
+            proc = self.run_cli(["--repo", tmp, "workspace", "check", "--json"])
+            self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+            findings = json.loads(proc.stdout)["findings"]
+            drift = [f for f in findings if f["code"] == "WORKSPACE_LOCK_DRIFT"]
+            self.assertTrue(drift)
+            self.assertEqual(drift[0]["path"], "child/.agents/kit.lock")
+            proc = self.run_cli(["--repo", tmp, "workspace", "lock", "--write", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            proc = self.run_cli(["--repo", tmp, "workspace", "check", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
+            # Manifest byte changes make workspace.lock stale.
+            manifest_path = os.path.join(tmp, ".agents", "workspace.json")
+            with open(manifest_path, "a", encoding="utf-8") as handle:
+                handle.write("\n")
+            proc = self.run_cli(["--repo", tmp, "workspace", "check", "--json"])
+            self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+            codes = [f["code"] for f in json.loads(proc.stdout)["findings"]]
+            self.assertIn("WORKSPACE_LOCK_STALE", codes)
+            proc = self.run_cli(["--repo", tmp, "workspace", "lock", "--write", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
+            # Malformed workspace.lock is reported as invalid.
+            self.write(tmp, ".agents/workspace.lock", "{invalid\n")
+            proc = self.run_cli(["--repo", tmp, "workspace", "check", "--json"])
+            self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+            codes = [f["code"] for f in json.loads(proc.stdout)["findings"]]
+            self.assertIn("WORKSPACE_LOCK_INVALID", codes)
+
+            # Workspace upgrade plans/applies old member pack files and refreshes workspace.lock.
+            rel = ".agents/rules/common/security.md"
+            target_path = os.path.join(ROOT, *rel.split("/"))
+            target_text = self.read_text(target_path)
+            child_rule = os.path.join(child, *rel.split("/"))
+            old_text = "# old child security\n"
+            with open(child_rule, "w", encoding="utf-8") as handle:
+                handle.write(old_text)
+            old_sha = hashlib.sha256(old_text.encode("utf-8")).hexdigest()
+            child_lock = self.read_json(child_lock_path)
+            child_lock["kit_version"] = "0.0.9"
+            child_lock["packs"]["files"][rel]["sha256"] = old_sha
+            self.write_json(child_lock_path, child_lock)
+            child_targets_path = os.path.join(child, ".agents", "targets.json")
+            child_targets = self.read_json(child_targets_path)
+            child_targets["kit_version"] = "0.0.9"
+            self.write_json(child_targets_path, child_targets)
+
+            proc = self.run_cli(["--repo", tmp, "workspace", "upgrade", "--dry-run", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            plan = json.loads(proc.stdout)
+            self.assertTrue(plan["dry_run"])
+            self.assertTrue(plan["ok"])
+            self.assertEqual(plan["counts"]["update"], 1)
+            action = [
+                item
+                for item in plan["actions"]
+                if item["path"] == "child/" + rel and item["member"] == "child"
+            ][0]
+            self.assertEqual(action["action"], "update")
+            self.assertEqual(action["member_relative_path"], rel)
+            self.assertEqual(self.read_text(child_rule), old_text)
+            self.assertEqual(self.read_json(child_lock_path)["packs"]["files"][rel]["sha256"], old_sha)
+
+            proc = self.run_cli(
+                ["--repo", tmp, "workspace", "upgrade", "--to", "0.1.0", "--json"],
+                env_extra={"AGENTS_KIT_DEV": ROOT},
+            )
+            self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+            self.assertIn("released non-dev kit", proc.stderr)
+            self.assertEqual(self.read_text(child_rule), old_text)
+
+            proc = self.run_cli(["--repo", tmp, "workspace", "upgrade", "--to", "0.1.0", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            applied = json.loads(proc.stdout)
+            self.assertTrue(applied["applied"])
+            self.assertTrue(applied["workspace_lock_updated"])
+            self.assertIn("child/" + rel, applied["written"])
+            self.assertIn("child/.agents/kit.lock", applied["written"])
+            self.assertIn("child/.agents/targets.json", applied["written"])
+            self.assertIn(".agents/workspace.lock", applied["written"])
+            member_by_id = {item["id"]: item for item in applied["members"]}
+            self.assertEqual(member_by_id["root"]["written"], [])
+            self.assertIn(rel, member_by_id["child"]["written"])
+            self.assertTrue(member_by_id["child"]["lock_updated"])
+            self.assertTrue(member_by_id["child"]["targets_updated"])
+            self.assertEqual(self.read_text(child_rule), target_text)
+            self.assertEqual(self.read_json(child_lock_path)["kit_version"], "0.1.0")
+            self.assertEqual(self.read_json(child_targets_path)["kit_version"], "0.1.0")
+            refreshed = self.read_json(os.path.join(tmp, ".agents", "workspace.lock"))
+            child_entry = [m for m in refreshed["members"] if m["id"] == "child"][0]
+            self.assertEqual(child_entry["kit_version"], "0.1.0")
+            self.assertEqual(
+                child_entry["lock_sha256"],
+                self.file_sha(child_lock_path),
+            )
+            proc = self.run_cli(["--repo", tmp, "workspace", "sync"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            proc = self.run_cli(["--repo", tmp, "workspace", "check", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            proc = self.run_cli(["--repo", tmp, "workspace", "upgrade", "--to", "0.1.0", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            noop = json.loads(proc.stdout)
+            self.assertTrue(noop["applied"])
+            self.assertEqual(noop["written"], [])
+            self.assertFalse(noop["workspace_lock_updated"])
+            proc = self.run_cli(["--repo", tmp, "workspace", "upgrade", "--dry-run"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertIn("workspace upgrade dry-run plan", proc.stdout)
+            zh = self.run_cli(["--repo", tmp, "--lang", "zh-CN", "workspace", "upgrade", "--dry-run"])
+            self.assertEqual(zh.returncode, 0, zh.stdout + zh.stderr)
+            self.assertIn("workspace upgrade dry-run 计划", zh.stdout)
+
+    def test_workspace_upgrade_blocks_incomplete_member_and_writes_rejects(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.init_root(tmp)
+            child = os.path.join(tmp, "child")
+            os.makedirs(os.path.join(child, ".agents"))
+            self.write_json(
+                os.path.join(child, ".agents", "targets.json"),
+                {"schema": 3, "hosts": [], "packs": []},
+            )
+            self.manifest(
+                tmp,
+                [
+                    {"id": "root", "path": ".", "parent": None, "inherit": []},
+                    {"id": "child", "path": "child", "parent": "root", "inherit": []},
+                ],
+            )
+            proc = self.run_cli(["--repo", tmp, "workspace", "upgrade", "--dry-run", "--json"])
+            self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+            plan = json.loads(proc.stdout)
+            self.assertFalse(plan["ok"])
+            self.assertEqual([item["id"] for item in plan["blocked"]], ["child"])
+            self.assertEqual(plan["skipped"], [])
+            proc = self.run_cli(["--repo", tmp, "workspace", "upgrade", "--to", "0.1.0", "--json"])
+            self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+            applied = json.loads(proc.stdout)
+            self.assertFalse(applied["applied"])
+            self.assertEqual(applied["written"], [])
+            self.assertFalse(os.path.exists(os.path.join(tmp, ".agents", "workspace.lock")))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            self.init_root(tmp)
+            child = os.path.join(tmp, "child")
+            os.makedirs(child)
+            self.init_root(child)
+            self.manifest(
+                tmp,
+                [
+                    {"id": "root", "path": ".", "parent": None, "inherit": []},
+                    {"id": "child", "path": "child", "parent": "root", "inherit": ["rules"]},
+                ],
+            )
+            rel = ".agents/rules/common/security.md"
+            child_rule = os.path.join(child, *rel.split("/"))
+            local_text = "# local child edit\n"
+            with open(child_rule, "w", encoding="utf-8") as handle:
+                handle.write(local_text)
+            child_lock_path = os.path.join(child, ".agents", "kit.lock")
+            child_lock = self.read_json(child_lock_path)
+            child_lock["packs"]["files"][rel]["sha256"] = hashlib.sha256(b"# older baseline\n").hexdigest()
+            self.write_json(child_lock_path, child_lock)
+            proc = self.run_cli(["--repo", tmp, "workspace", "upgrade", "--to", "0.1.0", "--json"])
+            self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+            blocked = json.loads(proc.stdout)
+            self.assertFalse(blocked["applied"])
+            self.assertTrue(blocked["conflicts"])
+            self.assertEqual(self.read_text(child_rule), local_text)
+            self.assertFalse(os.path.exists(child_rule + ".rej"))
+            self.assertFalse(os.path.exists(os.path.join(tmp, ".agents", "workspace.lock")))
+            proc = self.run_cli(
+                ["--repo", tmp, "workspace", "upgrade", "--to", "0.1.0", "--write-rejects", "--json"]
+            )
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            rejects = json.loads(proc.stdout)
+            self.assertEqual(rejects["mode"], "write-rejects")
+            self.assertEqual(
+                [item["path"] for item in rejects["rejects"]],
+                ["child/" + rel],
+            )
+            self.assertIn("child/" + rel + ".rej", rejects["written"])
+            self.assertEqual(self.read_text(child_rule), local_text)
+            self.assertTrue(os.path.isfile(child_rule + ".rej"))
+            self.assertFalse(os.path.exists(os.path.join(tmp, ".agents", "workspace.lock")))
+            proc = self.run_cli(["--repo", tmp, "workspace", "upgrade", "--dry-run", "--write-rejects"])
+            self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+            human = self.run_cli(["--repo", tmp, "workspace", "upgrade", "--to", "0.1.0"])
+            self.assertEqual(human.returncode, 1, human.stdout + human.stderr)
+            self.assertIn("workspace upgrade blocked", human.stdout)
+            human_rejects = self.run_cli(
+                ["--repo", tmp, "workspace", "upgrade", "--to", "0.1.0", "--write-rejects"]
+            )
+            self.assertEqual(human_rejects.returncode, 0, human_rejects.stdout + human_rejects.stderr)
+            self.assertIn("workspace upgrade reject candidates", human_rejects.stdout)
+            zh = self.run_cli(
+                ["--lang", "zh-CN", "--repo", tmp, "workspace", "upgrade", "--to", "0.1.0"]
+            )
+            self.assertEqual(zh.returncode, 1, zh.stdout + zh.stderr)
+            self.assertIn("workspace upgrade 已阻止", zh.stdout)
+            proc = self.run_cli(["workspace", "upgrade", "--help"])
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertIn("--write-rejects", proc.stdout)
+            self.assertIn("Docs: docs/12-cli-reference.md#workspace", proc.stdout)
+
+
+    def test_workspace_upgrade_rolls_back_member_writes_on_failure(self):
+        from unittest import mock
+
+        if ROOT not in sys.path:
+            sys.path.insert(0, ROOT)
+        from agents_kit.i18n import Translator
+        from agents_kit.services import workspace as workspace_service
+        from agents_kit.services.workspace import apply_workspace_upgrade
+
+        with tempfile.TemporaryDirectory() as tmp:
+            self.init_root(tmp)
+            child = os.path.join(tmp, "child")
+            os.makedirs(child)
+            self.init_root(child)
+            self.manifest(
+                tmp,
+                [
+                    {"id": "root", "path": ".", "parent": None, "inherit": []},
+                    {"id": "child", "path": "child", "parent": "root", "inherit": ["rules"]},
+                ],
+            )
+            rel = ".agents/rules/common/security.md"
+            child_rule = os.path.join(child, *rel.split("/"))
+            old_text = "# old child security\n"
+            with open(child_rule, "w", encoding="utf-8") as handle:
+                handle.write(old_text)
+            child_lock_path = os.path.join(child, ".agents", "kit.lock")
+            child_lock = self.read_json(child_lock_path)
+            child_lock["kit_version"] = "0.0.9"
+            child_lock["packs"]["files"][rel]["sha256"] = hashlib.sha256(
+                old_text.encode("utf-8")
+            ).hexdigest()
+            self.write_json(child_lock_path, child_lock)
+            child_targets_path = os.path.join(child, ".agents", "targets.json")
+            child_targets = self.read_json(child_targets_path)
+            child_targets["kit_version"] = "0.0.9"
+            self.write_json(child_targets_path, child_targets)
+            before_lock = self.read_text(child_lock_path)
+            before_targets = self.read_text(child_targets_path)
+            with mock.patch.object(
+                workspace_service,
+                "_workspace_lock_text",
+                side_effect=OSError("simulated workspace lock failure"),
+            ):
+                with self.assertRaises(OSError) as caught:
+                    apply_workspace_upgrade(
+                        tmp, Translator("en"), to_version="0.1.0", dev_mode=False
+                    )
+            self.assertIn("simulated workspace lock failure", str(caught.exception))
+            self.assertEqual(self.read_text(child_rule), old_text)
+            self.assertEqual(self.read_text(child_lock_path), before_lock)
+            self.assertEqual(self.read_text(child_targets_path), before_targets)
+            self.assertFalse(os.path.exists(os.path.join(tmp, ".agents", "workspace.lock")))
+            for _, _, names in os.walk(tmp):
+                for name in names:
+                    self.assertNotIn(".agents-kit-", name)
+                    self.assertFalse(name.endswith(".tmp"))
 
 
 if __name__ == "__main__":
