@@ -10,13 +10,15 @@ import shutil
 import tempfile
 from typing import Any, Dict, List, Optional
 
-from .guard import GuardError
+from .guard import GuardError, is_forbidden
 
 JOURNAL_REL = ".cache/agents-kit/transaction"
 JOURNAL_MANIFEST_REL = JOURNAL_REL + "/journal.json"
 JOURNAL_SCHEMA = 1
 _SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 _BACKUP_RE = re.compile(r"^backup-[0-9]+\.bin$")
+_PROTECTED_DIRS = (".git", ".hg", ".svn")
+_PROTECTED_PATHS = (".agents/mcp.local.json", ".agents/kit.local")
 
 
 def journal_dir(repo: str) -> str:
@@ -44,10 +46,19 @@ def _normalize_rel(rel_path: str, label: str = "transaction path") -> str:
     return text
 
 
+def _reject_protected_path(key: str, label: str = "transaction path") -> None:
+    folded = key.casefold()
+    if any(part.casefold() in _PROTECTED_DIRS for part in key.split("/")):
+        raise GuardError("%s targets protected VCS metadata: %s" % (label, key))
+    if folded in _PROTECTED_PATHS:
+        raise GuardError("%s targets a protected local-only path: %s" % (label, key))
+
+
 def _validate_repo_path(repo_abs: str, rel_path: str) -> str:
     key = _normalize_rel(rel_path)
     if key == JOURNAL_REL or key.startswith(JOURNAL_REL + "/"):
         raise GuardError("transaction path collides with journal directory: %s" % key)
+    _reject_protected_path(key)
     root_abs = os.path.abspath(repo_abs)
     target_abs = os.path.abspath(os.path.join(root_abs, *key.split("/")))
     try:
@@ -199,6 +210,7 @@ def _validate_journal_data(repo_abs: str, data: Any) -> Dict[str, Any]:
         rel_dir = _normalize_rel(raw_dir, "journal created directory")
         if rel_dir == JOURNAL_REL or rel_dir.startswith(JOURNAL_REL + "/"):
             raise OSError("transaction journal created directory collides with journal path")
+        _reject_protected_path(rel_dir, "journal created directory")
         if rel_dir in seen_dirs:
             raise OSError("transaction journal has duplicate created directory: %s" % rel_dir)
         seen_dirs.add(rel_dir)
@@ -236,7 +248,10 @@ def load_journal(repo: str) -> Optional[Dict[str, Any]]:
         data = json.loads(raw.decode("utf-8"))
     except (OSError, UnicodeDecodeError, ValueError) as exc:
         raise OSError("cannot read transaction journal: %s" % exc)
-    return _validate_journal_data(repo_abs, data)
+    try:
+        return _validate_journal_data(repo_abs, data)
+    except GuardError as exc:
+        raise OSError("invalid transaction journal: %s" % exc)
 
 
 def _validate_parent_chain(repo_abs: str, key: str) -> str:
@@ -324,6 +339,37 @@ def _restore_journal_entry(repo_abs: str, journal_abs: str, entry: Dict[str, Any
     raise OSError("unsupported journal entry kind for %s" % key)
 
 
+def _recovery_forbidden_paths(repo_abs: str) -> List[str]:
+    """Read valid project forbidden_paths for defense-in-depth recovery checks."""
+    for rel in (".agents/targets.json", ".agents/agents/targets.json", "scripts/agent-targets.json", "scripts/agents/agent-targets.json"):
+        path = os.path.join(repo_abs, *rel.split("/"))
+        if not os.path.isfile(path) or os.path.islink(path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as handle:
+                data = json.load(handle)
+        except (OSError, UnicodeDecodeError, ValueError):
+            return []
+        if not isinstance(data, dict):
+            return []
+        raw = data.get("forbidden_paths") or []
+        if isinstance(raw, list) and all(isinstance(item, str) for item in raw):
+            return list(raw)
+        return []
+    return []
+
+
+def _validate_recovery_paths(repo_abs: str, entries: List[Dict[str, Any]], created_dirs: List[str]) -> None:
+    forbidden = _recovery_forbidden_paths(repo_abs)
+    for entry in entries:
+        key = str(entry.get("path") or "")
+        if is_forbidden(key, forbidden):
+            raise GuardError("transaction journal targets forbidden path: %s" % key)
+    for rel_dir in created_dirs:
+        if is_forbidden(str(rel_dir), forbidden):
+            raise GuardError("transaction journal targets forbidden directory: %s" % rel_dir)
+
+
 def recover_transaction(repo: str, write: bool = False) -> Dict[str, Any]:
     """Inspect or restore a pending durable transaction journal."""
     repo_abs = os.path.abspath(repo)
@@ -357,10 +403,12 @@ def recover_transaction(repo: str, write: bool = False) -> Dict[str, Any]:
         result["ok"] = True
         return result
     data = load_journal(repo_abs)
-    assert data is not None
+    if data is None:
+        raise OSError("transaction journal manifest is missing")
     state = str(data["state"])
     entries = list(data.get("entries") or [])
     created_dirs = list(data.get("created_dirs") or [])
+    _validate_recovery_paths(repo_abs, entries, created_dirs)
     result["present"] = True
     result["transaction_id"] = str(data["transaction_id"])
     result["state"] = state
@@ -479,17 +527,41 @@ class ApplyTransaction:
                 "unfinished transaction journal found at %s; run agents-kit recover --write"
                 % JOURNAL_MANIFEST_REL
             )
-        if os.path.isdir(self._journal_dir) and not os.path.islink(self._journal_dir):
-            # Crash before the initial manifest was written: no mutation can
-            # have happened yet, so stale empty/orphan backups are disposable.
-            _remove_journal_dir(self._journal_dir)
-        self._journal_dir = _check_journal_ancestors(self.repo, create=True)
+        self._journal_dir = _check_journal_ancestors(self.repo, create=False)
+        if os.path.lexists(self._journal_dir):
+            raise OSError(
+                "orphan transaction journal directory found at %s; run agents-kit recover --write"
+                % JOURNAL_REL
+            )
+        parent = os.path.dirname(self._journal_dir)
+        if os.path.lexists(parent) and (os.path.islink(parent) or not os.path.isdir(parent)):
+            raise OSError(
+                "transaction journal parent is not a directory: %s" % parent
+            )
+        os.makedirs(parent, exist_ok=True)
+        try:
+            os.mkdir(self._journal_dir)
+        except FileExistsError:
+            raise OSError(
+                "orphan transaction journal directory found at %s; run agents-kit recover --write"
+                % JOURNAL_REL
+            )
         self._txn_id = os.urandom(8).hex()
         self._backup_seq = 0
         self._journal_active = True
-        self._write_manifest(self._journal_data())
+        try:
+            self._write_manifest(self._journal_data())
+        except BaseException:
+            self._journal_active = False
+            self._txn_id = ""
+            try:
+                _remove_journal_dir(self._journal_dir)
+            except OSError:
+                pass
+            raise
 
     def _capture_state(self, key: str, sync_backup_dir: bool = True) -> Dict[str, Any]:
+        self._missing_parents(key)
         target = self._target(key)
         if os.path.islink(target):
             return {"path": key, "kind": "symlink", "link": os.readlink(target)}
@@ -639,8 +711,11 @@ class ApplyTransaction:
         try:
             with os.fdopen(fd, "wb") as handle:
                 handle.write(data)
+                handle.flush()
+                os.fsync(handle.fileno())
             os.chmod(tmp, final_mode)
             os.replace(tmp, target)
+            _fsync_dir(parent or ".")
         except BaseException:
             try:
                 os.unlink(tmp)
@@ -659,6 +734,7 @@ class ApplyTransaction:
             os.unlink(target)
         try:
             os.symlink(link_target, target)
+            _fsync_dir(os.path.dirname(target) or ".")
         except (OSError, NotImplementedError) as exc:
             raise GuardError("cannot create symlink %s: %s" % (key, exc))
 
@@ -670,6 +746,7 @@ class ApplyTransaction:
             if os.path.isdir(target) and not os.path.islink(target):
                 raise GuardError("refusing to delete directory: %s" % key)
             os.unlink(target)
+            _fsync_dir(os.path.dirname(target) or ".")
 
     def _restore(self, key: str, state: Dict[str, Any]) -> None:
         target = self._target(key)

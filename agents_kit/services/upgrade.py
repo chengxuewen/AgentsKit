@@ -8,7 +8,7 @@ import re
 from typing import Any, Dict, List, Optional
 
 from .. import __version__
-from ..config import ConfigError, LOCK_REL, find_targets_path, load_lock, load_targets_from_path
+from ..config import ConfigError, LOCK_REL, find_targets_path, load_lock, load_targets_from_path, validate_pack_lock_path
 from ..guard import GuardError, check_write_target
 from ..i18n import Translator
 from ..kit_templates import kit_template_targets
@@ -593,6 +593,7 @@ def _prepare_apply(plan: Dict[str, Any], context: Dict[str, Any]) -> Dict[str, A
                 new_pack_files[dest] = record
     # Guard-check delete targets before any write (writes are guard-checked by apply_plan).
     for dest in sorted(delete_paths):
+        validate_pack_lock_path(dest)
         target = check_write_target(repo_abs, dest, forbidden)
         if os.path.islink(target) or not os.path.isfile(target):
             raise GuardError("refusing to delete non-regular file: %s" % dest)

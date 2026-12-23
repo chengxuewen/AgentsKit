@@ -118,7 +118,7 @@
 
 - `schema` 必须为整数；kit 只接受自己支持或可迁移的版本，遇到更高版本报错退出 2。
 - `hosts[]` 是权威宿主声明；未知 `kind` 在 `check` 中报 finding，在 `sync` 中跳过并警告，不得静默写入未知目标。
-- 宿主条目可声明适配路径（`agents_source`/`agents_target`、`skills_source`/`skills_target`、`rules_source`/`rules_target` 或兼容 `constraints_target`，以及 OpenCode 原生 `skills` 路径；OpenCode 显式 copy/symlink skills 默认目标 `.opencode/skills`）与 `delivery: {"skills": "native|copy|symlink", "agents": "...", "rules": "..."}`。source 路径必须相对 source root（`.agents/...` 或仓库相对路径）；绝对路径、盘符与 `..`/逃逸路径 fail closed 退出 2；target 路径必须位于 target root 下且不得含盘符相对/冒号前缀。默认按宿主类型：OpenCode skills=native、其余 agent/rules 输出=copy；CodeBuddy/Qoder 默认 copy。CodeBuddy 的 rules frontmatter 转换不支持 symlink；`agents` symlink 因权限降级必须渲染文件而不支持。配置类型严格校验（`enabled` 布尔；`surfaces`/`packs`/`forbidden_paths` 字符串数组；`delivery` 仅接受已知 surface/mode）；非法类型退出 2。
+- 宿主条目可声明适配路径（`agents_source`/`agents_target`、`skills_source`/`skills_target`、`rules_source`/`rules_target` 或兼容 `constraints_target`，以及 OpenCode 原生 `skills` 路径；OpenCode 显式 copy/symlink skills 默认目标 `.opencode/skills`）与 `delivery: {"skills": "native|copy|symlink", "agents": "...", "rules": "..."}` 以及 OpenCode host 级策略 `mcp_format: "auto|v1|v2"`（默认 `auto`）。source 路径必须相对 source root（`.agents/...` 或仓库相对路径）；绝对路径、盘符与 `..`/逃逸路径 fail closed 退出 2；target 路径必须位于 target root 下且不得含盘符相对/冒号前缀。默认按宿主类型：OpenCode skills=native、其余 agent/rules 输出=copy；CodeBuddy/Qoder 默认 copy。CodeBuddy 的 rules frontmatter 转换不支持 symlink；`agents` symlink 因权限降级必须渲染文件而不支持。配置类型严格校验（`enabled` 布尔；`surfaces`/`packs`/`forbidden_paths` 字符串数组；`delivery` 仅接受已知 surface/mode）；非法类型退出 2。
 - `forbidden_paths` 内的路径禁止被任何 adapter 写入。
 - 渲染不得修改 `targets.json` 中非 kit 管理的字段；`upgrade` 只在显式升级时更新 `kit_version`。
 - `memory` 可选：backend 字符串（`basic-memory`、`reme`、`sqlite-fts5`、`markdown`、`none`）或对象 `{"backend", "digest": "tiny|off|full", "workspace": "relative/path", "mcp_server": "memory"}`（严格类型；`workspace` 必须位于 `.cache/agents-kit/memory/<subdir>/`；默认 `.cache/agents-kit/memory/<backend>`；`mcp_server` 不得与 `.agents/mcp.json` 或 catalog 名称冲突）。省略保留旧版完整记忆摘要；活跃 backend 默认 `digest: "tiny"`；显式 `none` 默认 `"off"`。详见 §2.7 与 ADR-0027。
@@ -169,7 +169,7 @@
 
 规则：
 
-- 只有已发布版本的 `init/adopt/upgrade/packs install` 可写入 `kit.lock`。
+- 只有已发布版本的 `packs install` 或 `upgrade` 可写入 `kit.lock`；`init`、`adopt` 与 `sync` 从不创建或修改它。
 - Dev 模式永不修改 `kit.lock`（包括 `packs install`；仍可安装包文件并更新 `targets.json`，同时打印警告）。
 - `files` 记录 kit 管理的生成/模板文件哈希，由 `drift` 门禁校验并用于三方升级：若当前哈希 == lock 中旧哈希，可安全替换；若不同，保留项目修改并报告冲突。`upgrade` 会把已有 `lock.files` 条目映射到当前运行 kit 的确定性模板目标（`.agents/mcp.local.json.example`、`.githooks/pre-commit`、`scripts/agents/mcp-launch.py`/`.sh`/`.cmd`）：本地 == 目标为 `unchanged`；本地 == 基线且目标不同为 `update`；本地上游未变时保留本地修改并保持 `unchanged`；未知路径、缺失/symlink/目录/越界/不可读文件、本地与上游分歧以及 pack 账本路径冲突以 `conflict` fail-closed；已知映射动作带 `source: "template"`。写入会为已映射的 update/unchanged 条目刷新 `lock.files` 基线。非 dev `packs install` 会为已存在、受仓库 containment/forbidden 约束且内容匹配当前运行 kit 目标的已知模板输出记录/刷新 `lock.files` 基线（保留已有/未知条目；自定义或缺失模板文件保持不受管理）；`init` 仍不写 `kit.lock`。
 - `packs` 记录预设源安装账本：`selected` 为已安装 pack/profile 的去重有序列表；`files` 映射每个已安装 `.agents/...` 路径到来源 pack id 与 pack 原始内容 SHA-256。记录可含 `"overridden": true` 表示 `packs install --adopt` 记录的显式本地覆盖；覆盖文件在后续安装中保留，并在 pack 哈希漂移检查中跳过，直到 `--force` 重置。`packs install` 用它区分安全更新与冲突；`memorys/*` 等由项目持续维护的文件不会被 `drift` 门禁强制保持字节一致。所有 lock 路径 key 必须是安全仓库相对 POSIX 路径（无绝对/盘符/`..` 组件）；`packs.files` 目标必须位于 `.agents/` 下。消费项目中安装后的 `.agents/` 副本是项目实例，`packs/` 是逻辑上游源（ADR-0028）；在 AgentsKit 编写仓库中内容单源位于 `.agents/`（ADR-0029）。当前 pack 内容与未修改受管理文件或已记录覆盖的基线不同时，`check` 报 `PACK_SOURCE_UPDATED` warning 并提示 `packs install --declared`（warning 不导致 `check` 失败）。`status --json` 增加只读 `lock.packs_health`（`total`、`clean` 计数与排序后的路径列表 `stale`、`modified`、`missing`、`overridden`、`override_source_updated`、`source_unavailable`；`overridden` 列出全部已记录覆盖，`override_source_updated` 是其上游已变化子集，`source_unavailable` 是未覆盖但无法解析 pack 源的文件；`clean + len(stale)+len(modified)+len(missing)+len(overridden)+len(source_unavailable) == total`）。覆盖仅作最后手段：优先使用项目自有规则目录/文件，避免整文件覆盖 pack 文件。存在 pack 账本时，若 `targets.json.packs` 声明的 id 不在 `packs.selected`，`check` 报 `PACK_DECLARATION_MISSING` warning。
@@ -208,13 +208,14 @@ Kit 目录：**`packs/mcp/servers.json`** schema 2（4 个内置项、固定版�
 
 - 内置项可缺省（按 catalog `default_enabled`）也可显式写；自定义 `stdio`/`remote` 条目需 `command`/`url` 与 `enabled`。顶层与每服务器支持可选布尔 `allow_fetch`（默认 `true`）；非布尔值校验失败（退出 2）。
 - `command`/`args`/`version`/`env` 等字段覆盖优先级：catalog 默认 < 项目 `.agents/mcp.json` < 父仓 P-mode 覆盖（`--source`/`--target-root`/`--targets`，如适用）。`env` 按 key 合并，其余字段覆盖替换。Fetch 策略优先级：`AGENTS_KIT_MCP_OFFLINE` 强制离线 > 运行期本地服务器 > 运行期本地全局 > 项目服务器 > 项目全局 > 默认 `true`（ADR-0031）。
-- 兼容读取旧 schema 1（`mcpServers` 完整命令形式），由 `status`/`adopt --check` 报告，`adopt --write` 迁移为规范 schema 2。
+- 兼容读取旧 schema 1（`mcpServers` 完整命令形式），由 `status`/`adopt --check` 报告，`adopt --write` 迁移为规范 schema 2。`adopt --from-opencode` / `adopt --from-mcp` 可将现有生成配置中的未登记 MCP 条目导入 schema 2 的 `.agents/mcp.json`（默认只读规划，`--write` 写入）；catalog 内置项、已管理条目与 `.agents/mcp.local.json` 绝不导入。
 - `.agents/mcp.local.json` 由 launcher 在运行期读取（本地覆盖/密钥，含可选全局/每服务器 `allow_fetch`），也允许 `check` **只读**读取，仅用于检测生成文件是否泄漏其值（绝不回显值）；`sync`/渲染器/`mcp list`/`status`/`doctor` 从不读取它，且绝不渲染进跟踪或生成文件。
-- 禁用项不出现在 `.mcp.json` 与 `.opencode/opencode.json`；`sync` 替换 opencode `mcp` 块并保留已有非 `mcp` 键及项目现有 `local`/`stdio` 风格。
+- 禁用项不出现在 `.mcp.json` 与 `.opencode/opencode.json`。OpenCode 同时支持 V1（`mcp.<name>`，使用 `enabled` 与 `type: local|stdio`）与 V2（`mcp.servers.<name>`，使用 `disabled` 而非 `enabled`）；host 级策略 `mcp_format: auto|v1|v2`（默认 `auto`）保留已有 V1 结构，无配置新项目默认 V2，并保留非 `mcp` 键。可读取 JSONC 注释/尾逗号；但 `.jsonc` 目标含注释/尾逗号时拒绝重写（fail-closed），纯 JSON 内容的 `.jsonc` 可写。
+- 写入前，`sync` / `workspace sync` 比对现有 `.mcp.json` `mcpServers` 与 OpenCode `mcp`/`mcp.servers` 名称和有效选择的差异；存在未登记名称时 exit 2 fail-closed 并提示导入或 `--force`。只有显式 `--force` 才能覆盖未登记条目。
 - 当 `targets.json` 启用 MCP 记忆后端（`basic-memory`、`reme`、`sqlite-fts5`）时，`sync`/`check` 会在生成的 MCP 输出中额外派生 `memory` 服务器条目（名称取 `memory.mcp_server`），无需也不会改写 `.agents/mcp.json`。若 `.agents/mcp.json` 存在同名服务器则 fail-closed（退出 2）。
 - 启用的内置项通过生成的薄 launcher 分发。`init` 生成跨平台 Python 核心（`scripts/agents/mcp-launch.py`）以及 POSIX（`scripts/agents/mcp-launch.sh`）与 Windows（`scripts/agents/mcp-launch.cmd`）包装脚本；POSIX 渲染 `.sh <server-name>`，Windows 渲染 `cmd /c ...\mcp-launch.cmd <server-name>`（显式 command 覆盖可直接渲染）。launcher 解析 catalog/项目/本地配置，不做网关；`local-mcap` 无 provider 且无显式 command 时明确报错。内置固定版本 npm/pixi 服务器在启动时默认允许拉取/安装（`npx --yes <pkg>@<version>`、`pixi run ...`）；设置 `allow_fetch: false` 或 `AGENTS_KIT_MCP_OFFLINE=1` 时，npm 先离线预检本地缓存（`npm exec --offline ...`）再 `npx --offline --yes`，pixi 使用 `pixi run --as-is`，缺失缓存/环境退出 2 并给出提示且不发起网络请求（ADR-0031）。`check`/`status`/`doctor`/`init`/`sync` 保持离线只读；`mcp list`/`status` 条目暴露 `allow_fetch`，doctor 以信息性 `mcp_fetch` 检查报告模式。kit 不复制 MediaServo provider 代码。
 - 支持平台为 Linux、macOS 与 Windows（Python 3.8+）；所有 CLI 契约/JSON/退出码与平台无关。项目 shim 模板提供 POSIX（`templates/agents-kit.shim.tmpl`）与 Windows（`templates/agents-kit.shim.cmd.tmpl`）版本。
-- `check` 运行 `mcp` 门禁（配置合法、内置项与 launcher 存在、生成层 `.mcp.json`/opencode 与选择一致、禁用项无残留、`local-mcap` provider 可用、生成层无本地 secret）以及轻量 `skills`/`rules`/`memory`/`drift` 门禁；`--nested` 额外运行只读嵌套项目报告。`check --staged` 临时导出 Git 索引快照校验且不触碰工作树（只读；非 Git 或索引不可读退出 2；P-mode 覆盖必须为仓库相对路径且不得越出快照；JSON 增加 `"staged": true`）。`check --worktrees` 校验所有已注册 Git worktree（非 Git 或 worktree 列表不可读退出 2；不能与 `--staged` 同时使用；JSON 返回 `worktrees[]` 逐 worktree 结果以及带 `worktree` 的扁平 `findings`）。`sync --worktrees` 逐个同步已注册 Git worktree，并为每个结果打印 `worktree:` 标题。`init --with-hooks` 写入可执行 `.githooks/pre-commit`（运行 `agents-kit --repo "$ROOT" check --staged`，支持 `AGENTS_KIT_DEV` 回退），已存在 hook 时在任何写入前拒绝并打印 `core.hooksPath` 提示。`-v/--verbose` 向 stderr 输出工具/仓库/命令诊断且不破坏 JSON stdout。`mcp enable/disable` 只修改 `<repo>/.agents/mcp.json`。
+- `check` 运行 `mcp` 门禁（配置合法、内置项与 launcher 存在、生成层 `.mcp.json`/opencode 与选择一致、禁用项无残留、`local-mcap` provider 可用、生成层无本地 secret）以及轻量 `skills`/`rules`/`memory`/`drift` 门禁；`--nested` 额外运行只读嵌套项目报告。`check --staged` 临时导出 Git 索引快照校验且不触碰工作树（只读；非 Git 或索引不可读退出 2；P-mode 覆盖必须为仓库相对路径且不得越出快照；JSON 增加 `"staged": true`）。`check --worktrees` 校验所有已注册 Git worktree（非 Git 或 worktree 列表不可读退出 2；不能与 `--staged` 同时使用；JSON 返回 `worktrees[]` 逐 worktree 结果以及带 `worktree` 的扁平 `findings`）。`sync --worktrees` 逐个同步已注册 Git worktree，并为每个结果打印 `worktree:` 标题。`sync --force` 覆盖现有未登记 MCP 条目；默认 fail-closed 并提示 `adopt --from-opencode`/`--from-mcp --write`。`init --with-hooks` 写入可执行 `.githooks/pre-commit`（运行 `agents-kit --repo "$ROOT" check --staged`，支持 `AGENTS_KIT_DEV` 回退），已存在 hook 时在任何写入前拒绝并打印 `core.hooksPath` 提示。`-v/--verbose` 向 stderr 输出工具/仓库/命令诊断且不破坏 JSON stdout。`mcp enable/disable` 只修改 `<repo>/.agents/mcp.json`。
 
 ### 2.5 仓库自治理与提交契约
 
@@ -277,8 +278,8 @@ AgentsKit 自身 dogfooding 第 2 节的 `.agents/` 布局：`targets.json` sche
 ```text
 agents-kit init    [--languages LANG,...] [--hosts opencode,project] [--with-hooks]
                    [--mcp <逗号列表|none|all>] [--memory [BACKEND]] [--repo PATH]
-agents-kit adopt   [--check|--write] [--repo PATH]
-agents-kit sync    [--dry-run] [--prune] [--diff] [--worktrees] [--repo PATH]
+agents-kit adopt   [--check|--write] [--from-opencode] [--from-mcp] [--repo PATH]
+agents-kit sync    [--dry-run] [--prune] [--diff] [--worktrees] [--force] [--repo PATH]
                    [--source PATH] [--target-root PATH] [--targets PATH]
 agents-kit check   [--staged] [--worktrees] [--nested] [--json] [--repo PATH]
                    [--source PATH] [--target-root PATH] [--targets PATH]
@@ -297,10 +298,10 @@ agents-kit workspace promote-memory --from MEMBER --to MEMBER --files LIST [--mo
 agents-kit workspace list     [--node ID] [--json] [--repo PATH]
 agents-kit workspace validate [--json] [--repo PATH]
 agents-kit workspace check    [--node ID] [--json] [--repo PATH]
-agents-kit workspace sync     [--node ID] [--dry-run] [--prune] [--diff] [--json] [--repo PATH]
+agents-kit workspace sync     [--node ID] [--dry-run] [--prune] [--diff] [--force] [--json] [--repo PATH]
 agents-kit status  [--json] [--repo PATH]
-agents-kit mcp list    [--json] [--repo PATH]
-agents-kit mcp status  [--json] [--repo PATH]
+agents-kit mcp list    [--json] [--repo PATH] [--source PATH] [--target-root PATH] [--targets PATH]
+agents-kit mcp status  [--json] [--repo PATH] [--source PATH] [--target-root PATH] [--targets PATH]
 agents-kit mcp enable  <name> [--repo PATH]
 agents-kit mcp disable <name> [--repo PATH]
 agents-kit upgrade [--to VERSION] [--dry-run] [--write-rejects] [--json] [--repo PATH]
@@ -328,7 +329,7 @@ agents-kit dev install-cache [artifact] [--allow-unverified] [--repo PATH]
 
 `upgrade`（ADR-0039）支持 `--dry-run [--json]`、严格 fail-closed 写入（不带 `--dry-run`）与显式 `--write-rejects [--json]`。`--to VERSION` 默认当前运行 kit 基础版本且必须一致（目标资产来自当前运行产物；不联网拉取/下载）。规划需要 `.agents/targets.json` 与 `.agents/kit.lock`，对所选 pack 的 `lock.packs.files` 基线哈希、本地文件与目标 pack 内容比较，动作包括 `unchanged`/`create`/`update`/`delete`/`preserve_override`/`conflict`（保留已记录覆盖；本地/上游分歧、缺失/未登记/symlink/目录/越界、不可用 pack、所有权/目标冲突以冲突 fail-closed）。已有通用 `lock.files` 条目还会映射到当前运行 kit 的已知模板目标（`.agents/mcp.local.json.example`、`.githooks/pre-commit`、`scripts/agents/mcp-launch.py`/`.sh`/`.cmd`），使用 `unchanged`/`update`/`conflict` 动作并带 `source: "template"`；未知路径、本地缺失/不安全、本地与上游分歧及与 pack 账本冲突均以冲突 fail-closed。计划 JSON 含 `schema`、`dry_run`、`repo`、`targets_path`、`lock_path`、`tool_version`、`current_version`、`targets_version`、`target_version`、`version_updates: {lock, targets}`、`dev_mode`、`actions[]`、`counts`、`conflicts[]`、`unavailable_packs[]`、`ok`、`sync_after_apply`；dry-run 无问题退出 0、冲突/不可用 pack 退出 1、用法/配置/版本/lock 错误退出 2，且允许 dev 运行（`dev_mode: true`）。写入与 `--write-rejects` 需要非 dev 的正式发布产物（dev 退出 2；`--write-rejects` 不能与 `--dry-run` 同时使用）。写入在存在任何冲突/不可用 pack 时退出 1 且零写入（包括不写 `.rej`）；否则先预检全部 guard，再原子写入/更新创建与更新文件（pack 与已映射模板文件，保留可执行 mode）、仅删除匹配基线的普通文件、保留覆盖并刷新基线、更新 pack 账本记录、已映射 `lock.files` 基线以及 lock/targets 的 `kit_version`、不自动 `sync`，返回 `mode: "apply"`、`dry_run: false`、`applied`、`written`、`deleted`、`lock_updated`、`targets_updated`（已应用退出 0）。写入与删除共享同一个持久化事务日志，在任何被捕获的 IO/guard/中断失败时恢复原文件（包括回滚 lock/targets 与新建文件）；回滚不完整会以组合错误 fail-closed 并保留日志供恢复。`--write-rejects` 只为有目标内容的冲突（含已映射模板冲突）通过带 guard 的原子写入（同样在失败时事务回滚）写 `<path>.rej` 候选，不修改受管理文件或 lock，返回 `mode: "write-rejects"`、`rejects[]`、`rejects_skipped[]`、`written[]`（操作成功退出 0）。非 dev `packs install` 会为内容匹配的已知模板输出写入/刷新 `lock.files` 基线（自定义文件保持不受管理）；`init` 仍不写 lock，被阻止写入自动生成 `.rej` 仍为后续/fail-closed。写入/删除使用下述持久化事务日志，因此进程死亡会留下可恢复的 active 日志而非半写状态。
 
-`recover`（ADR-0043）默认只读规划，支持 `--write [--json]`。持久化事务日志位于仓库内 `.cache/agents-kit/transaction/journal.json` 及 `backup-N.bin` 文件；`schema: 1`、`transaction_id`、`state: active|committed`、有序 `entries[]`（`path`、`kind: missing|file|symlink|directory`；file 附加 `backup`/`mode`/`sha256`/`size`；symlink 附加 `link`）与 `created_dirs[]`。全部带 guard 多文件写入（`apply_plan`、sync、packs install、workspace lock/adopt/promote-memory、单项目/工作区 upgrade 写入与 rejects）在首次修改前把变更的写入/删除/账本路径快照进日志并 fsync 备份与清单；新建父目录在创建前记录。已捕获失败立即回滚；成功提交先持久化标记 `committed` 再移除日志；回滚不完整保留 active 日志/备份供恢复。存在日志时新写入事务退出 2 并提示 `agents-kit recover --write`；`check`（drift 门禁）与 `workspace check` 只读报告 active/残留 committed 日志为 `TRANSACTION_JOURNAL_PENDING`（error，`.cache/agents-kit/transaction/journal.json`，成员根带工作区前缀），损坏/不安全日志为 `TRANSACTION_JOURNAL_INVALID`，不修改文件。`recover` 在恢复前校验 schema、安全相对路径（拒绝绝对/穿越/盘符/冒号/越界/日志冲突路径）、日志祖先 symlink 以及 active 备份大小/SHA-256；只读 JSON 含 `schema`、`repo`、`journal_path`、`present`、`write`、`ok`、`transaction_id`、`state`、`entries[]`（`path`/`kind`/`action`）、`created_dirs[]`、`would_restore[]`、`would_remove_dirs[]`、`restored[]`、`removed_dirs[]`、`cleaned`、`orphan_cleaned`（committed 增加 `would_cleanup`）。`--write` 按逆序恢复 active 条目、移除空的新建目录并清理日志；committed 日志仅清理（`cleaned: true`，不恢复）；无清单的孤立日志目录仅在 `--write` 时移除（`orphan_cleaned: true`）。清单损坏/非法、路径不安全、备份缺失/symlink 或备份哈希/大小不匹配退出 2，文件与日志保持不动；恢复幂等且绝不隐式触发。`.cache/agents-kit/` 为可丢弃运行期状态（非配置源）；不新增 daemon/锁/租约或并发写入协调。
+`recover`（ADR-0043）默认只读规划，支持 `--write [--json]`。持久化事务日志位于仓库内 `.cache/agents-kit/transaction/journal.json` 及 `backup-N.bin` 文件；`schema: 1`、`transaction_id`、`state: active|committed`、有序 `entries[]`（`path`、`kind: missing|file|symlink|directory`；file 附加 `backup`/`mode`/`sha256`/`size`；symlink 附加 `link`）与 `created_dirs[]`。全部带 guard 多文件写入（`apply_plan`、sync、packs install、workspace lock/adopt/promote-memory、单项目/工作区 upgrade 写入与 rejects）在首次修改前把变更的写入/删除/账本路径快照进日志并 fsync 备份与清单；新建父目录在创建前记录。已捕获失败立即回滚；成功提交先持久化标记 `committed` 再移除日志；回滚不完整保留 active 日志/备份供恢复。存在日志时新写入事务退出 2 并提示 `agents-kit recover --write`；`check`（drift 门禁）与 `workspace check` 只读报告 active/残留 committed 日志为 `TRANSACTION_JOURNAL_PENDING`（error，`.cache/agents-kit/transaction/journal.json`，成员根带工作区前缀），损坏/不安全日志为 `TRANSACTION_JOURNAL_INVALID`，不修改文件。`recover` 在恢复前校验 schema、安全相对路径（拒绝绝对/穿越/盘符/冒号/越界/日志冲突路径、`.git/**` 等 VCS 元数据、`.agents/mcp.local.json` 等本地专用保护路径，以及项目 `forbidden_paths`）、日志祖先 symlink 以及 active 备份大小/SHA-256；只读 JSON 含 `schema`、`repo`、`journal_path`、`present`、`write`、`ok`、`transaction_id`、`state`、`entries[]`（`path`/`kind`/`action`）、`created_dirs[]`、`would_restore[]`、`would_remove_dirs[]`、`restored[]`、`removed_dirs[]`、`cleaned`、`orphan_cleaned`（committed 增加 `would_cleanup`）。`--write` 按逆序恢复 active 条目、移除空的新建目录并清理日志；committed 日志仅清理（`cleaned: true`，不恢复）；无清单的孤立日志目录会阻塞新的写入事务（退出 2 并提示 recover），且仅在 `--write` 时移除（`orphan_cleaned: true`）。清单损坏/非法、路径不安全、备份缺失/symlink 或备份哈希/大小不匹配退出 2，文件与日志保持不动；恢复幂等且绝不隐式触发。`.cache/agents-kit/` 为可丢弃运行期状态（非配置源）；不新增 daemon/锁/租约或并发写入协调。
 
 ### 3.2 退出码
 
@@ -345,8 +346,9 @@ agents-kit dev install-cache [artifact] [--allow-unverified] [--repo PATH]
 - `packs install` 是显式 Canonical Source 物化命令：可写入所选 `.agents/` 文件、更新 `.agents/targets.json` 的 `packs` 并写入 `kit.lock`（dev 模式除外）；目标必须匹配 kind 的 `.agents/` 前缀、不得指向保留配置/lock 文件，并遵循 `targets.forbidden_paths`；资源字节安全物化（文件系统资源保留二进制与可执行位）；不同内容文件冲突；`--force` 永不覆盖 symlink/目录冲突，存在任何冲突即 fail-closed 不写任何文件；pack 账本哈希由 check 漂移校验，重装同 pack 清理陈旧记录。
 - 任何写入必须经过 filesystem guard：不穿过符号链接写入，不写 canonical tree（kit 模板管理范围或显式 `packs install` 除外），不写 `forbidden_paths`；拒绝绝对路径、盘符相对/冒号前缀与逃逸路径（`..`、`commonpath` 超出 root）。Source 路径以及 `check` 的 lock/规则链接查找同样限制在仓库/source root 内。
 - 符号链接投递为显式 opt-in（`delivery.* = "symlink"`）：父级目录不得为符号链接；只允许在最终生成路径替换已有文件/链接，不得替换目录；`agents` symlink 因安全原因拒绝。
-- `sync --diff` 输出统一 diff；`--dry-run` 不落盘。
-- 失败不得留下半写文件：写临时文件 + 原子替换或先完整计算 RenderPlan。非 dry-run 写入会在首次修改前建立 `.cache/agents-kit/transaction/` 下的持久化预写日志（fsync 备份 + active 清单），再原子写入或删除；任何被捕获的 IO/guard/中断失败都会按逆序回滚已替换/创建/删除的文件、symlink、mode 与新建空目录（内容已匹配时跳过）并移除日志；回滚不完整会作为错误报告并保留 active 日志/备份以 fail-closed。进程死亡留下 active 日志，可用 `agents-kit recover --write` 恢复（失败关闭校验；`check` 报告 `TRANSACTION_JOURNAL_PENDING`/`TRANSACTION_JOURNAL_INVALID`）；残留 committed 日志只需清理。日志路径必须是安全仓库相对路径且祖先无 symlink，`.agents/` 永不保存运行期日志状态，并发写入需要外部协调（不提供隐式锁/租约）。
+- `sync --diff` 输出统一 diff；`--dry-run` 不落盘。生成 diff 时绝不跟随 symlink 目标（symlink 只显示占位符，不读取目标内容）。
+- `sync --prune` / `workspace sync --prune` 在应用主计划前用与写入相同的 guard 与 `forbidden_paths` 预检陈旧删除路径；陈旧宿主条目在主事务提交后删除（带 guard 的 best-effort 清理，不进入持久化事务日志），可丢弃的 `.cache/agents-kit/memory` 缓存清理同样为 best-effort。
+- 失败不得留下半写文件：写临时文件 + 原子替换或先完整计算 RenderPlan。非 dry-run 写入会在首次修改前建立 `.cache/agents-kit/transaction/` 下的持久化预写日志（fsync 备份 + active 清单），再原子写入或删除；任何被捕获的 IO/guard/中断失败都会按逆序回滚已替换/创建/删除的文件、symlink、mode 与新建空目录（内容已匹配时跳过）并移除日志；回滚不完整会作为错误报告并保留 active 日志/备份以 fail-closed。进程死亡留下 active 日志，可用 `agents-kit recover --write` 恢复（失败关闭校验；`check` 报告 `TRANSACTION_JOURNAL_PENDING`/`TRANSACTION_JOURNAL_INVALID`）；残留 committed 日志只需清理。日志路径必须是安全仓库相对路径且祖先无 symlink，`.agents/` 永不保存运行期日志状态，并发写入需要外部协调（不提供隐式锁/租约）；journal 目录使用独占 mkdir 创建，使并发写入者 fail-closed，而不会共享或删除另一个写入者的 journal。
 
 ---
 
@@ -433,6 +435,8 @@ SemVer：
 | `AGENTS_KIT_CACHE` | 覆盖缓存目录（默认 `~/.cache/agents-kit`） |
 | `AGENTS_KIT_PYTHON` | sh/cmd 包装、shim 与 launcher 包装的解释器覆盖（运行前校验 Python >=3.8） |
 | `AGENTS_KIT_ASSETS` | 资产根目录覆盖（包含 `packs/` 与 `templates/`；默认包内嵌入资源，再回退 checkout） |
+| `AGENTS_KIT_MCP_CATALOG` | MCP catalog JSON 路径覆盖（默认来自 resources/checkout 的 `packs/mcp/servers.json`） |
+| `AGENTS_KIT_MEMORY_CACHE` | 独立 memory sidecar 缓存目录覆盖（默认 `.cache/agents-kit/memory/`） |
 | `AGENTS_KIT_LANG` | 界面语言：`en`（默认）或 `zh-CN`；`--lang` 优先 |
 | `AGENTS_KIT_MCP_OFFLINE` | 设为 `1`（或 `true`/`yes`/`on`）强制 MCP launcher 离线模式：对所有内置 npm/pixi 服务器禁用 fetch/install，使用离线预检/`npx --offline`/`pixi --as-is`（ADR-0031） |
 

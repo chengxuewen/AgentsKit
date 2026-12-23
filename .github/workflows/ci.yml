@@ -44,3 +44,22 @@ jobs:
           fi
           echo "Linting commit range: $RANGE"
           python scripts/commit-lint.py --range "$RANGE"
+
+  package-smoke:
+    name: Package artifact smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.8"
+      - name: Build and smoke-test pyz
+        run: |
+          VERSION=$(python -c "import agents_kit; print(agents_kit.__version__)")
+          python scripts/build_release.py --version "$VERSION" --out dist
+          python "dist/agents-kit-$VERSION.pyz" --version
+          python "dist/agents-kit-$VERSION.pyz" --repo . check --json
+      - name: Verify SHA256SUMS
+        run: |
+          cd dist
+          sha256sum -c SHA256SUMS

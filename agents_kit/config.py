@@ -66,6 +66,10 @@ def _validate_host_extra(label: str, extra: Dict[str, Any]) -> None:
                 raise ConfigError(
                     "host %s delivery.%s must be one of %s" % (label, surface, ", ".join(DELIVERY_MODES))
                 )
+    if "mcp_format" in extra:
+        value = extra.get("mcp_format")
+        if not isinstance(value, str) or value.strip().lower() not in ("auto", "v1", "v2"):
+            raise ConfigError("host %s mcp_format must be one of auto, v1, v2" % label)
     for key in list(extra.keys()):
         if key.endswith("_delivery"):
             surface = key[: -len("_delivery")]
@@ -192,6 +196,36 @@ def validate_lock_path(value: object, require_agents: bool = False) -> str:
     return text
 
 
+PACK_DEST_PREFIXES = (
+    ".agents/rules/",
+    ".agents/skills/",
+    ".agents/agents/",
+    ".agents/teams/",
+    ".agents/memorys/",
+)
+RESERVED_PACK_DESTS = frozenset(
+    {
+        ".agents/targets.json",
+        ".agents/mcp.json",
+        ".agents/mcp.local.json",
+        ".agents/mcp.local.json.example",
+        ".agents/workspace.json",
+        ".agents/workspace.lock",
+        ".agents/kit.lock",
+    }
+)
+
+
+def validate_pack_lock_path(value: object) -> str:
+    """Validate a lock.packs.files destination as an installable pack path."""
+    text = validate_lock_path(value, require_agents=True)
+    if text in RESERVED_PACK_DESTS or not any(text.startswith(prefix) for prefix in PACK_DEST_PREFIXES):
+        raise ConfigError(
+            "kit.lock pack destination must stay under installable .agents/ pack prefixes: %s" % text
+        )
+    return text
+
+
 def load_lock(repo: str) -> Optional[LockFile]:
     path = os.path.join(repo, LOCK_REL)
     if not os.path.isfile(path):
@@ -231,7 +265,7 @@ def load_lock(repo: str) -> Optional[LockFile]:
             }
             if entry.get("overridden") is True:
                 record["overridden"] = True
-            packs["files"][validate_lock_path(path, require_agents=True)] = record
+            packs["files"][validate_pack_lock_path(path)] = record
     else:
         packs = {}
     return LockFile(

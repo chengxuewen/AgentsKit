@@ -25,6 +25,6 @@ OpenCode 当前官方 MCP 文档使用 V2 形态：服务器名在 `mcp.servers.
 - JSONC 注释保留暂不在范围内，但会安全失败而不是破坏用户文件。
 - 不替代任何既有 ADR；它细化了 ADR-0003（`.agents/` 单一真源）对宿主格式演进的约定。
 
-## 实现状态（2026-12-22）
+## 实现状态（2026-12-23）
 
-延后/尚未实现：当前 OpenCode 渲染仍为 V1 形态（`mcp.<name>`）且仅读取纯 JSON；`mcp_format`、V2/JSONC 解析与渲染及相关测试仍记录在 `.agents/memorys/backlog.md`。本 ADR 记录已接受的方向，而非当前行为。
+已实现：OpenCode 配置支持 V1（`mcp.<name>`）与 V2（`mcp.servers.<name>`）渲染/识别；host 级 `mcp_format: "auto" | "v1" | "v2"`（默认 `auto`，已有 V1 结构保持 V1，无配置新项目默认 V2）；`read_opencode_config` 支持读取 JSONC 注释/尾逗号；`.jsonc` 目标含注释/尾逗号时拒绝重写（fail-closed），纯 JSON 内容的 `.jsonc` 可写；保留非 MCP 键，显式策略可转换格式。测试覆盖默认 V2、V1 保持、显式策略转换、纯 JSON `.jsonc`、注释 fail-closed 与非法策略校验（`tests/test_mcp_migration.py`、`tests/test_mcp.py`）。

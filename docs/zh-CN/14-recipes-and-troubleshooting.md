@@ -190,6 +190,8 @@ python3 -m agents_kit --lang zh-CN --help
 | `sync: no .agents/targets.json found ...`（退出 2） | 先运行 `init`，或用 `--repo`/`--targets` 指向已初始化项目 |
 | `missing .agents/mcp.json` / `MCP_CONFIG_MISSING` | 先 `init` 或创建 schema 2 `.agents/mcp.json`；`mcp enable` 需要已初始化 targets 与配置 |
 | `mcp enable/disable` 退出 2 | 未知服务器名、未初始化仓库，或旧 schema 1（先 `adopt --write`） |
+| `sync` 因未登记 MCP 条目退出 2 | 现有 `.mcp.json`/OpenCode 含未在 `.agents/mcp.json` 声明的服务器；用 `agents-kit adopt --from-mcp`/`--from-opencode --write` 导入，或显式 `agents-kit sync --force` 覆盖 |
+| `sync` 因 `.jsonc` OpenCode 配置退出 2 | JSONC 注释/尾逗号无法在重写时保留；改用纯 JSON 配置或先移除注释再 sync |
 | `check` 退出 1 且 `MCP_DRIFT` | 生成 `.mcp.json`/opencode `mcp` 与 `.agents/mcp.json` 不一致；运行 `sync`（不要手改生成文件） |
 | `MCP_DISABLED_RESIDUE` | 禁用服务器仍残留在生成层；运行 `sync` 清除 |
 | `MCP_LAUNCHER_MISSING` | 恢复当前平台 launcher 包装（POSIX 为 `scripts/agents/mcp-launch.sh`，Windows 为 `scripts/agents/mcp-launch.cmd`）及 `mcp-launch.py` 核心（例如在临时副本重新 `init`），或配置显式 `command` |

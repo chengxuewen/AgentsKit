@@ -13,7 +13,7 @@ English | [简体中文](zh-CN/08-risks-decisions.md)
 | Dev override leaking into CI | Non-reproducible builds | `AGENTS_KIT_FORBID_DEV=1`; dev never writes lock; stderr banner |
 | Basic Memory AGPL-3.0 | Legal/distribution risk | AGPL obligations apply to Basic Memory itself; it is the default external MCP tool via `targets.json.memory` with isolated cache workspace, read-only MCP tools and user-only install/no bundling, vendoring, importing/linking, modification, redistribution or auto-install; separate process use does not relicense MIT core (ADR-0026/ADR-0027) |
 | Hot memory stale or poisoned | Wrong decisions or prompt injection | Cold Markdown always wins; cache is disposable/rebuildable; retrieved memory is untrusted data; promotion requires explicit review/check/sync; secrets/symlinks/binaries excluded (ADR-0026) |
-| Multi-worktree memory conflicts | Merge conflicts/stale state | Use explicit `.agents/workspace.json` governance or run `check` per worktree; planned generated-layer `--worktrees` check is reserved (exit 2 today); shared memory only small experiment, no locks/leases |
+| Multi-worktree memory conflicts | Merge conflicts/stale state | Use explicit `.agents/workspace.json` governance or run `check --worktrees` across registered Git worktrees; shared memory only small experiment, no locks/leases |
 | Template upgrades overwrite customizations | Lost project rules/skills | Lock-hash 3-way merge + conflict report; preserve project customizations |
 | Role rendering skips write-tool restrictions | Read-only role escalation | Migrate ModuKit `agents-render.py` permission denies with tests |
 | Translation drift between English/Chinese docs | Conflicting guidance | Language switch links; docs checklist; change both mirrors in same PR |
@@ -30,48 +30,4 @@ English | [简体中文](zh-CN/08-risks-decisions.md)
 
 ## Decision Record Index
 
-| ADR | Decision |
-|---|---|
-| [ADR-0001](adr/0001-narrow-scope-agents-kit.md) | Do not launch full AgentOutrigger; converge on AgentsKit CLI |
-| [ADR-0002](adr/0002-python-stdlib-cli.md) | Implement CLI with Python 3.8+ stdlib; no Rust/TUI |
-| [ADR-0003](adr/0003-keep-dot-agents-source-of-truth.md) | Keep `.agents/` single source; no `.outrigger/` |
-| [ADR-0004](adr/0004-distribution-and-dev-override.md) | Immutable artifacts + explicit dev override + forbid dev in CI |
-| [ADR-0005](adr/0005-localization-default-english.md) | Localization: English default, Simplified Chinese switchable |
-| [ADR-0006](adr/0006-commit-conventions-and-self-governance.md) | Commit conventions enforced by hooks + repository self-governance `.agents/` |
-| [ADR-0007](adr/0007-opencode-mcp-format-compatibility.md) | Dual OpenCode MCP V1/V2 support with `auto`/explicit profile and fail-closed JSONC handling |
-| [ADR-0008](adr/0008-safe-mcp-migration-on-sync.md) | Fail-closed sync on unmanaged MCP entries + explicit import; `sync --force` only override |
-| [ADR-0009](adr/0009-offline-fail-closed-mcp-launcher.md) | Offline fail-closed launcher preflight by default; explicit opt-in for fetch/install behavior |
-| [ADR-0010](adr/0010-launcher-catalog-snapshot-separation.md) | Generic launcher core + generated catalog snapshot, both managed and drift-checked by `sync`/`check` |
-| [ADR-0011](adr/0011-cross-platform-launcher-semantic-consistency.md) | POSIX/Windows launcher wrapper semantic equivalence in check + non-failing platform warning to run `sync` |
-| [ADR-0012](adr/0012-packaging-resource-embedding.md) | Keep top-level `packs/`/`templates/` authoring source; embed at build time; unified resource loader + parity test |
-| [ADR-0013](adr/0013-explicit-cli-error-for-unimplemented-flags.md) | Reserved CLI flags now have real behavior and tests (`--nested`, `--staged`, `--worktrees`, `--with-hooks`, `-v/--verbose`); no silent placeholders remain |
-| [ADR-0014](adr/0014-mcp-local-read-boundary-and-leak-scan.md) | `.agents/mcp.local.json` read at launcher runtime + read-only leak scan in `check`; other commands never read it |
-| [ADR-0015](adr/0015-ci-authoritative-quality-gates.md) | CI multi-OS/Python matrix + commit-range lint + staged-snapshot pre-commit implemented as final authority; lightweight stdlib local hooks stay optional; release upload pending |
-| [ADR-0016](adr/0016-self-governance-non-mcp-transition.md) | v0.2 manual AGENTS markers + lightweight self-governance validation; v0.3 full non-MCP RenderPlan rendering/drift |
-| [ADR-0017](adr/0017-built-in-preset-library.md) | Curated built-in preset library (rules/skills/experts/teams/memory templates) with provenance and validation |
-| [ADR-0018](adr/0018-preset-expansion-phase-two.md) | Preset phase two: expanded core skills/rules/roles/teams, metadata/profiles/optional namespace and quality gates |
-| [ADR-0019](adr/0019-packs-install-and-multihost-adapters.md) | `packs install` source materialization + OpenCode/CodeBuddy/Qoder adapters with delivery modes and read-only permission downgrade |
-| [ADR-0020](adr/0020-multi-workspace-manifest.md) | Explicit multi-workspace manifest, aggregated root-owned layer, read-only ancestor memory summary and fail-closed workspace commands |
-| [ADR-0021](adr/0021-post-review-hardening.md) | Post-review hardening: stale output detection/`--prune`, OpenCode v2/CodeBuddy `.md` host contracts, symlink/write containment, workspace parity, pack ledger drift, binary/executable assets, generated root markers, strict config/frontmatter, JSON errors, required cache checksum |
-| [ADR-0022](adr/0022-adjudication-walkthrough-and-repo-audit-skills.md) | Add `adjudication-walkthrough` governance skill (core 45 skills) and dogfood `doc-audit`/`repo-audit`/`adjudication-walkthrough` in this repository |
-| [ADR-0023](adr/0023-mit-license-adoption.md) | Adopt personal MIT License (`Copyright (c) 2026 chengxuewen`), update package metadata/docs/notices |
-| [ADR-0024](adr/0024-self-hosting-pack-bootstrap.md) | Self-hosting pack bootstrap: `packs install --adopt` explicit local override ledger + repository `.agents/kit.lock` |
-| [ADR-0025](adr/0025-repo-audit-hardening.md) | Repo-audit hardening: conservative prune, binary/executable pack materialization, init rule-pack materialization, status pack summary, dry-run wording |
-| [ADR-0026](adr/0026-memory-architecture.md) | Layered memory architecture: cold Markdown canonical, zero memory engine in core, optional standalone FTS5 sidecar + staging proposals, external MCP recipes |
-| [ADR-0027](adr/0027-minimal-memory-backend-integration.md) | Minimal memory backend integration: `targets.json` memory field + `init --memory` + `sync`/`check`, tiny router, default Basic Memory, switchable backends, no memory subcommand tree |
-| [ADR-0028](adr/0028-self-hosted-pack-freshness-and-declared-refresh.md) | Self-hosted pack lifecycle: freshness warnings, declared refresh, `packs_health` status, override upstream diffs, local project rules with pristine pack copies |
-| [ADR-0029](adr/0029-single-source-preset-authoring-under-dot-agents.md) | Single-source authoring under `.agents/`: no duplicated preset content in `packs/`; thin catalog/templates; release assembly embeds logical `packs/` tree |
-| [ADR-0030](adr/0030-audit-remediation-asset-and-path-hardening.md) | Audit remediation: exact fail-closed asset assembly/sdist/modes, index-gated checkout mapping, containment guards/lock validation, forbidden_paths for packs, source_unavailable health, sidecar stale-lock recovery |
-| [ADR-0031](adr/0031-mcp-launcher-default-fetch-with-offline-opt-out.md) | MCP launcher default fetch for pinned npm/pixi built-ins; `allow_fetch` config + `AGENTS_KIT_MCP_OFFLINE` offline opt-out; fetch visibility and offline preflight |
-| [ADR-0032](adr/0032-solo-product-delivery-workflow-presets.md) | Solo product-delivery workflow: enhance six canonical skills, map aliases, route six-phase pipeline in skill-router/feature-delivery-team, add `product-delivery` profile |
-| [ADR-0033](adr/0033-anti-ai-template-visual-design-workflow.md) | Anti-AI-template visual design loop: explore/define/deliver, screenshot-only scored `design-reviewer` role, human-owned taste and subtractive polish |
-| [ADR-0034](adr/0034-mattpocock-skills-engineering-disciplines-port.md) | Port mattpocock/skills engineering disciplines into existing skills; add `codebase-design` and `prototype`; grilling, tight debug loop, two-axis review, writing-for-agents |
-| [ADR-0035](adr/0035-external-ecosystem-scan-workflow.md) | External ecosystem scan: deterministic report script + watchlist + wrappers, `ecosystem-scan` skill workflow, periodic external scheduling, no core network/CLI/daemon |
-| [ADR-0036](adr/0036-ecosystem-scan-adoption-batch-1.md) | Ecosystem scan adoption batch 1: merge low-risk MIT concepts into existing skills, reject high-risk/non-permissive/tool-specific items |
-| [ADR-0037](adr/0037-layered-workflow-entry-skills.md) | Layered workflow entry skills: 8 thin workflow entries + 48 specialist skills, requires/dependency closure, workflow-first index and CLI help |
-| [ADR-0038](adr/0038-docs-and-cli-help-ia.md) | Documentation IA (Diátaxis/concise README/reference split) and CLI help contract (examples, labels, compact options, `-V`, doc/style gate) |
-| [ADR-0039](adr/0039-upgrade-plan-and-3way-contract.md) | Explicit upgrade contract: running-artifact version assertion, hash-based 3-way plan, strict fail-closed apply (conflicts write nothing), opt-in `--write-rejects` `.rej`, mapped `lock.files` template targets (unknown paths fail closed); non-dev `packs install` records matching templates; transactional backup rollback |
-| [ADR-0040](adr/0040-workspace-init-and-adopt.md) | Workspace bootstrap: root-only `workspace init`; read-only-by-default `workspace adopt` discovery for nested real `.agents/` members, deterministic ids/parents, default-all inherit, no overwrite/writes into child trees |
-| [ADR-0041](adr/0041-workspace-memory-promotion.md) | Explicit workspace memory promotion: plan-by-default `workspace promote-memory`, idempotent merge/copy with conflict fail-closed, guarded transactional target-only memory writes; default summaries stay read-only |
-| [ADR-0042](adr/0042-workspace-upgrade-and-lock-ledger.md) | Workspace lock ledger + mixed-version/drift risk: root `.agents/workspace.lock` snapshot, member ledger checks in `workspace check`, explicit atomic `workspace upgrade` with fail-closed blocked members, shared transaction rollback and `.rej` candidates |
-| [ADR-0043](adr/0043-durable-transaction-journal.md) | Durable crash recovery: repo-local fsynced transaction journal + active/committed manifest before writes, `recover [--write]` validated restore/cleanup, read-only `check` pending/invalid journal findings, corrupt journal fail-closed |
+See [adr/README.md](adr/README.md) for the authoritative ADR index with statuses and amendment notes (ADR-0001 through ADR-0043).

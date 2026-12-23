@@ -20,6 +20,11 @@ if ROOT not in sys.path:
 from agents_kit import __version__, resources  # noqa: E402
 
 
+def _read_readme():
+    with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as handle:
+        return handle.read()
+
+
 class build_py(_build_py):
     def _copy_assets(self):
         dest_root = os.path.join(self.build_lib, "agents_kit", "_assets")
@@ -50,7 +55,7 @@ setup(
     name="agents-kit",
     version=__version__,
     description="Repo-local agent governance single-source toolkit: render and validate .agents/ configs",
-    long_description=open(os.path.join(ROOT, "README.md"), encoding="utf-8").read(),
+    long_description=_read_readme(),
     long_description_content_type="text/markdown",
     python_requires=">=3.8",
     license="MIT",

@@ -9,6 +9,7 @@ from typing import Any, Dict, List, Optional
 
 from ..config import ConfigError
 from ..frontmatter import as_list, parse_frontmatter
+from ..mcp import opencode_config_rel, read_opencode_config
 from ..model import Finding, PlannedFile
 from .base import AdapterContext
 
@@ -480,13 +481,13 @@ def _add_agents(
 
 def _validate_opencode_instructions(ctx: AdapterContext, warnings: List[Finding]) -> None:
     repo = os.path.abspath(ctx.repo)
-    config_path = os.path.join(repo, ".opencode", "opencode.json")
+    config_rel = opencode_config_rel(ctx.config, repo)
+    config_path = os.path.join(repo, *config_rel.split("/"))
     if not os.path.isfile(config_path):
         return
     try:
-        with open(config_path, encoding="utf-8") as handle:
-            data = json.load(handle)
-    except (OSError, ValueError):
+        data, _special = read_opencode_config(config_path)
+    except ConfigError:
         return
     if not isinstance(data, dict):
         return
@@ -505,7 +506,7 @@ def _validate_opencode_instructions(ctx: AdapterContext, warnings: List[Finding]
                 Finding(
                     "ADAPTER_INSTRUCTIONS_MISSING",
                     "warning",
-                    ".opencode/opencode.json",
+                    config_rel,
                     "opencode instructions entry does not exist: %s" % entry,
                 )
             )

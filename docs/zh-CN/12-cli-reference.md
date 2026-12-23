@@ -62,12 +62,13 @@ agents-kit init [--languages LANG[,LANG...]]... [--hosts opencode,project]
 ## adopt
 
 ```text
-agents-kit adopt [--check|--write] [--repo PATH]
+agents-kit adopt [--check|--write] [--from-opencode] [--from-mcp] [--repo PATH]
 ```
 
 - 默认 / `--check`：只读报告 targets 路径/schema 与 MCP schema（`mcp: .agents/mcp.json [schema 2]` 或 `[legacy schema 1; migratable to schema 2]`）。
 - `--write`：将旧 targets 位置（`scripts/agent-targets.json`、`.agents/agents/targets.json`、`scripts/agents/agent-targets.json`）/ `targets[]` 形态迁移为 `.agents/targets.json` schema 3；将旧 `.agents/mcp.json` schema 1（`mcpServers`）迁移为 schema 2（`servers`），保留显式启停选择（schema 1 中缺省的内置项写为禁用）。
-- 仅在 `--write` 且不带 `--check` 时写入；写入过 guard 且原子替换。尚不清理旧脚本，也不重写非 MCP 文件。
+- `--from-opencode` / `--from-mcp`：规划把现有生成层中未登记的 MCP 条目显式导入 `.agents/mcp.json` schema 2（`enabled`、`type`、`command`、`args`、`url`、`env`；支持 OpenCode V1/V2 形态）；catalog 内置项与已管理条目跳过，绝不导入 `.agents/mcp.local.json`。默认只读规划，`--write` 写入；JSON 增加 `imported` 与 `import_skipped`；源文件缺失退出 2。
+- 仅在 `--write` 且不带 `--check` 时执行迁移/导入写入；写入过 guard 且原子替换。尚不清理旧脚本，也不重写非 MCP 文件。
 
 ## packs list
 
@@ -97,7 +98,7 @@ agents-kit packs install --declared [--only rules,skills,agents,teams,memorys] [
 ```
 
 - 需要已初始化项目（存在 `.agents/targets.json`）；位置参数为内置 profile 名（`minimal`、`standard`、`product-delivery`、`frontend`、`backend-security`、`full`）或 `packs/index.json` id（`rules/<pack>`、`skills/<name>`、`agents/<role>`、`teams/<team>`、`memorys/<name>`）；`--only` 按类别过滤。`--declared` 选择 `.agents/targets.json.packs` 中已声明的 pack id（与位置 selector 互斥；未声明任何 pack 时退出 2）。
-- 从内嵌 `packs/` 复制所选文件到 `<repo>/.agents/`（`rules/<pack>/**`、`skills/<name>/**`、`agents/*.md`、`teams/*.md`、`memorys/*.md`），字节安全读取（文件系统资源保留二进制与可执行位），去重追加已安装 id 到 `targets.json.packs`，并记录 `.agents/kit.lock` 的 `packs`（`selected[]` 与逐文件 `{sha256, pack}`；本地覆盖额外记录 `"overridden": true` 与 pack 基线哈希）。非 dev 写 lock 时还会为已存在、受仓库 containment/forbidden 约束且内容匹配当前运行 kit 目标的已知模板输出（`.agents/mcp.local.json.example`、`.githooks/pre-commit`、`scripts/agents/mcp-launch.py`/`.sh`/`.cmd`）记录/刷新 `lock.files` 基线；自定义、symlink、缺失或被禁止文件保持不受管理，已有/未知 `lock.files` 条目保持不变。`--dry-run` 只规划这些 lock 变化不写入；dev 模式永不修改 `kit.lock`。
+- 从逻辑 `packs/` 资产（编写 checkout 为 `.agents/`，发布产物为嵌入 `packs/` 树）复制所选文件到 `<repo>/.agents/`（`rules/<pack>/**`、`skills/<name>/**`、`agents/*.md`、`teams/*.md`、`memorys/*.md`），字节安全读取（文件系统资源保留二进制与可执行位），去重追加已安装 id 到 `targets.json.packs`，并记录 `.agents/kit.lock` 的 `packs`（`selected[]` 与逐文件 `{sha256, pack}`；本地覆盖额外记录 `"overridden": true` 与 pack 基线哈希）。非 dev 写 lock 时还会为已存在、受仓库 containment/forbidden 约束且内容匹配当前运行 kit 目标的已知模板输出（`.agents/mcp.local.json.example`、`.githooks/pre-commit`、`scripts/agents/mcp-launch.py`/`.sh`/`.cmd`）记录/刷新 `lock.files` 基线；自定义、symlink、缺失或被禁止文件保持不受管理，已有/未知 `lock.files` 条目保持不变。`--dry-run` 只规划这些 lock 变化不写入；dev 模式永不修改 `kit.lock`。
 - `--adopt` 用于已有定制项目自举：内容不同的普通文件记录为显式本地覆盖并保留，同时安装缺失 pack 文件；`--force` 将覆盖重置为上游 pack 内容。优先把项目专属规则放到项目自有目录/文件（如 `.agents/rules/agentskit/`），避免整文件覆盖 pack 管理文件；本仓库保持零 pack 覆盖。本仓库自举为单源方式：内置内容只在 `.agents/`（规则/技能/角色/专家团）修改一次，`packs/` 仅保留目录/profiles/模板/元数据，嵌入逻辑 `packs/` 树在发布构建时组装（ADR-0029）。使用 `PYTHONPATH=. python3 -m agents_kit --repo . packs install --declared` 刷新账本/元数据（同路径单源下幂等）。
 - 冲突策略：相同内容跳过；磁盘哈希等于上一版 lock 哈希且归属同一 pack 的已管理文件可安全更新；不同/来源不明/跨 pack 文件以及 symlink/目录目标报冲突（退出 1，fail-closed 不写任何文件；symlink/目录与跨 pack 冲突不可用 `--force` 覆盖），除非 `--adopt` 将差异普通文件记录为显式本地覆盖。已记录覆盖在后续安装中保留且不参与 pack 哈希漂移；`--force` 可重置为上游内容。`--dry-run`/`--diff` 只预览不写入；若已记录覆盖对应的上游 pack 相对基线变化，`--diff` 还会输出本地覆盖（`a/... (local override)`）到当前上游（`b/... (upstream <pack>)`）的只读 unified diff，不自动合并或覆盖。dev 模式永不修改 `kit.lock`（打印警告），仍安装文件与 targets。
 - 未知选择器、未初始化项目、过滤后选择为空、`--declared` 与位置 selector 同时使用、`--declared` 时未声明任何 pack，均返回本地化错误并退出 2。
@@ -116,7 +117,7 @@ agents-kit workspace promote-memory --from MEMBER --to MEMBER --files LIST [--mo
 agents-kit workspace list     [--node ID] [--json] [--repo PATH]
 agents-kit workspace validate [--json] [--repo PATH]
 agents-kit workspace check    [--node ID] [--json] [--repo PATH]
-agents-kit workspace sync     [--node ID] [--dry-run] [--diff] [--json] [--repo PATH]
+agents-kit workspace sync     [--node ID] [--dry-run] [--prune] [--diff] [--force] [--json] [--repo PATH]
 ```
 
 - `workspace init` 创建仅含根成员的 schema 1 `.agents/workspace.json`（`path: "."`、`parent: null`、`inherit: []`），要求已存在的真实根 `.agents/` 目录（targets/MCP 仍由 `agents-kit init` 创建），拒绝覆盖已有 manifest，支持 `--id ROOT_ID`（默认取通过校验的仓库目录名或 `root`）与 `--dry-run`/`--json`。JSON：`repo`、`manifest`、`root_id`、`members`、`dry_run`、`written`。
@@ -133,13 +134,13 @@ agents-kit workspace sync     [--node ID] [--dry-run] [--diff] [--json] [--repo 
 ## sync
 
 ```text
-agents-kit sync [--dry-run] [--prune] [--diff] [--worktrees]
+agents-kit sync [--dry-run] [--prune] [--diff] [--worktrees] [--force]
                 [--source PATH] [--target-root PATH] [--targets PATH] [--repo PATH]
 ```
 
 - 需要已初始化仓库（`.agents/targets.json` 与有效 `.agents/mcp.json`）；否则退出 2。
 - 为所有启用宿主渲染生成层：
-  - `.mcp.json` 顶层 `$comment` + `mcpServers`；`.opencode/opencode.json` 的 `mcp` 块（保留非 `mcp` 键、local/stdio 风格及宿主自有的 `instructions[]`）。
+  - `.mcp.json` 顶层 `$comment` + `mcpServers`；OpenCode 输出对无配置/新项目默认 V2 `mcp.servers`，`mcp_format: auto` 保留已有 V1，显式 `mcp_format: v1|v2` 生效；保留非 `mcp` 键、现有风格与宿主 `instructions[]`；可读 JSONC 注释/尾逗号，但 `.jsonc` 目标含注释/尾逗号时重写 fail-closed。`.mcp.json`/OpenCode 存在未登记 MCP 名称时 exit 2 fail-closed 并提示导入/`--force`；`--force` 显式覆盖。
   - OpenCode agents：`.agents/agents/*.md` → `.opencode/agents/*.md`，输出 v2 原生 frontmatter（只读角色用 `permissions` 数组；省略 `model: inherit`；不透传 v1 `permission`/`tools`）；skills 保持 `.agents/skills` 原生读取（不复制）。
   - CodeBuddy：`.agents/rules/**/*.md` → `.codebuddy/rules/**/*.md`（带 `description`/`alwaysApply` 与块列表 `paths:` frontmatter），skills 复制到 `.codebuddy/skills/<name>/`（带 `.agents-kit-generated` 标记），agents 渲染到 `.codebuddy/agents/`。
   - Qoder：rules 复制到 `.qoder/rules/`，skills 复制到 `.qoder/skills/<name>/`，agents 渲染到 `.qoder/agents/`。
@@ -156,7 +157,7 @@ agents-kit sync [--dry-run] [--prune] [--diff] [--worktrees]
   - `--targets PATH`：targets 配置路径覆盖。
   - 当 `--source` 与 `<target-root>/.agents` 不同时，父仓 `.agents/mcp.json` 按字段覆盖项目配置（`env` 按 key 合并）。adapter 源相对 `--source` 解析、输出相对 `--target-root` 解析，子模块 `.agents/` 不被修改。
 - Guard：落盘前校验全部目标；拒绝写 canonical `.agents/`、路径穿越、符号链接目标/父目录与 `forbidden_paths`，拒绝时退出 2。
-- `--worktrees` 解析已关联 Git worktree（保留仓库子目录映射）并逐个顺序运行 sync，每个结果打印 `worktree:` 标题；仓库/worktree 列表不可读时退出 2。
+- `--worktrees` 解析已关联 Git worktree（保留仓库子目录映射）并逐个顺序运行 sync，每个结果打印 `worktree:` 标题；仓库/worktree 列表不可读时退出 2。`--prune` 用 guard/`forbidden_paths` 预检陈旧路径并在主事务提交后清理（带 guard 的 best-effort 清理）。`--force` 允许覆盖现有未登记 MCP 条目；未指定时 sync fail-closed 并提示 `adopt --from-mcp/--from-opencode --write`。
 
 ## check
 
@@ -247,7 +248,7 @@ agents-kit recover [--write] [--json] [--repo PATH]
 
 - 检查或恢复 `.cache/agents-kit/transaction/` 下中断的持久化事务日志（ADR-0043）。默认只读规划；`--write` 恢复 active 条目并清理日志。可在任意已存在仓库目录运行，绝不由 `check`/`sync`/`upgrade` 隐式触发。
 - 日志包含 `journal.json`（schema 1：`transaction_id`、`state: active|committed`、有序 `entries[]` 含 `path`/`kind` 以及 file 的 `backup`/`mode`/`sha256`/`size` 或 symlink 的 `link`，另含 `created_dirs[]`）与 `backup-N.bin`。`recover` 恢复前校验 schema、安全仓库相对路径（拒绝绝对/穿越/盘符/冒号/越界/日志冲突路径）、日志祖先非 symlink，以及 active 备份大小/SHA-256。
-- 规划 JSON：`schema`、`repo`、`journal_path`、`present`、`write`、`ok`、`transaction_id`、`state`、`entries[]`（`path`、`kind`、`action: restore|remove|cleanup`）、`created_dirs[]`、`would_restore[]`、`would_remove_dirs[]`、`restored[]`、`removed_dirs[]`、`cleaned`、`orphan_cleaned`、`would_clean_orphan`；committed 日志额外暴露 `would_cleanup`。`--write` 按逆序恢复 active 条目、移除空的新建目录并清理日志（`restored[]`、`removed_dirs[]`、`cleaned: true`）。committed 日志仅清理（`cleaned: true`，不恢复文件）。无清单的日志目录报告为孤立目录，仅 `--write` 时移除（`orphan_cleaned: true`）。清单损坏、路径不安全、备份缺失/symlink 或哈希/大小不匹配退出 2，文件与日志保持不动。恢复幂等；残留日志会使新写入事务退出 2 并提示 `recover --write`。
+- 规划 JSON：`schema`、`repo`、`journal_path`、`present`、`write`、`ok`、`transaction_id`、`state`、`entries[]`（`path`、`kind`、`action: restore|remove|cleanup`）、`created_dirs[]`、`would_restore[]`、`would_remove_dirs[]`、`restored[]`、`removed_dirs[]`、`cleaned`、`orphan_cleaned`、`would_clean_orphan`；committed 日志额外暴露 `would_cleanup`。`--write` 按逆序恢复 active 条目、移除空的新建目录并清理日志（`restored[]`、`removed_dirs[]`、`cleaned: true`）。committed 日志仅清理（`cleaned: true`，不恢复文件）。无清单的日志目录报告为孤立目录，会阻塞新的写入事务直到清理，且仅 `--write` 时移除（`orphan_cleaned: true`）。清单损坏、路径不安全（含 `.git/**` 等 VCS 元数据与项目 `forbidden_paths`）、备份缺失/symlink 或哈希/大小不匹配退出 2，文件与日志保持不动。恢复幂等；残留日志会使新写入事务退出 2 并提示 `recover --write`。
 - `check`（drift 门禁）与 `workspace check` 只读报告 `TRANSACTION_JOURNAL_PENDING`/`TRANSACTION_JOURNAL_INVALID`；出现这些 finding 时 `check` 退出 1。
 
 ## dev

@@ -26,6 +26,8 @@
 | Release 缓存 + shim | 多主机/需要锁版本执行 | 把 `.pyz` 放 `~/.cache/agents-kit/<ver>/`；`tools/agents-kit check` |
 | vendor / submodule | 强离线、审计要求高 | 产物/wheel 或 pin tag 固化进仓库（fallback，不默认） |
 
+> **可用性说明：** 上表的 `uvx`/`pip`/包索引方式在 v0.1.0 打 tag 并发布前属于计划能力；当前可用路径是下文记录的源码 checkout/submodule 或本地构建。
+
 初始化后项目提交 `.agents/`、根文档、生成配置、hook/CI 接入；日常只调用 `agents-kit sync/check`。
 
 ## 与主流项目对比
@@ -53,7 +55,7 @@
 - `--repo PATH`（全局，子命令前后均可）用于指向项目根目录，不改变已安装包/lock；它不同于 P-mode 的 `--source/--target-root/--targets` 与 `AGENTS_KIT_DEV`（选择 kit 实现）。中英文 `-h` 均有说明。
 - **可选记忆 sidecar（ADR-0026/ADR-0027）**：`scripts/agents/memory-cache.py` 是独立仓库工具（Python 3.8+ stdlib `sqlite3`）；`agents_kit` 从不 import/执行它，其模板仅作为可选资产嵌入，由 `sync` 在 `targets.json.memory` 选择 `sqlite-fts5` 时物化到 git-ignored `.cache/agents-kit/memory/sqlite-fts5/`。缓存保持可丢弃（`--cache-dir`/`AGENTS_KIT_MEMORY_CACHE` 覆盖）；冷 `.agents/memorys/*.md` 为规范源。默认后端 `basic-memory`（AGPL-3.0）与备选 `reme`（Apache-2.0）均为用户自行安装的外部 MCP 工具，不捆绑/vendor/自动安装。
 - **预设安装与宿主适配（ADR-0019/ADR-0021/ADR-0028/ADR-0029）**：内置规则/技能/角色/专家团内容在 `.agents/` 单源编写（`packs/` 不再重复内容）；发布构建组装完整逻辑嵌入 `packs/` 树；`agents-kit packs install <profile|pack-id...>`（或 `--declared` 选择 `targets.json.packs` 全部 id）将逻辑 pack 资产复制到 `.agents/`，维护 `kit.lock` 冲突安全 `packs` 账本并更新 `targets.json`（目标路径校验、账本漂移与源新鲜度 warning、`status` pack 健康度摘要、`--dry-run --diff` 覆盖上游差异、fail-closed 冲突、陈旧同 pack 清理）；`sync`/`check` 渲染并校验 OpenCode v2 agents、CodeBuddy `.md` rules（`paths:` frontmatter）/skills/agents、Qoder rules/skills/agents 与根 AGENTS marker 区域；陈旧生成产物需 `sync --prune`。
-- **本地打包已实现（ADR-0012/ADR-0029/ADR-0030）**：`scripts/build_release.py` / `scripts/build-release.sh|.cmd` 生成内嵌组装后的完整逻辑 `packs/` 树与 `templates/`（`agents_kit/_assets`）的自包含 `.pyz`；`setup.py` 把同样组装资产嵌入 wheel；`MANIFEST.in` 包含 `.agents/{rules,skills,agents,teams}`/`packs/`/`templates/` 以保证 sdist→wheel 一致；资产组装对损坏索引/缺失源/symlink 资产 fail-closed 并保留可执行 mode；`agents_kit/resources.py` 按 `AGENTS_KIT_ASSETS` → 包内资源 → checkout 解析（编写 checkout 仅按索引将逻辑 pack 内容映射到 `.agents/`）。`agents-kit dev install-cache <artifact>` 校验文件名并要求同级 `SHA256SUMS` 条目（本地开发可用 `--allow-unverified`），随后原子填充 `~/.cache/agents-kit/<version>/`。公共发布 feed 上传与 kit 未创建/未匹配模板的 `lock.files` 跟踪仍为后续工作（upgrade 规划/写入/显式 rejects 含已映射模板目标、持久化事务日志/崩溃恢复与 `packs install` 匹配模板记录已实现）。
+- **本地打包已实现（ADR-0012/ADR-0029/ADR-0030）**：`scripts/build_release.py` / `scripts/build-release.sh|.cmd` 生成内嵌组装后的完整逻辑 `packs/` 树与 `templates/`（`agents_kit/_assets`）的自包含 `.pyz`；`setup.py` 把同样组装资产嵌入 wheel；`MANIFEST.in` 包含 `.agents/{rules,skills,agents,teams}`/`packs/`/`templates/` 以保证 sdist→wheel 一致；资产组装对损坏索引/缺失源/symlink 资产 fail-closed 并保留可执行 mode；`agents_kit/resources.py` 按 `AGENTS_KIT_ASSETS` → 包内资源 → checkout 解析（编写 checkout 仅按索引将逻辑 pack 内容映射到 `.agents/`）。`agents-kit dev install-cache <artifact>` 校验文件名并要求同级 `SHA256SUMS` 条目（本地开发可用 `--allow-unverified`），随后原子填充 `~/.cache/agents-kit/<version>/`。发布产物准备已由 GitHub mirror 的 `.github/workflows/release.yml` 自动化（主仓 Gitee Release 上传保持手动/等价流水线）；公共 feed 发布需所有者授权，kit 未创建/未匹配模板的 `lock.files` 跟踪仍为后续工作（upgrade 规划/写入/显式 rejects 含已映射模板目标、持久化事务日志/崩溃恢复与 `packs install` 匹配模板记录已实现）。
 
 ## 环境要求与安装/获取指南
 

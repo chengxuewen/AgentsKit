@@ -117,6 +117,8 @@ python3 scripts/ecosystem_scan.py --generated-at 2026-01-01T00:00:00Z  # 可复�
 ## 发布流程
 
 - 分支开发 → 本地 fixture + 真实项目只读/副本验证 → 合并 main。
-- 打 tag `vX.Y.Z` → CI 运行测试矩阵（Python 3.8/3.12）→ 构建 `.pyz`/`.whl`/`SHA256SUMS` → 创建 Gitee Release。
+- 发布前门禁：`./scripts/verify.sh`（或 `verify.cmd`）、自仓 `agents-kit --repo . check --json`、文档链接/镜像/风格门禁、`upgrade --dry-run --json` clean。
+- 打 tag `vX.Y.Z`（必须匹配 `agents_kit.__version__`）→ CI 矩阵（Python 3.8/3.12）+ 打包产物 smoke job → `.github/workflows/release.yml` 构建 `.pyz` + wheel + 完整 `SHA256SUMS`，在 GitHub mirror 上运行时发布 GitHub Release；主仓 Gitee Release 需手动上传同一 `dist/` 产物或通过等价 Gitee 流水线发布。
+- CI 托管说明：仓库镜像到 GitHub（或推送到 GitHub remote）时 `.github/workflows/*.yml` 才会运行；仅 Gitee remote 不会执行 GitHub Actions，需维护 mirror 或配置运行相同 `./scripts/verify.sh` 命令的 Gitee Go 流水线。
 - 产物不可覆盖；修复发新 patch 版本。
-- 更新 `CHANGELOG.md` 与协议（若变更契约）。
+- 更新 `CHANGELOG.md`、release notes 与协议（若变更契约）；未经所有者明确批准不要打 tag、push 或发布。

@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 from typing import Any, Dict, List, Optional
 
-from ..adapters.render import expected_adapter_plan, prune_stale_entries, stale_adapter_outputs
+from ..adapters.render import expected_adapter_plan, prune_stale_entries, stale_adapter_outputs, validate_stale_entries
 from ..config import ConfigError, find_targets_path, load_targets_from_path
 from ..gitutil import GitError, worktree_project_roots
 from ..guard import GuardError
@@ -16,9 +16,13 @@ from ..mcp import (
     expected_generated_files,
     load_catalog,
     load_effective_mcp,
+    opencode_config_rel,
+    opencode_mcp_format_policy,
     read_json_file,
+    read_opencode_config,
     resolve_path_context,
     resolve_servers,
+    unmanaged_mcp_entries,
 )
 from ..memory import MemoryAssetError, memory_generated_files, prune_memory_cache
 from ..model import PlannedFile, RenderPlan
@@ -44,6 +48,7 @@ def _run_sync_at(
     target_root: Optional[str] = None,
     targets: Optional[str] = None,
     prune: bool = False,
+    force: bool = False,
 ) -> Dict[str, Any]:
     pathctx = resolve_path_context(repo, source=source, target_root=target_root, targets=targets)
     repo_abs = pathctx["repo_abs"]
@@ -61,8 +66,35 @@ def _run_sync_at(
     if invalid:
         names = ", ".join("%s: %s" % (entry["name"], entry.get("error")) for entry in invalid)
         raise ConfigError("invalid MCP selection: %s" % names)
-    existing_opencode = read_json_file(os.path.join(target_root_abs, OPENCODE_CONFIG_REL))
-    files = expected_generated_files(target_root_abs, mcp_config, resolved, existing_opencode=existing_opencode)
+    opencode_rel = opencode_config_rel(targets_cfg, target_root_abs)
+    mcp_format = opencode_mcp_format_policy(targets_cfg)
+    existing_opencode, _opencode_special = read_opencode_config(
+        os.path.join(target_root_abs, *opencode_rel.split("/"))
+    )
+    if not force:
+        managed_names = [str(entry.get("name") or "") for entry in resolved]
+        if getattr(targets_cfg.memory, "configured", False):
+            managed_names.append(str(getattr(targets_cfg.memory, "mcp_server", "memory") or "memory"))
+            managed_names.append("memory")
+        unmanaged = unmanaged_mcp_entries(
+            target_root_abs,
+            opencode_rel,
+            managed_names,
+            existing_opencode=existing_opencode,
+        )
+        if unmanaged:
+            details = "; ".join(
+                "%s: %s" % (path, ", ".join(names))
+                for path, names in sorted(unmanaged.items())
+            )
+            raise ConfigError(tr.t("err.mcp_unmanaged_entries", details=details))
+    files = expected_generated_files(
+        target_root_abs,
+        mcp_config,
+        resolved,
+        opencode_rel=opencode_rel,
+        mcp_format=mcp_format,
+    )
     plan = RenderPlan()
     planned_paths = set()
     for rel_path, content in files.items():
@@ -126,15 +158,18 @@ def _run_sync_at(
         plan.files.append(PlannedFile(normalized, content, source="docs"))
         planned_paths.add(normalized)
     diff_text = plan_diff(target_root_abs, plan) if show_diff else ""
+    forbidden_paths = list(targets_cfg.forbidden_paths)
+    if prune and stale_entries:
+        validate_stale_entries(target_root_abs, stale_entries, forbidden_paths)
     written = apply_plan(
         target_root_abs,
         plan,
-        forbidden_paths=list(targets_cfg.forbidden_paths),
+        forbidden_paths=forbidden_paths,
         dry_run=dry_run,
     )
     pruned: List[str] = []
     if prune and not dry_run:
-        pruned = prune_stale_entries(target_root_abs, stale_entries)
+        pruned = prune_stale_entries(target_root_abs, stale_entries, forbidden_paths)
     cache_pruned = prune_memory_cache(
         target_root_abs, targets_cfg.memory, [item.path for item in plan.files], dry_run=bool(dry_run)
     )
@@ -166,6 +201,7 @@ def run_sync(
     targets: Optional[str] = None,
     prune: bool = False,
     worktrees: bool = False,
+    force: bool = False,
 ) -> Dict[str, Any]:
     repo_abs = os.path.abspath(repo)
     if not worktrees:
@@ -178,6 +214,7 @@ def run_sync(
             target_root=target_root,
             targets=targets,
             prune=prune,
+            force=force,
         )
     try:
         roots = worktree_project_roots(repo_abs)
@@ -194,6 +231,7 @@ def run_sync(
             target_root=target_root,
             targets=targets,
             prune=prune,
+            force=force,
         )
         result["worktree"] = root
         results.append(result)

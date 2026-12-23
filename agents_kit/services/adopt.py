@@ -2,18 +2,26 @@
 
 from __future__ import annotations
 
+import copy
 import os
 from collections import OrderedDict
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional, Tuple
 
 from .. import PROTOCOL_SCHEMA, __version__
 from ..config import ConfigError, TARGETS_REL, find_targets_path, load_json, load_targets_from_path
 from ..mcp import (
+    DEFAULT_LAUNCHER,
     MCP_CONFIG_REL,
+    MCP_PROJECT_REL,
     dump_json,
     load_catalog,
     load_mcp_config,
     migrate_schema1_to_schema2,
+    normalize_imported_server,
+    opencode_config_rel,
+    opencode_server_map,
+    read_json_file,
+    read_opencode_config,
 )
 from ..model import PlannedFile, RenderPlan
 from ..plan import apply_plan
@@ -102,7 +110,99 @@ def _migrate_mcp(repo_abs: str, plan_files: List[PlannedFile]) -> bool:
     return True
 
 
-def run_adopt(repo: str, check: bool = True, write: bool = False) -> Dict[str, Any]:
+def _prepare_mcp_import(
+    repo_abs: str,
+    target_cfg: Any,
+    from_opencode: bool,
+    from_mcp: bool,
+) -> Tuple[Optional[Dict[str, Any]], List[str], List[str]]:
+    """Build schema-2 .agents/mcp.json with explicit imports from generated configs."""
+    mcp_path = os.path.join(repo_abs, MCP_CONFIG_REL)
+    raw: Optional[Dict[str, Any]] = None
+    migrated = False
+    if os.path.isfile(mcp_path):
+        loaded = load_json(mcp_path)
+        if not isinstance(loaded, dict):
+            raise ConfigError(".agents/mcp.json must contain a JSON object")
+        raw = loaded
+        migrated = bool(load_mcp_config(mcp_path).legacy)
+        if migrated:
+            base = OrderedDict(migrate_schema1_to_schema2(raw, catalog=load_catalog()))
+        else:
+            base = OrderedDict(copy.deepcopy(raw))
+    else:
+        base = OrderedDict()
+        base["schema"] = 2
+        base["launcher"] = DEFAULT_LAUNCHER
+        base["servers"] = OrderedDict()
+    if not isinstance(base.get("servers"), dict):
+        base["servers"] = OrderedDict()
+    servers = OrderedDict(base["servers"])
+    catalog = load_catalog()
+    catalog_names = set(str(name) for name in (catalog.get("servers") or {}).keys())
+    managed = set(catalog_names) | set(str(name) for name in servers.keys())
+    memory = getattr(target_cfg, "memory", None) if target_cfg is not None else None
+    if memory is not None and (getattr(memory, "configured", False) or getattr(memory, "mcp_enabled", False)):
+        managed.add(str(getattr(memory, "mcp_server", "memory") or "memory"))
+        managed.add("memory")
+
+    sources: List[Tuple[str, Dict[str, Any]]] = []
+    if from_mcp:
+        project_path = os.path.join(repo_abs, *MCP_PROJECT_REL.split("/"))
+        if not os.path.isfile(project_path):
+            raise ConfigError("cannot import MCP entries: %s is missing" % MCP_PROJECT_REL)
+        project_data = read_json_file(project_path)
+        if not isinstance(project_data, dict) or not isinstance(project_data.get("mcpServers"), dict):
+            raise ConfigError("cannot import MCP entries: %s must contain mcpServers object" % MCP_PROJECT_REL)
+        sources.append((MCP_PROJECT_REL, project_data["mcpServers"]))
+    if from_opencode:
+        opencode_rel = opencode_config_rel(target_cfg, repo_abs)
+        opencode_path = os.path.join(repo_abs, *opencode_rel.split("/"))
+        if not os.path.isfile(opencode_path):
+            raise ConfigError("cannot import MCP entries: %s is missing" % opencode_rel)
+        opencode_data, _special = read_opencode_config(opencode_path)
+        sources.append((opencode_rel, opencode_server_map(opencode_data)))
+
+    pending: Dict[str, Tuple[Dict[str, Any], List[str]]] = {}
+    skipped: List[str] = []
+    for label, source_servers in sources:
+        for name in sorted(str(key) for key in source_servers.keys()):
+            if name in managed:
+                if name not in skipped:
+                    skipped.append(name)
+                continue
+            normalized = normalize_imported_server(name, source_servers[name])
+            if name in pending:
+                previous, labels = pending[name]
+                if previous != normalized:
+                    raise ConfigError(
+                        "conflicting imported MCP server %r from %s" % (name, ", ".join(labels + [label]))
+                    )
+                if label not in labels:
+                    labels.append(label)
+            else:
+                pending[name] = (normalized, [label])
+    if pending:
+        for name in sorted(pending.keys()):
+            servers[name] = pending[name][0]
+        base["servers"] = servers
+        migrated = True
+    if not migrated:
+        return None, [], sorted(skipped)
+    base["schema"] = 2
+    if "launcher" not in base or not base.get("launcher"):
+        base["launcher"] = DEFAULT_LAUNCHER
+    base["servers"] = servers
+    return dict(base), sorted(pending.keys()), sorted(skipped)
+
+
+def run_adopt(
+    repo: str,
+    check: bool = True,
+    write: bool = False,
+    from_opencode: bool = False,
+    from_mcp: bool = False,
+) -> Dict[str, Any]:
     repo_abs = os.path.abspath(repo)
     if not os.path.isdir(repo_abs):
         raise ConfigError("repo path is not a directory: %s" % repo_abs)
@@ -110,11 +210,29 @@ def run_adopt(repo: str, check: bool = True, write: bool = False) -> Dict[str, A
         raise ConfigError("adopt --check and --write are mutually exclusive")
     targets = _targets_info(repo_abs)
     mcp = _mcp_info(repo_abs)
+    target_cfg = None
+    targets_path = find_targets_path(repo_abs)
+    if targets_path is not None and not targets.get("error"):
+        try:
+            target_cfg, _, _ = load_targets_from_path(targets_path)
+        except ConfigError:
+            target_cfg = None
+    import_data: Optional[Dict[str, Any]] = None
+    imported: List[str] = []
+    import_skipped: List[str] = []
+    if from_opencode or from_mcp:
+        import_data, imported, import_skipped = _prepare_mcp_import(
+            repo_abs, target_cfg, from_opencode, from_mcp
+        )
     result: Dict[str, Any] = {
         "repo": repo_abs,
         "targets": targets,
         "mcp": mcp,
-        "migratable": bool(targets.get("migration_needed") or mcp.get("migration_needed")),
+        "migratable": bool(
+            targets.get("migration_needed") or mcp.get("migration_needed") or imported
+        ),
+        "imported": imported,
+        "import_skipped": import_skipped,
         "written": [],
     }
     if write and not check:
@@ -122,7 +240,11 @@ def run_adopt(repo: str, check: bool = True, write: bool = False) -> Dict[str, A
             raise ConfigError("invalid targets config: %s" % targets["error"])
         plan_files: List[PlannedFile] = []
         _migrate_targets(repo_abs, plan_files)
-        _migrate_mcp(repo_abs, plan_files)
+        if from_opencode or from_mcp:
+            if import_data is not None:
+                plan_files.append(PlannedFile(MCP_CONFIG_REL.replace(os.sep, "/"), dump_json(import_data), source="adopt"))
+        else:
+            _migrate_mcp(repo_abs, plan_files)
         if plan_files:
             plan = RenderPlan(files=plan_files)
             forbidden: List[str] = []

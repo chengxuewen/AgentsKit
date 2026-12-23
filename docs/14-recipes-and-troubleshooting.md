@@ -190,6 +190,8 @@ Default is English; resolution order is `--lang` > `AGENTS_KIT_LANG` > `en`. JSO
 | `sync: no .agents/targets.json found ...` (exit 2) | Run `init` first or pass `--repo`/`--targets` pointing at an initialized project |
 | `missing .agents/mcp.json` / `MCP_CONFIG_MISSING` | Run `init` or create schema 2 `.agents/mcp.json`; `mcp enable` requires initialized targets + config |
 | `mcp enable/disable` exits 2 | Unknown server name, uninitialized repo, or legacy schema 1 (run `adopt --write` first) |
+| `sync` exits 2 with unmanaged MCP entries | Existing `.mcp.json`/OpenCode contains servers not in `.agents/mcp.json`; import with `agents-kit adopt --from-mcp`/`--from-opencode --write` or overwrite explicitly with `agents-kit sync --force` |
+| `sync` exits 2 on a `.jsonc` OpenCode config | JSONC comments/trailing commas cannot be preserved on rewrite; use a pure JSON config or remove them before syncing |
 | `check` exit 1 with `MCP_DRIFT` | Generated `.mcp.json`/opencode `mcp` differs from `.agents/mcp.json`; run `sync` (never hand-edit generated files) |
 | `MCP_DISABLED_RESIDUE` | A disabled server remains in generated layer; run `sync` to remove it |
 | `MCP_LAUNCHER_MISSING` | Restore the platform launcher wrapper (`scripts/agents/mcp-launch.sh` on POSIX, `scripts/agents/mcp-launch.cmd` on Windows) and its `mcp-launch.py` core (for example re-run `init` on a fresh copy), or configure an explicit `command` |

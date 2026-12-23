@@ -26,6 +26,10 @@ ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
 if command -v agents-kit >/dev/null 2>&1; then
   exec agents-kit --repo "$ROOT" check --staged
 fi
+if [ "${AGENTS_KIT_FORBID_DEV:-0}" = "1" ] && { [ -n "${AGENTS_KIT_DEV:-}" ] || [ -n "${AGENTS_KIT_BIN:-}" ]; }; then
+  echo "agents-kit pre-commit: AGENTS_KIT_FORBID_DEV=1 forbids dev overrides" >&2
+  exit 2
+fi
 if [ -n "${AGENTS_KIT_DEV:-}" ]; then
   PYTHONPATH="$AGENTS_KIT_DEV${PYTHONPATH:+:$PYTHONPATH}" exec python3 -m agents_kit --repo "$ROOT" check --staged
 fi

@@ -18,9 +18,9 @@ def _norm_rel(path: str) -> str:
 
 
 def is_forbidden(rel_path: str, forbidden: Iterable[str]) -> bool:
-    rel = _norm_rel(rel_path)
+    rel = _norm_rel(rel_path).casefold()
     for item in forbidden or []:
-        rule = _norm_rel(item)
+        rule = _norm_rel(item).casefold()
         if not rule:
             continue
         if rel == rule or rel.startswith(rule.rstrip("/") + "/"):

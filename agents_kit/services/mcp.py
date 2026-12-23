@@ -21,6 +21,7 @@ from ..mcp import (
     load_effective_mcp,
     load_mcp_config,
     mcp_offline_forced,
+    opencode_config_rel,
     read_json_file,
     resolve_path_context,
     resolve_servers,
@@ -133,13 +134,14 @@ def collect_mcp_status(
     findings = McpGate().validate(gate_ctx)
     finding_dicts = [f.to_dict() for f in findings]
     target_root_abs = pathctx["target_root"]
+    opencode_rel = opencode_config_rel(target_cfg, target_root_abs)
     mcp_json_exists = os.path.isfile(os.path.join(target_root_abs, MCP_PROJECT_REL))
-    opencode_exists = os.path.isfile(os.path.join(target_root_abs, OPENCODE_CONFIG_REL))
+    opencode_exists = os.path.isfile(os.path.join(target_root_abs, *opencode_rel.split("/")))
     mcp_json_errors = [
         f for f in findings if f.path == MCP_PROJECT_REL and f.severity == "error"
     ]
     opencode_errors = [
-        f for f in findings if f.path == OPENCODE_CONFIG_REL and f.severity == "error"
+        f for f in findings if f.path == opencode_rel and f.severity == "error"
     ]
     consistent = not any(f.severity == "error" for f in findings)
     return {
@@ -154,7 +156,7 @@ def collect_mcp_status(
                 "consistent": bool(mcp_json_exists and not mcp_json_errors),
             },
             "opencode": {
-                "path": OPENCODE_CONFIG_REL,
+                "path": opencode_rel,
                 "exists": opencode_exists,
                 "consistent": bool(opencode_exists and not opencode_errors),
             },

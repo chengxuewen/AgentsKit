@@ -52,6 +52,29 @@ def _validate_entry_path(entry_id: str, rel_path: Any) -> str:
     return rel
 
 
+def _is_safe_source(base: str, path: str) -> bool:
+    """True when path is inside base without any symlink component."""
+    root_abs = os.path.abspath(base)
+    candidate = os.path.abspath(path)
+    try:
+        if os.path.commonpath([root_abs, candidate]) != root_abs:
+            return False
+        root_real = os.path.realpath(root_abs)
+        if os.path.commonpath([root_real, os.path.realpath(candidate)]) != root_real:
+            return False
+    except ValueError:
+        return False
+    rel = os.path.relpath(candidate, root_abs)
+    if rel == os.pardir or rel.startswith(os.pardir + os.sep):
+        return False
+    current = root_abs
+    for part in rel.split(os.sep):
+        current = os.path.join(current, part)
+        if os.path.islink(current):
+            return False
+    return True
+
+
 @functools.lru_cache(maxsize=8)
 def _content_bindings_cached(
     index_path: str,
@@ -88,6 +111,10 @@ def _content_bindings_cached(
             continue
         if kind == "rules":
             source = os.path.join(base, ".agents", *rel.split("/"))
+            if not _is_safe_source(base, source):
+                if strict:
+                    raise ValueError("preset %s source directory is symlinked or escapes base: %s" % (entry_id, source))
+                continue
             if strict and not os.path.isdir(source):
                 raise ValueError("preset %s source directory missing: %s" % (entry_id, source))
             dir_roots.append(("packs/" + rel + "/", source))
@@ -98,16 +125,28 @@ def _content_bindings_cached(
                 continue
             root = posixpath.dirname(rel)
             source = os.path.join(base, ".agents", *root.split("/"))
+            if not _is_safe_source(base, source):
+                if strict:
+                    raise ValueError("skill pack %s source directory is symlinked or escapes base: %s" % (entry_id, source))
+                continue
             if strict and not os.path.isdir(source):
                 raise ValueError("skill pack %s source directory missing: %s" % (entry_id, source))
             dir_roots.append(("packs/" + root + "/", source))
         elif kind in ("agent", "team"):
             source = os.path.join(base, ".agents", *rel.split("/"))
+            if not _is_safe_source(base, source):
+                if strict:
+                    raise ValueError("preset %s source file is symlinked or escapes base: %s" % (entry_id, source))
+                continue
             if strict and not os.path.isfile(source):
                 raise ValueError("preset %s source file missing: %s" % (entry_id, source))
             file_map["packs/" + rel] = source
         elif kind in ("memory", "config"):
             source = os.path.join(base, "packs", *rel.split("/"))
+            if not _is_safe_source(base, source):
+                if strict:
+                    raise ValueError("preset %s metadata/template is symlinked or escapes base: %s" % (entry_id, source))
+                continue
             if strict and not os.path.isfile(source):
                 raise ValueError("preset %s metadata/template file missing: %s" % (entry_id, source))
         elif strict:
@@ -330,6 +369,8 @@ def iter_asset_files(root: Optional[str] = None) -> List[Tuple[str, str]]:
                 raise ValueError("duplicate logical asset: %s" % logical)
             files[logical] = full
     for logical, full in file_map.items():
+        if not _is_safe_source(base, full):
+            raise ValueError("pack source file is symlinked or escapes base: %s" % full)
         if not os.path.isfile(full):
             raise ValueError("pack source file missing: %s" % full)
         if logical in files and files[logical] != full:

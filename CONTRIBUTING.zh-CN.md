@@ -11,6 +11,7 @@
 - 文档与 CLI 风格约定：[docs/zh-CN/15-docs-and-cli-style.md](docs/zh-CN/15-docs-and-cli-style.md)
 - 协议与契约：[PROTOCOL.zh-CN.md](PROTOCOL.zh-CN.md)
 - 提交规范：[docs/zh-CN/commit-conventions.md](docs/zh-CN/commit-conventions.md)
+- 安全策略：[SECURITY.zh-CN.md](SECURITY.zh-CN.md) · 行为准则：[CODE_OF_CONDUCT.zh-CN.md](CODE_OF_CONDUCT.zh-CN.md) · 路线图：[ROADMAP.md](ROADMAP.md)
 
 ## 开发环境
 
@@ -44,5 +45,5 @@ python3 scripts/check-doc-links.py
 
 - 提供命令、Python 版本、操作系统、预期与实际行为以及相关非敏感配置（脱敏 token/env 值）。
 - 不要在 issue、日志或测试 fixture 粘贴密钥、`.agents/mcp.local.json` 内容或私有仓库数据。
-- 安全问题请私下联系维护者/所有者，不要在公开 issue 暴露利用细节。
+- 安全问题请按 [SECURITY.zh-CN.md](SECURITY.zh-CN.md) 私下报告，不要在公开 issue 暴露利用细节；社区期望见 [CODE_OF_CONDUCT.zh-CN.md](CODE_OF_CONDUCT.zh-CN.md)。
 - 本项目以 MIT License 发布；贡献按同一许可接受。

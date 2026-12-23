@@ -12,6 +12,7 @@ import hashlib
 import os
 import re
 import sys
+import tempfile
 import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -30,16 +31,25 @@ if __name__ == "__main__":
 
 def _iter_files(base, suffix_filter=None):
     files = []
+    base_abs = os.path.abspath(base)
+    base_real = os.path.realpath(base_abs)
     for dirpath, dirnames, filenames in os.walk(base):
         dirnames[:] = sorted(d for d in dirnames if d != "__pycache__" and not d.startswith("."))
         for name in sorted(filenames):
-            if name.endswith((".pyc", ".pyo")):
+            if name.startswith(".") or name.endswith((".pyc", ".pyo")):
                 continue
             if suffix_filter and not name.endswith(suffix_filter):
                 continue
             full = os.path.join(dirpath, name)
-            rel = os.path.relpath(full, base).replace(os.sep, "/")
-            files.append((full, rel))
+            rel = os.path.relpath(full, base)
+            if rel == os.pardir or rel.startswith(os.pardir + os.sep) or os.path.islink(full):
+                raise SystemExit("refusing to package symlink or escaping file: %s" % full)
+            try:
+                if os.path.commonpath([base_real, os.path.realpath(full)]) != base_real:
+                    raise SystemExit("refusing to package file outside package root: %s" % full)
+            except ValueError:
+                raise SystemExit("refusing to package file outside package root: %s" % full)
+            files.append((full, rel.replace(os.sep, "/")))
     return files
 
 
@@ -67,20 +77,30 @@ def build(version: str, out_dir: str) -> str:
         info.external_attr = (mode & 0o777) << 16
         zf.writestr(info, data)
 
-    with zipfile.ZipFile(artifact, "w") as zf:
-        _add(zf, "__main__.py", MAIN_TEMPLATE)
-        for full, rel in _iter_files(src_pkg):
-            if rel == "_assets" or rel.startswith("_assets/"):
-                continue
-            with open(full, "rb") as handle:
-                _add(zf, "agents_kit/" + rel, handle.read())
-        for top in ("packs", "templates"):
-            if not os.path.isdir(os.path.join(ROOT, top)):
-                raise SystemExit("missing asset directory: %s" % os.path.join(ROOT, top))
-        for rel, full in resources.iter_asset_files(ROOT):
-            mode = os.stat(full).st_mode & 0o777
-            with open(full, "rb") as handle:
-                _add(zf, "agents_kit/_assets/" + rel, handle.read(), mode=mode)
+    fd, tmp_artifact = tempfile.mkstemp(prefix=".agents-kit-release-", suffix=".pyz.tmp", dir=out_dir)
+    os.close(fd)
+    try:
+        with zipfile.ZipFile(tmp_artifact, "w") as zf:
+            _add(zf, "__main__.py", MAIN_TEMPLATE)
+            for full, rel in _iter_files(src_pkg):
+                if rel == "_assets" or rel.startswith("_assets/"):
+                    continue
+                with open(full, "rb") as handle:
+                    _add(zf, "agents_kit/" + rel, handle.read())
+            for top in ("packs", "templates"):
+                if not os.path.isdir(os.path.join(ROOT, top)):
+                    raise SystemExit("missing asset directory: %s" % os.path.join(ROOT, top))
+            for rel, full in resources.iter_asset_files(ROOT):
+                mode = os.stat(full).st_mode & 0o777
+                with open(full, "rb") as handle:
+                    _add(zf, "agents_kit/_assets/" + rel, handle.read(), mode=mode)
+        os.replace(tmp_artifact, artifact)
+    except BaseException:
+        try:
+            os.unlink(tmp_artifact)
+        except OSError:
+            pass
+        raise
 
     with open(artifact, "rb") as handle:
         digest = hashlib.sha256(handle.read()).hexdigest()

@@ -1,0 +1,77 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag matching package version (e.g. v0.1.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Verify and publish release artifacts
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.8"
+      - name: Verify tag matches package version
+        run: |
+          python - <<'PY'
+          import os, sys
+          import agents_kit
+          tag = os.environ.get("TAG", "")
+          expected = "v" + agents_kit.__version__
+          if tag != expected:
+              sys.exit("tag %r does not match package version %r" % (tag, expected))
+          print("release tag/version:", tag)
+          PY
+      - name: Full verification
+        env:
+          AGENTS_KIT_FORBID_DEV: "1"
+          PYTHONIOENCODING: "utf-8"
+        run: |
+          python -m unittest discover -s tests
+          python -m agents_kit --repo . check --json
+          python scripts/check-doc-links.py
+      - name: Build release artifacts
+        env:
+          AGENTS_KIT_FORBID_DEV: "1"
+        run: |
+          VERSION=$(python -c "import agents_kit; print(agents_kit.__version__)")
+          python scripts/build_release.py --version "$VERSION" --out dist
+          python -m pip wheel --no-deps --wheel-dir dist .
+          python - <<'PY'
+          import hashlib, os
+          dist = "dist"
+          artifacts = sorted(
+              name for name in os.listdir(dist)
+              if name.endswith((".pyz", ".whl"))
+          )
+          lines = []
+          for name in artifacts:
+              with open(os.path.join(dist, name), "rb") as handle:
+                  digest = hashlib.sha256(handle.read()).hexdigest()
+              lines.append("%s  %s" % (digest, name))
+          with open(os.path.join(dist, "SHA256SUMS"), "w", encoding="utf-8", newline="\n") as handle:
+              handle.write("\n".join(lines) + "\n")
+          print("\n".join(lines))
+          PY
+      - name: Publish GitHub Release artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "AgentsKit $TAG" --generate-notes
+          gh release upload "$TAG" dist/* --clobber

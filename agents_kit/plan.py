@@ -6,7 +6,7 @@ import difflib
 import os
 from typing import Callable, List, Optional
 
-from .guard import GuardError, check_link_target, check_write_target
+from .guard import GuardError, check_link_target, check_write_target, has_symlink_component
 from .model import RenderPlan
 from .transaction import ApplyTransaction
 
@@ -27,18 +27,36 @@ def _read_bytes_or_none(path: str):
         return None
 
 
+def _parent_has_symlink(repo: str, rel_path: str) -> bool:
+    parts = rel_path.replace("\\", "/").split("/")[:-1]
+    if not parts:
+        return False
+    return has_symlink_component(repo, "/".join(parts))
+
+
 def plan_diff(repo: str, plan: RenderPlan) -> str:
-    """Unified diff for planned files against current files on disk (read-only)."""
+    """Unified diff for planned files against current files on disk (read-only).
+
+    Symlink targets are never followed while constructing a diff: their
+    contents could live outside the repository and leak through stdout/CI.
+    """
     chunks: List[str] = []
     for item in plan.files:
         target = os.path.join(repo, item.path)
         if item.policy == "symlink":
-            current = os.readlink(target) if os.path.islink(target) else None
+            current = None
+            if not _parent_has_symlink(repo, item.path) and os.path.islink(target):
+                current = os.readlink(target)
             if current == item.content:
                 continue
             chunks.append("--- a/%s\n+++ b/%s\n" % (item.path, item.path))
             chunks.append("-%s\n" % ("symlink -> " + current if current is not None else "missing"))
             chunks.append("+symlink -> %s\n" % item.content)
+            continue
+        if _parent_has_symlink(repo, item.path) or os.path.islink(target):
+            chunks.append("--- a/%s\n+++ b/%s\n" % (item.path, item.path))
+            chunks.append("-existing symlink (not followed)\n")
+            chunks.append("+planned content (%d bytes/chars)\n" % len(item.content))
             continue
         if isinstance(item.content, bytes):
             old_bytes = _read_bytes_or_none(target)

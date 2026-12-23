@@ -40,9 +40,12 @@ fi
 
 # Resolve locked release artifact from cache when present.
 _VERSION=$("$PYTHON" - "$REPO/.agents/kit.lock" <<'PY' 2>/dev/null || true
-import json, sys
+import json, re, sys
 try:
-    print(json.load(open(sys.argv[1], encoding="utf-8")).get("kit_version", ""))
+    version = str(json.load(open(sys.argv[1], encoding="utf-8")).get("kit_version", ""))
+    if not re.match(r"^[A-Za-z0-9][A-Za-z0-9._+-]*$", version):
+        raise SystemExit(0)
+    print(version)
 except Exception:
     pass
 PY

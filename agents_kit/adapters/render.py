@@ -5,9 +5,10 @@ from __future__ import annotations
 import os
 import shutil
 from collections import OrderedDict
-from typing import List, Tuple
+from typing import List, Optional, Tuple
 
 from ..config import ConfigError
+from ..guard import check_link_target, check_write_target
 from ..model import Finding, PlannedFile, ProjectConfig
 from . import get_adapter
 from .base import AdapterContext
@@ -199,7 +200,26 @@ def stale_adapter_outputs(
     return findings, sorted(stale)
 
 
-def prune_stale_entries(target_root: str, stale: List[Tuple[str, str]]) -> List[str]:
+def validate_stale_entries(
+    target_root: str,
+    stale: List[Tuple[str, str]],
+    forbidden_paths: Optional[List[str]] = None,
+) -> None:
+    """Preflight prune deletion targets through the same write/link guards."""
+    forbidden = list(forbidden_paths or [])
+    for rel, kind in stale:
+        if kind == "symlink":
+            check_link_target(target_root, rel, forbidden)
+        else:
+            check_write_target(target_root, rel, forbidden)
+
+
+def prune_stale_entries(
+    target_root: str,
+    stale: List[Tuple[str, str]],
+    forbidden_paths: Optional[List[str]] = None,
+) -> List[str]:
+    validate_stale_entries(target_root, stale, forbidden_paths)
     pruned: List[str] = []
     root_abs = os.path.abspath(target_root)
     for rel, kind in stale:

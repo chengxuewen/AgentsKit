@@ -70,7 +70,10 @@ def servers_of(data):
 def apply_overrides(dst, item):
     if not isinstance(item, dict):
         return
-    for key, value in item.items():
+    normalized = dict(item)
+    if "environment" in normalized and "env" not in normalized and isinstance(normalized.get("environment"), dict):
+        normalized["env"] = normalized.pop("environment")
+    for key, value in normalized.items():
         if key == "env" and isinstance(value, dict):
             env = dict(dst.get("env") or {})
             env.update(value)

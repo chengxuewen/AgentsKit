@@ -63,12 +63,13 @@ agents-kit init [--languages LANG[,LANG...]]... [--hosts opencode,project]
 ## adopt
 
 ```text
-agents-kit adopt [--check|--write] [--repo PATH]
+agents-kit adopt [--check|--write] [--from-opencode] [--from-mcp] [--repo PATH]
 ```
 
 - Default / `--check`: read-only report of targets path/schema and MCP schema (`mcp: .agents/mcp.json [schema 2]` or `[legacy schema 1; migratable to schema 2]`).
 - `--write`: migrates legacy targets locations (`scripts/agent-targets.json`, `.agents/agents/targets.json`, `scripts/agents/agent-targets.json`) / `targets[]` shape to `.agents/targets.json` schema 3, and migrates legacy `.agents/mcp.json` schema 1 (`mcpServers`) to schema 2 (`servers`), preserving explicit enabled/disabled selection (built-ins absent from schema 1 are written disabled).
-- Only performs migration when `--write` is passed without `--check`; writes are guarded/atomic. Does not yet clean up legacy scripts or rewrite non-MCP files.
+- `--from-opencode` / `--from-mcp`: plan explicit import of unmanaged existing generated MCP entries into `.agents/mcp.json` schema 2 (`enabled`, `type`, `command`, `args`, `url`, `env`; V1/V2 OpenCode shapes supported); catalog built-ins and already-managed entries are skipped, `.agents/mcp.local.json` is never imported. Plan-only by default; `--write` applies; JSON adds `imported` and `import_skipped`; missing source files exit 2.
+- Only performs migration/import writes when `--write` is passed without `--check`; writes are guarded/atomic. Does not yet clean up legacy scripts or rewrite non-MCP files.
 
 ## packs list
 
@@ -98,7 +99,7 @@ agents-kit packs install --declared [--only rules,skills,agents,teams,memorys] [
 ```
 
 - Requires an initialized project (`.agents/targets.json` exists); selectors are built-in profile names (`minimal`, `standard`, `product-delivery`, `frontend`, `backend-security`, `full`) or `packs/index.json` ids (`rules/<pack>`, `skills/<name>`, `agents/<role>`, `teams/<team>`, `memorys/<name>`); `--only` filters by kind. `--declared` selects the pack ids already listed in `.agents/targets.json.packs` (mutually exclusive with positional selectors; exits 2 if none are declared).
-- Copies selected files from embedded `packs/` into `<repo>/.agents/` (`rules/<pack>/**`, `skills/<name>/**`, `agents/*.md`, `teams/*.md`, `memorys/*.md`) byte-safely (binary assets and executable modes preserved when backed by filesystem resources), deduplicates/appends installed ids to `targets.json.packs`, and records `.agents/kit.lock` `packs` (`selected[]` + per-file `{sha256, pack}`; local overrides add `"overridden": true` with the pack baseline hash). In non-dev lock-writing mode it also records/refreshes `lock.files` baselines for existing known kit template outputs (`.agents/mcp.local.json.example`, `.githooks/pre-commit`, `scripts/agents/mcp-launch.py`/`.sh`/`.cmd`) only when they are regular in-repo non-forbidden files matching the running kit target; customized, symlinked, missing or forbidden files stay unmanaged, and existing/unknown `lock.files` entries are preserved. `--dry-run` plans these lock changes without writing; dev mode never modifies `kit.lock`.
+- Copies selected files from logical `packs/` assets (`.agents/` in the authoring checkout; embedded `packs/` tree in releases) into `<repo>/.agents/` (`rules/<pack>/**`, `skills/<name>/**`, `agents/*.md`, `teams/*.md`, `memorys/*.md`) byte-safely (binary assets and executable modes preserved when backed by filesystem resources), deduplicates/appends installed ids to `targets.json.packs`, and records `.agents/kit.lock` `packs` (`selected[]` + per-file `{sha256, pack}`; local overrides add `"overridden": true` with the pack baseline hash). In non-dev lock-writing mode it also records/refreshes `lock.files` baselines for existing known kit template outputs (`.agents/mcp.local.json.example`, `.githooks/pre-commit`, `scripts/agents/mcp-launch.py`/`.sh`/`.cmd`) only when they are regular in-repo non-forbidden files matching the running kit target; customized, symlinked, missing or forbidden files stay unmanaged, and existing/unknown `lock.files` entries are preserved. `--dry-run` plans these lock changes without writing; dev mode never modifies `kit.lock`.
 - `--adopt` bootstraps an existing customized project: differing regular files are recorded as explicit local overrides and preserved, missing pack files are installed, and `--force` resets an override to upstream pack content. Prefer project-owned rule dirs/files (e.g. `.agents/rules/agentskit/`) over whole-file overrides of pack-managed files; this repository keeps zero pack overrides. Self-hosting in this repository is single-source: edit built-in content once under `.agents/` (rules/skills/agents/teams); `packs/` holds only catalog/profiles/templates/metadata, and the embedded logical `packs/` tree is assembled at release build (ADR-0029). Refresh ledger/metadata with `PYTHONPATH=. python3 -m agents_kit --repo . packs install --declared` (idempotent for same-path single source).
 - Conflict policy: identical files are skipped; files whose on-disk hash matches the previous lock hash and belongs to the same pack are safely updated; differing/unknown/cross-pack files and symlink/directory targets are reported as conflicts (exit 1, fail-closed with no writes; symlink/directory and cross-pack conflicts are not forceable) unless `--adopt` records differing regular files as explicit local overrides. Recorded overrides are preserved on later installs and checked out of pack-hash drift; `--force` resets them to upstream. `--dry-run`/`--diff` preview without writing; for overridden files whose upstream pack changed since the recorded baseline, `--diff` also prints an informational unified diff from the local override (`a/... (local override)`) to current upstream (`b/... (upstream <pack>)`) without merging or overwriting. Dev mode never modifies `kit.lock` (prints a warning) and still installs files/targets.
 - Unknown selectors, missing initialization, empty filtered selections, `--declared` with positional selectors, and `--declared` with no declared packs exit 2 with localized errors.
@@ -117,7 +118,7 @@ agents-kit workspace promote-memory --from MEMBER --to MEMBER --files LIST [--mo
 agents-kit workspace list     [--node ID] [--json] [--repo PATH]
 agents-kit workspace validate [--json] [--repo PATH]
 agents-kit workspace check    [--node ID] [--json] [--repo PATH]
-agents-kit workspace sync     [--node ID] [--dry-run] [--diff] [--json] [--repo PATH]
+agents-kit workspace sync     [--node ID] [--dry-run] [--prune] [--diff] [--force] [--json] [--repo PATH]
 ```
 
 - `workspace init` creates a root-only schema 1 `.agents/workspace.json` (`path: "."`, `parent: null`, `inherit: []`), requires an existing real root `.agents/` directory (run `agents-kit init` for targets/MCP), refuses to overwrite an existing manifest, accepts `--id ROOT_ID` (default: validated repo basename or `root`), and supports `--dry-run`/`--json`. JSON: `repo`, `manifest`, `root_id`, `members`, `dry_run`, `written`.
@@ -134,13 +135,13 @@ agents-kit workspace sync     [--node ID] [--dry-run] [--diff] [--json] [--repo 
 ## sync
 
 ```text
-agents-kit sync [--dry-run] [--prune] [--diff] [--worktrees]
+agents-kit sync [--dry-run] [--prune] [--diff] [--worktrees] [--force]
                 [--source PATH] [--target-root PATH] [--targets PATH] [--repo PATH]
 ```
 
 - Requires an initialized repo (`.agents/targets.json` and effective `.agents/mcp.json`); otherwise exits 2.
 - Renders the Generated Layer for all enabled hosts:
-  - `.mcp.json` with top-level `$comment` and `mcpServers`; `.opencode/opencode.json` `mcp` block (preserving non-`mcp` keys, local/stdio style, and host-owned `instructions[]`).
+  - `.mcp.json` with top-level `$comment` and `mcpServers`; OpenCode output defaults to V2 `mcp.servers` for new/no-config projects, preserves existing V1 when `mcp_format: auto`, honors explicit `mcp_format: v1|v2`, preserves non-`mcp` keys/style and host-owned `instructions[]`, reads JSONC comments/trailing commas, and fails closed when rewriting a `.jsonc` target containing comments/trailing commas. Unmanaged existing MCP names (`.mcp.json`/OpenCode) fail closed exit 2 with import/`--force` guidance; `--force` explicitly overwrites them.
   - OpenCode agents: `.agents/agents/*.md` → `.opencode/agents/*.md` in v2 native frontmatter (`permissions` array for read-only roles; `model: inherit` omitted; no v1 `permission`/`tools` passthrough); skills stay native under `.agents/skills` (no copy).
   - CodeBuddy: `.agents/rules/**/*.md` → `.codebuddy/rules/**/*.md` (with `description`/`alwaysApply` and block-list `paths:` frontmatter), skills copied to `.codebuddy/skills/<name>/` (with `.agents-kit-generated` marker), agents rendered to `.codebuddy/agents/`.
   - Qoder: rules copied to `.qoder/rules/`, skills copied to `.qoder/skills/<name>/`, agents rendered to `.qoder/agents/`.
@@ -157,7 +158,7 @@ agents-kit sync [--dry-run] [--prune] [--diff] [--worktrees]
   - `--targets PATH`: targets config path override.
   - When `--source` differs from `<target-root>/.agents`, parent `.agents/mcp.json` overrides project config per field (`env` merges per key). Adapter sources resolve relative to `--source` and outputs relative to `--target-root`, leaving submodule `.agents/` untouched.
 - Guard: pre-validates all targets before writing; refuses canonical `.agents/` writes, path traversal, symlinked targets/parents, and `forbidden_paths`; exit 2 on refusal.
-- `--worktrees` resolves the linked Git worktrees (project subdirectory mapping preserved) and runs sync sequentially in each, printing a `worktree:` header per result; exit 2 when the repository/worktree list is unreadable.
+- `--worktrees` resolves the linked Git worktrees (project subdirectory mapping preserved) and runs sync sequentially in each, printing a `worktree:` header per result; exit 2 when the repository/worktree list is unreadable. `--prune` preflights stale paths with guards/`forbidden_paths` and removes them after the main transaction commits (guarded best-effort cleanup). `--force` allows overwriting unmanaged existing MCP entries; without it sync fails closed and suggests `adopt --from-mcp/--from-opencode --write`.
 
 ## check
 
@@ -248,7 +249,7 @@ agents-kit recover [--write] [--json] [--repo PATH]
 
 - Inspects or recovers an interrupted durable transaction journal at `.cache/agents-kit/transaction/` (ADR-0043). Read-only plan by default; `--write` restores active entries and clears the journal. Works on any existing repo directory and never runs implicitly from `check`/`sync`/`upgrade`.
 - The journal is `journal.json` (schema 1: `transaction_id`, `state: active|committed`, ordered `entries[]` with `path`/`kind` and file `backup`/`mode`/`sha256`/`size` or symlink `link`, plus `created_dirs[]`) and `backup-N.bin`. `recover` validates schema, safe repo-relative paths (rejects absolute/traversal/drive/colon/escape/journal collisions), non-symlink journal ancestors, and active backup sizes/SHA-256 before restoring.
-- Plan JSON: `schema`, `repo`, `journal_path`, `present`, `write`, `ok`, `transaction_id`, `state`, `entries[]` (`path`, `kind`, `action: restore|remove|cleanup`), `created_dirs[]`, `would_restore[]`, `would_remove_dirs[]`, `restored[]`, `removed_dirs[]`, `cleaned`, `orphan_cleaned`, `would_clean_orphan`; committed journals also expose `would_cleanup`. `--write` restores active entries in reverse order, removes empty created dirs and clears the journal (`restored[]`, `removed_dirs[]`, `cleaned: true`). Committed journals only clean up (`cleaned: true`, no file restore). A journal directory without manifest is reported as orphan and removed only with `--write` (`orphan_cleaned: true`). Corrupt manifests, unsafe paths, missing/symlink backups or hash/size mismatches exit 2 and leave files + journal untouched. Recovery is idempotent; a leftover journal blocks new write transactions (exit 2 with `recover --write` hint).
+- Plan JSON: `schema`, `repo`, `journal_path`, `present`, `write`, `ok`, `transaction_id`, `state`, `entries[]` (`path`, `kind`, `action: restore|remove|cleanup`), `created_dirs[]`, `would_restore[]`, `would_remove_dirs[]`, `restored[]`, `removed_dirs[]`, `cleaned`, `orphan_cleaned`, `would_clean_orphan`; committed journals also expose `would_cleanup`. `--write` restores active entries in reverse order, removes empty created dirs and clears the journal (`restored[]`, `removed_dirs[]`, `cleaned: true`). Committed journals only clean up (`cleaned: true`, no file restore). A journal directory without manifest is reported as orphan, blocks new write transactions until cleaned, and is removed only with `--write` (`orphan_cleaned: true`). Corrupt manifests, unsafe paths (including VCS metadata such as `.git/**` and project `forbidden_paths`), missing/symlink backups or hash/size mismatches exit 2 and leave files + journal untouched. Recovery is idempotent; a leftover journal blocks new write transactions (exit 2 with `recover --write` hint).
 - `check` (drift gate) and `workspace check` report `TRANSACTION_JOURNAL_PENDING`/`TRANSACTION_JOURNAL_INVALID` read-only; `check` exit 1 on these findings.
 
 ## dev

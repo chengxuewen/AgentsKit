@@ -24,6 +24,6 @@
 - 已有仓库首次 `sync` 可能失败一次，但提示清晰；过期条目需删除或显式 `--force` 覆盖。
 - 导入映射与 `--force` 行为需要覆盖 V1/V2 opencode 形态、remote 条目、env 处理及旧 schema 输入的测试。
 
-## 实现状态（2026-12-22）
+## 实现状态（2026-12-23）
 
-延后/尚未实现：`sync` 目前仍按 `.agents/mcp.json` 重写生成的 `mcp`/`mcpServers` 块（保留非 MCP 键）；未登记条目 fail-closed 检测、`adopt --from-opencode`/`--from-mcp` 与 `sync --force` 仍记录在 `.agents/memorys/backlog.md`。
+已实现：`sync` / `workspace sync` 检测现有 `.mcp.json` `mcpServers` 与 OpenCode `mcp`/`mcp.servers` 中未登记服务器名，默认 exit 2 fail-closed 并列出文件/名称，仅显式 `--force` 覆盖；`adopt --from-mcp` / `adopt --from-opencode`（默认只读规划，`--write` 写入）把未登记条目按 schema 2 字段（`enabled`/`type`/`command`/`args`/`url`/`env`）导入 `.agents/mcp.json`，跳过 catalog 内置项与已管理配置，保留已有单源配置，绝不导入 `.agents/mcp.local.json`。非 MCP 键保持保留。测试覆盖默认 fail-closed、force 覆盖、V1/V2 导入、remote/env/disabled 映射、来源冲突、缺失文件及导入后的 `sync`/`check`（`tests/test_mcp_migration.py`）。

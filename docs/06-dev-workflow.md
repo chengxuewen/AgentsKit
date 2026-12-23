@@ -117,6 +117,8 @@ Reports default to `<cache-dir>/latest.json` and `.md` (default `.cache/agents-k
 ## Release Process
 
 - Branch development → fixtures + read-only/real-copy verification → merge main.
-- Tag `vX.Y.Z` → CI test matrix (Python 3.8/3.12) → build `.pyz`/`.whl`/`SHA256SUMS` → create Gitee Release.
+- Pre-release gate: `./scripts/verify.sh` (or `verify.cmd`), self `agents-kit --repo . check --json`, doc link/parity/style gate, and `upgrade --dry-run --json` clean.
+- Tag `vX.Y.Z` (must match `agents_kit.__version__`) → CI matrix (Python 3.8/3.12) + packaged-artifact smoke job → `.github/workflows/release.yml` builds `.pyz` + wheel + full `SHA256SUMS`, then publishes a GitHub Release when running on the GitHub mirror; for the canonical Gitee Release, upload the same `dist/` artifacts manually or via an equivalent Gitee pipeline.
+- CI hosting note: `.github/workflows/*.yml` runs when the repository is mirrored to GitHub (or pushed to a GitHub remote); a Gitee-only remote does not execute GitHub Actions, so keep a mirror/Gitee Go pipeline wired to the same `./scripts/verify.sh` commands.
 - Artifacts are immutable; fixes get a new patch version.
-- Update `CHANGELOG.md` and protocol (if contract changed); keep English + Chinese docs in sync.
+- Update `CHANGELOG.md`, release notes and protocol (if contract changed); keep English + Chinese docs in sync. Do not tag, push or publish without explicit owner approval.

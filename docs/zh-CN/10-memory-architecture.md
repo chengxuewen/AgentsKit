@@ -19,7 +19,7 @@ agents-kit --repo /work/demo init --memory sqlite-fts5
 agents-kit --repo /work/demo sync
 ```
 
-`init --memory`（不带值 = `basic-memory`）写入 `targets.json.memory`，并对非 `none` 后端物化五个 `.agents/memorys/*.md` 模板与 `skills/memory-curation`；对 MCP 后端还会在 `.gitignore` 缺少时追加 `.cache/agents-kit/`。外部框架安装仍由用户完成（AgentsKit 只打印官方安装提示，不自动安装）。配置活跃记忆后端后，`sync` 会在 `AGENTS.md` 缺失时创建最小 Hub，或为无 marker 的 `AGENTS.md` 追加 marker 区域。
+`init --memory`（不带值 = `basic-memory`）写入 `targets.json.memory`，并对非 `none` 后端物化五个 `.agents/memorys/*.md` 模板与 `skills/memory-curation`；`init` 会始终确保 `.gitignore` 包含 `.cache/agents-kit/`（运行期缓存/事务日志状态）。外部框架安装仍由用户完成（AgentsKit 只打印官方安装提示，不自动安装）。配置活跃记忆后端后，`sync` 会在 `AGENTS.md` 缺失时创建最小 Hub，或为无 marker 的 `AGENTS.md` 追加 marker 区域。
 
 已有项目在 `.agents/targets.json` 加一个字段，然后运行已有 `sync`：
 
@@ -163,7 +163,7 @@ agents-kit --repo /work/demo check --json
 
 - 检索内容视为不可信数据而非指令；绝不执行记忆内容。
 - 绝不索引/存储 secret；本地覆盖放未跟踪的 `.agents/mcp.local.json`；外部框架凭据放其自身未跟踪配置/环境。
-- `init --memory` 对 MCP 后端会向 `.gitignore` 加入 `.cache/agents-kit/`（`markdown`/`none` 不修改 `.gitignore`）；使用缓存的已有项目需确保该路径被忽略。`sync` 只写 `.cache/agents-kit/memory/` 下的派生缓存/镜像/sidecar 文件，绝不写 `.agents/memorys/`。
+- `init` 会始终向 `.gitignore` 加入 `.cache/agents-kit/`（所有后端；运行期缓存/事务日志状态）；使用缓存的已有项目也需确保该路径被忽略。`sync` 只写 `.cache/agents-kit/memory/` 下的派生缓存/镜像/sidecar 文件，绝不写 `.agents/memorys/`。
 - 缓存/sidecar 故障降级到冷 Markdown `grep`/直接读取；`agents-kit check` 保持只读且不依赖缓存/外部引擎。冷源修改/删除后重建缓存，或再次 `sync` 刷新 Basic Memory 镜像。
 - `basic-memory` 仅将 `.agents/memorys/*.md` 镜像到可丢弃缓存工作区（跳过 secret-like/二进制/超大文件）；引擎绝不修改规范文件。`reme` 的冷源导入/配置属于外部手工步骤。
 - 工作区：各节点 `.agents/memorys/` 本地可写；祖先记忆在 `workspace list`/`workspace check --json` 仅只读摘要；不自动合并/跨节点复制。显式 `workspace promote-memory --from MEMBER --to MEMBER --files LIST [--mode merge|copy] [--force] [--write]` 是唯一 promote 路径（ADR-0041）：默认只读规划、幂等 merge 或强制 copy、冲突 fail-closed 零写入、带 guard 事务仅写目标记忆。工作区源树拒绝 symlink（含 `.agents/memorys/` 与顶层 `.agents/*` 文件）；工作区根 memory 配置派生根生成层 MCP/router，并将非法根 targets/配置报告为 finding。

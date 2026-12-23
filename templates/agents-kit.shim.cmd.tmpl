@@ -62,7 +62,7 @@ exit /b %ERRORLEVEL%
 :cache_mode
 set "_VERSION="
 if not exist "%REPO%\.agents\kit.lock" goto :installed_mode
-for /f "usebackq delims=" %%V in (`%PY_CMD% -c "import json,sys;print(json.load(open(sys.argv[1],encoding='utf-8')).get('kit_version',''))" "%REPO%\.agents\kit.lock" 2^>nul`) do set "_VERSION=%%V"
+for /f "usebackq delims=" %%V in (`%PY_CMD% -c "import json,re,sys;v=str(json.load(open(sys.argv[1],encoding='utf-8')).get('kit_version',''));print(v if re.match(r'^[A-Za-z0-9][A-Za-z0-9._+-]*$',v) else '')" "%REPO%\.agents\kit.lock" 2^>nul`) do set "_VERSION=%%V"
 if not defined _VERSION goto :installed_mode
 if not defined AGENTS_KIT_CACHE set "AGENTS_KIT_CACHE=%USERPROFILE%\.cache\agents-kit"
 set "_ARTIFACT=%AGENTS_KIT_CACHE%\%_VERSION%\agents-kit-%_VERSION%.pyz"

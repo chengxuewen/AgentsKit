@@ -92,7 +92,7 @@
 
 ## 4. 与消费方衔接
 
-- `packs/` 继续作为唯一编写源；`packs/targets/default.json` 与 `packs/mcp/servers.json` 仍是 `init` 默认。
+- 内置规则/技能/角色/专家团内容以 `.agents/` 为唯一编写源（ADR-0029）；`packs/` 是薄目录/元数据/模板层，`packs/targets/default.json` 与 `packs/mcp/servers.json` 仍是 `init` 默认。
 - 项目在 `.agents/targets.json` 选择 pack 名（`"packs": ["rules/common", "rules/rust", "skills/systematic-debugging", ...]`），并把选中内容放入 `.agents/` 对应目录（`rules/`、`skills/`、`agents/`、`teams/`、`memorys/`）。
 - **实现状态**：预设内容在 AgentsKit 仓库中单源位于 `.agents/`（ADR-0029/ADR-0030），发布时组装为逻辑嵌入 `packs/` 资产；`agents-kit packs install <profile|pack-id...>` 将所选 pack 物化到消费方 `.agents/`（冲突安全，更新 `targets.json.packs` 与 `kit.lock` pack 账本，遵循 `forbidden_paths`；ADR-0019/ADR-0021/ADR-0030）；`sync`/`check` 渲染并校验 OpenCode/CodeBuddy/Qoder 适配器与根 AGENTS marker 区域；陈旧产物需 `sync --prune`。`upgrade` 可规划/写入 pack/版本升级与已映射 `lock.files` 模板目标并显式写 `.rej` 候选（ADR-0039；未知 `lock.files` 路径 fail-closed；内容匹配的已知模板由 `packs install` 记录）；远程共享 packs 仍属路线图。
 - **单源编写（ADR-0029）**：内置规则/技能/角色/专家团内容只在 `.agents/` 保存一份；`packs/` 是薄目录/profiles/模板/元数据层，发布构建按 `packs/index.json` 从 `.agents/` 组装完整逻辑 `packs/` 资产树。下表链接指向薄分类 README；内容文件位于 `.agents/{rules,skills,agents,teams}/`。

@@ -178,26 +178,27 @@ def run_init(
             PlannedFile(MCP_CONFIG_REL.replace(os.sep, "/"), dump_json(mcp_data), source="init"),
         ]
     )
-    if memory_spec is not None and memory_spec.mcp_enabled:
-        gitignore_path = os.path.join(repo_abs, ".gitignore")
-        existing_ignore = ""
-        if os.path.isfile(gitignore_path):
-            try:
-                with open(gitignore_path, encoding="utf-8") as handle:
-                    existing_ignore = handle.read()
-            except (OSError, UnicodeDecodeError) as exc:
-                raise ConfigError(tr.t("err.gitignore_unreadable", path=gitignore_path, detail=str(exc)))
-        lines = [line.strip() for line in existing_ignore.splitlines()]
-        if ".cache/agents-kit/" not in lines and ".cache/agents-kit" not in lines:
-            prefix = existing_ignore
-            if prefix and not prefix.endswith("\n"):
-                prefix += "\n"
-            if prefix:
-                prefix += "\n"
-            updated_ignore = (
-                prefix + "# agents-kit memory cache (disposable)\n.cache/agents-kit/\n"
-            )
-            plan.files.append(PlannedFile(".gitignore", updated_ignore, source="init"))
+    gitignore_path = os.path.join(repo_abs, ".gitignore")
+    existing_ignore = ""
+    if os.path.isfile(gitignore_path):
+        if os.path.islink(gitignore_path):
+            raise ConfigError(tr.t("err.gitignore_unreadable", path=gitignore_path, detail="symlink"))
+        try:
+            with open(gitignore_path, encoding="utf-8") as handle:
+                existing_ignore = handle.read()
+        except (OSError, UnicodeDecodeError) as exc:
+            raise ConfigError(tr.t("err.gitignore_unreadable", path=gitignore_path, detail=str(exc)))
+    lines = [line.strip() for line in existing_ignore.splitlines()]
+    if ".cache/agents-kit/" not in lines and ".cache/agents-kit" not in lines:
+        prefix = existing_ignore
+        if prefix and not prefix.endswith("\n"):
+            prefix += "\n"
+        if prefix:
+            prefix += "\n"
+        updated_ignore = (
+            prefix + "# agents-kit cache/journal runtime state (disposable)\n.cache/agents-kit/\n"
+        )
+        plan.files.append(PlannedFile(".gitignore", updated_ignore, source="init"))
     hook_rel = HOOK_REL
     if with_hooks:
         hook_abs = os.path.join(repo_abs, *hook_rel.split("/"))

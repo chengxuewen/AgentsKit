@@ -12,7 +12,7 @@ from contextlib import contextmanager
 from typing import Any, Dict, List, Optional
 
 from .. import __version__
-from ..adapters.render import expected_adapter_plan, prune_stale_entries, stale_adapter_outputs
+from ..adapters.render import expected_adapter_plan, prune_stale_entries, stale_adapter_outputs, validate_stale_entries
 from ..config import (
     ConfigError,
     find_targets_path,
@@ -39,10 +39,14 @@ from ..mcp import (
     apply_memory_config,
     dump_json,
     load_catalog,
+    opencode_config_rel,
+    opencode_mcp_format_policy,
     read_json_file,
+    read_opencode_config,
     render_mcp_json,
-    render_opencode_config,
+    render_opencode_target,
     resolve_servers,
+    unmanaged_mcp_entries,
 )
 from ..memory import MemoryAssetError, memory_generated_files, prune_memory_cache
 from ..model import Finding, PlannedFile, ProjectConfig, RenderPlan
@@ -297,7 +301,7 @@ def _adapter_plan(root_abs: str, config: ProjectConfig, files: Dict[str, Any], m
         return expected_adapter_plan(root_abs, config, source_dir)
 
 
-def _check_mcp_outputs(root_abs: str, mcp_config, catalog: Dict[str, Any], memory=None) -> List[Finding]:
+def _check_mcp_outputs(root_abs: str, mcp_config, catalog: Dict[str, Any], memory=None, root_config=None) -> List[Finding]:
     if not mcp_config.found:
         return [
             Finding(
@@ -319,6 +323,7 @@ def _check_mcp_outputs(root_abs: str, mcp_config, catalog: Dict[str, Any], memor
         include_provider_detail=False,
         launcher_hint="",
     )
+    opencode_rel = opencode_config_rel(root_config, root_abs) if root_config is not None else OPENCODE_CONFIG_REL
     findings.extend(
         mcp_output_findings(
             root_abs,
@@ -327,6 +332,8 @@ def _check_mcp_outputs(root_abs: str, mcp_config, catalog: Dict[str, Any], memor
             sync_command="agents-kit workspace sync",
             source_label="workspace MCP view",
             source_dir=os.path.join(root_abs, ".agents"),
+            opencode_rel=opencode_rel,
+            mcp_format=opencode_mcp_format_policy(root_config) if root_config is not None else "auto",
         )
     )
     return findings
@@ -565,6 +572,7 @@ def workspace_check(
                     mcp_config,
                     load_catalog(),
                     memory=root_config.memory if root_config is not None else None,
+                    root_config=root_config,
                 )
             )
         skills = skill_entries_from_files(aggregate.files)
@@ -606,6 +614,7 @@ def workspace_sync(
     show_diff: bool = False,
     node_id: Optional[str] = None,
     prune: bool = False,
+    force: bool = False,
 ) -> Dict[str, Any]:
     root_abs = os.path.abspath(repo)
     if not os.path.isdir(root_abs):
@@ -636,10 +645,33 @@ def workspace_sync(
     if invalid:
         names = ", ".join("%s: %s" % (entry["name"], entry.get("error")) for entry in invalid)
         raise ConfigError("invalid MCP selection: %s" % names)
-    existing_opencode = read_json_file(os.path.join(root_abs, OPENCODE_CONFIG_REL))
+    opencode_rel = opencode_config_rel(root_config, root_abs)
+    mcp_format = opencode_mcp_format_policy(root_config)
+    existing_opencode, _opencode_special = read_opencode_config(
+        os.path.join(root_abs, *opencode_rel.split("/"))
+    )
+    if not force:
+        managed_names = [str(entry.get("name") or "") for entry in resolved]
+        if getattr(root_config.memory, "configured", False):
+            managed_names.append(str(getattr(root_config.memory, "mcp_server", "memory") or "memory"))
+            managed_names.append("memory")
+        unmanaged = unmanaged_mcp_entries(
+            root_abs,
+            opencode_rel,
+            managed_names,
+            existing_opencode=existing_opencode,
+        )
+        if unmanaged:
+            details = "; ".join(
+                "%s: %s" % (path, ", ".join(names))
+                for path, names in sorted(unmanaged.items())
+            )
+            raise ConfigError(tr.t("err.mcp_unmanaged_entries", details=details))
     mcp_files = {
         MCP_PROJECT_REL: render_mcp_json(resolved, mcp_config.launcher),
-        OPENCODE_CONFIG_REL: render_opencode_config(existing_opencode, resolved, mcp_config.launcher),
+        opencode_rel: render_opencode_target(
+            root_abs, opencode_rel, resolved, mcp_config.launcher, mcp_format=mcp_format
+        ),
     }
     planned_adapter, adapter_warnings = _adapter_plan(root_abs, root_config, aggregate.files, aggregate.modes)
     stale_findings, stale_entries = stale_adapter_outputs(root_abs, root_config, planned_adapter)
@@ -719,10 +751,13 @@ def workspace_sync(
         plan.files.append(PlannedFile(normalized, content, source="docs"))
         planned_paths.add(normalized)
     diff_text = plan_diff(root_abs, plan) if show_diff else ""
-    written = apply_plan(root_abs, plan, forbidden_paths=list(root_config.forbidden_paths), dry_run=bool(dry_run))
+    root_forbidden_paths = list(root_config.forbidden_paths)
+    if prune and stale_entries:
+        validate_stale_entries(root_abs, stale_entries, root_forbidden_paths)
+    written = apply_plan(root_abs, plan, forbidden_paths=root_forbidden_paths, dry_run=bool(dry_run))
     pruned: List[str] = []
     if prune and not dry_run:
-        pruned = prune_stale_entries(root_abs, stale_entries)
+        pruned = prune_stale_entries(root_abs, stale_entries, root_forbidden_paths)
     cache_pruned = prune_memory_cache(
         root_abs, root_config.memory, [item.path for item in plan.files], dry_run=bool(dry_run)
     )

@@ -461,7 +461,7 @@ class SyncAndCheckTest(CliMixin, unittest.TestCase):
                     "lsp": {"clangd": {"command": ["clangd"]}},
                 },
             )
-            proc = self.run_cli(["--repo", tmp, "sync"])
+            proc = self.run_cli(["--repo", tmp, "sync", "--force"])
             self.assertEqual(proc.returncode, 0, proc.stderr)
             mcp_json_path = os.path.join(tmp, ".mcp.json")
             mcp_data = self.read_json(mcp_json_path)
@@ -503,8 +503,9 @@ class SyncAndCheckTest(CliMixin, unittest.TestCase):
             self.assertEqual(proc.returncode, 0, proc.stderr)
             data = self.read_json(os.path.join(tmp, ".opencode", "opencode.json"))
             self.assertEqual(data["$schema"], "https://opencode.ai/config.json")
-            self.assertEqual(set(data["mcp"].keys()), {"local-codegraph", "local-serena"})
-            self.assertEqual(data["mcp"]["local-codegraph"]["type"], "local")
+            self.assertEqual(set(data["mcp"]["servers"].keys()), {"local-codegraph", "local-serena"})
+            self.assertEqual(data["mcp"]["servers"]["local-codegraph"]["type"], "local")
+            self.assertNotIn("local-codegraph", data["mcp"])
 
     def test_sync_dry_run_and_diff(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -552,8 +553,8 @@ class SyncAndCheckTest(CliMixin, unittest.TestCase):
             self.assertEqual(generated["mcpServers"]["custom"]["args"], ["x"])
             self.assertEqual(generated["mcpServers"]["remote"]["url"], "https://example.test/mcp")
             opencode = self.read_json(os.path.join(tmp, ".opencode", "opencode.json"))
-            self.assertEqual(opencode["mcp"]["remote"]["type"], "remote")
-            self.assertEqual(opencode["mcp"]["custom"]["command"], ["custom-cmd", "x"])
+            self.assertEqual(opencode["mcp"]["servers"]["remote"]["type"], "remote")
+            self.assertEqual(opencode["mcp"]["servers"]["custom"]["command"], ["custom-cmd", "x"])
 
     def test_check_consistency_drift_disabled_residue_and_json(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -579,9 +580,9 @@ class SyncAndCheckTest(CliMixin, unittest.TestCase):
             self.run_cli(["--repo", tmp, "sync"])
             opencode_path = os.path.join(tmp, ".opencode", "opencode.json")
             opencode = self.read_json(opencode_path)
-            opencode["mcp"]["local-playwright"] = {
+            opencode["mcp"]["servers"]["local-playwright"] = {
                 "type": "local",
-                "enabled": True,
+                "disabled": True,
                 "command": ["x"],
             }
             self.write_json(opencode_path, opencode)

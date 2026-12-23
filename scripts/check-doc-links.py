@@ -57,10 +57,22 @@ def _anchors_for(text: str):
     return {_slug(m.group(1)) for m in re.finditer(r"^#{1,6}\s+(.*)$", stripped, re.M)}
 
 
+STALE_CLAIMS = (
+    (re.compile(r"planned[^\n]*--worktrees", re.I), "STALE_WORKTREES"),
+    (re.compile(r"计划中的[^\n]*--worktrees", re.I), "STALE_WORKTREES"),
+    (re.compile(r"Pack `upgrade`/3-way merge remains roadmap work"), "STALE_UPGRADE"),
+    (re.compile(r"`upgrade`/3-way merge remains pending"), "STALE_UPGRADE"),
+    (re.compile(r"packs/`? continues as the single authoring source"), "STALE_SINGLE_SOURCE"),
+    (re.compile(r"Only a released `init/adopt/upgrade/packs install` may write"), "STALE_LOCK_WRITER"),
+)
+
+
 def _style_checks(rel: str, text: str):
     issues = []
     in_code = False
     fence_line = 0
+    table_active = False
+    table_gap = False
     for lineno, line in enumerate(text.splitlines(), 1):
         if line.rstrip() != line:
             issues.append(("TRAILING_WS", rel, lineno))
@@ -73,14 +85,33 @@ def _style_checks(rel: str, text: str):
                     issues.append(("BARE_FENCE", rel, lineno))
             else:
                 in_code = False
+            table_active = False
+            table_gap = False
             continue
         if in_code:
             continue
-        if line.startswith("|") and line.endswith("|"):
+        is_table = line.startswith("|") and line.endswith("|")
+        if not stripped:
+            if table_active:
+                table_gap = True
+                table_active = False
+            continue
+        if is_table:
+            if table_gap:
+                issues.append(("TABLE_SPLIT", rel, lineno))
+                table_gap = False
+            table_active = True
             for span in re.findall(r"`[^`]*`", line):
                 if re.search(r"(?<!\\)\|", span):
                     issues.append(("TABLE_PIPE", rel, lineno))
                     break
+        else:
+            table_active = False
+            table_gap = False
+        for pattern, code in STALE_CLAIMS:
+            if pattern.search(line):
+                issues.append((code, rel, lineno))
+                break
     if in_code:
         issues.append(("UNBALANCED_FENCE", rel, fence_line))
     return issues

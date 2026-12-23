@@ -24,6 +24,6 @@ Implementation and tests are tracked in the accepted v0.2 hardening batch; docum
 - Existing repositories may fail their first `sync` once, with clear instructions; stale entries must be removed or explicitly force-overwritten.
 - Import mapping and `--force` behavior need tests for V1/V2 opencode shapes, remote entries, env handling, and legacy schema inputs.
 
-## Implementation status (2026-12-22)
+## Implementation status (2026-12-23)
 
-Deferred/not implemented: `sync` currently regenerates the generated `mcp`/`mcpServers` block from `.agents/mcp.json` while preserving non-MCP keys; fail-closed unmanaged-entry detection, `adopt --from-opencode`/`--from-mcp` and `sync --force` remain tracked in `.agents/memorys/backlog.md`.
+Implemented: `sync` / `workspace sync` detect unmanaged server names in existing `.mcp.json` `mcpServers` and OpenCode `mcp`/`mcp.servers`, fail closed with exit 2 listing file/names unless `--force` is passed; `adopt --from-mcp` / `adopt --from-opencode` (plan by default, `--write` to apply) import unmanaged existing entries into `.agents/mcp.json` as schema 2 fields (`enabled`/`type`/`command`/`args`/`url`/`env`), skipping catalog built-ins and already-managed config entries, preserving existing source-of-truth configuration, and never importing `.agents/mcp.local.json`. `sync --force` overwrites unmanaged entries; non-MCP keys remain preserved. Tests cover fail-closed default, force overwrite, V1/V2 import, remote/env/disabled mapping, source conflicts, missing files, and post-import `sync`/`check` (`tests/test_mcp_migration.py`).

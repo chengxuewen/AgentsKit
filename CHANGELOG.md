@@ -2,7 +2,26 @@
 
 所有显著变更记录于此，格式参考 Keep a Changelog，版本遵循 SemVer。
 
-## [Unreleased]
+## [0.1.0] - 2026-12-23
+
+### Added
+- 发布与社区基线准备（Phase 0D，2026-12-23）：
+  - `.github/workflows/ci.yml` 增加 `package-smoke` job（构建并运行 pyz、`--version`、自仓 `check --json`、校验 `SHA256SUMS`）；新增 `.github/workflows/release.yml`（校验 tag 与版本一致、完整验证、构建 `.pyz`/wheel、生成完整 `SHA256SUMS`、在 GitHub mirror 上发布 GitHub Release；主仓 Gitee Release 保持手动/等价流水线上传同一 `dist/` 产物）。
+  - 新增 `SECURITY.md`/`SECURITY.zh-CN.md`、`CODE_OF_CONDUCT.md`/`CODE_OF_CONDUCT.zh-CN.md`、`ROADMAP.md`、`.github/ISSUE_TEMPLATE/{bug_report,feature_request}.md`、`.github/PULL_REQUEST_TEMPLATE.md`；CONTRIBUTING 与 README 链接更新；docs/05、docs/06 中英文更新 CI 托管/镜像说明与发布流程（tag/发布仍需所有者明确授权）。
+  - 本地发布前 smoke 已验证：pyz 构建、`--version`、`--repo . check --json`、SHA256SUMS、wheel 构建通过；未打 tag、未 push、未发布。
+- OpenCode MCP V1/V2/JSONC 兼容与安全迁移（ADR-0007/ADR-0008，2026-12-23）：
+  - OpenCode 渲染/读取同时支持 V1（`mcp.<name>`，`enabled`）与 V2（`mcp.servers.<name>`，`disabled`）；新增 host 策略 `mcp_format: auto|v1|v2`（默认 `auto`，保留已有 V1，新项目/无配置默认 V2）；保留非 MCP 键与现有 `stdio`/`local` 风格。
+  - 新增 JSONC 注释/尾逗号解析（`read_opencode_config`/`parse_jsonc`）；`.opencode/opencode.jsonc` 可读取并支持纯 JSON 重写，含注释/尾逗号时 fail-closed（退出 2）不破坏文件；OpenCode `file` 自定义路径与 `.jsonc` 自动回退（`.json` 缺失时）生效。
+  - `sync`/`workspace sync` 在写入前检测 `.mcp.json` `mcpServers` 与 OpenCode `mcp`/`mcp.servers` 中未登记服务器名，默认 exit 2 并列出文件/名称与导入/`--force` 提示；显式 `--force` 覆盖；未登记检查前保留 existing/记忆派生名管理规则。
+  - 新增 `adopt --from-mcp` / `adopt --from-opencode`（默认只读规划，`--write` 写入）显式导入未登记生成 MCP 条目到 schema 2 `.agents/mcp.json`（`enabled`/`type`/`command`/`args`/`url`/`env`，支持 V1/V2/remote/disabled/legacy 形态）；跳过 catalog 内置项与已管理配置，绝不导入 `.agents/mcp.local.json`；冲突/缺失源 fail-closed；JSON 输出增加 `imported`/`import_skipped`。
+  - 更新 ADR-0007/0008 实现状态与 ADR 索引、PROTOCOL、CLI/配置/排障参考、README/features/memory/pitfalls 中英文；新增 `tests/test_mcp_migration.py`（7 tests；总计 214 tests），并更新既有 OpenCode V2 默认/`--force` 测试预期。
+
+### Security
+- 专家审核安全/信任边界与文档真相修复批次（2026-12-23）：
+  - 事务恢复与持久化：`recover --write` 拒绝 `.git`/`.hg`/`.svn` 等 VCS 元数据路径、`.agents/mcp.local.json` 等本地专用路径以及项目有效 `forbidden_paths`；`load_journal` 将非法路径 `GuardError` 归一为 `OSError`，使 `check`/`workspace check` 报告 `TRANSACTION_JOURNAL_INVALID`（exit 1）而不是 fatal exit 2；`ApplyTransaction` 使用独占 `mkdir` 创建 journal 目录、孤儿目录阻塞新写入直至 `recover --write`、`write_bytes` 在 replace 前 `flush`+`fsync` 并同步父目录、`delete`/快照前校验 symlink 父链。
+  - 路径/读取安全：`plan_diff` 不跟随目标 symlink（显示占位符，防止 `--diff` 泄漏外部文件内容）；`packs install` 预读前拒绝父链/最终 symlink；`kit.lock.packs.files` 只允许可安装 `.agents/{rules,skills,agents,teams,memorys}/...`（拒绝 reserved/targets/mcp/workspace lock 等，升级不可删除配置）；`sync --prune`/`workspace sync --prune` 删除前经过 guard+`forbidden_paths` 预检（清理在主事务提交后 best-effort 执行）；`guard.is_forbidden` 大小写归一。
+  - 资源/模板加固：资源加载与 release 构建拒绝 symlinked/escape 的 agent/team/package 资产并按文件校验；`build_release.py` 使用临时文件+原子 replace；shim 模板校验 `kit_version` 正则；生成的 pre-commit hook 在 dev 分支前拒绝 `AGENTS_KIT_FORBID_DEV=1`；MCP catalog 解码/解析错误转为 `ConfigError`；launcher 兼容 legacy `environment` 键；`init` 默认确保 `.gitignore` 包含 `.cache/agents-kit/`。
+  - 文档真相与门禁：修复 `--worktrees`、pack upgrade、packs 单源、init/lock、MANUAL ADR 范围/pre-commit/worktree 示例、`docs/05` 计划分发标注、`docs/adr/README` 表格断裂、CHANGELOG 过期占位段、memory 过期条目等 EN/zh-CN 陈述；删除 `docs/08` 重复 ADR 索引；`check-doc-links.py` 增加表格空行断裂与已知 stale claim 检查；新增 `tests/test_security_hardening.py`（9 tests；总计 207 tests）。
 
 ### Fixed
 - 多维度自审加固（架构/可用性/可维护性/适配/移植/文档，2026-12-22）：
@@ -222,6 +241,5 @@
 - `templates/`：`AGENTS.md`、`SKILL.md`、`CONSTRAINTS.md`、`tools/agents-kit` shim 模板。
 - 标准库 `unittest` 基础冒烟测试。
 
-### Not yet implemented
-- 非 MCP 渲染面（OpenCode instructions/agents、根文档 markers 等完整渲染）、`upgrade` 与其余 gate 的完整实现。
-- 缓存/产物解析器与 `scripts/build_release.py` 正式发布流程。
+### Historical initial-skeleton note
+- 早期骨架阶段尚未实现的功能（非 MCP 渲染面、`upgrade` 与其余 gate、资源嵌入/发布构建）均已在后续 `[Unreleased]` 条目中实现；当前行为以 README/PROTOCOL/CLI 参考为准。

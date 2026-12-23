@@ -123,12 +123,15 @@ def build_parser(tr: Translator) -> argparse.ArgumentParser:
     p_adopt = add("adopt", "cmd.adopt")
     p_adopt.add_argument("--check", action="store_true", help=tr.t("arg.adopt_check"))
     p_adopt.add_argument("--write", action="store_true", help=tr.t("arg.adopt_write"))
+    p_adopt.add_argument("--from-opencode", dest="from_opencode", action="store_true", help=tr.t("arg.adopt_from_opencode"))
+    p_adopt.add_argument("--from-mcp", dest="from_mcp", action="store_true", help=tr.t("arg.adopt_from_mcp"))
 
     p_sync = add("sync", "cmd.sync", "epilog.sync")
     p_sync.add_argument("--dry-run", action="store_true", help=tr.t("arg.dry_run"))
     p_sync.add_argument("--prune", action="store_true", help=tr.t("arg.prune"))
     p_sync.add_argument("--diff", action="store_true", help=tr.t("arg.diff"))
     p_sync.add_argument("--worktrees", action="store_true", help=tr.t("arg.worktrees"))
+    p_sync.add_argument("--force", action="store_true", help=tr.t("arg.sync_force"))
     _add_pmode(p_sync, tr)
 
     p_check = add("check", "cmd.check", "epilog.check")
@@ -273,6 +276,7 @@ def build_parser(tr: Translator) -> argparse.ArgumentParser:
     p_ws_sync.add_argument("--dry-run", action="store_true", help=tr.t("arg.dry_run"))
     p_ws_sync.add_argument("--prune", action="store_true", help=tr.t("arg.prune"))
     p_ws_sync.add_argument("--diff", action="store_true", help=tr.t("arg.diff"))
+    p_ws_sync.add_argument("--force", action="store_true", help=tr.t("arg.sync_force"))
     p_ws_sync.add_argument("--json", dest="as_json", action="store_true", help=tr.t("arg.json"))
     p_ws_sync.add_argument("--node", default=None, help=tr.t("arg.workspace_node"))
 
@@ -827,7 +831,13 @@ def main(argv: Optional[List[str]] = None) -> int:
             if args.check and args.write:
                 sys.stderr.write("agents-kit: %s\n" % tr.t("err.adopt_conflict"))
                 return 2
-            data = run_adopt(repo, check=bool(args.check), write=bool(args.write))
+            data = run_adopt(
+                repo,
+                check=bool(args.check),
+                write=bool(args.write),
+                from_opencode=bool(getattr(args, "from_opencode", False)),
+                from_mcp=bool(getattr(args, "from_mcp", False)),
+            )
             sys.stdout.write(tr.t("adopt.title", repo=repo) + "\n")
             targets_info = data.get("targets") or {}
             mcp_info = data.get("mcp") or {}
@@ -844,6 +854,10 @@ def main(argv: Optional[List[str]] = None) -> int:
             for info in (targets_info, mcp_info):
                 if info.get("error"):
                     sys.stdout.write(tr.t("adopt.error", value=info["error"]) + "\n")
+            if data.get("imported"):
+                sys.stdout.write(tr.t("adopt.imported", value=", ".join(data["imported"])) + "\n")
+            if data.get("import_skipped"):
+                sys.stdout.write(tr.t("adopt.import_skipped", value=", ".join(data["import_skipped"])) + "\n")
             if args.write:
                 written = data.get("written") or []
                 if written:
@@ -863,6 +877,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                 targets=args.targets,
                 prune=bool(args.prune),
                 worktrees=bool(getattr(args, "worktrees", False)),
+                force=bool(getattr(args, "force", False)),
             )
             if data.get("worktrees") is not None:
                 for item in data["worktrees"]:
@@ -1117,6 +1132,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                     show_diff=bool(args.diff),
                     node_id=args.node,
                     prune=bool(args.prune),
+                    force=bool(getattr(args, "force", False)),
                 )
                 if args.as_json:
                     _print_json(data)

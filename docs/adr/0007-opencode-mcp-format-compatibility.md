@@ -25,6 +25,6 @@ Implementation and tests are tracked as part of the accepted v0.2 hardening batc
 - JSONC comment preservation is explicitly out of scope for now and fails safely instead of corrupting user files.
 - Supersedes no prior ADR; it refines ADR-0003 (`.agents/` single source) for host-format evolution.
 
-## Implementation status (2026-12-22)
+## Implementation status (2026-12-23)
 
-Deferred/not implemented: the current OpenCode renderer remains V1-shaped (`mcp.<name>`) and reads pure JSON only; `mcp_format`, V2/JSONC handling and their tests are still tracked in `.agents/memorys/backlog.md`. This ADR records the accepted direction, not current behavior.
+Implemented: OpenCode config supports V1 (`mcp.<name>`) and V2 (`mcp.servers.<name>`) rendering/detection, host-level `mcp_format: "auto" | "v1" | "v2"` (default `auto`, preserving existing V1 structure and defaulting new/no-config projects to V2), JSONC read support for comments/trailing commas via `read_opencode_config`, and fail-closed rewrite of `.jsonc` targets containing comments/trailing commas (pure JSON `.jsonc` targets are writable). Non-MCP keys are preserved; explicit policy can convert between formats. Tests cover default V2, V1 preservation, explicit policy conversion, pure-JSON `.jsonc`, comment fail-closed, and invalid policy validation (`tests/test_mcp_migration.py`, `tests/test_mcp.py`).

@@ -10,8 +10,8 @@
 | [0004](0004-distribution-and-dev-override.md) | Accepted | 发布不可变产物 + dev 显式覆盖 + 禁止 CI dev |
 | [0005](0005-localization-default-english.md) | Accepted | 本地化：默认英文，可切换简体中文 |
 | [0006](0006-commit-conventions-and-self-governance.md) | Accepted | 提交规范由 hooks 强制 + 仓库自治理 `.agents/` |
-| [0007](0007-opencode-mcp-format-compatibility.md) | Accepted（实现延后） | 同时支持 OpenCode MCP V1/V2 + `auto`/显式 profile + JSONC fail-closed |
-| [0008](0008-safe-mcp-migration-on-sync.md) | Accepted（实现延后） | 首次 sync 遇未登记 MCP 条目 fail-closed + 显式导入；仅 `sync --force` 覆盖 |
+| [0007](0007-opencode-mcp-format-compatibility.md) | Accepted（已实现） | 同时支持 OpenCode MCP V1/V2 + `auto`/显式 profile + JSONC fail-closed |
+| [0008](0008-safe-mcp-migration-on-sync.md) | Accepted（已实现） | 首次 sync 遇未登记 MCP 条目 fail-closed + 显式导入；仅 `sync --force` 覆盖 |
 | [0009](0009-offline-fail-closed-mcp-launcher.md) | Accepted（已由 ADR-0031 修订/实现） | 默认离线 fail-closed launcher preflight；联网/安装行为需显式 opt-in（默认值由 ADR-0031 改为默认 fetch + 离线关闭） |
 | [0010](0010-launcher-catalog-snapshot-separation.md) | Accepted（实现延后） | 通用 launcher 核心 + 生成 catalog 快照，由 `sync`/`check` 管理与漂移校验 |
 | [0011](0011-cross-platform-launcher-semantic-consistency.md) | Accepted（实现延后） | `check` 将 POSIX/Windows launcher 包装视为语义等价，异平台形态给非失败 warning 提示 `sync` |
@@ -43,7 +43,6 @@
 | [0037](0037-layered-workflow-entry-skills.md) | Accepted（owner 批准分层混合模型） | 分层工作流入口技能：8 个薄 `tier: workflow` 入口按需编排 48 个专项技能；`requires` 元数据 + index 镜像 + pack/profile 闭包；根索引与 CLI 帮助优先工作流；56 技能 |
 | [0038](0038-docs-and-cli-help-ia.md) | Accepted（自审后续） | 按 Diátaxis 划分文档角色与简洁 README；详细 CLI/配置/流程参考拆分；CLI 帮助契约（精简子命令全局参数、示例、退出码、占位标注与 `-V`）；文档链接/锚点/镜像/风格门禁 |
 | [0039](0039-upgrade-plan-and-3way-contract.md) | Accepted（规划 + 写入/rejects + 已映射/已记录 `lock.files` 模板已实现） | 显式升级契约：运行产物版本断言、只读哈希三方规划、严格 fail-closed 写入（冲突零写入）、显式 `--write-rejects` `.rej` 候选、dev 护栏；已知 `lock.files` 模板目标已映射并由非 dev `packs install` 记录（未知路径 fail-closed；未匹配模板保持不受管理）；可捕获写入失败时事务备份回滚 |
-
 | [0040](0040-workspace-init-and-adopt.md) | Accepted（ADR-0020 后续） | 工作区引导：仅根成员 `workspace init`；默认只读的发现式 `workspace adopt` 仅写入 `.agents/workspace.json`，为嵌套真实 `.agents/` 成员生成确定 id/父级/默认全继承，跳过 symlink 源，不覆盖已有 manifest |
 | [0041](0041-workspace-memory-promotion.md) | Accepted（ADR-0020 后续） | 显式 `workspace promote-memory --from --to --files [--mode merge\|copy] [--force] [--write]`：默认规划、幂等 merge/copy、冲突 fail-closed、带 guard 事务写目标成员记忆；默认工作区摘要保持只读 |
 | [0042](0042-workspace-upgrade-and-lock-ledger.md) | Accepted（ADR-0020/0039/0041 后续） | `workspace lock` 根 `.agents/workspace.lock` 快照；`workspace check` 成员 lock/pack 漂移与账本 stale/drift 检查；跨已初始化成员原子 `workspace upgrade`（事务回滚、带工作区前缀 `.rej` 候选） |

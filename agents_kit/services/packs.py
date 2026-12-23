@@ -12,7 +12,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from .. import __version__
 from .. import resources
 from ..config import ConfigError, LOCK_REL, find_targets_path, load_lock, load_targets_from_path
-from ..guard import is_forbidden
+from ..guard import has_symlink_component, is_forbidden
 from ..i18n import Translator
 from ..kit_templates import kit_template_targets
 from ..mcp import dump_json
@@ -158,7 +158,7 @@ def collect_pack_info(selector: str, tr: Translator) -> Dict[str, Any]:
     try:
         for source_rel, dest_rel in _pack_files(entry):
             files.append({"source": source_rel, "destination": dest_rel})
-    except ConfigError:
+    except (ConfigError, OSError, ValueError):
         installable = False
     required_by = sorted(
         str(other_id)
@@ -381,7 +381,7 @@ def load_pack_source_files(pack_ids: List[str]) -> Dict[str, Dict[str, Dict[str,
         files: Dict[str, Dict[str, Any]] = {}
         try:
             pairs = _pack_files(entry)
-        except ConfigError:
+        except (ConfigError, OSError, ValueError):
             continue
         for source_rel, dest_rel in pairs:
             try:
@@ -648,11 +648,11 @@ def run_packs_install(
         target_abs = os.path.join(repo_abs, *dest_rel.split("/"))
         action = "write"
         existing_bytes: Optional[bytes] = None
-        if os.path.islink(target_abs):
+        if has_symlink_component(repo_abs, dest_rel):
             conflicts.append({
                 "path": dest_rel,
                 "source": info["source"],
-                "reason": "target is a symlink (not overwritable)",
+                "reason": "target path traverses a symlink (not overwritable)",
             })
             continue
         if os.path.isdir(target_abs):

@@ -20,8 +20,12 @@ from ..mcp import (
     load_catalog,
     load_effective_mcp,
     mcap_provider_satisfied,
+    opencode_config_rel,
+    opencode_mcp_format_policy,
+    opencode_server_map,
+    read_opencode_config,
     render_mcp_json,
-    render_opencode_config,
+    render_opencode_target,
     resolve_path_context,
     resolve_servers,
 )
@@ -40,6 +44,16 @@ def _read_json(path: str):
     if not isinstance(data, dict):
         return None, "must contain a JSON object"
     return data, None
+
+
+def _read_opencode(path: str):
+    try:
+        data, _special = read_opencode_config(path)
+        if data is None:
+            return None, "missing"
+        return data, None
+    except ConfigError as exc:
+        return None, str(exc)
 
 
 def _load_local_override(paths: List[str]) -> List[str]:
@@ -88,7 +102,13 @@ def _check_secret_leak(
             )
             break
     if isinstance(data, dict):
-        mcp_map = data.get("mcpServers") if rel_path == MCP_PROJECT_REL else data.get("mcp")
+        if rel_path == MCP_PROJECT_REL:
+            mcp_map = data.get("mcpServers")
+        else:
+            try:
+                mcp_map = opencode_server_map(data)
+            except ConfigError:
+                mcp_map = {}
         if isinstance(mcp_map, dict):
             for name, item in mcp_map.items():
                 if not isinstance(item, dict):
@@ -104,7 +124,11 @@ def _check_secret_leak(
                     )
 
 
-def generated_secret_leak_findings(target_root: str, source_dir: str) -> List[Finding]:
+def generated_secret_leak_findings(
+    target_root: str,
+    source_dir: str,
+    opencode_rel: str = OPENCODE_CONFIG_REL,
+) -> List[Finding]:
     """Read-only secret leakage checks on generated MCP outputs (shared by workspace check)."""
     findings: List[Finding] = []
     local_paths = [
@@ -112,17 +136,20 @@ def generated_secret_leak_findings(target_root: str, source_dir: str) -> List[Fi
         os.path.join(source_dir, "mcp.local.json"),
     ]
     secrets = _load_local_override(local_paths)
-    for rel_path in (MCP_PROJECT_REL, OPENCODE_CONFIG_REL):
-        abs_path = os.path.join(target_root, rel_path)
+    for rel_path in (MCP_PROJECT_REL, opencode_rel):
+        abs_path = os.path.join(target_root, *rel_path.split("/"))
         text = ""
         data = None
         if os.path.isfile(abs_path):
             try:
                 with open(abs_path, encoding="utf-8") as handle:
                     text = handle.read()
-            except OSError:
+            except (OSError, UnicodeDecodeError):
                 text = ""
-            parsed, err = _read_json(abs_path)
+            if rel_path == MCP_PROJECT_REL:
+                parsed, err = _read_json(abs_path)
+            else:
+                parsed, err = _read_opencode(abs_path)
             if err is None:
                 data = parsed
         _check_secret_leak(findings, rel_path, text, data, secrets)
@@ -199,6 +226,8 @@ def mcp_output_findings(
     sync_command: str = "agents-kit sync",
     source_label: str = ".agents/mcp.json selection",
     source_dir: Optional[str] = None,
+    opencode_rel: str = OPENCODE_CONFIG_REL,
+    mcp_format: str = "auto",
 ) -> List[Finding]:
     """Check generated .mcp.json / opencode outputs and optional local leak scan."""
     findings: List[Finding] = []
@@ -206,23 +235,25 @@ def mcp_output_findings(
     expected_mcp = json.loads(render_mcp_json(resolved, launcher))
     disabled_names = [entry["name"] for entry in resolved if not entry.get("enabled")]
 
-    opencode_path = os.path.join(target_root, OPENCODE_CONFIG_REL)
-    existing_opencode, opencode_error = _read_json(opencode_path)
+    opencode_path = os.path.join(target_root, *opencode_rel.split("/"))
+    existing_opencode, opencode_error = _read_opencode(opencode_path)
     expected_opencode_text: Optional[str] = None
     if opencode_error is not None and opencode_error != "missing":
         findings.append(
             Finding(
                 "MCP_DRIFT",
                 "error",
-                OPENCODE_CONFIG_REL,
+                opencode_rel,
                 "cannot validate generated opencode config: %s" % opencode_error,
             )
         )
     else:
         try:
-            expected_opencode_text = render_opencode_config(existing_opencode, resolved, launcher)
+            expected_opencode_text = render_opencode_target(
+                target_root, opencode_rel, resolved, launcher, mcp_format=mcp_format
+            )
         except ConfigError as exc:
-            findings.append(Finding("MCP_DRIFT", "error", OPENCODE_CONFIG_REL, str(exc)))
+            findings.append(Finding("MCP_DRIFT", "error", opencode_rel, str(exc)))
             expected_opencode_text = None
 
     # .mcp.json consistency
@@ -276,8 +307,8 @@ def mcp_output_findings(
             Finding(
                 "MCP_GENERATED_MISSING",
                 "error",
-                OPENCODE_CONFIG_REL,
-                "generated .opencode/opencode.json is missing; %s" % sync_hint,
+                opencode_rel,
+                "generated %s is missing; %s" % (opencode_rel, sync_hint),
             )
         )
     elif opencode_error is None and expected_opencode_text is not None:
@@ -290,23 +321,27 @@ def mcp_output_findings(
                 Finding(
                     "MCP_DRIFT",
                     "error",
-                    OPENCODE_CONFIG_REL,
+                    opencode_rel,
                     "generated opencode mcp block does not match %s; %s" % (source_label, sync_hint),
                 )
             )
+        try:
+            actual_servers = opencode_server_map(existing_opencode)
+        except ConfigError:
+            actual_servers = {}
         for name in disabled_names:
-            if name in actual_mcp:
+            if name in actual_servers:
                 findings.append(
                     Finding(
                         "MCP_DISABLED_RESIDUE",
                         "error",
-                        OPENCODE_CONFIG_REL,
+                        opencode_rel,
                         "disabled MCP server %r is still present in opencode mcp block" % name,
                     )
                 )
 
     if source_dir is not None:
-        findings.extend(generated_secret_leak_findings(target_root, source_dir))
+        findings.extend(generated_secret_leak_findings(target_root, source_dir, opencode_rel=opencode_rel))
     return findings
 
 
@@ -353,12 +388,15 @@ class McpGate(Gate):
             )
 
         findings.extend(mcp_resolution_findings(target_root, resolved, config.launcher))
+        opencode_rel = opencode_config_rel(ctx.config, target_root)
         findings.extend(
             mcp_output_findings(
                 target_root,
                 resolved,
                 config.launcher,
                 source_dir=pathctx["source_dir"],
+                opencode_rel=opencode_rel,
+                mcp_format=opencode_mcp_format_policy(ctx.config),
             )
         )
         return findings

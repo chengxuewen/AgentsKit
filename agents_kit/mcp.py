@@ -25,6 +25,8 @@ MCP_CONFIG_REL = ".agents/mcp.json"
 MCP_LOCAL_REL = ".agents/mcp.local.json"
 MCP_PROJECT_REL = ".mcp.json"
 OPENCODE_CONFIG_REL = ".opencode/opencode.json"
+OPENCODE_JSONC_REL = ".opencode/opencode.jsonc"
+OPENCODE_MCP_FORMATS = ("auto", "v1", "v2")
 DEFAULT_LAUNCHER = "scripts/agents/mcp-launch.sh"
 LAUNCHER_PY_REL = "scripts/agents/mcp-launch.py"
 LAUNCHER_SH_REL = "scripts/agents/mcp-launch.sh"
@@ -83,18 +85,24 @@ def load_catalog(path: Optional[str] = None) -> Dict[str, Any]:
         try:
             with open(path, encoding="utf-8") as handle:
                 return _parse_catalog(handle.read(), path)
-        except OSError as exc:
+        except ConfigError:
+            raise
+        except (OSError, UnicodeDecodeError, ValueError) as exc:
             raise ConfigError("cannot read MCP catalog %s: %s" % (path, exc))
     override = os.environ.get("AGENTS_KIT_MCP_CATALOG")
     if override:
         try:
             with open(override, encoding="utf-8") as handle:
                 return _parse_catalog(handle.read(), override)
-        except OSError as exc:
+        except ConfigError:
+            raise
+        except (OSError, UnicodeDecodeError, ValueError) as exc:
             raise ConfigError("cannot read MCP catalog %s: %s" % (override, exc))
     try:
         raw = resources.read_text(CATALOG_REL)
-    except OSError as exc:
+    except ConfigError:
+        raise
+    except (OSError, UnicodeDecodeError, ValueError) as exc:
         raise ConfigError("cannot read MCP catalog %s: %s" % (CATALOG_REL, exc))
     return _parse_catalog(raw, CATALOG_REL)
 
@@ -760,10 +768,198 @@ def render_mcp_json(resolved: List[Dict[str, Any]], launcher: str) -> str:
     return dump_json(data)
 
 
-def _detect_opencode_style(existing: Dict[str, Any]) -> str:
+def parse_jsonc(text: str, label: str = "JSONC") -> Tuple[Any, bool]:
+    """Parse JSON with // and /* */ comments and trailing commas.
+
+    Returns (data, had_comments_or_trailing_commas). String contents are never
+    modified; comment/whitespace removal preserves line structure reasonably.
+    """
+    chars: List[str] = []
+    i = 0
+    n = len(text)
+    in_string = False
+    escape = False
+    had_special = False
+    while i < n:
+        ch = text[i]
+        if in_string:
+            chars.append(ch)
+            if escape:
+                escape = False
+            elif ch == "\\":
+                escape = True
+            elif ch == '"':
+                in_string = False
+            i += 1
+            continue
+        if ch == '"':
+            in_string = True
+            chars.append(ch)
+            i += 1
+            continue
+        if ch == "/" and i + 1 < n and text[i + 1] == "/":
+            had_special = True
+            i += 2
+            while i < n and text[i] not in "\r\n":
+                i += 1
+            continue
+        if ch == "/" and i + 1 < n and text[i + 1] == "*":
+            had_special = True
+            i += 2
+            while i + 1 < n and not (text[i] == "*" and text[i + 1] == "/"):
+                if text[i] in "\r\n":
+                    chars.append(text[i])
+                i += 1
+            i += 2 if i + 1 < n else 0
+            continue
+        chars.append(ch)
+        i += 1
+    stripped = "".join(chars)
+    cleaned: List[str] = []
+    i = 0
+    n = len(stripped)
+    in_string = False
+    escape = False
+    while i < n:
+        ch = stripped[i]
+        if in_string:
+            cleaned.append(ch)
+            if escape:
+                escape = False
+            elif ch == "\\":
+                escape = True
+            elif ch == '"':
+                in_string = False
+            i += 1
+            continue
+        if ch == '"':
+            in_string = True
+            cleaned.append(ch)
+            i += 1
+            continue
+        if ch == ",":
+            j = i + 1
+            while j < n and stripped[j] in " \t\r\n":
+                j += 1
+            if j < n and stripped[j] in "}]":
+                had_special = True
+                i += 1
+                continue
+        cleaned.append(ch)
+        i += 1
+    try:
+        return json.loads("".join(cleaned)), had_special
+    except ValueError as exc:
+        raise ConfigError("invalid JSON/JSONC in %s: %s" % (label, exc))
+
+
+def read_opencode_config(path: str) -> Tuple[Optional[Dict[str, Any]], bool]:
+    """Read an OpenCode JSON/JSONC config; returns (data, had_comments_or_trailing)."""
+    if not os.path.isfile(path):
+        return None, False
+    try:
+        with open(path, encoding="utf-8") as handle:
+            text = handle.read()
+    except (OSError, UnicodeDecodeError) as exc:
+        raise ConfigError("cannot read %s: %s" % (path, exc))
+    data, had_special = parse_jsonc(text, path)
+    if not isinstance(data, dict):
+        raise ConfigError("%s must contain a JSON object" % path)
+    return data, had_special
+
+
+def _safe_rel_path(value: str, label: str) -> str:
+    text = str(value).replace("\\", "/")
+    parts = text.split("/") if text else []
+    if (
+        not text
+        or text.startswith("/")
+        or any(part in ("", ".", "..") for part in parts)
+        or ":" in parts[0]
+    ):
+        raise ConfigError("%s must be a safe repository-relative path: %s" % (label, value))
+    return text
+
+
+def opencode_config_rel(config: Optional[Any] = None, target_root: Optional[str] = None) -> str:
+    """Resolve the OpenCode config path, honoring host.file and .jsonc fallback."""
+    configured: Optional[str] = None
+    if config is not None:
+        enabled = getattr(config, "enabled_hosts", None)
+        hosts = enabled() if callable(enabled) else []
+        for host in hosts:
+            if getattr(host, "kind", None) == "opencode":
+                raw_file = getattr(host, "file", None)
+                if raw_file:
+                    configured = _safe_rel_path(str(raw_file), "opencode host file")
+                break
+    if configured:
+        if target_root and configured == OPENCODE_CONFIG_REL:
+            json_path = os.path.join(target_root, *configured.split("/"))
+            jsonc_path = os.path.join(target_root, *OPENCODE_JSONC_REL.split("/"))
+            if not os.path.isfile(json_path) and os.path.isfile(jsonc_path):
+                return OPENCODE_JSONC_REL
+        return configured
+    if target_root:
+        json_path = os.path.join(target_root, *OPENCODE_CONFIG_REL.split("/"))
+        jsonc_path = os.path.join(target_root, *OPENCODE_JSONC_REL.split("/"))
+        if not os.path.isfile(json_path) and os.path.isfile(jsonc_path):
+            return OPENCODE_JSONC_REL
+    return OPENCODE_CONFIG_REL
+
+
+def opencode_mcp_format_policy(config: Optional[Any] = None) -> str:
+    if config is not None:
+        enabled = getattr(config, "enabled_hosts", None)
+        hosts = enabled() if callable(enabled) else []
+        for host in hosts:
+            if getattr(host, "kind", None) == "opencode":
+                extra = getattr(host, "extra", {}) or {}
+                value = str(extra.get("mcp_format", "auto") or "auto").strip().lower()
+                if value not in OPENCODE_MCP_FORMATS:
+                    raise ConfigError("opencode host mcp_format must be one of auto, v1, v2 (got %r)" % value)
+                return value
+    return "auto"
+
+
+def opencode_server_map(data: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    if not isinstance(data, dict):
+        return {}
+    mcp = data.get("mcp")
+    if mcp is None:
+        return {}
+    if not isinstance(mcp, dict):
+        raise ConfigError("opencode mcp config must be an object")
+    if "servers" in mcp:
+        servers = mcp.get("servers")
+        if not isinstance(servers, dict):
+            raise ConfigError("opencode mcp.servers must be an object")
+        return servers
+    return mcp
+
+
+def resolve_opencode_format(policy: str, existing: Optional[Dict[str, Any]]) -> str:
+    value = str(policy or "auto").strip().lower()
+    if value not in OPENCODE_MCP_FORMATS:
+        raise ConfigError("opencode mcp_format must be one of auto, v1, v2 (got %r)" % policy)
+    if value in ("v1", "v2"):
+        return value
+    if isinstance(existing, dict):
+        mcp = existing.get("mcp")
+        if mcp is not None and not isinstance(mcp, dict):
+            raise ConfigError("opencode mcp config must be an object")
+        if isinstance(mcp, dict):
+            return "v2" if "servers" in mcp else "v1"
+    return "v2"
+
+
+def _detect_opencode_style(existing: Dict[str, Any], fmt: str = "v1") -> str:
     mcp = existing.get("mcp")
-    if isinstance(mcp, dict):
-        for item in mcp.values():
+    servers = mcp
+    if fmt == "v2" and isinstance(mcp, dict) and isinstance(mcp.get("servers"), dict):
+        servers = mcp.get("servers")
+    if isinstance(servers, dict):
+        for item in servers.values():
             if isinstance(item, dict):
                 value = item.get("type")
                 if value == "stdio":
@@ -773,47 +969,180 @@ def _detect_opencode_style(existing: Dict[str, Any]) -> str:
     return "local"
 
 
-def render_opencode_config(existing: Optional[Dict[str, Any]], resolved: List[Dict[str, Any]], launcher: str) -> str:
+def _opencode_item(entry: Dict[str, Any], style: str, launcher: str, fmt: str) -> Optional["OrderedDict[str, Any]"]:
+    item: "OrderedDict[str, Any]" = OrderedDict()
+    if entry_uses_launcher(entry):
+        item["type"] = style
+        if fmt == "v1":
+            item["enabled"] = True
+        item["command"] = launcher_invocation(launcher, entry["name"])
+    elif entry.get("type") == "remote":
+        item["type"] = "remote"
+        if fmt == "v1":
+            item["enabled"] = True
+        item["url"] = entry.get("url") or ""
+    else:
+        command = list(entry.get("command") or [])
+        if not command:
+            return None
+        item["type"] = style
+        if fmt == "v1":
+            item["enabled"] = True
+        item["command"] = command
+        env = entry.get("env") or {}
+        if env:
+            item["environment"] = OrderedDict((str(k), str(v)) for k, v in env.items())
+    return item
+
+
+def render_opencode_config(
+    existing: Optional[Dict[str, Any]],
+    resolved: List[Dict[str, Any]],
+    launcher: str,
+    mcp_format: str = "auto",
+) -> str:
+    if existing is not None and not isinstance(existing, dict):
+        raise ConfigError("opencode config must contain a JSON object")
+    fmt = resolve_opencode_format(mcp_format, existing)
     if existing is None:
         config: "OrderedDict[str, Any]" = OrderedDict()
         config["$schema"] = "https://opencode.ai/config.json"
         config["$comment"] = GENERATED_HEADER
         style = "local"
     else:
-        if not isinstance(existing, dict):
-            raise ConfigError("opencode config must contain a JSON object")
         config = OrderedDict()
         for key, value in existing.items():
             if key != "mcp":
                 config[key] = value
-        style = _detect_opencode_style(existing)
-    mcp: "OrderedDict[str, Any]" = OrderedDict()
-    for entry in resolved:
-        if not entry.get("enabled"):
-            continue
-        name = entry["name"]
-        item: "OrderedDict[str, Any]" = OrderedDict()
-        if entry_uses_launcher(entry):
-            item["type"] = style
-            item["enabled"] = True
-            item["command"] = launcher_invocation(launcher, name)
-        elif entry.get("type") == "remote":
-            item["type"] = "remote"
-            item["enabled"] = True
-            item["url"] = entry.get("url") or ""
-        else:
-            command = list(entry.get("command") or [])
-            if not command:
+        style = _detect_opencode_style(existing, fmt)
+    if fmt == "v1":
+        mcp: "OrderedDict[str, Any]" = OrderedDict()
+        for entry in resolved:
+            if not entry.get("enabled"):
                 continue
-            item["type"] = style
-            item["enabled"] = True
-            item["command"] = command
-            env = entry.get("env") or {}
-            if env:
-                item["environment"] = OrderedDict((str(k), str(v)) for k, v in env.items())
-        mcp[name] = item
-    config["mcp"] = mcp
+            item = _opencode_item(entry, style, launcher, fmt)
+            if item is not None:
+                mcp[entry["name"]] = item
+        config["mcp"] = mcp
+    else:
+        existing_mcp = existing.get("mcp") if isinstance(existing, dict) and isinstance(existing.get("mcp"), dict) else {}
+        extra_mcp: "OrderedDict[str, Any]" = OrderedDict()
+        if isinstance(existing_mcp.get("servers"), dict):
+            for key, value in existing_mcp.items():
+                if key != "servers":
+                    extra_mcp[key] = value
+        servers: "OrderedDict[str, Any]" = OrderedDict()
+        for entry in resolved:
+            if not entry.get("enabled"):
+                continue
+            item = _opencode_item(entry, style, launcher, fmt)
+            if item is not None:
+                servers[entry["name"]] = item
+        mcp = extra_mcp
+        mcp["servers"] = servers
+        config["mcp"] = mcp
     return dump_json(config)
+
+
+def render_opencode_target(
+    target_root: str,
+    opencode_rel: str,
+    resolved: List[Dict[str, Any]],
+    launcher: str,
+    mcp_format: str = "auto",
+) -> str:
+    path = os.path.join(target_root, *opencode_rel.split("/"))
+    existing, had_special = read_opencode_config(path)
+    if existing is not None and opencode_rel.lower().endswith(".jsonc") and had_special:
+        raise ConfigError(
+            "refusing to rewrite %s: JSONC comments/trailing commas cannot be preserved; "
+            "use a pure JSON opencode config or remove comments before syncing" % opencode_rel
+        )
+    return render_opencode_config(existing, resolved, launcher, mcp_format=mcp_format)
+
+
+def unmanaged_mcp_entries(
+    target_root: str,
+    opencode_rel: str,
+    managed_names: List[str],
+    existing_opencode: Optional[Dict[str, Any]] = None,
+) -> Dict[str, List[str]]:
+    managed = set(str(name) for name in managed_names)
+    found: "OrderedDict[str, List[str]]" = OrderedDict()
+    mcp_path = os.path.join(target_root, *MCP_PROJECT_REL.split("/"))
+    existing_mcp = read_json_file(mcp_path)
+    if isinstance(existing_mcp, dict):
+        servers = existing_mcp.get("mcpServers")
+        if servers is not None and not isinstance(servers, dict):
+            raise ConfigError("%s mcpServers must be an object" % MCP_PROJECT_REL)
+        if isinstance(servers, dict):
+            extra = sorted(str(name) for name in servers.keys() if str(name) not in managed)
+            if extra:
+                found[MCP_PROJECT_REL] = extra
+    if existing_opencode is None:
+        opencode_path = os.path.join(target_root, *opencode_rel.split("/"))
+        if os.path.isfile(opencode_path):
+            existing_opencode, _special = read_opencode_config(opencode_path)
+    if isinstance(existing_opencode, dict):
+        servers = opencode_server_map(existing_opencode)
+        extra = sorted(str(name) for name in servers.keys() if str(name) not in managed)
+        if extra:
+            found[opencode_rel] = extra
+    return dict(found)
+
+
+def normalize_imported_server(name: str, item: Any) -> Dict[str, Any]:
+    """Convert an existing generated MCP entry into a schema-2 source entry."""
+    if not isinstance(item, dict):
+        raise ConfigError("cannot import MCP server %r: entry must be an object" % name)
+    enabled = True
+    if isinstance(item.get("enabled"), bool):
+        enabled = item["enabled"]
+    if isinstance(item.get("disabled"), bool):
+        enabled = not item["disabled"]
+    raw_type = item.get("type")
+    env = item.get("env") if isinstance(item.get("env"), dict) else item.get("environment")
+    if env is not None:
+        if not isinstance(env, dict) or not all(
+            isinstance(key, str) and isinstance(value, str) for key, value in env.items()
+        ):
+            raise ConfigError("cannot import MCP server %r: env must map strings to strings" % name)
+    out: "OrderedDict[str, Any]" = OrderedDict()
+    out["enabled"] = bool(enabled)
+    is_remote = raw_type in ("remote", "http") or (item.get("url") and not item.get("command"))
+    if is_remote:
+        url = item.get("url")
+        if not isinstance(url, str) or not url.strip():
+            raise ConfigError("cannot import MCP server %r: remote entry has no url" % name)
+        out["type"] = "remote"
+        out["url"] = url
+    else:
+        command_raw = item.get("command")
+        args_raw = item.get("args")
+        args: List[str] = []
+        if args_raw is not None:
+            if not isinstance(args_raw, list) or not all(isinstance(value, str) for value in args_raw):
+                raise ConfigError("cannot import MCP server %r: args must be a list of strings" % name)
+            args.extend(args_raw)
+        if isinstance(command_raw, list):
+            if not command_raw or not all(isinstance(value, str) for value in command_raw):
+                raise ConfigError("cannot import MCP server %r: invalid command list" % name)
+            command = command_raw[0]
+            args = list(command_raw[1:]) + args
+        elif isinstance(command_raw, str) and command_raw.strip():
+            command = command_raw
+        else:
+            raise ConfigError("cannot import MCP server %r: entry has no command/url" % name)
+        out["type"] = "stdio"
+        out["command"] = command
+        if args:
+            out["args"] = args
+    if env:
+        out["env"] = OrderedDict((str(key), str(value)) for key, value in env.items())
+    if isinstance(item.get("allow_fetch"), bool):
+        out["allow_fetch"] = item["allow_fetch"]
+    _validate_server_entry(name, out)
+    return dict(out)
 
 
 def read_json_file(path: str) -> Optional[Dict[str, Any]]:
@@ -836,13 +1165,15 @@ def expected_generated_files(
     config: McpConfig,
     resolved: List[Dict[str, Any]],
     existing_opencode: Optional[Dict[str, Any]] = None,
+    opencode_rel: str = OPENCODE_CONFIG_REL,
+    mcp_format: str = "auto",
 ) -> Dict[str, str]:
     """Compute deterministic MCP-generated layer files relative to target root."""
-    if existing_opencode is None:
-        existing_opencode = read_json_file(os.path.join(target_root, OPENCODE_CONFIG_REL))
     files: Dict[str, str] = OrderedDict()
     files[MCP_PROJECT_REL] = render_mcp_json(resolved, config.launcher)
-    files[OPENCODE_CONFIG_REL] = render_opencode_config(existing_opencode, resolved, config.launcher)
+    files[opencode_rel] = render_opencode_target(
+        target_root, opencode_rel, resolved, config.launcher, mcp_format=mcp_format
+    )
     return files
 
 
@@ -985,6 +1316,8 @@ def mcp_summary(pathctx: Dict[str, Any], catalog: Dict[str, Any], config: McpCon
         "custom": custom,
         "generated": {
             "mcp_json": os.path.isfile(os.path.join(target_root, MCP_PROJECT_REL)),
-            "opencode": os.path.isfile(os.path.join(target_root, OPENCODE_CONFIG_REL)),
+            "opencode": os.path.isfile(
+                os.path.join(target_root, *opencode_config_rel(None, target_root).split("/"))
+            ),
         },
     }

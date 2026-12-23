@@ -11,6 +11,7 @@ Thanks for helping improve AgentsKit. The project is a Python 3.8+ standard-libr
 - Documentation and CLI style conventions: [docs/15-docs-and-cli-style.md](docs/15-docs-and-cli-style.md)
 - Protocol and contracts: [PROTOCOL.md](PROTOCOL.md)
 - Commit rules: [docs/commit-conventions.md](docs/commit-conventions.md)
+- Security policy: [SECURITY.md](SECURITY.md) · Code of Conduct: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) · Roadmap: [ROADMAP.md](ROADMAP.md)
 
 ## Development setup
 
@@ -44,5 +45,5 @@ Optional local gates: `./scripts/install-hooks.sh` sets `core.hooksPath=.githook
 
 - Include the command, Python version, OS, expected vs actual behavior, and relevant non-secret config (redact tokens/env values).
 - Do not paste secrets, `.agents/mcp.local.json` contents or private repository data into issues, logs or test fixtures.
-- Report security-sensitive problems privately to the maintainer/owner rather than opening a public issue with exploit details.
+- Report security-sensitive problems privately according to [SECURITY.md](SECURITY.md) rather than opening a public issue with exploit details; community expectations are in [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
 - This project is released under the MIT License; contributions are accepted under the same license.

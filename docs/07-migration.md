@@ -25,7 +25,7 @@ English | [简体中文](zh-CN/07-migration.md)
 
 1. **AgentsKit itself**: complete `init/sync/check` and fixture tests.
 2. **OpenDIADS or PolyOrch (pilot)**: compare `adopt --check` with current output; align via `sync --dry-run --diff`; switch entrypoint.
-3. **ms_rtc + MediaServo**: verify P-mode and pre-commit across 3 worktrees using per-worktree `check` (the planned `--worktrees` flag is reserved and exits 2 today); ensure missing `.mcp.json` in `deck` is caught.
+3. **ms_rtc + MediaServo**: verify P-mode and pre-commit across 3 worktrees using `check --worktrees` / `sync --worktrees` (implemented read-only/worktree orchestration); ensure missing `.mcp.json` in `deck` is caught.
 4. **MSRCS**: verify CodeBuddy render, nested read-only report, MCP checks.
 5. **OmniLet**: decide whether to enable `project` target; unify MCP launcher or document intentional difference.
 6. **ModuKit**: last; verify role rendering, qoder, 52 skills index/lint.
@@ -35,7 +35,7 @@ English | [简体中文](zh-CN/07-migration.md)
 - After migration, `agents-kit check` matches or is stricter than old gates with no unexpected generated diffs.
 - Each repo references one shared implementation (dependency/cache/wheel/vendor); old forked scripts removed or reduced to thin entrypoints.
 - `pre-commit` passes with `AGENTS_KIT_FORBID_DEV=1`.
-- Worktree case: per-worktree `check` reports generated-layer inconsistency (planned `check --worktrees` flag remains reserved, exit 2 today).
+- Worktree case: `check --worktrees` reports generated-layer inconsistency across all registered Git worktrees.
 - Docs updated: each repo's `AGENTS.md`/entry help documents the unified command.
 
 ## Rollback Strategy
