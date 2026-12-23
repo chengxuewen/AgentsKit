@@ -37,7 +37,11 @@ def skill_entries_from_source(source_dir: str) -> List[Tuple[str, str, str]]:
     entries: List[Tuple[str, str, str]] = []
     if not os.path.isdir(skills_dir) or os.path.islink(skills_dir):
         return entries
-    for name in sorted(os.listdir(skills_dir)):
+    try:
+        skill_names = sorted(os.listdir(skills_dir))
+    except OSError:
+        return entries
+    for name in skill_names:
         skill_dir = os.path.join(skills_dir, name)
         if os.path.islink(skill_dir) or not os.path.isdir(skill_dir):
             continue
@@ -70,7 +74,11 @@ def memory_entries_from_dir(memory_dir: str) -> List[Tuple[str, str]]:
     if not os.path.isdir(memory_dir) or os.path.islink(memory_dir):
         return result
     names: List[str] = [name for name in MEMORY_ORDER if os.path.isfile(os.path.join(memory_dir, name))]
-    for name in sorted(os.listdir(memory_dir)):
+    try:
+        listed_names = sorted(os.listdir(memory_dir))
+    except OSError:
+        return result
+    for name in listed_names:
         if name.endswith(".md") and name not in names:
             names.append(name)
     for name in names:

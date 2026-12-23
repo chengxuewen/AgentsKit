@@ -20,7 +20,12 @@ def normalize_imported_server(name: str, item: Any) -> Dict[str, Any]:
     if isinstance(item.get("disabled"), bool):
         enabled = not item["disabled"]
     raw_type = item.get("type")
-    env = item.get("env") if isinstance(item.get("env"), dict) else item.get("environment")
+    if "env" in item:
+        env = item.get("env")
+    elif "environment" in item:
+        env = item.get("environment")
+    else:
+        env = None
     if env is not None:
         if not isinstance(env, dict) or not all(
             isinstance(key, str) and isinstance(value, str) for key, value in env.items()

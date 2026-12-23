@@ -3,7 +3,6 @@ import hashlib
 import json
 import os
 import shutil
-import stat
 import subprocess
 import sys
 import tempfile
@@ -291,7 +290,7 @@ class PackagingTest(unittest.TestCase):
         try:
             import setuptools  # noqa: F401
             import wheel  # noqa: F401
-        except Exception:
+        except ImportError:
             self.skipTest("setuptools/wheel not installed")
         with tempfile.TemporaryDirectory() as tmp:
             src = os.path.join(tmp, "src")
@@ -341,7 +340,7 @@ class PackagingTest(unittest.TestCase):
         try:
             import setuptools  # noqa: F401
             import wheel  # noqa: F401
-        except Exception:
+        except ImportError:
             self.skipTest("setuptools/wheel not installed")
         with tempfile.TemporaryDirectory() as tmp:
             src = os.path.join(tmp, "src")

@@ -10,6 +10,7 @@ import shutil
 import tempfile
 from typing import Any, Dict, List, Optional
 
+from .config import LEGACY_TARGETS_RELS
 from .fsutil import read_bytes_or_none
 from .guard import GuardError, is_forbidden
 
@@ -249,7 +250,6 @@ def load_journal(repo: str) -> Optional[Dict[str, Any]]:
 
 def _validate_parent_chain(repo_abs: str, key: str) -> str:
     target = os.path.join(repo_abs, *key.split("/"))
-    parent = os.path.dirname(target)
     parts = key.split("/")[:-1]
     current = repo_abs
     for part in parts:
@@ -304,9 +304,7 @@ def _restore_journal_entry(repo_abs: str, journal_abs: str, entry: Dict[str, Any
     if kind == "missing":
         if os.path.isdir(target) and not os.path.islink(target):
             raise OSError("cannot remove directory restoring missing path: %s" % key)
-        if os.path.islink(target) or os.path.isfile(target):
-            os.unlink(target)
-        elif os.path.lexists(target):
+        if os.path.lexists(target):
             os.unlink(target)
         return
     if kind == "symlink":
@@ -334,7 +332,7 @@ def _restore_journal_entry(repo_abs: str, journal_abs: str, entry: Dict[str, Any
 
 def _recovery_forbidden_paths(repo_abs: str) -> List[str]:
     """Read valid project forbidden_paths for defense-in-depth recovery checks."""
-    for rel in (".agents/targets.json", ".agents/agents/targets.json", "scripts/agent-targets.json", "scripts/agents/agent-targets.json"):
+    for rel in LEGACY_TARGETS_RELS:
         path = os.path.join(repo_abs, *rel.split("/"))
         if not os.path.isfile(path) or os.path.islink(path):
             continue
@@ -368,6 +366,7 @@ def recover_transaction(repo: str, write: bool = False) -> Dict[str, Any]:
     repo_abs = os.path.abspath(repo)
     manifest = journal_manifest_path(repo_abs)
     directory = journal_dir(repo_abs)
+    _check_journal_ancestors(repo_abs, create=False)
     result: Dict[str, Any] = {
         "schema": JOURNAL_SCHEMA,
         "repo": repo_abs,
@@ -554,7 +553,6 @@ class ApplyTransaction:
             raise
 
     def _capture_state(self, key: str, sync_backup_dir: bool = True) -> Dict[str, Any]:
-        self._missing_parents(key)
         target = self._target(key)
         if os.path.islink(target):
             return {"path": key, "kind": "symlink", "link": os.readlink(target)}

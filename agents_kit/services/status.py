@@ -11,6 +11,7 @@ from ..mcp import (
     load_catalog,
     load_effective_mcp,
     mcp_summary,
+    opencode_config_rel,
     resolve_servers,
 )
 from ..layout import resolve_path_context
@@ -19,14 +20,15 @@ from ..model import KitInfo
 from ..pack_catalog import pack_health
 
 
-def _collect_mcp_summary(repo_abs: str, memory=None) -> Dict[str, Any]:
+def _collect_mcp_summary(repo_abs: str, memory=None, targets_cfg=None) -> Dict[str, Any]:
     try:
         pathctx = resolve_path_context(repo_abs)
         catalog = load_catalog()
         config = load_effective_mcp(pathctx)
         config = apply_memory_config(config, memory)
         resolved = resolve_servers(catalog, config, pathctx.target_root) if config.found else []
-        summary = mcp_summary(pathctx, catalog, config, resolved)
+        opencode_rel = opencode_config_rel(targets_cfg, pathctx.target_root)
+        summary = mcp_summary(pathctx, catalog, config, resolved, opencode_rel=opencode_rel)
         summary["migration_needed"] = bool(config.legacy)
         return summary
     except ConfigError as exc:
@@ -77,7 +79,9 @@ def collect_status(repo: str, info: KitInfo) -> Dict[str, Any]:
         }
         result["memory"] = memory_status_summary(repo_abs, config.memory)
     result["mcp"] = _collect_mcp_summary(
-        repo_abs, loaded_config.memory if loaded_config is not None else None
+        repo_abs,
+        loaded_config.memory if loaded_config is not None else None,
+        targets_cfg=loaded_config,
     )
     if isinstance(result["mcp"], dict) and result["mcp"].get("error"):
         _record_error(str(result["mcp"]["error"]))

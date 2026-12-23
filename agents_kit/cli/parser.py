@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import argparse
-from typing import List, Optional
+from typing import Optional
 
 from .. import TOOL_NAME, __version__
 from ..i18n import Translator

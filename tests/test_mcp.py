@@ -1,6 +1,5 @@
 import json
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -9,7 +8,7 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from agents_kit.config import ConfigError, load_targets_from_path  # noqa: E402
+from agents_kit.config import ConfigError
 from agents_kit.mcp import (  # noqa: E402
     MCP_CONFIG_REL,
     effective_launcher,

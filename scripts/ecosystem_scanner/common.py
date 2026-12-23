@@ -291,12 +291,16 @@ def git_info(path: str) -> Dict[str, Any]:
     env["GIT_TERMINAL_PROMPT"] = "0"
     try:
         revision = subprocess.check_output(
-            ["git", "-C", path, "rev-parse", "HEAD"], stderr=subprocess.DEVNULL, env=env
+            ["git", "-C", path, "rev-parse", "HEAD"],
+            stderr=subprocess.DEVNULL,
+            env=env,
+            timeout=GIT_TIMEOUT,
         ).decode("utf-8", "replace").strip()
         log = subprocess.check_output(
             ["git", "-C", path, "log", "-1", "--format=%cI%n%s"],
             stderr=subprocess.DEVNULL,
             env=env,
+            timeout=GIT_TIMEOUT,
         ).decode("utf-8", "replace").splitlines()
         return {
             "revision": revision,
@@ -304,7 +308,7 @@ def git_info(path: str) -> Dict[str, Any]:
             "commit_subject": log[1] if len(log) > 1 else "",
             "is_git": True,
         }
-    except (OSError, subprocess.CalledProcessError):
+    except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
         return {"revision": "", "commit_date": "", "commit_subject": "", "is_git": True}
 
 

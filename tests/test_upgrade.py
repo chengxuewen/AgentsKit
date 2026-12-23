@@ -200,6 +200,25 @@ class UpgradePlanTest(unittest.TestCase):
                 data["conflicts"],
             )
 
+    def test_overlapping_lock_files_and_pack_ledger_emit_one_conflict(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            lock_path, _targets_path = self.setup_project(tmp)
+            lock = self.read_json(lock_path)
+            rel = ".agents/rules/common/security.md"
+            self.assertIn(rel, lock["packs"]["files"])
+            lock["files"][rel] = lock["packs"]["files"][rel]["sha256"]
+            self.write_json(lock_path, lock)
+            proc = self.run_cli(["--repo", tmp, "upgrade", "--dry-run", "--json"])
+            self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+            data = json.loads(proc.stdout)
+            actions = [item for item in data["actions"] if item["path"] == rel]
+            self.assertEqual(len(actions), 1, actions)
+            self.assertEqual(actions[0]["action"], "conflict")
+            self.assertEqual(actions[0]["source"], "template")
+            conflicts = [item for item in data["conflicts"] if item["path"] == rel]
+            self.assertEqual(len(conflicts), 1, conflicts)
+            self.assertEqual(data["counts"]["conflict"], len(data["conflicts"]))
+
     def test_template_lock_files_mapping_plan_apply_and_rejects(self):
         with tempfile.TemporaryDirectory() as tmp:
             lock_path, _targets_path = self.setup_project(tmp)

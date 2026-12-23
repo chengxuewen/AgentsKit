@@ -18,6 +18,7 @@ import os
 import re
 import sqlite3
 import sys
+import tempfile
 import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -88,6 +89,24 @@ def _reject_canonical_path(root_abs: str, path: str, code: str, label: str) -> N
         raise SidecarError(code, "%s must not be inside .agents/: %s" % (label, path))
 
 
+def _reject_symlink_ancestors(root_abs: str, path: str, label: str) -> None:
+    root_abs = os.path.abspath(root_abs)
+    abs_path = os.path.abspath(path)
+    try:
+        rel = os.path.relpath(abs_path, root_abs)
+    except ValueError:
+        return
+    if rel == ".." or rel.startswith(".." + os.sep) or os.path.isabs(rel):
+        return
+    current = root_abs
+    for part in rel.split(os.sep):
+        if not part or part == ".":
+            continue
+        current = os.path.join(current, part)
+        if os.path.islink(current):
+            raise SidecarError("SYMLINK_REJECTED", "%s path traverses symlink: %s" % (label, path))
+
+
 def _cache_root(root: str, cache_dir: Optional[str]) -> str:
     root_abs = os.path.abspath(root)
     if cache_dir:
@@ -99,6 +118,7 @@ def _cache_root(root: str, cache_dir: Optional[str]) -> str:
         else:
             resolved = os.path.join(root_abs, ".cache", "agents-kit", "memory")
     _reject_canonical_path(root_abs, resolved, "CACHE_PATH_FORBIDDEN", "cache directory")
+    _reject_symlink_ancestors(root_abs, resolved, "cache directory")
     return resolved
 
 
@@ -907,6 +927,7 @@ def _propose_data(
     else:
         stage_root = os.path.join(_cache_root(root_abs, cache_dir), "staging")
     _reject_canonical_path(root_abs, stage_root, "STAGING_PATH_FORBIDDEN", "staging directory")
+    _reject_symlink_ancestors(root_abs, stage_root, "staging directory")
     os.makedirs(stage_root, exist_ok=True)
     out_path = os.path.join(stage_root, proposal_id + ".json")
     text = json.dumps(proposal, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
@@ -920,8 +941,6 @@ def _propose_data(
         if existing != text:
             raise SidecarError("STAGING_CONFLICT", "staging file already exists with different content: %s" % out_path)
     else:
-        fd, tmp = None, None
-        import tempfile
         fd, tmp = tempfile.mkstemp(prefix=".agents-kit-memory-", suffix=".tmp", dir=stage_root)
         try:
             with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:

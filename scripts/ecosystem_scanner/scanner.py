@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import os
-from typing import Any, Dict, List, Optional, Sequence, Set
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Set
 
 from agents_kit.frontmatter import as_list, parse_frontmatter
 
@@ -233,7 +233,7 @@ def scan_repository(root: str, catalog: Dict[str, Any]) -> Dict[str, Any]:
     findings_truncated = False
     finding_counts = {"high": 0, "review": 0, "info": 0}
     for full in scan_candidates:
-        text, truncated = read_text(full, MAX_SCAN_BYTES)
+        text, _ = read_text(full, MAX_SCAN_BYTES)
         if not text:
             continue
         rel = rel_posix(full, root)

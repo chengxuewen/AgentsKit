@@ -88,7 +88,7 @@ def build_desired_state(
         normalized = item.path.replace(os.sep, "/")
         ensure_path(normalized)
         if normalized in planned_paths:
-            raise ConfigError("adapter output path collides with MCP generated file: %s" % normalized)
+            raise ConfigError("generated output path collision: %s" % normalized)
         plan.files.append(
             PlannedFile(
                 normalized,

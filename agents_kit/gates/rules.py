@@ -37,6 +37,9 @@ class RulesGate(Gate):
                     continue
                 path = os.path.join(dirpath, filename)
                 display = rel_path(path, target_root)
+                if os.path.islink(path):
+                    findings.append(Finding("RULE_FILE_SYMLINK", "error", display, "rule/source file must not be a symlink"))
+                    continue
                 try:
                     with open(path, encoding="utf-8") as handle:
                         text = handle.read()

@@ -215,6 +215,35 @@ class MemoryCacheSidecarTest(unittest.TestCase):
             proc, error = self.json_run(tmp, "context", "--path", ".agents/mcp.local.json", expected=2)
             self.assertEqual(error["code"], "FILE_EXCLUDED")
 
+    def test_rejects_symlinked_cache_and_staging_ancestors(self):
+        if os.name == "nt":
+            self.skipTest("symlink assertion is POSIX-oriented")
+        with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as outside:
+            self.write(tmp, ".agents/memorys/status.md", "# Status\n\nSafe memory entry.\n")
+            try:
+                os.symlink(outside, os.path.join(tmp, ".cache"))
+            except (OSError, NotImplementedError):
+                self.skipTest("symlink creation unavailable")
+            proc, data = self.json_run(tmp, "index", expected=2)
+            self.assertEqual(data["code"], "SYMLINK_REJECTED")
+            self.assertFalse(os.path.exists(os.path.join(outside, "agents-kit")))
+
+            staging_link = os.path.join(tmp, "staging-link")
+            os.symlink(outside, staging_link)
+            proc, data = self.json_run(
+                tmp,
+                "propose",
+                "--staging-dir",
+                "staging-link",
+                "--title",
+                "Symlink test",
+                "--body",
+                "Must not write outside.",
+                expected=2,
+            )
+            self.assertEqual(data["code"], "SYMLINK_REJECTED")
+            self.assertEqual(os.listdir(outside), [])
+
     def test_serve_mcp_tools_and_staging_boundary(self):
         with tempfile.TemporaryDirectory() as tmp:
             self.write(

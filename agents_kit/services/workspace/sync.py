@@ -2,81 +2,19 @@
 
 from __future__ import annotations
 
-from __future__ import annotations
-
-import json
 import os
-import re
-import tempfile
-from collections import OrderedDict
-from contextlib import contextmanager
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
-from ...fsutil import sha256_bytes
-from ... import __version__
-from ...adapters.render import expected_adapter_plan, stale_adapter_outputs
-from ...config import (
-    ConfigError,
-    find_targets_path,
-    load_lock,
-    load_targets_from_path,
-)
+from ...config import ConfigError
 from ...desired import apply_desired_state, build_desired_state
-from ...gates.base import GateContext
-from ...gates.drift import (
-    adapter_output_findings,
-    journal_findings,
-    lock_findings,
-    marker_findings,
-    pack_declaration_findings,
-)
-from ...gates.mcp import mcp_output_findings, mcp_resolution_findings
-from ...gates.memory import MemoryGate
-from ...gates.rules import RulesGate
-from ...gates.skills import SkillsGate
-from ...guard import GuardError, check_write_target, is_forbidden
 from ...i18n import Translator
-from ...mcp import (
-    OPENCODE_CONFIG_REL,
-    apply_memory_config,
-    dump_json,
-    load_catalog,
-    opencode_config_rel,
-    opencode_mcp_format_policy,
-    read_json_file,
-    read_opencode_config,
-    resolve_servers,
-    unmanaged_mcp_entries,
-)
-from ...model import Finding, PlannedFile, ProjectConfig, RenderPlan
-from ...plan import apply_plan, plan_diff
 from ...render_docs import (
     memory_entries_from_dir,
     skill_entries_from_files,
 )
-from ...transaction import ApplyTransaction
-from ...workspace import (
-    MAX_DEPTH,
-    MEMBER_ID_RE,
-    SURFACES,
-    WORKSPACE_LOCK_REL,
-    WORKSPACE_REL,
-    WORKSPACE_SCHEMA,
-    aggregate_files,
-    aggregate_mcp,
-    load_manifest,
-    member_memory_summary,
-    member_resolved_files,
-    member_resolved_summary,
-    validate_workspace,
-)
-from ..upgrade import (
-    ACTION_ORDER,
-    build_upgrade_plan,
-    build_upgrade_reject_plan,
-    prepare_upgrade_apply,
-    validate_upgrade_version,
-)
+from ...workspace import aggregate_files, aggregate_mcp, validate_workspace
+
+from ..sync import prepare_sync_mcp
 
 from .common import _adapter_plan, _root_config
 
@@ -112,35 +50,11 @@ def workspace_sync(
     root_member, root_config, _ = _root_config(model, tr, required=True)
     if root_config is None:
         raise ConfigError(tr.t("err.workspace_root_targets", repo=root_abs))
-    catalog = load_catalog()
-    mcp_config = apply_memory_config(mcp_config, root_config.memory)
-    resolved = resolve_servers(catalog, mcp_config, root_abs)
-    invalid = [entry for entry in resolved if entry.get("error")]
-    if invalid:
-        names = ", ".join("%s: %s" % (entry["name"], entry.get("error")) for entry in invalid)
-        raise ConfigError("invalid MCP selection: %s" % names)
-    opencode_rel = opencode_config_rel(root_config, root_abs)
-    mcp_format = opencode_mcp_format_policy(root_config)
-    existing_opencode, _opencode_special = read_opencode_config(
-        os.path.join(root_abs, *opencode_rel.split("/"))
-    )
-    if not force:
-        managed_names = [str(entry.get("name") or "") for entry in resolved]
-        if getattr(root_config.memory, "configured", False):
-            managed_names.append(str(getattr(root_config.memory, "mcp_server", "memory") or "memory"))
-            managed_names.append("memory")
-        unmanaged = unmanaged_mcp_entries(
-            root_abs,
-            opencode_rel,
-            managed_names,
-            existing_opencode=existing_opencode,
-        )
-        if unmanaged:
-            details = "; ".join(
-                "%s: %s" % (path, ", ".join(names))
-                for path, names in sorted(unmanaged.items())
-            )
-            raise ConfigError(tr.t("err.mcp_unmanaged_entries", details=details))
+    mcp_ready = prepare_sync_mcp(root_abs, root_config, tr, mcp_config, force=force)
+    mcp_config = mcp_ready["mcp_config"]
+    resolved = mcp_ready["resolved"]
+    opencode_rel = mcp_ready["opencode_rel"]
+    mcp_format = mcp_ready["mcp_format"]
     planned_adapter, adapter_warnings = _adapter_plan(root_abs, root_config, aggregate.files, aggregate.modes)
 
     def _ensure_root_only(normalized: str) -> None:

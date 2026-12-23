@@ -9,6 +9,7 @@ from typing import Any, Dict, List, Optional
 
 from ..config import ConfigError
 from ..frontmatter import as_list, parse_frontmatter
+from ..guard import has_symlink_component
 from ..mcp import opencode_config_rel, read_opencode_config
 from ..model import Finding, PlannedFile
 from .base import AdapterContext
@@ -151,6 +152,17 @@ def resolve_source_path(source_dir: str, value: Any) -> str:
     except ValueError:
         contained = False
     if not contained:
+        raise ConfigError("host source path escapes the source root: %s" % value)
+    rel_inside = os.path.relpath(candidate, os.path.abspath(root)).replace(os.sep, "/")
+    if os.path.islink(root) or has_symlink_component(root, rel_inside):
+        raise ConfigError("host source path traverses a symlink: %s" % value)
+    try:
+        real_contained = os.path.commonpath(
+            [os.path.realpath(root), os.path.realpath(candidate)]
+        ) == os.path.realpath(root)
+    except ValueError:
+        real_contained = False
+    if not real_contained:
         raise ConfigError("host source path escapes the source root: %s" % value)
     return candidate
 
@@ -382,8 +394,12 @@ def _add_skills(
     if not os.path.isdir(source):
         return
     target_rel = host_surface_target_rel(ctx.target, target_root, "skills")
+    try:
+        source_names = os.listdir(source)
+    except OSError as exc:
+        raise ConfigError("cannot list source skills directory: %s" % exc)
     entries = sorted(
-        name for name in os.listdir(source)
+        name for name in source_names
         if os.path.isdir(os.path.join(source, name)) and os.path.isfile(os.path.join(source, name, "SKILL.md"))
     )
     for name in entries:
@@ -465,7 +481,11 @@ def _add_agents(
     if not os.path.isdir(source):
         return
     target_rel = host_surface_target_rel(ctx.target, target_root, "agents")
-    for filename in sorted(os.listdir(source)):
+    try:
+        agent_names = sorted(os.listdir(source))
+    except OSError as exc:
+        raise ConfigError("cannot list source agents directory: %s" % exc)
+    for filename in agent_names:
         if not filename.endswith(".md") or filename == "README.md":
             continue
         src_path = os.path.join(source, filename)
@@ -517,8 +537,6 @@ def plan_host(ctx: AdapterContext, kind: str) -> List[PlannedFile]:
         return []
     if kind not in DEFAULT_SURFACES:
         return []
-    if ctx.target.kind != kind:
-        kind = ctx.target.kind
     target_root = os.path.abspath(ctx.repo)
     files: "OrderedDict[str, PlannedFile]" = OrderedDict()
     warnings = ctx.extra.setdefault("warnings", [])

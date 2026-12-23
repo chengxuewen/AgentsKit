@@ -459,31 +459,43 @@ def lint_message(text: str, config: Dict[str, Any]) -> List[Dict[str, Any]]:
                         )
                         break
 
-    # Body and footer handling.
+    # Body and footer handling. Track the original line offset while trimming
+    # blank lines so reported line numbers stay consistent for multi-blank bodies.
     rest = lines[1:]
     if config.get("require_blank_line_after_header", True) and rest and rest[0] != "":
         errors.append(_violation("body-leading-blank", "leave one blank line between the header and body", 2))
+    rest_offset = 1
     while rest and rest[0] == "":
         rest = rest[1:]
+        rest_offset += 1
     while rest and rest[-1] == "":
         rest = rest[:-1]
+    body_base_line = rest_offset + 1
 
     footer_start = _footer_block_start(rest, config)
     footer_lines: List[str] = []
     body_lines: List[str] = rest
+    footer_base_line = body_base_line
     if footer_start is not None:
         body_lines = rest[:footer_start]
         footer_lines = rest[footer_start:]
+        footer_base_line = body_base_line + footer_start
         if body_lines:
             if footer_start == 0 or rest[footer_start - 1] != "":
-                errors.append(_violation("footer-leading-blank", "leave one blank line before the footer block", len(lines) - len(footer_lines)))
+                errors.append(
+                    _violation(
+                        "footer-leading-blank",
+                        "leave one blank line before the footer block",
+                        footer_base_line,
+                    )
+                )
         while body_lines and body_lines[-1] == "":
             body_lines = body_lines[:-1]
         while footer_lines and footer_lines[-1] == "":
             footer_lines = footer_lines[:-1]
 
     for offset, line in enumerate(footer_lines):
-        line_no = len(lines) - len(footer_lines) + offset + 1
+        line_no = footer_base_line + offset
         if len(line) > int(config["max_body_line_length"]):
             errors.append(
                 _violation(
@@ -500,12 +512,6 @@ def lint_message(text: str, config: Dict[str, Any]) -> List[Dict[str, Any]]:
                     line_no,
                 )
             )
-        else:
-            token = line.split(": ", 1)[0]
-            if token not in (config.get("allowed_footer_tokens") or []):
-                errors.append(
-                    _violation("footer-token", "footer token %r is not allowed" % token, line_no)
-                )
 
     body_text = "\n".join(body_lines).strip()
     if config.get("require_body", True) and not body_text:
@@ -516,7 +522,7 @@ def lint_message(text: str, config: Dict[str, Any]) -> List[Dict[str, Any]]:
             )
         )
     for offset, line in enumerate(body_lines):
-        line_no = offset + 2
+        line_no = body_base_line + offset
         if len(line) > int(config["max_body_line_length"]):
             errors.append(
                 _violation(

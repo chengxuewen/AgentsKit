@@ -2,27 +2,18 @@
 
 from __future__ import annotations
 
-import difflib
 import os
 from collections import OrderedDict
 from typing import Any, Dict, List, Optional, Tuple
 
 from ... import __version__
-from ...config import ConfigError, LOCK_REL, find_targets_path, load_lock, load_targets_from_path
+from ...config import ConfigError, find_targets_path, load_targets_from_path
 from ...fsutil import sha256_bytes
-from ...guard import has_symlink_component, is_forbidden
+from ...guard import is_forbidden
 from ...i18n import Translator
 from ...kit_templates import kit_template_targets
 from ...mcp import dump_json
-from ...model import LockFile, PlannedFile, RenderPlan
-from ...pack_catalog import (
-    load_index,
-    pack_files,
-    parse_only,
-    read_pack_file,
-    resolve_selectors,
-)
-from ...plan import apply_plan, plan_diff
+from ...model import LockFile
 
 
 def _read_targets_raw(repo_abs: str, tr: Translator) -> Tuple[str, Dict[str, Any]]:

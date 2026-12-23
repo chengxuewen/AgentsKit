@@ -284,7 +284,11 @@ def memory_generated_files(
         memory_dir = os.path.join(source_dir, "memorys")
         if not os.path.isdir(memory_dir) or os.path.islink(memory_dir):
             return files
-        for name in sorted(os.listdir(memory_dir)):
+        try:
+            mirror_names = sorted(os.listdir(memory_dir))
+        except OSError:
+            return files
+        for name in mirror_names:
             if not name.endswith(".md"):
                 continue
             source = os.path.join(memory_dir, name)

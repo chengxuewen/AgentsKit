@@ -230,6 +230,11 @@ class TransactionJournalTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             journal_dir = os.path.join(tmp, ".cache", "agents-kit", "transaction")
             os.makedirs(journal_dir)
+            orphan_plan = self.run_cli(["--repo", tmp, "recover"])
+            self.assertEqual(orphan_plan.returncode, 0, orphan_plan.stdout + orphan_plan.stderr)
+            self.assertIn("orphan transaction journal", orphan_plan.stdout)
+            orphan_plan_json = self.run_cli(["--repo", tmp, "recover", "--json"])
+            self.assertTrue(json.loads(orphan_plan_json.stdout)["would_clean_orphan"])
             orphan = self.run_cli(["--repo", tmp, "recover", "--write", "--json"])
             self.assertEqual(orphan.returncode, 0, orphan.stdout + orphan.stderr)
             data = json.loads(orphan.stdout)

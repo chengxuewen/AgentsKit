@@ -332,6 +332,13 @@ class SafeMcpMigrationTest(CliMixin, unittest.TestCase):
             self.assertIn("local-codegraph", proc.stdout)
             self.assertIn("already-managed", proc.stdout)
 
+    def test_imported_non_dict_env_fails_closed(self):
+        from agents_kit.config import ConfigError
+        from agents_kit.mcp import normalize_imported_server
+
+        with self.assertRaises(ConfigError):
+            normalize_imported_server("bad-env", {"command": "echo", "env": ["not", "a", "dict"]})
+
     def test_adopt_import_missing_file_fails_closed(self):
         with tempfile.TemporaryDirectory() as tmp:
             self.init_repo(tmp)

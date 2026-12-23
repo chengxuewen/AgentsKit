@@ -20,8 +20,12 @@ def mcp_offline_forced() -> bool:
     return value in ("1", "true", "yes", "on")
 
 
+def _catalog_override() -> str:
+    return os.environ.get("AGENTS_KIT_MCP_CATALOG", "")
+
+
 def catalog_path() -> str:
-    override = os.environ.get("AGENTS_KIT_MCP_CATALOG")
+    override = _catalog_override()
     if override:
         return override
     return os.path.join(kit_root(), CATALOG_REL)
@@ -56,7 +60,7 @@ def load_catalog(path: Optional[str] = None) -> Dict[str, Any]:
             raise
         except (OSError, UnicodeDecodeError, ValueError) as exc:
             raise ConfigError("cannot read MCP catalog %s: %s" % (path, exc))
-    override = os.environ.get("AGENTS_KIT_MCP_CATALOG")
+    override = _catalog_override()
     if override:
         try:
             with open(override, encoding="utf-8") as handle:

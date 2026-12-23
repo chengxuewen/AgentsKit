@@ -34,6 +34,11 @@ class MemoryGate(Gate):
             and getattr(memory, "configured", False)
             and getattr(memory, "backend", "none") not in ("none", "", None)
         )
+        if os.path.islink(memory_dir):
+            findings.append(
+                Finding("MEMORY_DIR_SYMLINK", "error", rel_path(memory_dir, target_root), "memory directory must not be a symlink")
+            )
+            return findings
         if not os.path.isdir(memory_dir):
             if memory_active:
                 findings.append(
@@ -45,11 +50,6 @@ class MemoryGate(Gate):
                         "memorys/status memorys/conventions memorys/decisions memorys/pitfalls memorys/backlog",
                     )
                 )
-            return findings
-        if os.path.islink(memory_dir):
-            findings.append(
-                Finding("MEMORY_DIR_SYMLINK", "error", rel_path(memory_dir, target_root), "memory directory must not be a symlink")
-            )
             return findings
         for name in REQUIRED_MEMORY_FILES:
             path = os.path.join(memory_dir, name)

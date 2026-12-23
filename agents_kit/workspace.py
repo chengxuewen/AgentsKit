@@ -19,7 +19,8 @@ WORKSPACE_LOCK_REL = ".agents/workspace.lock"
 WORKSPACE_SCHEMA = 1
 WORKSPACE_LOCK_SCHEMA = 1
 MAX_DEPTH = 16
-SURFACES = ("mcp", "rules", "skills", "agents", "teams")
+CONTENT_SURFACES = ("rules", "skills", "agents", "teams")
+SURFACES = ("mcp",) + CONTENT_SURFACES
 MEMBER_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
 
 
@@ -327,7 +328,7 @@ def _find_symlink_sources(agents_dir: str) -> List[str]:
         full_entry = os.path.join(agents_dir, entry)
         if os.path.islink(full_entry):
             found.append(entry)
-    for surface in ("rules", "skills", "agents", "teams", "memorys"):
+    for surface in CONTENT_SURFACES + ("memorys",):
         base = os.path.join(agents_dir, surface)
         if os.path.islink(base):
             found.append(surface)
@@ -373,7 +374,7 @@ def _member_own_surface_files(member: WorkspaceMember) -> Dict[str, Dict[str, An
     agents_dir = os.path.join(member.abs_path, ".agents")
     if member.depth < 0 or os.path.islink(agents_dir) or not os.path.isdir(agents_dir):
         return result
-    for surface in ("rules", "skills", "agents", "teams"):
+    for surface in CONTENT_SURFACES:
         entries: Dict[str, Any] = {}
         for rel in _iter_surface_files(member, surface):
             full = os.path.join(member.abs_path, ".agents", *rel.split("/"))
@@ -395,7 +396,7 @@ def _resolve_member_files(model: WorkspaceModel, member_id: str, memo: Dict[str,
     parent_resolved: Dict[str, Dict[str, Any]] = {}
     if member.depth >= 0 and member.parent and member.parent in model.by_id and model.by_id[member.parent].depth >= 0:
         parent_resolved = _resolve_member_files(model, member.parent, memo)
-    for surface in ("rules", "skills", "agents", "teams"):
+    for surface in CONTENT_SURFACES:
         merged: Dict[str, Any] = {}
         if surface in member.inherit and surface in parent_resolved:
             for rel, info in parent_resolved[surface].items():
@@ -416,7 +417,7 @@ def member_resolved_summary(model: WorkspaceModel, member: WorkspaceMember, memo
     memo = memo if memo is not None else {}
     resolved = _resolve_member_files(model, member.id, memo)
     summary: Dict[str, Any] = {}
-    for surface in ("rules", "skills", "agents", "teams"):
+    for surface in CONTENT_SURFACES:
         entries = resolved.get(surface, {})
         origins: List[str] = []
         for info in entries.values():
@@ -455,7 +456,7 @@ def aggregate_files(model: WorkspaceModel) -> AggregateFiles:
         agents_dir = os.path.join(member.abs_path, ".agents")
         if member.depth < 0 or os.path.islink(agents_dir) or not os.path.isdir(agents_dir):
             continue
-        for surface in ("rules", "skills", "agents", "teams"):
+        for surface in CONTENT_SURFACES:
             for rel in _iter_surface_files(member, surface):
                 full = os.path.join(member.abs_path, ".agents", *rel.split("/"))
                 try:
@@ -600,7 +601,11 @@ def _memory_files(abs_member: str) -> Dict[str, str]:
     result: Dict[str, str] = {}
     if os.path.islink(memory_dir) or not os.path.isdir(memory_dir):
         return result
-    for filename in sorted(os.listdir(memory_dir)):
+    try:
+        filenames = sorted(os.listdir(memory_dir))
+    except OSError:
+        return result
+    for filename in filenames:
         if not filename.endswith(".md"):
             continue
         path = os.path.join(memory_dir, filename)
@@ -637,7 +642,3 @@ def member_memory_summary(model: WorkspaceModel, member: WorkspaceMember) -> Dic
         },
         "ancestors": ancestors,
     }
-
-
-def aggregate_memory_summaries(model: WorkspaceModel) -> Dict[str, Any]:
-    return {member.id: member_memory_summary(model, member) for member in model.members}

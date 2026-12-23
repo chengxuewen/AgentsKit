@@ -14,7 +14,6 @@ from ..mcp import (
     DEFAULT_LAUNCHER,
     MCP_CONFIG_REL,
     MCP_PROJECT_REL,
-    OPENCODE_CONFIG_REL,
     apply_memory_config,
     dump_json,
     load_catalog,
@@ -68,7 +67,7 @@ def _config_summary(config, pathctx: PathContext, resolved: List[Dict[str, Any]]
         try:
             config_path = os.path.relpath(config.path, pathctx.repo_abs).replace(os.sep, "/")
         except ValueError:
-            config_path = config.path
+            config_path = config.path.replace(os.sep, "/")
     return {
         "path": config_path,
         "present": bool(config.found),

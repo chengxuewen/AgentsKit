@@ -13,8 +13,6 @@ from .catalog import mcp_offline_forced
 from .config import McpConfig
 from .constants import (
     GENERATED_HEADER,
-    MCP_CONFIG_REL,
-    MCP_LOCAL_REL,
     MCP_PROJECT_REL,
     OPENCODE_CONFIG_REL,
     OPENCODE_JSONC_REL,
@@ -186,19 +184,13 @@ def opencode_config_rel(config: Optional[Any] = None, target_root: Optional[str]
                 if raw_file:
                     configured = _safe_rel_path(str(raw_file), "opencode host file")
                 break
-    if configured:
-        if target_root and configured == OPENCODE_CONFIG_REL:
-            json_path = os.path.join(target_root, *configured.split("/"))
-            jsonc_path = os.path.join(target_root, *OPENCODE_JSONC_REL.split("/"))
-            if not os.path.isfile(json_path) and os.path.isfile(jsonc_path):
-                return OPENCODE_JSONC_REL
-        return configured
-    if target_root:
-        json_path = os.path.join(target_root, *OPENCODE_CONFIG_REL.split("/"))
+    candidate = configured or OPENCODE_CONFIG_REL
+    if target_root and candidate == OPENCODE_CONFIG_REL:
+        json_path = os.path.join(target_root, *candidate.split("/"))
         jsonc_path = os.path.join(target_root, *OPENCODE_JSONC_REL.split("/"))
         if not os.path.isfile(json_path) and os.path.isfile(jsonc_path):
             return OPENCODE_JSONC_REL
-    return OPENCODE_CONFIG_REL
+    return candidate
 
 
 def opencode_mcp_format_policy(config: Optional[Any] = None) -> str:
@@ -416,7 +408,13 @@ def expected_generated_files(
     return files
 
 
-def mcp_summary(pathctx: PathContext, catalog: Dict[str, Any], config: McpConfig, resolved: List[Dict[str, Any]]) -> Dict[str, Any]:
+def mcp_summary(
+    pathctx: PathContext,
+    catalog: Dict[str, Any],
+    config: McpConfig,
+    resolved: List[Dict[str, Any]],
+    opencode_rel: Optional[str] = None,
+) -> Dict[str, Any]:
     enabled = [entry["name"] for entry in resolved if entry.get("enabled")]
     disabled = [entry["name"] for entry in resolved if not entry.get("enabled")]
     custom = [entry["name"] for entry in resolved if not entry.get("builtin")]
@@ -427,6 +425,7 @@ def mcp_summary(pathctx: PathContext, catalog: Dict[str, Any], config: McpConfig
             config_path = os.path.relpath(config.path, pathctx.repo_abs).replace(os.sep, "/")
         except ValueError:
             config_path = config.path.replace(os.sep, "/")
+    generated_opencode = opencode_rel or opencode_config_rel(None, target_root)
     return {
         "config_path": config_path,
         "config_present": bool(config.found),
@@ -442,7 +441,7 @@ def mcp_summary(pathctx: PathContext, catalog: Dict[str, Any], config: McpConfig
         "generated": {
             "mcp_json": os.path.isfile(os.path.join(target_root, MCP_PROJECT_REL)),
             "opencode": os.path.isfile(
-                os.path.join(target_root, *opencode_config_rel(None, target_root).split("/"))
+                os.path.join(target_root, *generated_opencode.split("/"))
             ),
         },
     }

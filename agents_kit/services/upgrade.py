@@ -77,6 +77,18 @@ def _local_state(repo_abs: str, rel_path: str) -> Dict[str, Any]:
     return {"kind": "file", "sha256": sha256_bytes(data)}
 
 
+def _local_conflict_reason(local: Dict[str, Any]) -> Optional[str]:
+    if local["kind"] in ("file", "missing"):
+        return None
+    return {
+        "symlink": "target is a symlink (not overwritable)",
+        "directory": "target is a directory (not overwritable)",
+        "escape": "target path escapes the repository",
+        "unreadable": "target file is unreadable%s"
+        % (": " + local.get("detail", "") if local.get("detail") else ""),
+    }.get(local["kind"], "target is not a regular file")
+
+
 def validate_upgrade_version(tr: Translator, to_version: Optional[str] = None) -> str:
     """Validate and return the requested target version (must match the running kit)."""
     raw_target = "" if to_version is None else str(to_version).strip()
@@ -88,6 +100,93 @@ def validate_upgrade_version(tr: Translator, to_version: Optional[str] = None) -
             tr.t("err.upgrade_version_mismatch", target=target_version, running=__version__)
         )
     return target_version
+
+
+def _classify_existing_file(local: Dict[str, Any], old_sha: str, new_sha: str):
+    if local["kind"] == "missing":
+        return "conflict", "file is missing locally; restore it before upgrading"
+    local_sha = str(local.get("sha256") or "")
+    if local_sha == new_sha:
+        return "unchanged", ""
+    if local_sha == old_sha:
+        return "update", ""
+    if old_sha == new_sha:
+        return "unchanged", "local modification kept (upstream unchanged)"
+    return "conflict", "local modification and upstream change since lock baseline"
+
+
+def _plan_template_files(
+    repo_abs: str,
+    lock_files: Dict[str, Any],
+    desired: Dict[str, Dict[str, Any]],
+    old_files: Dict[str, Dict[str, Any]],
+    actions: List[Dict[str, Any]],
+) -> Dict[str, Dict[str, Any]]:
+    """Plan generic kit-managed template entries from lock.files (fail-closed)."""
+    generic_desired: Dict[str, Dict[str, Any]] = {}
+    template_targets = kit_template_targets()
+    for rel_path, expected in sorted((lock_files or {}).items()):
+        old_sha = str(expected)
+        if rel_path in desired or rel_path in old_files:
+            actions.append(
+                _entry(
+                    rel_path,
+                    "conflict",
+                    source="template",
+                    reason="path is managed by both lock.files and the pack ledger",
+                    old_sha=old_sha,
+                )
+            )
+            continue
+        target = template_targets.get(rel_path)
+        if target is None:
+            actions.append(
+                _entry(
+                    rel_path,
+                    "conflict",
+                    source="template",
+                    reason="lock.files entry has no template target mapping in the running kit",
+                    old_sha=old_sha,
+                )
+            )
+            continue
+        content = target.get("content", "")
+        content_bytes = content if isinstance(content, bytes) else str(content).encode("utf-8")
+        new_sha = sha256_bytes(content_bytes)
+        generic_desired[rel_path] = {
+            "sha256": new_sha,
+            "content": content_bytes,
+            "mode": target.get("mode"),
+            "template": str(target.get("template") or rel_path),
+        }
+        local = _local_state(repo_abs, rel_path)
+        conflict_reason = _local_conflict_reason(local)
+        if conflict_reason is not None:
+            actions.append(
+                _entry(
+                    rel_path,
+                    "conflict",
+                    source="template",
+                    reason=conflict_reason,
+                    old_sha=old_sha,
+                    new_sha=new_sha,
+                )
+            )
+            continue
+        local_sha = str(local.get("sha256") or "")
+        action, reason = _classify_existing_file(local, old_sha, new_sha)
+        actions.append(
+            _entry(
+                rel_path,
+                action,
+                source="template",
+                reason=reason,
+                old_sha=old_sha,
+                local_sha=local_sha,
+                new_sha=new_sha,
+            )
+        )
+    return generic_desired
 
 
 def build_upgrade_plan(
@@ -139,8 +238,13 @@ def build_upgrade_plan(
                 "source": str(info.get("source") or ""),
             }
 
+    template_paths = set(lock.files or {})
+    overlap_paths = template_paths & (set(old_files) | set(desired))
     actions: List[Dict[str, Any]] = []
     for dest in sorted(set(old_files) | set(desired)):
+        if dest in overlap_paths:
+            # _plan_template_files emits the single conflict for mixed ownership.
+            continue
         old = old_files.get(dest) or {}
         new = desired.get(dest)
         old_sha = str(old.get("sha256") or "")
@@ -180,19 +284,14 @@ def build_upgrade_plan(
             continue
 
         local = _local_state(repo_abs, dest)
-        if local["kind"] not in ("file", "missing"):
-            reason = {
-                "symlink": "target is a symlink (not overwritable)",
-                "directory": "target is a directory (not overwritable)",
-                "escape": "target path escapes the repository",
-                "unreadable": "target file is unreadable%s" % (": " + local.get("detail", "") if local.get("detail") else ""),
-            }.get(local["kind"], "target is not a regular file")
+        conflict_reason = _local_conflict_reason(local)
+        if conflict_reason is not None:
             actions.append(
                 _entry(
                     dest,
                     "conflict",
                     pack=pack_name,
-                    reason=reason,
+                    reason=conflict_reason,
                     old_sha=old_sha,
                     new_sha=new_sha,
                     overridden=overridden if old else None,
@@ -279,167 +378,26 @@ def build_upgrade_plan(
                 )
             continue
 
-        if local["kind"] == "missing":
-            actions.append(
-                _entry(
-                    dest,
-                    "conflict",
-                    pack=old_pack,
-                    reason="file is missing locally; restore it before upgrading",
-                    old_sha=old_sha,
-                    new_sha=new_sha,
-                )
+        action, reason = _classify_existing_file(local, old_sha, new_sha)
+        actions.append(
+            _entry(
+                dest,
+                action,
+                pack=old_pack,
+                reason=reason,
+                old_sha=old_sha,
+                local_sha=local_sha,
+                new_sha=new_sha,
             )
-        elif local_sha == new_sha:
-            actions.append(
-                _entry(dest, "unchanged", pack=old_pack, old_sha=old_sha, local_sha=local_sha, new_sha=new_sha)
-            )
-        elif local_sha == old_sha:
-            actions.append(
-                _entry(dest, "update", pack=old_pack, old_sha=old_sha, local_sha=local_sha, new_sha=new_sha)
-            )
-        elif old_sha == new_sha:
-            actions.append(
-                _entry(
-                    dest,
-                    "unchanged",
-                    pack=old_pack,
-                    reason="local modification kept (upstream unchanged)",
-                    old_sha=old_sha,
-                    local_sha=local_sha,
-                    new_sha=new_sha,
-                )
-            )
-        else:
-            actions.append(
-                _entry(
-                    dest,
-                    "conflict",
-                    pack=old_pack,
-                    reason="local modification and upstream change since lock baseline",
-                    old_sha=old_sha,
-                    local_sha=local_sha,
-                    new_sha=new_sha,
-                )
-            )
+        )
 
     # Generic kit-managed template entries in lock.files map to deterministic
     # targets from the running kit; unknown paths stay fail-closed.
-    generic_desired: Dict[str, Dict[str, Any]] = {}
-    if lock.files:
-        template_targets = kit_template_targets()
-        for rel_path, expected in sorted((lock.files or {}).items()):
-            old_sha = str(expected)
-            if rel_path in desired or rel_path in old_files:
-                actions.append(
-                    _entry(
-                        rel_path,
-                        "conflict",
-                        source="template",
-                        reason="path is managed by both lock.files and the pack ledger",
-                        old_sha=old_sha,
-                    )
-                )
-                continue
-            target = template_targets.get(rel_path)
-            if target is None:
-                actions.append(
-                    _entry(
-                        rel_path,
-                        "conflict",
-                        source="template",
-                        reason="lock.files entry has no template target mapping in the running kit",
-                        old_sha=old_sha,
-                    )
-                )
-                continue
-            content = target.get("content", "")
-            content_bytes = content if isinstance(content, bytes) else str(content).encode("utf-8")
-            new_sha = sha256_bytes(content_bytes)
-            generic_desired[rel_path] = {
-                "sha256": new_sha,
-                "content": content_bytes,
-                "mode": target.get("mode"),
-                "template": str(target.get("template") or rel_path),
-            }
-            local = _local_state(repo_abs, rel_path)
-            if local["kind"] not in ("file", "missing"):
-                reason = {
-                    "symlink": "target is a symlink (not overwritable)",
-                    "directory": "target is a directory (not overwritable)",
-                    "escape": "target path escapes the repository",
-                    "unreadable": "target file is unreadable%s"
-                    % (": " + local.get("detail", "") if local.get("detail") else ""),
-                }.get(local["kind"], "target is not a regular file")
-                actions.append(
-                    _entry(
-                        rel_path,
-                        "conflict",
-                        source="template",
-                        reason=reason,
-                        old_sha=old_sha,
-                        new_sha=new_sha,
-                    )
-                )
-                continue
-            local_sha = str(local.get("sha256") or "")
-            if local["kind"] == "missing":
-                actions.append(
-                    _entry(
-                        rel_path,
-                        "conflict",
-                        source="template",
-                        reason="file is missing locally; restore it before upgrading",
-                        old_sha=old_sha,
-                        new_sha=new_sha,
-                    )
-                )
-            elif local_sha == new_sha:
-                actions.append(
-                    _entry(
-                        rel_path,
-                        "unchanged",
-                        source="template",
-                        old_sha=old_sha,
-                        local_sha=local_sha,
-                        new_sha=new_sha,
-                    )
-                )
-            elif local_sha == old_sha:
-                actions.append(
-                    _entry(
-                        rel_path,
-                        "update",
-                        source="template",
-                        old_sha=old_sha,
-                        local_sha=local_sha,
-                        new_sha=new_sha,
-                    )
-                )
-            elif old_sha == new_sha:
-                actions.append(
-                    _entry(
-                        rel_path,
-                        "unchanged",
-                        source="template",
-                        reason="local modification kept (upstream unchanged)",
-                        old_sha=old_sha,
-                        local_sha=local_sha,
-                        new_sha=new_sha,
-                    )
-                )
-            else:
-                actions.append(
-                    _entry(
-                        rel_path,
-                        "conflict",
-                        source="template",
-                        reason="local modification and upstream change since lock baseline",
-                        old_sha=old_sha,
-                        local_sha=local_sha,
-                        new_sha=new_sha,
-                    )
-                )
+    generic_desired = (
+        _plan_template_files(repo_abs, lock.files, desired, old_files, actions)
+        if lock.files
+        else {}
+    )
 
     actions.sort(key=lambda item: (item["path"], item["action"]))
     counts = {name: 0 for name in ACTION_ORDER}

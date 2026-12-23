@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 from typing import Any, Dict, List, Tuple
 
@@ -162,7 +163,7 @@ def parse_frontmatter(text: str) -> Tuple[Any, str]:
     return data, body
 
 
-def as_list(value: Any) -> list:
+def as_list(value: Any) -> List[Any]:
     if isinstance(value, list):
         return value
     if value is None or value == "":
@@ -172,6 +173,6 @@ def as_list(value: Any) -> list:
 
 def rel_path(path: str, root: str) -> str:
     try:
-        return re.sub(r"\\", "/", __import__("os").path.relpath(path, root))
+        return re.sub(r"\\", "/", os.path.relpath(path, root))
     except ValueError:
         return path.replace("\\", "/")

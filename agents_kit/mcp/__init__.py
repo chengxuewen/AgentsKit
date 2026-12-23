@@ -29,45 +29,24 @@ from .constants import (
     SENSITIVE_KEY_PARTS,
     IGNORED_SECRET_VALUES,
 )
-from .catalog import (
-    kit_root,
-    mcp_offline_forced,
-    catalog_path,
-    _parse_catalog,
-    load_catalog,
-)
+from .catalog import kit_root, mcp_offline_forced, catalog_path, load_catalog
 from .config import (
     McpConfig,
-    _validate_string_or_list,
-    _validate_server_entry,
     load_mcp_config,
     merge_server_dict,
     load_effective_mcp,
     apply_memory_config,
 )
-from .resolve import (
-    _which_any,
-    _has_playwright_chromium,
-    _configured_provider_path,
-    find_provider_path,
-    probe_dependency,
-    _source_for,
-    _normalize_command,
-    _resolve_entry,
-    resolve_servers,
-)
+from .resolve import find_provider_path, probe_dependency, resolve_servers
 from .render import (
     dump_json,
     render_mcp_json,
     parse_jsonc,
     read_opencode_config,
-    _safe_rel_path,
     opencode_config_rel,
     opencode_mcp_format_policy,
     opencode_server_map,
     resolve_opencode_format,
-    _detect_opencode_style,
-    _opencode_item,
     render_opencode_config,
     render_opencode_target,
     unmanaged_mcp_entries,
@@ -82,7 +61,6 @@ from .launcher import (
     mcap_provider_satisfied,
     collect_secret_values,
     has_sensitive_env,
-    _read_template,
     render_launchers,
     render_launcher,
 )

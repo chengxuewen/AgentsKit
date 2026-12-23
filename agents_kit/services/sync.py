@@ -18,7 +18,6 @@ from ..mcp import (
     load_effective_mcp,
     opencode_config_rel,
     opencode_mcp_format_policy,
-    read_json_file,
     read_opencode_config,
     resolve_servers,
     unmanaged_mcp_entries,
@@ -35,27 +34,15 @@ def _load_targets_for_sync(repo_abs: str, targets_path: Optional[str], tr: Trans
     return load_targets_from_path(path)
 
 
-def _run_sync_at(
-    repo: str,
+def prepare_sync_mcp(
+    target_root_abs: str,
+    targets_cfg,
     tr: Translator,
-    dry_run: bool = False,
-    show_diff: bool = False,
-    source: Optional[str] = None,
-    target_root: Optional[str] = None,
-    targets: Optional[str] = None,
-    prune: bool = False,
+    mcp_config,
     force: bool = False,
 ) -> Dict[str, Any]:
-    pathctx = resolve_path_context(repo, source=source, target_root=target_root, targets=targets)
-    repo_abs = pathctx.repo_abs
-    target_root_abs = pathctx.target_root
-    if not os.path.isdir(target_root_abs):
-        raise ConfigError(tr.t("err.repo_not_dir", path=target_root_abs))
-    targets_cfg, targets_file, legacy_targets = _load_targets_for_sync(repo_abs, pathctx.targets_path, tr)
+    """Resolve MCP entries and guard unmanaged generated entries for sync."""
     catalog = load_catalog()
-    mcp_config = load_effective_mcp(pathctx)
-    if not mcp_config.found:
-        raise ConfigError(tr.t("err.mcp_config_missing", path=pathctx.primary_config_path))
     mcp_config = apply_memory_config(mcp_config, targets_cfg.memory)
     resolved = resolve_servers(catalog, mcp_config, target_root_abs)
     invalid = [entry for entry in resolved if entry.get("error")]
@@ -84,6 +71,39 @@ def _run_sync_at(
                 for path, names in sorted(unmanaged.items())
             )
             raise ConfigError(tr.t("err.mcp_unmanaged_entries", details=details))
+    return {
+        "mcp_config": mcp_config,
+        "resolved": resolved,
+        "opencode_rel": opencode_rel,
+        "mcp_format": mcp_format,
+    }
+
+
+def _run_sync_at(
+    repo: str,
+    tr: Translator,
+    dry_run: bool = False,
+    show_diff: bool = False,
+    source: Optional[str] = None,
+    target_root: Optional[str] = None,
+    targets: Optional[str] = None,
+    prune: bool = False,
+    force: bool = False,
+) -> Dict[str, Any]:
+    pathctx = resolve_path_context(repo, source=source, target_root=target_root, targets=targets)
+    repo_abs = pathctx.repo_abs
+    target_root_abs = pathctx.target_root
+    if not os.path.isdir(target_root_abs):
+        raise ConfigError(tr.t("err.repo_not_dir", path=target_root_abs))
+    targets_cfg, targets_file, legacy_targets = _load_targets_for_sync(repo_abs, pathctx.targets_path, tr)
+    mcp_config = load_effective_mcp(pathctx)
+    if not mcp_config.found:
+        raise ConfigError(tr.t("err.mcp_config_missing", path=pathctx.primary_config_path))
+    mcp_ready = prepare_sync_mcp(target_root_abs, targets_cfg, tr, mcp_config, force=force)
+    mcp_config = mcp_ready["mcp_config"]
+    resolved = mcp_ready["resolved"]
+    opencode_rel = mcp_ready["opencode_rel"]
+    mcp_format = mcp_ready["mcp_format"]
     def _ensure_target(normalized: str) -> None:
         if normalized == ".agents" or normalized.startswith(".agents/"):
             raise GuardError("sync must not write canonical source: %s" % normalized)

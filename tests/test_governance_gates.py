@@ -2,6 +2,7 @@
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -282,6 +283,23 @@ class GovernanceGateTest(unittest.TestCase):
             self.assertEqual(proc.returncode, 1)
             data = self.read_json(proc)
             self.assertIn("RULE_LINK_BROKEN", [f["code"] for f in data["findings"]])
+
+    def test_memory_gate_reports_dangling_symlink(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.init_project(tmp)
+            memory_dir = os.path.join(tmp, ".agents", "memorys")
+            if os.path.islink(memory_dir) or os.path.isfile(memory_dir):
+                os.unlink(memory_dir)
+            elif os.path.isdir(memory_dir):
+                shutil.rmtree(memory_dir)
+            try:
+                os.symlink("missing-memory-dir", memory_dir)
+            except (OSError, NotImplementedError):
+                self.skipTest("symlinks unavailable")
+            proc = self.run_cli(["--repo", tmp, "check", "--json"])
+            self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+            codes = [f["code"] for f in self.read_json(proc)["findings"]]
+            self.assertIn("MEMORY_DIR_SYMLINK", codes)
 
     def test_memory_gate_detects_missing_and_empty_files(self):
         with tempfile.TemporaryDirectory() as tmp:

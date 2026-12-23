@@ -218,5 +218,86 @@ class SecurityHardeningTest(unittest.TestCase):
                 module._iter_files(tmp)
 
 
+    def test_adapter_source_ancestor_symlink_and_symlinked_source_root_rejected(self):
+        if os.name == "nt":
+            self.skipTest("symlink assertion is POSIX-oriented")
+        with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as outside:
+            proc = self.run_cli(["--repo", tmp, "init"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            os.makedirs(os.path.join(outside, "sub"))
+            with open(os.path.join(outside, "sub", "leak.md"), "w", encoding="utf-8") as handle:
+                handle.write("# Leak\n\nOUTSIDE_RULE_MARKER\n")
+            try:
+                os.symlink(outside, os.path.join(tmp, "link"))
+            except (OSError, NotImplementedError):
+                self.skipTest("symlink creation unavailable")
+            targets_path = os.path.join(tmp, ".agents", "targets.json")
+            with open(targets_path, encoding="utf-8") as handle:
+                targets = json.load(handle)
+            host = next(item for item in targets["hosts"] if item.get("kind") == "opencode")
+            host["surfaces"] = ["rules"]
+            host["rules_source"] = "link/sub"
+            self.write_json(targets_path, targets)
+            proc = self.run_cli(["--repo", tmp, "sync"])
+            self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+            self.assertIn("symlink", proc.stderr)
+            self.assertNotIn("OUTSIDE_RULE_MARKER", proc.stdout)
+
+        with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as outside:
+            proc = self.run_cli(["--repo", tmp, "init"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            outside_agents = os.path.join(outside, "agents")
+            shutil.move(os.path.join(tmp, ".agents"), outside_agents)
+            try:
+                os.symlink(outside_agents, os.path.join(tmp, ".agents"))
+            except (OSError, NotImplementedError):
+                self.skipTest("symlink creation unavailable")
+            proc = self.run_cli(["--repo", tmp, "check", "--json"])
+            self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+            self.assertIn("symlink", proc.stderr)
+
+    def test_rule_and_skill_symlink_files_are_reported_without_reading_outside(self):
+        if os.name == "nt":
+            self.skipTest("symlink assertion is POSIX-oriented")
+        with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as outside:
+            proc = self.run_cli(["--repo", tmp, "init"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            outside_rule = os.path.join(outside, "leak.md")
+            with open(outside_rule, "w", encoding="utf-8") as handle:
+                handle.write("# Leak\n\nOUTSIDE_RULE_MARKER\n")
+            rules_dir = os.path.join(tmp, ".agents", "rules")
+            os.makedirs(rules_dir, exist_ok=True)
+            skill_dir = os.path.join(tmp, ".agents", "skills", "leak-skill")
+            os.makedirs(skill_dir, exist_ok=True)
+            try:
+                os.symlink(outside_rule, os.path.join(rules_dir, "leak.md"))
+                os.symlink(outside_rule, os.path.join(skill_dir, "SKILL.md"))
+            except (OSError, NotImplementedError):
+                self.skipTest("symlink creation unavailable")
+            proc = self.run_cli(["--repo", tmp, "check", "--json"])
+            self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+            codes = [item["code"] for item in json.loads(proc.stdout)["findings"]]
+            self.assertIn("RULE_FILE_SYMLINK", codes)
+            self.assertIn("SKILL_FILE_SYMLINK", codes)
+            self.assertNotIn("OUTSIDE_RULE_MARKER", proc.stdout)
+
+    def test_recover_rejects_symlinked_journal_ancestor_without_deleting_outside(self):
+        if os.name == "nt":
+            self.skipTest("symlink assertion is POSIX-oriented")
+        with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as outside:
+            victim_dir = os.path.join(outside, "agents-kit", "transaction")
+            os.makedirs(victim_dir)
+            victim = os.path.join(victim_dir, "victim.txt")
+            with open(victim, "w", encoding="utf-8") as handle:
+                handle.write("keep\n")
+            try:
+                os.symlink(outside, os.path.join(tmp, ".cache"))
+            except (OSError, NotImplementedError):
+                self.skipTest("symlink creation unavailable")
+            proc = self.run_cli(["--repo", tmp, "recover", "--write", "--json"])
+            self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+            self.assertIn("symlink", proc.stderr)
+            self.assertTrue(os.path.isfile(victim))
+
 if __name__ == "__main__":
     unittest.main()

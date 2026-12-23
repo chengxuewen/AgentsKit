@@ -66,15 +66,6 @@ def expected_adapter_plan(
     return sorted(files.values(), key=lambda item: item.path), warnings
 
 
-def expected_adapter_files(
-    target_root: str,
-    config: ProjectConfig,
-    source_dir: str,
-) -> List[PlannedFile]:
-    files, _ = expected_adapter_plan(target_root, config, source_dir)
-    return files
-
-
 def _has_generated_header(path: str) -> bool:
     try:
         with open(path, "rb") as handle:
@@ -165,7 +156,11 @@ def stale_adapter_outputs(
                 for path in expected_paths:
                     if path.startswith(target_rel + "/"):
                         expected_names.add(path[len(target_rel) + 1:].split("/", 1)[0])
-                for entry in sorted(os.listdir(target_abs)):
+                try:
+                    target_entries = sorted(os.listdir(target_abs))
+                except OSError:
+                    continue
+                for entry in target_entries:
                     if entry.startswith(".") and entry != GENERATED_MARKER:
                         continue
                     full = os.path.join(target_abs, entry)

@@ -12,7 +12,7 @@ from collections import OrderedDict
 from typing import Any, Dict, List, Optional, Tuple
 
 from . import resources
-from .config import ConfigError
+from .config import ConfigError, RESERVED_PACK_DESTS
 from .fsutil import sha256_bytes
 from .i18n import Translator
 
@@ -278,20 +278,10 @@ KIND_PREFIX = {
     "team": "teams/",
     "memory": "memorys/",
 }
-RESERVED_DESTS = {
-    ".agents/targets.json",
-    ".agents/mcp.json",
-    ".agents/mcp.local.json",
-    ".agents/mcp.local.json.example",
-    ".agents/workspace.json",
-    ".agents/kit.lock",
-}
-
-
 def _validate_dest(entry_id: str, dest: str) -> None:
     if not dest.startswith(".agents/"):
         raise ConfigError("pack %s destination must stay under .agents/: %s" % (entry_id, dest))
-    if dest in RESERVED_DESTS:
+    if dest in RESERVED_PACK_DESTS:
         raise ConfigError("pack %s destination is reserved: %s" % (entry_id, dest))
     parts = dest.split("/")
     if any(part in ("", ".", "..") for part in parts):
@@ -317,9 +307,10 @@ def _pack_files(entry: Dict[str, Any]) -> List[Tuple[str, str]]:
             raise ConfigError("pack %s skill path must end with /SKILL.md" % entry_id)
         pack_root = posixpath.dirname(path)
         source_dir = "packs/" + pack_root
-        if not resources.list_files(source_dir):
+        files = resources.list_files(source_dir)
+        if not files:
             raise ConfigError("skill pack %s has no files" % entry_id)
-        for rel in resources.list_files(source_dir):
+        for rel in files:
             dest = ".agents/" + pack_root + "/" + rel
             _validate_dest(entry_id, dest)
             pairs.append((source_dir + "/" + rel, dest))

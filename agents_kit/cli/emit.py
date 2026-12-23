@@ -49,27 +49,26 @@ def _human_findings(findings, tr: Translator) -> List[str]:
     return lines
 
 
-def _emit_sync_result(data, tr: Translator, show_diff: bool = False, prune: bool = False) -> None:
-    if show_diff and data.get("diff"):
-        sys.stdout.write(data["diff"])
-        if not data["diff"].endswith("\n"):
-            sys.stdout.write("\n")
-    for warning in data.get("warnings") or []:
+def _write_diff(text) -> None:
+    if not text:
+        return
+    sys.stdout.write(text)
+    if not text.endswith("\n"):
+        sys.stdout.write("\n")
+
+
+def _emit_warning_lines(items, default_code: str) -> None:
+    for item in items or []:
         sys.stderr.write(
             "agents-kit: warning: %s %s: %s\n"
-            % (warning.get("code", "WARNING"), warning.get("path", "-"), warning.get("message", ""))
+            % (item.get("code", default_code), item.get("path", "-"), item.get("message", ""))
         )
-    if not prune:
-        for stale in data.get("stale") or []:
-            sys.stderr.write(
-                "agents-kit: warning: %s %s: %s\n"
-                % (stale.get("code", "ADAPTER_STALE"), stale.get("path", "-"), stale.get("message", ""))
-            )
+
+
+def _emit_path_messages(data, tr: Translator) -> None:
     for path in data.get("written") or []:
-        if data.get("dry_run"):
-            sys.stdout.write(tr.t("msg.would_write", path=path) + "\n")
-        else:
-            sys.stdout.write(tr.t("msg.wrote", path=path) + "\n")
+        key = "msg.would_write" if data.get("dry_run") else "msg.wrote"
+        sys.stdout.write(tr.t(key, path=path) + "\n")
     for path in data.get("pruned") or []:
         sys.stdout.write(tr.t("msg.pruned", path=path) + "\n")
     for path in data.get("would_prune") or []:
@@ -78,6 +77,24 @@ def _emit_sync_result(data, tr: Translator, show_diff: bool = False, prune: bool
         sys.stdout.write(tr.t("msg.cache_pruned", path=path) + "\n")
     for path in data.get("cache_would_prune") or []:
         sys.stdout.write(tr.t("msg.cache_would_prune", path=path) + "\n")
+
+
+def _emit_sync_result(data, tr: Translator, show_diff: bool = False, prune: bool = False) -> None:
+    if show_diff:
+        _write_diff(data.get("diff"))
+    _emit_warning_lines(data.get("warnings"), "WARNING")
+    if not prune:
+        _emit_warning_lines(data.get("stale"), "ADAPTER_STALE")
+    _emit_path_messages(data, tr)
+
+
+def _emit_workspace_sync_result(data, tr: Translator, show_diff: bool = False, prune: bool = False) -> None:
+    if show_diff:
+        _write_diff(data.get("diff"))
+    _emit_warning_lines(data.get("warning_findings"), "WARNING")
+    if not prune:
+        _emit_warning_lines(data.get("stale"), "ADAPTER_STALE")
+    _emit_path_messages(data, tr)
 
 
 def _emit_workspace_lock(data, tr: Translator) -> None:
@@ -101,6 +118,55 @@ def _emit_workspace_lock(data, tr: Translator) -> None:
         sys.stdout.write(tr.t("workspace.lock_no_changes") + "\n")
 
 
+def _format_upgrade_counts(counts) -> str:
+    return ", ".join(
+        "%s=%d" % (name, int(counts.get(name, 0))) for name in ACTION_ORDER
+    )
+
+
+def _format_action_suffix(item, tr: Translator) -> str:
+    suffix = ""
+    if item.get("pack"):
+        suffix += " [%s]" % item["pack"]
+    elif item.get("source") == "template":
+        suffix += " [%s]" % tr.t("upgrade.template")
+    if item.get("reason"):
+        suffix += " - %s" % item["reason"]
+    return suffix
+
+
+def _emit_unavailable_packs(data, tr: Translator) -> None:
+    if data.get("unavailable_packs"):
+        sys.stdout.write(
+            tr.t("upgrade.unavailable_packs", value=", ".join(data["unavailable_packs"])) + "\n"
+        )
+
+
+def _emit_reject_entries(data, tr: Translator) -> None:
+    rejects = data.get("rejects") or []
+    skipped = data.get("rejects_skipped") or []
+    if not rejects and not skipped:
+        sys.stdout.write(tr.t("upgrade.no_rejects") + "\n")
+    for item in rejects:
+        sys.stdout.write(
+            tr.t(
+                "upgrade.reject_written",
+                path=item.get("path", ""),
+                reject=item.get("reject_path", ""),
+            )
+            + "\n"
+        )
+    for item in skipped:
+        sys.stdout.write(
+            tr.t(
+                "upgrade.reject_skipped",
+                path=item.get("path", ""),
+                reason=item.get("reason", ""),
+            )
+            + "\n"
+        )
+
+
 def _emit_workspace_upgrade_plan(data, tr: Translator) -> None:
     sys.stdout.write(tr.t("workspace.upgrade_title", repo=data["repo"]) + "\n")
     sys.stdout.write(
@@ -113,10 +179,7 @@ def _emit_workspace_upgrade_plan(data, tr: Translator) -> None:
     )
     if data.get("dev_mode"):
         sys.stdout.write(tr.t("upgrade.dev_mode") + "\n")
-    summary = ", ".join(
-        "%s=%d" % (name, int(data["counts"].get(name, 0))) for name in ACTION_ORDER
-    )
-    sys.stdout.write(tr.t("upgrade.counts", value=summary) + "\n")
+    sys.stdout.write(tr.t("upgrade.counts", value=_format_upgrade_counts(data["counts"])) + "\n")
     for member in data.get("members") or []:
         line = tr.t(
             "workspace.upgrade_member",
@@ -138,19 +201,11 @@ def _emit_workspace_upgrade_plan(data, tr: Translator) -> None:
                     else member.get("path", ".").rstrip("/") + "/" + item.get("path", "")
                 ),
             )
-            if item.get("pack"):
-                action_line += " [%s]" % item["pack"]
-            elif item.get("source") == "template":
-                action_line += " [%s]" % tr.t("upgrade.template")
-            if item.get("reason"):
-                action_line += " - %s" % item["reason"]
+            action_line += _format_action_suffix(item, tr)
             sys.stdout.write(action_line + "\n")
     if not any(item.get("action") != "unchanged" for item in data.get("actions") or []):
         sys.stdout.write(tr.t("upgrade.no_changes") + "\n")
-    if data.get("unavailable_packs"):
-        sys.stdout.write(
-            tr.t("upgrade.unavailable_packs", value=", ".join(data["unavailable_packs"])) + "\n"
-        )
+    _emit_unavailable_packs(data, tr)
     sys.stdout.write(tr.t("upgrade.conflicts", count=len(data.get("conflicts") or [])) + "\n")
     if data.get("sync_after_apply"):
         sys.stdout.write(tr.t("workspace.upgrade_next_sync") + "\n")
@@ -169,10 +224,7 @@ def _emit_workspace_upgrade_apply(data, tr: Translator) -> None:
                 "  blocked          %s - %s" % (item.get("id", ""), item.get("reason", ""))
                 + "\n"
             )
-        if data.get("unavailable_packs"):
-            sys.stdout.write(
-                tr.t("upgrade.unavailable_packs", value=", ".join(data["unavailable_packs"])) + "\n"
-            )
+        _emit_unavailable_packs(data, tr)
         sys.stdout.write(
             tr.t(
                 "workspace.upgrade_blocked",
@@ -202,32 +254,8 @@ def _emit_workspace_upgrade_apply(data, tr: Translator) -> None:
 
 def _emit_workspace_upgrade_rejects(data, tr: Translator) -> None:
     sys.stdout.write(tr.t("workspace.upgrade_rejects_title", repo=data["repo"]) + "\n")
-    rejects = data.get("rejects") or []
-    skipped = data.get("rejects_skipped") or []
-    if not rejects and not skipped:
-        sys.stdout.write(tr.t("upgrade.no_rejects") + "\n")
-    for item in rejects:
-        sys.stdout.write(
-            tr.t(
-                "upgrade.reject_written",
-                path=item.get("path", ""),
-                reject=item.get("reject_path", ""),
-            )
-            + "\n"
-        )
-    for item in skipped:
-        sys.stdout.write(
-            tr.t(
-                "upgrade.reject_skipped",
-                path=item.get("path", ""),
-                reason=item.get("reason", ""),
-            )
-            + "\n"
-        )
-    if data.get("unavailable_packs"):
-        sys.stdout.write(
-            tr.t("upgrade.unavailable_packs", value=", ".join(data["unavailable_packs"])) + "\n"
-        )
+    _emit_reject_entries(data, tr)
+    _emit_unavailable_packs(data, tr)
     if data.get("conflicts"):
         sys.stdout.write(tr.t("upgrade.next_after_rejects", target=data["target_version"]) + "\n")
 
@@ -236,6 +264,8 @@ def _emit_recover_result(data, tr: Translator) -> None:
     if not data.get("present"):
         if data.get("orphan_cleaned"):
             sys.stdout.write(tr.t("recover.orphan_cleaned") + "\n")
+        elif data.get("would_clean_orphan"):
+            sys.stdout.write(tr.t("recover.orphan_plan") + "\n")
         else:
             sys.stdout.write(tr.t("recover.none") + "\n")
         return
@@ -301,28 +331,17 @@ def _emit_upgrade_plan(data, tr: Translator) -> None:
     )
     if data["dev_mode"]:
         sys.stdout.write(tr.t("upgrade.dev_mode") + "\n")
-    summary = ", ".join(
-        "%s=%d" % (name, int(data["counts"].get(name, 0))) for name in ACTION_ORDER
-    )
-    sys.stdout.write(tr.t("upgrade.counts", value=summary) + "\n")
+    sys.stdout.write(tr.t("upgrade.counts", value=_format_upgrade_counts(data["counts"])) + "\n")
     changes = [item for item in data["actions"] if item["action"] != "unchanged"]
     if changes:
         sys.stdout.write(tr.t("upgrade.actions") + "\n")
         for item in changes:
             line = "  %-16s %s" % (item["action"], item["path"])
-            if item.get("pack"):
-                line += " [%s]" % item["pack"]
-            elif item.get("source") == "template":
-                line += " [%s]" % tr.t("upgrade.template")
-            if item.get("reason"):
-                line += " - %s" % item["reason"]
+            line += _format_action_suffix(item, tr)
             sys.stdout.write(line + "\n")
     else:
         sys.stdout.write(tr.t("upgrade.no_changes") + "\n")
-    if data.get("unavailable_packs"):
-        sys.stdout.write(
-            tr.t("upgrade.unavailable_packs", value=", ".join(data["unavailable_packs"])) + "\n"
-        )
+    _emit_unavailable_packs(data, tr)
     sys.stdout.write(tr.t("upgrade.conflicts", count=len(data["conflicts"])) + "\n")
     if data.get("sync_after_apply"):
         sys.stdout.write(tr.t("upgrade.next_sync") + "\n")
@@ -346,10 +365,7 @@ def _emit_upgrade_apply(data, tr: Translator) -> None:
             if item.get("reason"):
                 line += " - %s" % item["reason"]
             sys.stdout.write(line + "\n")
-        if data.get("unavailable_packs"):
-            sys.stdout.write(
-                tr.t("upgrade.unavailable_packs", value=", ".join(data["unavailable_packs"])) + "\n"
-            )
+        _emit_unavailable_packs(data, tr)
         sys.stdout.write(
             tr.t(
                 "upgrade.blocked",
@@ -377,22 +393,7 @@ def _emit_upgrade_apply(data, tr: Translator) -> None:
 
 def _emit_upgrade_rejects(data, tr: Translator) -> None:
     sys.stdout.write(tr.t("upgrade.rejects_title", repo=data["repo"]) + "\n")
-    rejects = data.get("rejects") or []
-    skipped = data.get("rejects_skipped") or []
-    if not rejects and not skipped:
-        sys.stdout.write(tr.t("upgrade.no_rejects") + "\n")
-    for item in rejects:
-        sys.stdout.write(
-            tr.t("upgrade.reject_written", path=item["path"], reject=item["reject_path"]) + "\n"
-        )
-    for item in skipped:
-        sys.stdout.write(
-            tr.t("upgrade.reject_skipped", path=item["path"], reason=item.get("reason", "")) + "\n"
-        )
-    if data.get("unavailable_packs"):
-        sys.stdout.write(
-            tr.t("upgrade.unavailable_packs", value=", ".join(data["unavailable_packs"])) + "\n"
-        )
+    _emit_reject_entries(data, tr)
+    _emit_unavailable_packs(data, tr)
     if data.get("conflicts"):
         sys.stdout.write(tr.t("upgrade.next_after_rejects", target=data["target_version"]) + "\n")
-

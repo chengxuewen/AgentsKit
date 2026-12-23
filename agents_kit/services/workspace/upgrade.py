@@ -2,72 +2,27 @@
 
 from __future__ import annotations
 
-from __future__ import annotations
-
 import json
 import os
 import re
-import tempfile
 from collections import OrderedDict
-from contextlib import contextmanager
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from ...fsutil import sha256_bytes
 from ... import __version__
-from ...adapters.render import expected_adapter_plan, stale_adapter_outputs
-from ...config import (
-    ConfigError,
-    find_targets_path,
-    load_lock,
-    load_targets_from_path,
-)
-from ...desired import apply_desired_state, build_desired_state
-from ...gates.base import GateContext
-from ...gates.drift import (
-    adapter_output_findings,
-    journal_findings,
-    lock_findings,
-    marker_findings,
-    pack_declaration_findings,
-)
-from ...gates.mcp import mcp_output_findings, mcp_resolution_findings
-from ...gates.memory import MemoryGate
-from ...gates.rules import RulesGate
-from ...gates.skills import SkillsGate
-from ...guard import GuardError, check_write_target, is_forbidden
+from ...config import ConfigError, load_lock
+from ...guard import GuardError, check_write_target
 from ...i18n import Translator
-from ...mcp import (
-    OPENCODE_CONFIG_REL,
-    apply_memory_config,
-    dump_json,
-    load_catalog,
-    opencode_config_rel,
-    opencode_mcp_format_policy,
-    read_json_file,
-    read_opencode_config,
-    resolve_servers,
-    unmanaged_mcp_entries,
-)
-from ...model import Finding, PlannedFile, ProjectConfig, RenderPlan
-from ...plan import apply_plan, plan_diff
-from ...render_docs import (
-    memory_entries_from_dir,
-    skill_entries_from_files,
-)
+from ...mcp import dump_json
+from ...model import Finding, PlannedFile, RenderPlan
+from ...plan import apply_plan
 from ...transaction import ApplyTransaction
 from ...workspace import (
-    MAX_DEPTH,
-    MEMBER_ID_RE,
-    SURFACES,
     WORKSPACE_LOCK_REL,
+    WORKSPACE_LOCK_SCHEMA,
     WORKSPACE_REL,
-    WORKSPACE_SCHEMA,
     aggregate_files,
     aggregate_mcp,
-    load_manifest,
-    member_memory_summary,
-    member_resolved_files,
-    member_resolved_summary,
     validate_workspace,
 )
 from ..upgrade import (
@@ -100,9 +55,12 @@ def _member_lock_entry(member) -> Dict[str, Any]:
         entry["lock_sha256"] = None
         entry["kit_version"] = ""
         return dict(entry)
-    with open(lock_abs, "rb") as handle:
-        data = handle.read()
-    lock = load_lock(member.abs_path)
+    try:
+        with open(lock_abs, "rb") as handle:
+            data = handle.read()
+        lock = load_lock(member.abs_path)
+    except OSError as exc:
+        raise ConfigError("cannot read member kit.lock %s: %s" % (entry["lock_path"], exc))
     entry["lock_present"] = True
     entry["lock_sha256"] = sha256_bytes(data)
     entry["kit_version"] = str(lock.kit_version or "") if lock is not None else ""
@@ -117,7 +75,7 @@ def _workspace_lock_data(root_abs: str, model) -> Dict[str, Any]:
     except OSError as exc:
         raise ConfigError("cannot read %s: %s" % (WORKSPACE_REL, exc))
     data: "OrderedDict[str, Any]" = OrderedDict()
-    data["schema"] = 1
+    data["schema"] = WORKSPACE_LOCK_SCHEMA
     data["kit_version"] = __version__
     data["manifest_sha256"] = manifest_sha
     data["members"] = [_member_lock_entry(member) for member in model.members]
@@ -147,7 +105,7 @@ def _workspace_lock_findings(root_abs: str, model) -> List[Finding]:
     if not isinstance(data, dict):
         return _workspace_lock_invalid("workspace lock must contain a JSON object")
     schema = data.get("schema")
-    if not isinstance(schema, int) or isinstance(schema, bool) or schema != 1:
+    if not isinstance(schema, int) or isinstance(schema, bool) or schema != WORKSPACE_LOCK_SCHEMA:
         return _workspace_lock_invalid("unsupported workspace lock schema: %r" % (schema,))
     if not isinstance(data.get("kit_version"), str):
         return _workspace_lock_invalid("workspace lock kit_version must be a string")
@@ -477,7 +435,7 @@ def apply_workspace_upgrade(
     repo_abs = plan["repo"]
     root_forbidden = _root_forbidden_paths(repo_abs)
     global_plan = RenderPlan()
-    delete_entries: List[tuple] = []
+    delete_entries: List[Tuple[Any, str]] = []
     prepared_by_member: Dict[str, Dict[str, Any]] = {}
     for member, member_plan, member_ctx in contexts:
         prepared = prepare_upgrade_apply(member_plan, member_ctx)

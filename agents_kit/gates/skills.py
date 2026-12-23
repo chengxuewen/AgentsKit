@@ -39,17 +39,41 @@ class SkillsGate(Gate):
         findings: List[Finding] = []
         skills_dir = os.path.join(source_dir, "skills")
         names: Dict[str, str] = {}
-        displays: Dict[str, str] = {}
         skill_tiers: Dict[str, str] = {}
         skill_requires: Dict[str, List[str]] = {}
         extra_skills = set(str(x) for x in (options.get("extra_skills") or []))
         if os.path.isdir(skills_dir):
-            for entry in sorted(os.listdir(skills_dir)):
+            try:
+                skill_entries = sorted(os.listdir(skills_dir))
+            except OSError:
+                findings.append(
+                    Finding(
+                        "SKILLS_DIR_UNREADABLE",
+                        "error",
+                        rel_path(skills_dir, target_root),
+                        "cannot list skills directory",
+                    )
+                )
+                skill_entries = []
+            for entry in skill_entries:
                 skill_dir = os.path.join(skills_dir, entry)
+                if os.path.islink(skill_dir):
+                    findings.append(
+                        Finding(
+                            "SKILL_DIR_SYMLINK",
+                            "error",
+                            rel_path(skill_dir, target_root),
+                            "skill directory must not be a symlink",
+                        )
+                    )
+                    continue
                 if not os.path.isdir(skill_dir):
                     continue
                 skill_md = os.path.join(skill_dir, "SKILL.md")
                 display = rel_path(skill_md, target_root)
+                if os.path.islink(skill_md):
+                    findings.append(Finding("SKILL_FILE_SYMLINK", "error", display, "SKILL.md must not be a symlink"))
+                    continue
                 if not os.path.isfile(skill_md):
                     findings.append(Finding("SKILL_FILE_MISSING", "error", display, "skill directory has no SKILL.md"))
                     continue
@@ -71,7 +95,6 @@ class SkillsGate(Gate):
                         findings.append(Finding("SKILL_DUPLICATE", "error", display, "duplicate skill name %r (also %s)" % (name, names[name])))
                     else:
                         names[name] = display
-                        displays[name] = display
                 if not description:
                     findings.append(Finding("SKILL_DESCRIPTION_MISSING", "error", display, "SKILL.md frontmatter requires description"))
                 elif len(description) > 1024:
@@ -159,7 +182,7 @@ class SkillsGate(Gate):
                             )
                         )
         for owner, requires in sorted(skill_requires.items()):
-            owner_display = displays.get(owner, owner)
+            owner_display = names.get(owner, owner)
             for req in requires:
                 if req == owner:
                     findings.append(Finding("SKILL_REQUIRES_SELF", "error", owner_display, "skill %r requires itself" % owner))
@@ -181,11 +204,33 @@ class SkillsGate(Gate):
             directory = os.path.join(source_dir, folder)
             if not os.path.isdir(directory):
                 continue
-            for filename in sorted(os.listdir(directory)):
+            try:
+                directory_entries = sorted(os.listdir(directory))
+            except OSError:
+                findings.append(
+                    Finding(
+                        label + "_DIR_UNREADABLE",
+                        "error",
+                        rel_path(directory, target_root),
+                        "cannot list %s directory" % folder,
+                    )
+                )
+                continue
+            for filename in directory_entries:
                 if not filename.endswith(".md") or filename == "README.md":
                     continue
                 path = os.path.join(directory, filename)
                 display = rel_path(path, target_root)
+                if os.path.islink(path):
+                    findings.append(
+                        Finding(
+                            label + "_FILE_SYMLINK",
+                            "error",
+                            display,
+                            "%s source must not be a symlink" % kind,
+                        )
+                    )
+                    continue
                 meta, _ = parse_frontmatter(_read_text(path))
                 if meta is None:
                     findings.append(Finding(label + "_FRONTMATTER_MISSING", "error", display, "%s source must have YAML frontmatter" % kind))

@@ -134,7 +134,7 @@ def probe_dependency(name: str, repo: str, raw: Optional[Dict[str, Any]] = None,
     if name == "provider":
         if explicit_command:
             return {"ok": True, "detail": "explicit command override"}
-        provider, detail, found = find_provider_path(raw, base, repo)
+        provider, detail, found = _provider()
         return {"ok": found, "detail": provider if found and provider else detail}
     path = shutil.which(name)
     return {"ok": bool(path), "detail": path or ("%s not found in PATH" % name)}
@@ -187,6 +187,14 @@ def _resolve_entry(
     provider_path: Optional[str] = None
     provider_detail = ""
     provider_found = False
+    provider_resolved = False
+
+    def _provider():
+        nonlocal provider_path, provider_detail, provider_found, provider_resolved
+        if not provider_resolved:
+            provider_path, provider_detail, provider_found = find_provider_path(raw, base, repo)
+            provider_resolved = True
+        return provider_path, provider_detail, provider_found
 
     if is_builtin:
         if raw.get("type") in ("remote", "http") or (raw.get("url") and not raw.get("command")):
@@ -214,7 +222,7 @@ def _resolve_entry(
             if raw.get("command"):
                 command_list = _normalize_command(raw.get("command"), args_value)
             else:
-                provider_path, provider_detail, provider_found = find_provider_path(raw, base, repo)
+                provider_path, provider_detail, provider_found = _provider()
                 if provider_found and provider_path:
                     python_cmd = "python" if os.name == "nt" else "python3"
                     command_list = [python_cmd, provider_path] + [str(x) for x in (args_value or [])]
@@ -262,7 +270,7 @@ def _resolve_entry(
             if explicit_command:
                 dependencies[req] = {"ok": True, "detail": "explicit command override"}
             else:
-                provider_path, provider_detail, provider_found = find_provider_path(raw, base, repo)
+                provider_path, provider_detail, provider_found = _provider()
                 dependencies[req] = {
                     "ok": provider_found,
                     "detail": provider_path if provider_found and provider_path else provider_detail,
@@ -272,7 +280,7 @@ def _resolve_entry(
     available = all(bool(item.get("ok")) for item in dependencies.values())
 
     if is_builtin and kind == "project" and entry_type != "remote" and not explicit_command:
-        provider_path, provider_detail, provider_found = find_provider_path(raw, base, repo)
+        provider_path, provider_detail, provider_found = _provider()
 
     return {
         "name": name,

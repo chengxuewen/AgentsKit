@@ -81,7 +81,7 @@ def install_cache(artifact: str, tr: Translator, allow_unverified: bool = False)
                 shutil.copyfileobj(inp, out)
             os.chmod(tmp, 0o644)
             os.replace(tmp, dest)
-        except Exception:
+        except BaseException:
             try:
                 os.unlink(tmp)
             except OSError:

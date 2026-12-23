@@ -2,80 +2,24 @@
 
 from __future__ import annotations
 
-from __future__ import annotations
-
-import json
 import os
 import re
-import tempfile
 from collections import OrderedDict
-from contextlib import contextmanager
 from typing import Any, Dict, List, Optional
 
-from ...fsutil import sha256_bytes
-from ... import __version__
-from ...adapters.render import expected_adapter_plan, stale_adapter_outputs
-from ...config import (
-    ConfigError,
-    find_targets_path,
-    load_lock,
-    load_targets_from_path,
-)
-from ...desired import apply_desired_state, build_desired_state
-from ...gates.base import GateContext
-from ...gates.drift import (
-    adapter_output_findings,
-    journal_findings,
-    lock_findings,
-    marker_findings,
-    pack_declaration_findings,
-)
-from ...gates.mcp import mcp_output_findings, mcp_resolution_findings
-from ...gates.memory import MemoryGate
-from ...gates.rules import RulesGate
-from ...gates.skills import SkillsGate
-from ...guard import GuardError, check_write_target, is_forbidden
+from ...config import ConfigError
 from ...i18n import Translator
-from ...mcp import (
-    OPENCODE_CONFIG_REL,
-    apply_memory_config,
-    dump_json,
-    load_catalog,
-    opencode_config_rel,
-    opencode_mcp_format_policy,
-    read_json_file,
-    read_opencode_config,
-    resolve_servers,
-    unmanaged_mcp_entries,
-)
-from ...model import Finding, PlannedFile, ProjectConfig, RenderPlan
-from ...plan import apply_plan, plan_diff
-from ...render_docs import (
-    memory_entries_from_dir,
-    skill_entries_from_files,
-)
-from ...transaction import ApplyTransaction
+from ...mcp import dump_json
+from ...model import PlannedFile, RenderPlan
+from ...plan import apply_plan
 from ...workspace import (
     MAX_DEPTH,
     MEMBER_ID_RE,
     SURFACES,
-    WORKSPACE_LOCK_REL,
     WORKSPACE_REL,
     WORKSPACE_SCHEMA,
-    aggregate_files,
-    aggregate_mcp,
     load_manifest,
-    member_memory_summary,
-    member_resolved_files,
-    member_resolved_summary,
     validate_workspace,
-)
-from ..upgrade import (
-    ACTION_ORDER,
-    build_upgrade_plan,
-    build_upgrade_reject_plan,
-    prepare_upgrade_apply,
-    validate_upgrade_version,
 )
 
 from .common import _root_forbidden_paths

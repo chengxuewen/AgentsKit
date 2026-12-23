@@ -5,15 +5,14 @@ from __future__ import annotations
 import copy
 import json
 import os
-from collections import OrderedDict
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Optional
 
 from ..config import ConfigError
 from ..layout import PathContext
 from ..memory import memory_mcp_entry
 from .catalog import load_catalog
-from .constants import ALLOWED_TYPES, DEFAULT_LAUNCHER, MCP_CONFIG_REL, MCP_LOCAL_REL, MCP_PROJECT_REL
+from .constants import ALLOWED_TYPES, DEFAULT_LAUNCHER
 
 @dataclass
 class McpConfig:

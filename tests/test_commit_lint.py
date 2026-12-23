@@ -99,6 +99,12 @@ class CommitLintTest(unittest.TestCase):
         self.assertEqual(proc.returncode, 1)
         self.assertIn("footer-leading-blank", proc.stderr)
 
+    def test_diagnostics_use_original_line_numbers(self):
+        proc = self.run_lint("feat(cli): add feature\n\n\n\n" + ("x" * 101) + "\n")
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("[body-line-max-length]", proc.stderr)
+        self.assertIn("(line 5)", proc.stderr)
+
     def test_json_output(self):
         proc = self.run_lint(VALID, ["--json"])
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)

@@ -5,16 +5,13 @@ from __future__ import annotations
 import difflib
 import os
 from collections import OrderedDict
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
-from ... import __version__
-from ...config import ConfigError, LOCK_REL, find_targets_path, load_lock, load_targets_from_path
+from ...config import ConfigError, LOCK_REL, load_lock
 from ...fsutil import sha256_bytes
-from ...guard import has_symlink_component, is_forbidden
+from ...guard import has_symlink_component
 from ...i18n import Translator
-from ...kit_templates import kit_template_targets
-from ...mcp import dump_json
-from ...model import LockFile, PlannedFile, RenderPlan
+from ...model import PlannedFile, RenderPlan
 from ...pack_catalog import (
     load_index,
     pack_files,
@@ -106,7 +103,6 @@ def run_packs_install(
     lock = load_lock(repo_abs)
     previous_pack_files = dict((lock.packs or {}).get("files") or {}) if lock else {}
     conflicts: List[Dict[str, str]] = []
-    writes: "OrderedDict[str, Any]" = OrderedDict()
     pack_records: Dict[str, Dict[str, str]] = {}
     plan_items: List[PlannedFile] = []
     skipped: List[str] = []
@@ -196,7 +192,6 @@ def run_packs_install(
             skipped.append(dest_rel)
             pack_records[dest_rel] = {"sha256": info["sha256"], "pack": info["pack"]}
             continue
-        writes[dest_rel] = info["content"]
         pack_records[dest_rel] = {"sha256": info["sha256"], "pack": info["pack"]}
         plan_items.append(
             PlannedFile(dest_rel, info["content"], source="packs", policy="replace", mode=info.get("mode"))

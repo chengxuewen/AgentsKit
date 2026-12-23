@@ -10,6 +10,8 @@ import os
 from dataclasses import dataclass
 from typing import Optional
 
+from .guard import GuardError, has_symlink_component
+
 
 @dataclass(frozen=True)
 class PathContext:
@@ -38,6 +40,12 @@ def resolve_path_context(
 
     source_explicit = bool(source)
     source_dir = _resolve(source) if source else os.path.join(repo_abs, ".agents")
+    rel_source = os.path.relpath(source_dir, repo_abs).replace(os.sep, "/")
+    if not rel_source.startswith("../") and rel_source != ".." and not os.path.isabs(rel_source):
+        if has_symlink_component(repo_abs, rel_source):
+            raise GuardError("source path must not traverse a symlink: %s" % rel_source)
+    elif os.path.islink(source_dir):
+        raise GuardError("source path must not traverse a symlink: %s" % source_dir)
     target_root_abs = _resolve(target_root) if target_root else repo_abs
     targets_path = _resolve(targets) if targets else None
     if source_explicit:
