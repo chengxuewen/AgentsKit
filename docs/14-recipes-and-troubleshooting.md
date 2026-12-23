@@ -147,7 +147,7 @@ python3 -m agents_kit --repo /path/to/parent check --json \
 - P-mode paths resolve relative to `--repo` (or absolute).
 - MCP merge order: catalog defaults < project `<source>/mcp.json` < parent `<target-root>/.agents/mcp.json` override.
 - Parent owns generated outputs under `--target-root`; never writes into the submodule source `.agents/`.
-- P-mode renders MCP and enabled host adapters into the target root; submodule source `.agents/` stays read-only. For explicit multi-level submodule/nested workspaces, use `agents-kit workspace` with `.agents/workspace.json` instead of chaining P-mode flags.
+- P-mode renders MCP and enabled host adapters into the target root; submodule source `.agents/` stays read-only. For explicit multi-level submodule/nested workspaces, use `agents-kit workspace init` (root-only) or `workspace adopt --check/--write` (discover nested real `.agents/` members) with `.agents/workspace.json` instead of chaining P-mode flags.
 
 ### Developer Override of an Installed / Project Entry
 
@@ -202,7 +202,7 @@ Default is English; resolution order is `--lang` > `AGENTS_KIT_LANG` > `en`. JSO
 | `check` reports governance findings | Fix per finding code/path; `check` runs MCP + lightweight skills/rules/memory/drift gates (including adapter drift/stale, root marker content and pack ledger) and `--nested` read-only report; `upgrade` plans/applies upgrades and opt-in rejects for packs + mapped `lock.files` templates (unknown `lock.files` fail closed) |
 | `packs install` conflict (exit 1) | Existing file differs from pack content or is managed by another pack/symlink/directory; conflicts fail closed with no writes; inspect the reported path (symlink/directory and cross-pack conflicts are not forceable) |
 | `ADAPTER_STALE` | A kit-generated host output no longer matches a `.agents/` source; review then run `sync --prune` or `workspace sync --prune` |
-| `WORKSPACE_*` errors | Fix `.agents/workspace.json` members/paths/parents/cycles/depth or the reported aggregate conflict; `workspace validate` reports the exact code/path; `workspace sync` refuses writes until validation is clean |
+| `WORKSPACE_*` errors | Fix `.agents/workspace.json` members/paths/parents/cycles/depth or the reported aggregate conflict; bootstrap with `workspace init` or `workspace adopt --check`/`--write` (never overwrites existing manifests); `workspace validate` reports the exact code/path; `workspace sync` refuses writes until validation is clean |
 | `ADAPTER_DRIFT` / `ADAPTER_GENERATED_MISSING` | Generated host adapter output differs or is missing; edit sources under `.agents/` (or host paths/delivery in `targets.json`) and run `sync` |
 | `sync`/`check` works in checkout but fails from a copied standalone pyz/wheel | Rebuild with current `scripts/build_release.py`/`pip wheel` (assets embedded); verify `AGENTS_KIT_ASSETS` is not pointing to a stale/partial directory |
 | `AGENTS_KIT_FORBID_DEV=1` error (exit 2) | Unset `AGENTS_KIT_DEV`/`AGENTS_KIT_BIN`/`--kit-bin`; forbidden by policy for CI/production |

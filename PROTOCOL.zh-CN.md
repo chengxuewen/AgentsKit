@@ -246,6 +246,7 @@ AgentsKit 自身 dogfooding 第 2 节的 `.agents/` 布局：`targets.json` sche
 规则：
 
 - `members[]` 恰好包含一个根条目（`path: "."`、`parent: null`、`inherit: []`）和所有子/孙成员；id 与工作区相对路径唯一；路径不得逃出根；父链必须到达根、无循环且深度 <= 16。
+- 引导命令（ADR-0040）：`workspace init [--id ROOT_ID] [--dry-run] [--json]` 要求已存在的真实根 `.agents/` 目录并写入仅含根成员的 schema 1 manifest，拒绝覆盖已有 manifest；根 id 默认取通过校验的仓库目录名或 `root`。`workspace adopt [--check|--write] [--id ROOT_ID] [--inherit SURFACES|all|none] [--json]` 默认只读（`--check`），发现非隐藏/非构建目录中包含真实 `.agents/` 目录的嵌套成员（跳过 symlink 目录，并把 symlink `.agents/` 记录到 `skipped`），以最近已发现祖先为 parent，从叶目录名派生唯一确定 id（冲突追加 `-2`、`-3`），写入前拒绝大小写不敏感的重复路径或深度 > 16，子成员 `inherit` 默认包含全部 surface（`--inherit none` 写 `[]`；逗号列表按规范 surface 过滤）。仅当 manifest 不存在时 `--write` 才通过带 guard 的事务计划写入 `.agents/workspace.json`（遵循根 `forbidden_paths`）；已有 manifest 绝不覆盖——`workspace adopt` 校验并报告 `manifest_present: true`、`migratable: false`、`valid`、findings（`written: []`；校验错误退出 1，格式/配置错误退出 2）。JSON 形态：init 为 `repo`/`manifest`/`root_id`/`members`/`dry_run`/`written`；adopt 为 `repo`/`manifest`/`manifest_present`/`migratable`/`valid`/`root_id`/`members`/`findings`/`skipped`/`would_write`/`written`。单项目 `sync`/`check` 永不自动探测工作区 manifest。
 - 每个成员要求 `.agents/` 目录；`.agents/targets.json` 与 `.agents/mcp.json` 可选（治理源节点）。`inherit` 是 `mcp`、`rules`、`skills`、`agents`、`teams` 的显式子集；省略即不继承。继承沿父节点解析视图按边传播。
 - 节点本地优先级：catalog < 祖先链 < 节点 `.agents/` < 宿主覆盖层。`workspace list --json` 报告各节点解析后的来源；同名覆盖以 `WORKSPACE_SHADOWED` warning 报告。
 - 工作区根拥有宿主声明与生成层；绝不写子成员子树（含 `.agents/` 与子宿主生成层）——workspace sync 拒绝任何落入非 root 成员子树的计划路径。根生成层聚合全部成员的 rules/skills/agents/teams 源，更深/更具体成员覆盖更浅成员；同深度成员对同一相对路径内容不同则 `WORKSPACE_CONFLICT` 失败。MCP 先按深度合并非根成员 `.agents/mcp.json`，最后应用根 `.agents/mcp.json` 作为最高宿主覆盖。`inherit` 控制 edge-local 节点解析视图/查询（含成员门禁的继承技能名与 MCP origin 摘要），不从根聚合中排除成员自身源。工作区源树禁止 symlink；重复路径按大小写不敏感检测；非祖先 parent 路径产生 `WORKSPACE_PARENT_NON_ANCESTOR` warning。
@@ -285,6 +286,9 @@ agents-kit packs info  <profile|pack-id> [--json] [--repo PATH]
 agents-kit packs install <profile|pack-id...> [--only KINDS] [--dry-run] [--diff] [--force] [--adopt]
 agents-kit packs install --declared [--only KINDS] [--dry-run] [--diff] [--force] [--adopt]
                    [--repo PATH]
+agents-kit workspace init     [--id ROOT_ID] [--dry-run] [--json] [--repo PATH]
+agents-kit workspace adopt    [--check|--write] [--id ROOT_ID] [--inherit SURFACES|all|none]
+                              [--json] [--repo PATH]
 agents-kit workspace list     [--node ID] [--json] [--repo PATH]
 agents-kit workspace validate [--json] [--repo PATH]
 agents-kit workspace check    [--node ID] [--json] [--repo PATH]

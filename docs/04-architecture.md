@@ -40,8 +40,10 @@ AgentsKit/
     resources.py         asset resolution: AGENTS_KIT_ASSETS -> package _assets -> checkout
     memory.py            optional memory backend selection/derivation (no engine; MCP entry, tiny router, cache assets)
     render_docs.py       deterministic root AGENTS marker rendering (skills index + memory router/digest)
+    kit_templates.py      deterministic kit-managed template targets for lock.files/upgrade
     workspace.py         explicit workspace manifest validation, aggregation and memory summaries
     plan.py              RenderPlan computation and guarded writes
+    transaction.py       backup snapshot transaction with reverse rollback for apply writes/deletes
     guard.py             path/symlink/forbidden_paths guard
     gitutil.py           read-only git wrappers (is_git_repo/head_sha/worktrees/index_snapshot/worktree_project_roots)
     adapters/

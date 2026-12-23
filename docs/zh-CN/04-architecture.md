@@ -38,8 +38,10 @@ AgentsKit/
     resources.py        资产解析：AGENTS_KIT_ASSETS -> 包内 _assets -> checkout
     memory.py           可选记忆后端选择/派生（无引擎；MCP 条目、极短 router、缓存资产）
     render_docs.py      根 AGENTS marker 确定性渲染（技能索引 + 记忆 router/摘要）
+    kit_templates.py     供 lock.files/upgrade 使用的确定性 kit 模板目标
     workspace.py        显式工作区 manifest 校验、聚合与记忆摘要
     plan.py             RenderPlan 生成与统一写入
+    transaction.py      带备份快照与逆序回滚的写入/删除事务
     guard.py            写入路径/symlink/forbidden_paths 守卫
     gitutil.py          git 只读封装（is_git_repo/head_sha/worktrees/index_snapshot/worktree_project_roots）
     adapters/

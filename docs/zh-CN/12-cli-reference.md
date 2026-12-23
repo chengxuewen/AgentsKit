@@ -106,12 +106,17 @@ agents-kit packs install --declared [--only rules,skills,agents,teams,memorys] [
 ## workspace
 
 ```text
+agents-kit workspace init     [--id ROOT_ID] [--dry-run] [--json] [--repo PATH]
+agents-kit workspace adopt    [--check|--write] [--id ROOT_ID] [--inherit SURFACES|all|none]
+                              [--json] [--repo PATH]
 agents-kit workspace list     [--node ID] [--json] [--repo PATH]
 agents-kit workspace validate [--json] [--repo PATH]
 agents-kit workspace check    [--node ID] [--json] [--repo PATH]
 agents-kit workspace sync     [--node ID] [--dry-run] [--diff] [--json] [--repo PATH]
 ```
 
+- `workspace init` 创建仅含根成员的 schema 1 `.agents/workspace.json`（`path: "."`、`parent: null`、`inherit: []`），要求已存在的真实根 `.agents/` 目录（targets/MCP 仍由 `agents-kit init` 创建），拒绝覆盖已有 manifest，支持 `--id ROOT_ID`（默认取通过校验的仓库目录名或 `root`）与 `--dry-run`/`--json`。JSON：`repo`、`manifest`、`root_id`、`members`、`dry_run`、`written`。
+- `workspace adopt` 默认只读（`--check`）；仅当 manifest 不存在时 `--write` 才创建 `.agents/workspace.json`。它发现包含真实 `.agents/` 目录的非隐藏/非构建嵌套目录（跳过 symlink 目录；symlink `.agents/` 记录到 `skipped`），parent 取最近已发现祖先（否则为根），从叶目录名派生唯一确定 id（冲突追加 `-2`、`-3`），拒绝大小写不敏感的重复路径或深度 > 16，非根成员 `inherit` 默认包含全部 surface（`mcp,rules,skills,agents,teams`）；`--inherit none` 写 `[]`，也可传逗号列表。已有 manifest 绝不覆盖：adopt 只校验并报告（`manifest_present: true`、`migratable: false`、`valid`、findings、`written: []`；校验错误退出 1，格式/配置错误退出 2）。JSON 含 `repo`、`manifest`、`manifest_present`、`migratable`、`valid`、`root_id`、`members`、`findings`、`skipped`、`would_write`、`written`；写入经 guard/事务且只触碰 `.agents/workspace.json`（遵循根 `forbidden_paths`）。`--check` 与 `--write` 互斥。
 - 显式多级 manifest：`<root>/.agents/workspace.json` schema 1，包含唯一根成员（`path: "."`、`parent: null`、`inherit: []`）与子/孙成员 `{id, path, parent, inherit}`；`inherit` 是 `mcp,rules,skills,agents,teams` 的显式子集（默认不继承，沿边传播）。
 - 校验保证 id/路径唯一、路径不越界、成员 `.agents/` 存在（源节点 targets/mcp 可选）、父链到根、无循环、深度 <= 16、同深度聚合无冲突；失败 fail-closed（`validate`/`check` 退出 1，`sync` 退出 2 且不写入）。
 - `workspace list` 展示成员、继承、解析来源与只读祖先记忆摘要（`--node` 过滤）；`workspace check` 运行成员级 skills/rules/memory 门禁并校验根生成层 adapter/MCP 漂移（`--node` 限定成员诊断）。

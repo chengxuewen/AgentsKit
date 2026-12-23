@@ -44,4 +44,5 @@
 | [0038](0038-docs-and-cli-help-ia.md) | Accepted（自审后续） | 按 Diátaxis 划分文档角色与简洁 README；详细 CLI/配置/流程参考拆分；CLI 帮助契约（精简子命令全局参数、示例、退出码、占位标注与 `-V`）；文档链接/锚点/镜像/风格门禁 |
 | [0039](0039-upgrade-plan-and-3way-contract.md) | Accepted（规划 + 写入/rejects + 已映射/已记录 `lock.files` 模板已实现） | 显式升级契约：运行产物版本断言、只读哈希三方规划、严格 fail-closed 写入（冲突零写入）、显式 `--write-rejects` `.rej` 候选、dev 护栏；已知 `lock.files` 模板目标已映射并由非 dev `packs install` 记录（未知路径 fail-closed；未匹配模板保持不受管理）；可捕获写入失败时事务备份回滚 |
 
+| [0040](0040-workspace-init-and-adopt.md) | Accepted（ADR-0020 后续） | 工作区引导：仅根成员 `workspace init`；默认只读的发现式 `workspace adopt` 仅写入 `.agents/workspace.json`，为嵌套真实 `.agents/` 成员生成确定 id/父级/默认全继承，跳过 symlink 源，不覆盖已有 manifest |
 新增 ADR 使用 `NNNN-title.md`，包含：状态、背景、决策、后果。

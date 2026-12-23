@@ -71,3 +71,4 @@
 | [ADR-0037](adr/0037-layered-workflow-entry-skills.md) | 分层工作流入口技能：8 个薄工作流入口 + 48 个专项技能、requires/依赖闭包、根索引与 CLI 帮助优先工作流 |
 | [ADR-0038](adr/0038-docs-and-cli-help-ia.md) | 文档信息架构（Diátaxis/简洁 README/参考拆分）与 CLI 帮助契约（示例、占位标注、精简参数、`-V`、文档/风格门禁） |
 | [ADR-0039](adr/0039-upgrade-plan-and-3way-contract.md) | 显式升级契约：运行产物版本断言、哈希三方规划、严格 fail-closed 写入（冲突零写入）、显式 `--write-rejects` `.rej`、已映射 `lock.files` 模板目标（未知路径 fail-closed）；非 dev `packs install` 记录匹配模板；事务备份回滚 |
+| [ADR-0040](adr/0040-workspace-init-and-adopt.md) | 工作区引导：仅根成员 `workspace init`；默认只读的 `workspace adopt` 发现嵌套真实 `.agents/` 成员、确定 id/父级、默认全继承、不覆盖也不写子成员树 |

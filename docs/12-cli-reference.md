@@ -107,12 +107,17 @@ agents-kit packs install --declared [--only rules,skills,agents,teams,memorys] [
 ## workspace
 
 ```text
+agents-kit workspace init     [--id ROOT_ID] [--dry-run] [--json] [--repo PATH]
+agents-kit workspace adopt    [--check|--write] [--id ROOT_ID] [--inherit SURFACES|all|none]
+                              [--json] [--repo PATH]
 agents-kit workspace list     [--node ID] [--json] [--repo PATH]
 agents-kit workspace validate [--json] [--repo PATH]
 agents-kit workspace check    [--node ID] [--json] [--repo PATH]
 agents-kit workspace sync     [--node ID] [--dry-run] [--diff] [--json] [--repo PATH]
 ```
 
+- `workspace init` creates a root-only schema 1 `.agents/workspace.json` (`path: "."`, `parent: null`, `inherit: []`), requires an existing real root `.agents/` directory (run `agents-kit init` for targets/MCP), refuses to overwrite an existing manifest, accepts `--id ROOT_ID` (default: validated repo basename or `root`), and supports `--dry-run`/`--json`. JSON: `repo`, `manifest`, `root_id`, `members`, `dry_run`, `written`.
+- `workspace adopt` is read-only by default (`--check`); `--write` creates `.agents/workspace.json` only when absent. It discovers nested non-hidden/non-build directories containing a real `.agents/` directory (symlinked directories skipped; symlinked `.agents/` recorded in `skipped`), sets parent to the nearest discovered ancestor (else root), derives unique deterministic ids from leaf basenames (`-2`, `-3` on collision), rejects case-insensitive duplicate paths or depth > 16, and defaults non-root `inherit` to all surfaces (`mcp,rules,skills,agents,teams`); `--inherit none` writes `[]`, or pass a comma list. Existing manifests are never overwritten: adopt validates and reports them (`manifest_present: true`, `migratable: false`, `valid`, findings, `written: []`; exit 1 on validation errors, 2 on malformed/config errors). JSON includes `repo`, `manifest`, `manifest_present`, `migratable`, `valid`, `root_id`, `members`, `findings`, `skipped`, `would_write`, `written`; writes are guarded/transactional and only touch `.agents/workspace.json` (honoring root `forbidden_paths`). `--check` and `--write` are mutually exclusive.
 - Explicit multi-level manifest: `<root>/.agents/workspace.json` schema 1 with a single root member (`path: "."`, `parent: null`, `inherit: []`) and child/grandchild members `{id, path, parent, inherit}`; `inherit` is an explicit subset of `mcp,rules,skills,agents,teams` (default none, propagated edge-by-edge).
 - Validation enforces unique ids/paths, workspace-contained paths, existing member `.agents/` (targets/mcp optional for source nodes), parent links reaching the root, no cycles, depth <= 16, and same-depth aggregate conflicts; failures are fail-closed (`validate`/`check` exit 1, `sync` exit 2 without writes).
 - `workspace list` shows members, inheritance, resolved surface origins and read-only ancestor memory excerpts (`--node` filters); `workspace check` runs per-member skills/rules/memory gates plus root generated-layer adapter/MCP drift (`--node` scopes member diagnostics).

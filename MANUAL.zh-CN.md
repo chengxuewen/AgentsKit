@@ -71,6 +71,8 @@ agents-kit sync                # 按 .agents/ 重新渲染全部启用宿主（M
 agents-kit sync --dry-run --diff  # 预览生成层变化但不写入
 agents-kit check              # 只读门禁（MCP + adapter 漂移 + 轻量治理门禁）
 agents-kit check --json        # CI / 本地全量校验；findings 以 JSON 输出
+agents-kit workspace init      # 创建仅含根成员的 .agents/workspace.json 清单
+agents-kit workspace adopt --write  # 发现嵌套真实 .agents/ 成员并写入清单
 agents-kit workspace list      # 显式多工作区成员/继承/记忆摘要
 agents-kit workspace check --json  # 工作区成员门禁 + 根生成层漂移
 agents-kit workspace sync      # 按聚合后的工作区源渲染根生成层
@@ -189,7 +191,7 @@ python3 -m unittest discover -s tests
 
 ### 2.2 覆盖已安装项目测试（不改 lock、不动安装包）
 
-`--repo PATH` 选择目标项目/工作区根目录（默认当前目录；可为绝对或相对路径，必须是已存在目录；可放在子命令前后）。它不是 P-mode 路径覆盖（`--source`/`--target-root`/`--targets` 用于 `sync`/`check` 的单跳子模块布局），也不替代 `AGENTS_KIT_DEV`（选择运行哪个 AgentsKit 实现）。多级子模块/嵌套工作区使用 `<root>/.agents/workspace.json` 与 `agents-kit workspace list/validate/check/sync`：子成员只读，根拥有聚合生成层，祖先记忆只以只读摘要展示。`-h`/`--help` 以英文和 zh-CN 说明。
+`--repo PATH` 选择目标项目/工作区根目录（默认当前目录；可为绝对或相对路径，必须是已存在目录；可放在子命令前后）。它不是 P-mode 路径覆盖（`--source`/`--target-root`/`--targets` 用于 `sync`/`check` 的单跳子模块布局），也不替代 `AGENTS_KIT_DEV`（选择运行哪个 AgentsKit 实现）。多级子模块/嵌套工作区使用 `<root>/.agents/workspace.json` 与 `agents-kit workspace init/adopt/list/validate/check/sync`：`init` 创建仅含根成员的清单，默认只读的 `adopt --write` 发现嵌套真实 `.agents/` 成员（绝不覆盖已有 manifest），子成员只读，根拥有聚合生成层，祖先记忆只以只读摘要展示。`-h`/`--help` 以英文和 zh-CN 说明。
 
 ```bash
 # 直接以源码 CLI 操作任意已接入项目（全局 --repo）

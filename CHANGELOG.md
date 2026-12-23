@@ -17,6 +17,10 @@
   - 补充测试：profile 全工作流与 ADR-0034 技能矩阵、中文 AGENTS 分组顺序、workflow Phase Flow/fallback/无反引号畸形、门禁 self/dup/empty/invalid requires、workspace 继承 requires、ecosystem cache 输出/确定性/strict/BSD/风险上限；`ecosystem_scan.py` 拆分作为维护性后续记入 backlog。总计 150 tests。
 
 ### Changed
+- 工作区引导命令 `workspace init` 与发现式 `workspace adopt`（ADR-0040，2026-12-23）：
+  - `workspace init [--id ROOT_ID] [--dry-run] [--json]`：要求已有真实根 `.agents/` 目录，写入仅含根成员的 schema 1 `.agents/workspace.json`，拒绝覆盖已有 manifest；根 id 默认取通过校验的仓库目录名或 `root`。
+  - `workspace adopt [--check|--write] [--id ROOT_ID] [--inherit SURFACES|all|none] [--json]`：默认只读；发现嵌套真实 `.agents/` 成员（跳过隐藏/构建目录与 symlink 目录，记录 symlinked `.agents/` 到 `skipped`），以最近祖先为 parent，叶目录名生成确定唯一 id（冲突后缀 `-2`/`-3`），子成员默认继承全部 surface（可设 `none` 或逗号列表），写入前拒绝大小写不敏感重复路径/深度 > 16；已有 manifest 只校验不覆盖（校验错误退出 1，格式/配置错误退出 2）；`--write` 仅通过带 guard 的事务写入 `.agents/workspace.json`（遵循根 `forbidden_paths`），不改成员/宿主/生成层/lock。
+  - 更新 ADR-0040 中英镜像与索引、PROTOCOL、CLI 参考、README、MANUAL、docs 02/03/04/06/08/14、i18n 与 memory；新增 init/adopt 发现/写入/幂等/跳过/错误/覆盖保护测试；总计 189 tests。
 - 应用写入事务备份与失败回滚（ADR-0039 后续，2026-12-22）：
   - 新增 `agents_kit/transaction.py` `ApplyTransaction`：写入/替换/删除前将原始文件、symlink 与 mode 快照到私有临时备份目录，使用目标目录临时文件 + 原子替换；捕获到任意 IO/guard/中断失败时按逆序恢复原文件/symlink/mode、移除新建文件并清理新建空目录；回滚不完整以组合错误 fail-closed，成功后清理备份。
   - `apply_plan` 默认使用事务并在共享事务下与后续删除共同提交/回滚；`upgrade` 的 pack/模板写入、lock/targets 更新与删除处于同一事务，`--write-rejects` 中途失败也会回滚；该回滚覆盖可捕获异常（含 `KeyboardInterrupt`），不是进程被杀/断电的持久化崩溃日志。

@@ -108,7 +108,7 @@ agents-kit check --source 3rdparty/MediaServo/.agents \
 ## 场景 6：多 worktree 与嵌套项目
 
 - **worktree**：`agents-kit check --worktrees` 校验同仓库所有已注册 Git worktree 的生成层（JSON 返回逐 worktree 结果与扁平 findings），捕获 `ms_rtc` 中 `deck` 漏 `.mcp.json` 一类问题；`sync --worktrees` 逐个 worktree 顺序同步（可用 `--dry-run --diff` 预览）。记忆仍按现有方式提交，不引入锁服务。
-- **嵌套项目（MSRCS）**：`agents-kit check --nested` 保留轻量只读报告；显式多级协作使用 `.agents/workspace.json` 与 `agents-kit workspace validate/check/sync`（根拥有聚合生成层，子节点只读）。
+- **嵌套项目（MSRCS）**：`agents-kit check --nested` 保留轻量只读报告；显式多级协作使用 `.agents/workspace.json` 与 `agents-kit workspace init` / `workspace adopt --check/--write` / `validate/check/sync`（adopt 发现嵌套真实 `.agents/` 成员且不覆盖已有 manifest；根拥有聚合生成层，子节点只读）。
 
 ---
 

@@ -197,6 +197,188 @@ class WorkspaceTest(unittest.TestCase):
             self.assertIn("WORKSPACE_SHADOWED", [f["code"] for f in checked["findings"]])
             self.assertIn("deck", checked["memory"])
 
+    def test_workspace_init_dry_run_existing_and_validation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            proc = self.run_cli(["--repo", tmp, "workspace", "init"])
+            self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+            self.assertIn(".agents", proc.stderr)
+            os.makedirs(os.path.join(tmp, ".agents"))
+            proc = self.run_cli(["--repo", tmp, "workspace", "init", "--dry-run", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            data = json.loads(proc.stdout)
+            self.assertTrue(data["dry_run"])
+            self.assertEqual(data["manifest"], ".agents/workspace.json")
+            self.assertEqual(data["members"][0]["path"], ".")
+            self.assertEqual(data["written"], [".agents/workspace.json"])
+            manifest_path = os.path.join(tmp, ".agents", "workspace.json")
+            self.assertFalse(os.path.exists(manifest_path))
+            proc = self.run_cli(["--repo", tmp, "workspace", "init", "--dry-run"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertIn("would write .agents/workspace.json", proc.stdout)
+            self.assertIn("workspace manifest ready", proc.stdout)
+            proc = self.run_cli(["--repo", tmp, "workspace", "init", "--id", "main"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertIn("wrote .agents/workspace.json", proc.stdout)
+            manifest = self.read_json(manifest_path)
+            self.assertEqual(manifest["schema"], 1)
+            self.assertEqual(
+                manifest["members"],
+                [{"id": "main", "path": ".", "parent": None, "inherit": []}],
+            )
+            proc = self.run_cli(["--repo", tmp, "workspace", "validate", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertTrue(json.loads(proc.stdout)["valid"])
+            before = self.read_text(manifest_path)
+            proc = self.run_cli(["--repo", tmp, "workspace", "init"])
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("already exists", proc.stderr)
+            self.assertEqual(before, self.read_text(manifest_path))
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, ".agents"))
+            proc = self.run_cli(["--repo", tmp, "workspace", "init", "--id", "../bad"])
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("workspace member id is invalid", proc.stderr)
+            self.assertFalse(os.path.exists(os.path.join(tmp, ".agents", "workspace.json")))
+            proc = self.run_cli(["--lang", "zh-CN", "--repo", tmp, "workspace", "init", "--dry-run"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertIn("将写入 .agents/workspace.json", proc.stdout)
+            self.assertIn("工作区清单已就绪", proc.stdout)
+
+    def test_workspace_adopt_discovery_write_idempotent_and_options(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.init_root(tmp)
+            for rel in (
+                "3rdparty/MediaServo",
+                "3rdparty/MediaServo/deck",
+                "a/child",
+                "b/child",
+                ".cache/ignored",
+            ):
+                os.makedirs(os.path.join(tmp, *rel.split("/"), ".agents"), exist_ok=True)
+            self.write(
+                os.path.join(tmp, "3rdparty", "MediaServo", "deck"),
+                ".agents/rules/common/deck.md",
+                "# Deck Rule\n\nDeck-specific rule.\n",
+            )
+            manifest_path = os.path.join(tmp, ".agents", "workspace.json")
+            proc = self.run_cli(["--repo", tmp, "workspace", "adopt", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            data = json.loads(proc.stdout)
+            self.assertFalse(data["manifest_present"])
+            self.assertTrue(data["migratable"])
+            self.assertTrue(data["valid"])
+            self.assertEqual(data["would_write"], [".agents/workspace.json"])
+            self.assertEqual(data["written"], [])
+            by_path = {item["path"]: item for item in data["members"]}
+            self.assertEqual(
+                set(by_path.keys()),
+                {".", "3rdparty/MediaServo", "3rdparty/MediaServo/deck", "a/child", "b/child"},
+            )
+            root_id = by_path["."]["id"]
+            self.assertEqual(by_path["3rdparty/MediaServo"]["parent"], root_id)
+            self.assertEqual(
+                by_path["3rdparty/MediaServo/deck"]["parent"],
+                by_path["3rdparty/MediaServo"]["id"],
+            )
+            self.assertEqual(
+                by_path["3rdparty/MediaServo"]["inherit"],
+                ["mcp", "rules", "skills", "agents", "teams"],
+            )
+            self.assertEqual(
+                sorted([by_path["a/child"]["id"], by_path["b/child"]["id"]]),
+                ["child", "child-2"],
+            )
+            self.assertFalse(os.path.exists(manifest_path))
+
+            proc = self.run_cli(["--repo", tmp, "workspace", "adopt", "--write", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            data = json.loads(proc.stdout)
+            self.assertTrue(data["manifest_present"])
+            self.assertFalse(data["migratable"])
+            self.assertEqual(data["written"], [".agents/workspace.json"])
+            self.assertEqual(data["would_write"], [])
+            manifest = self.read_json(manifest_path)
+            self.assertEqual(manifest["schema"], 1)
+            self.assertEqual(len(manifest["members"]), 5)
+            self.assertEqual(manifest["members"][0]["inherit"], [])
+            proc = self.run_cli(["--repo", tmp, "workspace", "validate", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            validated = json.loads(proc.stdout)
+            self.assertTrue(validated["valid"])
+            self.assertEqual(validated["origins"].get("rules/common/deck.md"), "deck")
+            proc = self.run_cli(["--repo", tmp, "workspace", "list"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertIn("deck path=3rdparty/MediaServo/deck", proc.stdout)
+
+            before = self.read_text(manifest_path)
+            proc = self.run_cli(["--repo", tmp, "workspace", "adopt", "--write"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertIn("manifest: present (valid=yes)", proc.stdout)
+            self.assertIn("no workspace manifest changes", proc.stdout)
+            self.assertEqual(before, self.read_text(manifest_path))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            self.init_root(tmp)
+            os.makedirs(os.path.join(tmp, "child", ".agents"))
+            proc = self.run_cli(
+                ["--repo", tmp, "workspace", "adopt", "--inherit", "none", "--write", "--json"]
+            )
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            manifest = self.read_json(os.path.join(tmp, ".agents", "workspace.json"))
+            self.assertEqual(manifest["members"][1]["inherit"], [])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            self.init_root(tmp)
+            proc = self.run_cli(["--repo", tmp, "workspace", "adopt", "--inherit", "bogus"])
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("--inherit", proc.stderr)
+            proc = self.run_cli(["--repo", tmp, "workspace", "adopt", "--check", "--write"])
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("mutually exclusive", proc.stderr)
+            proc = self.run_cli(["--repo", tmp, "workspace", "adopt", "--id", "../bad"])
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("workspace member id is invalid", proc.stderr)
+
+            self.manifest(
+                tmp,
+                [
+                    {"id": "root", "path": ".", "parent": None, "inherit": []},
+                    {"id": "a", "path": "a", "parent": "b", "inherit": []},
+                    {"id": "b", "path": "b", "parent": "a", "inherit": []},
+                ],
+            )
+            os.makedirs(os.path.join(tmp, "a", ".agents"))
+            os.makedirs(os.path.join(tmp, "b", ".agents"))
+            before = self.read_text(os.path.join(tmp, ".agents", "workspace.json"))
+            proc = self.run_cli(["--repo", tmp, "workspace", "adopt", "--json"])
+            self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+            data = json.loads(proc.stdout)
+            self.assertTrue(data["manifest_present"])
+            self.assertFalse(data["valid"])
+            self.assertEqual(data["written"], [])
+            codes = [finding["code"] for finding in data["findings"]]
+            self.assertIn("WORKSPACE_CYCLE", codes)
+            proc = self.run_cli(["--repo", tmp, "workspace", "adopt", "--write"])
+            self.assertEqual(proc.returncode, 1)
+            self.assertEqual(before, self.read_text(os.path.join(tmp, ".agents", "workspace.json")))
+
+        with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as outside:
+            self.init_root(tmp)
+            child = os.path.join(tmp, "linked")
+            os.makedirs(child)
+            try:
+                os.symlink(outside, os.path.join(child, ".agents"))
+            except (OSError, NotImplementedError):
+                return
+            proc = self.run_cli(["--repo", tmp, "workspace", "adopt", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            data = json.loads(proc.stdout)
+            self.assertEqual([member["path"] for member in data["members"]], ["."])
+            self.assertTrue(
+                any(item["path"] == "linked/.agents" for item in data["skipped"]),
+                data["skipped"],
+            )
+
     def test_workspace_manifest_validation_and_cycle_fail_closed(self):
         with tempfile.TemporaryDirectory() as tmp:
             os.makedirs(os.path.join(tmp, ".agents"))

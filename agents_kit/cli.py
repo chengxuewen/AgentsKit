@@ -20,7 +20,14 @@ from .services.init import run_init
 from .services.mcp import collect_mcp_list, collect_mcp_status, set_mcp_enabled
 from .services.cache import install_cache
 from .services.packs import collect_pack_info, collect_packs_list, run_packs_install
-from .services.workspace import workspace_check, workspace_list, workspace_sync, workspace_validate
+from .services.workspace import (
+    workspace_adopt,
+    workspace_check,
+    workspace_init,
+    workspace_list,
+    workspace_sync,
+    workspace_validate,
+)
 from .services.status import collect_status
 from .services.stub import ServiceNotImplemented, not_implemented
 from .services.upgrade import ACTION_ORDER, apply_upgrade, plan_upgrade, write_upgrade_rejects
@@ -219,6 +226,16 @@ def build_parser(tr: Translator) -> argparse.ArgumentParser:
         _add_common(action, suppress=True, tr=tr, compact=True)
         return action
 
+    p_ws_init = add_ws_action("init", "workspace.action.init")
+    p_ws_init.add_argument("--id", dest="workspace_id", default=None, help=tr.t("arg.workspace_id"))
+    p_ws_init.add_argument("--dry-run", action="store_true", help=tr.t("arg.dry_run"))
+    p_ws_init.add_argument("--json", dest="as_json", action="store_true", help=tr.t("arg.json"))
+    p_ws_adopt = add_ws_action("adopt", "workspace.action.adopt")
+    p_ws_adopt.add_argument("--check", action="store_true", help=tr.t("arg.adopt_check"))
+    p_ws_adopt.add_argument("--write", action="store_true", help=tr.t("arg.adopt_write"))
+    p_ws_adopt.add_argument("--id", dest="workspace_id", default=None, help=tr.t("arg.workspace_id"))
+    p_ws_adopt.add_argument("--inherit", default=None, help=tr.t("arg.workspace_inherit"))
+    p_ws_adopt.add_argument("--json", dest="as_json", action="store_true", help=tr.t("arg.json"))
     p_ws_list = add_ws_action("list", "workspace.action.list")
     p_ws_list.add_argument("--json", dest="as_json", action="store_true", help=tr.t("arg.json"))
     p_ws_list.add_argument("--node", default=None, help=tr.t("arg.workspace_node"))
@@ -634,6 +651,86 @@ def main(argv: Optional[List[str]] = None) -> int:
             if action is None:
                 sys.stderr.write("agents-kit: %s\n" % tr.t("err.workspace_action_required"))
                 return 2
+            if action == "init":
+                data = workspace_init(
+                    repo,
+                    tr,
+                    root_id=getattr(args, "workspace_id", None),
+                    dry_run=bool(getattr(args, "dry_run", False)),
+                )
+                if args.as_json:
+                    _print_json(data)
+                else:
+                    for path in data.get("written") or []:
+                        key = "msg.would_write" if data.get("dry_run") else "msg.wrote"
+                        sys.stdout.write(tr.t(key, path=path) + "\n")
+                    sys.stdout.write(
+                        tr.t(
+                            "workspace.init_done",
+                            root=data.get("root_id", "-"),
+                            members=len(data.get("members") or []),
+                        )
+                        + "\n"
+                    )
+                return 0
+            if action == "adopt":
+                data = workspace_adopt(
+                    repo,
+                    tr,
+                    check=bool(getattr(args, "check", False)),
+                    write=bool(getattr(args, "write", False)),
+                    root_id=getattr(args, "workspace_id", None),
+                    inherit=getattr(args, "inherit", None),
+                )
+                if args.as_json:
+                    _print_json(data)
+                else:
+                    sys.stdout.write(tr.t("workspace.adopt_title", repo=data["repo"]) + "\n")
+                    if data.get("manifest_present"):
+                        sys.stdout.write(
+                            tr.t(
+                                "workspace.adopt_existing",
+                                value=tr.t("yes") if data.get("valid", True) else tr.t("no"),
+                            )
+                            + "\n"
+                        )
+                    else:
+                        sys.stdout.write(
+                            tr.t(
+                                "workspace.adopt_discovered",
+                                count=len(data.get("members") or []),
+                            )
+                            + "\n"
+                        )
+                        for member in data.get("members") or []:
+                            inherit_value = ",".join(member.get("inherit") or []) or "-"
+                            sys.stdout.write(
+                                "  %s path=%s parent=%s inherit=%s\n"
+                                % (
+                                    member.get("id"),
+                                    member.get("path"),
+                                    member.get("parent") or "-",
+                                    inherit_value,
+                                )
+                            )
+                    for item in data.get("skipped") or []:
+                        sys.stderr.write(
+                            "agents-kit: warning: %s\n"
+                            % tr.t(
+                                "workspace.adopt_skipped",
+                                path=item.get("path", ""),
+                                reason=item.get("reason", ""),
+                            )
+                        )
+                    for path in data.get("written") or []:
+                        sys.stdout.write(tr.t("msg.wrote", path=path) + "\n")
+                    for path in data.get("would_write") or []:
+                        sys.stdout.write(tr.t("msg.would_write", path=path) + "\n")
+                    if not data.get("written") and not data.get("would_write"):
+                        sys.stdout.write(tr.t("workspace.adopt_no_changes") + "\n")
+                    for line in _human_findings(data.get("findings") or [], tr):
+                        sys.stdout.write(line + "\n")
+                return 0 if data.get("valid", True) else 1
             if action == "list":
                 data = workspace_list(repo, tr, node_id=args.node)
                 if args.as_json:
