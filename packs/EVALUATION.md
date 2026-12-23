@@ -20,6 +20,15 @@ This document describes how to evaluate skills/agents/teams in this repository w
 4. Revise the description (trigger accuracy) or body (process/verification) one hypothesis at a time and re-run. Remove instructions that add noise or false triggers.
 5. For behavior changes, verify verification commands are run and the agent reports evidence rather than claiming success.
 
+## Periodic Curation Cadence
+
+Per ADR-0044, review the built-in preset library before each minor release (or at least quarterly):
+
+1. Run the offline gates (`python3 -m unittest discover -s tests`) and read the latest ecosystem-scan report.
+2. Review counts and overlap: skill triggers/descriptions, workflow `requires`, role/team references, duplicate or stale rules, and rules/skills that no profile uses.
+3. Prefer extending/merging existing entries or moving domain material to `packs/optional/`; remove low-value entries with an owner-approved ADR when removal is breaking. Keep the default core small and curated.
+4. Record notable additions/removals in `CHANGELOG.md`, [ROADMAP.md](../ROADMAP.md) and `.agents/memorys/backlog.md`; do not treat catalog growth as a success metric by itself.
+
 ## Budgets and Anti-Patterns
 
 - Skill descriptions are loaded for every available skill; keep them specific and concise (target ~200-350 chars, hard max 1024). Keep `SKILL.md` focused (well under 500 lines; current built-ins are much shorter).

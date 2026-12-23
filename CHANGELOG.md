@@ -4,6 +4,13 @@
 
 ## [Unreleased]
 
+### Added
+- Phase 2 治理、互操作、发布与测试提速批次（2026-12-23）：
+  - 范围治理：新增 [ADR-0044](docs/adr/0044-maintenance-mode-scope-governance.md)（及 zh-CN 镜像），将 `workspace`/事务日志/`recover`/`upgrade` 编排/`ecosystem-scan` 置于维护模式（bug/安全/正确性修复可做，新能力需 owner 批准 ADR，禁止 daemon/租约/控制平面漂移）；ADR 索引、docs/08、ROADMAP 同步；`packs/EVALUATION.md` 增加定期预设裁剪节奏。
+  - 宿主互操作：docs/14（中英文）新增 rulesync/Ruler/其他宿主桥接与导入指引，明确单一真源策略与 `adopt --from-mcp/--from-opencode`/`sync --force`/`sync --prune` 用法，以及 `init --with-root-docs` 配方。
+  - 发布自动化：新增 `scripts/release_notes.py` 从 `CHANGELOG.md` 提取指定版本发布说明；`.github/workflows/release.yml` 生成 `RELEASE_NOTES.md` 并用其创建/更新 GitHub Release；docs/05/06 明确 `SHA256SUMS` 完整性 vs 发布者真实性、签名/attestation/provenance 与远程 packs 作为 owner 决策评估。
+  - 测试反馈提速：新增 `scripts/run_tests.py`（按测试模块并行运行，`--jobs N`，默认 `min(8, cpu_count)`），接入 `scripts/verify.sh|.cmd`、`.githooks/pre-commit`、CI 与 release workflow；全量 same-modules 结果不变，本地完整测试从约 388s 降至约 204s（6 jobs），`unittest discover -s tests` 仍可用；新增 `tests/test_release_notes.py`（总计 230 tests）。
+
 ### Changed
 - 架构重构与 onboarding 批次（2026-12-23，Phase 1 边界/契约/模块化）：
   - 基础层与模块拆分：新增 `agents_kit/layout.py`（`PathContext` dataclass + `resolve_path_context`/`path_within`）与 `agents_kit/fsutil.py`（`sha256_bytes`/`read_bytes_or_none`），消除重复 helper；`pack_health` 与只读 pack 目录/来源解析迁入 `agents_kit/pack_catalog.py`；`mcp.py` 拆为 `mcp/{constants,catalog,config,resolve,render,launcher,migrate}.py` + 门面；`services/workspace.py` 拆为 `services/workspace/{common,check,sync,bootstrap,upgrade,memory}.py` + 门面；`services/packs.py` 拆为 `services/packs/{lock,install}.py` + 门面；`cli.py` 拆为 `cli/{parser,emit,dispatch}.py` + 门面（公开导入保持兼容）；新增 AST import-boundary 测试与 workspace 仅使用公开 upgrade planner API 测试（`tests/test_boundaries.py`）。

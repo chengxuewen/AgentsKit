@@ -25,7 +25,7 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - name: Full test suite
-        run: python -m unittest discover -s tests
+        run: python scripts/run_tests.py
       - name: AgentsKit self-governance check
         run: python -m agents_kit --repo . check --json
       - name: Documentation relative links

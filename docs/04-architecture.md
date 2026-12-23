@@ -90,10 +90,10 @@ AgentsKit/
   .githooks/              commit-msg (commit-lint) and pre-commit local gates
   .commitlint.json        Commit-lint policy
   tests/
-    test_cli.py test_model_guard.py test_mcp.py test_commit_lint.py test_presets.py test_governance_gates.py test_packaging.py test_packs_adapters.py test_workspace.py test_transaction_journal.py test_frontmatter.py test_memory_cache.py test_memory_integration.py test_ecosystem_scan.py test_boundaries.py test_json_contracts.py test_desired_parity.py test_security_hardening.py test_mcp_migration.py
+    test_cli.py test_model_guard.py test_mcp.py test_commit_lint.py test_presets.py test_governance_gates.py test_packaging.py test_packs_adapters.py test_workspace.py test_transaction_journal.py test_frontmatter.py test_memory_cache.py test_memory_integration.py test_ecosystem_scan.py test_boundaries.py test_json_contracts.py test_desired_parity.py test_security_hardening.py test_mcp_migration.py test_release_notes.py
   scripts/
     agents-kit(.sh)  agents-kit.cmd  verify.sh|.cmd  build-release.sh|.cmd
-    build_release.py  dev.py  commit-lint.py  install-hooks.sh|.cmd  check-doc-links.py
+    build_release.py  release_notes.py  run_tests.py  dev.py  commit-lint.py  install-hooks.sh|.cmd  check-doc-links.py
     ecosystem_scan.py  ecosystem-scan.sh|.cmd   deterministic stdlib external-repo scan tooling (thin entrypoint + wrappers; report only; no fetched-code execution)
     ecosystem_scanner/                        stdlib scan modules: constants/common/scanner/report/cli
     agents/memory-cache.py            optional standalone FTS5 hot-cache sidecar (repo tooling; template asset materialized only for sqlite-fts5)

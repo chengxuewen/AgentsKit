@@ -182,6 +182,19 @@ python3 -m agents_kit --lang zh-CN --help
 
 ---
 
+### 与 rulesync、Ruler 及其他宿主协作
+
+AgentsKit 保持 `.agents/` 为唯一真源，并有意识地不追求通用原生宿主覆盖（ADR-0044）。推荐协作方式：
+
+1. **其他工具输出中已有 MCP 条目：** 用 `agents-kit adopt --from-mcp --write`（根 `.mcp.json`）或 `agents-kit adopt --from-opencode --write`（OpenCode 配置）显式导入并检查生成的 `.agents/mcp.json`；仅当你确实要覆盖未登记条目时才用 `sync --force`。导入绝不读取 `.agents/mcp.local.json`。
+2. **仓库已在使用 rulesync / Ruler：** 选定唯一真源。推荐保留 `.agents/`（与 AgentsKit `targets.json`）为真源，把 rulesync/Ruler 输出视为下游消费者（例如导出 `.agents/rules/`、`.agents/skills/`、`.opencode/agents/`），或者一次性迁移后只提交一个真源。不要让两个工具同时声称拥有同一批生成文件。
+3. **尚未支持的宿主：** 不要临时硬加原生 adapter。使用现有适配器（OpenCode/project MCP/CodeBuddy/Qoder）、在 `agents-kit sync` 之外运行的项目自有小导出脚本，或提交 owner 批准的 adapter ADR。kit 未管理的生成文件保持非托管；不要创建第二套隐藏配置树。
+4. **切换工具后的清理：** 主动移除旧工具文件，并运行 `agents-kit sync --prune`/`check --json` 验证陈旧 kit 产物已清理且规范树保持一致。
+
+### 使用 init 生成根文档
+
+`agents-kit init --with-root-docs` 基于 kit 模板创建带生成标记区域的最小根 `AGENTS.md`；已存在则拒绝覆盖。随后运行 `agents-kit sync` 填充技能索引与记忆 router。不带该参数时，根文档仅在已含标记配对（或启用记忆后端）时才会更新。
+
 ## 故障排查
 
 | 现象 | 原因 / 处理 |

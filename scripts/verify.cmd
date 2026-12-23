@@ -35,5 +35,5 @@ if defined PYTHONPATH (
 if errorlevel 1 exit /b %ERRORLEVEL%
 %PY_CMD% "%ROOT%\scripts\check-doc-links.py"
 if errorlevel 1 exit /b %ERRORLEVEL%
-%PY_CMD% -m unittest discover -s tests
+%PY_CMD% "%ROOT%\scripts\run_tests.py"
 exit /b %ERRORLEVEL%

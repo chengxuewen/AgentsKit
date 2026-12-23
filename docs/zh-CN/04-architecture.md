@@ -88,10 +88,10 @@ AgentsKit/
   .githooks/              commit-msg（commit-lint）与 pre-commit 本地门禁
   .commitlint.json        提交 lint 策略
   tests/
-    test_cli.py test_model_guard.py test_mcp.py test_commit_lint.py test_presets.py test_governance_gates.py test_packaging.py test_packs_adapters.py test_workspace.py test_transaction_journal.py test_frontmatter.py test_memory_cache.py test_memory_integration.py test_ecosystem_scan.py test_boundaries.py test_json_contracts.py test_desired_parity.py test_security_hardening.py test_mcp_migration.py
+    test_cli.py test_model_guard.py test_mcp.py test_commit_lint.py test_presets.py test_governance_gates.py test_packaging.py test_packs_adapters.py test_workspace.py test_transaction_journal.py test_frontmatter.py test_memory_cache.py test_memory_integration.py test_ecosystem_scan.py test_boundaries.py test_json_contracts.py test_desired_parity.py test_security_hardening.py test_mcp_migration.py test_release_notes.py
   scripts/
     agents-kit(.sh)  agents-kit.cmd  verify.sh|.cmd  build-release.sh|.cmd
-    build_release.py  dev.py  commit-lint.py  install-hooks.sh|.cmd  check-doc-links.py
+    build_release.py  release_notes.py  run_tests.py  dev.py  commit-lint.py  install-hooks.sh|.cmd  check-doc-links.py
     ecosystem_scan.py  ecosystem-scan.sh|.cmd   确定性标准库外部仓库扫描工具（薄入口 + 包装；仅报告；不执行抓取代码）
     ecosystem_scanner/                        标准库扫描模块：constants/common/scanner/report/cli
     agents/memory-cache.py            可选独立 FTS5 热缓存 sidecar（仓库工具；模板资产仅 sqlite-fts5 时物化）

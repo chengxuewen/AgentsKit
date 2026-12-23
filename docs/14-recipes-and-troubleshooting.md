@@ -182,6 +182,19 @@ Default is English; resolution order is `--lang` > `AGENTS_KIT_LANG` > `en`. JSO
 
 ---
 
+### Interop with rulesync, Ruler and Other Hosts
+
+AgentsKit keeps `.agents/` as the single source of truth and intentionally does not chase universal native host coverage (ADR-0044). Recommended interop patterns:
+
+1. **Existing MCP entries in another tool's output:** import explicitly with `agents-kit adopt --from-mcp --write` (root `.mcp.json`) or `agents-kit adopt --from-opencode --write` (OpenCode config) and review the resulting `.agents/mcp.json`; use `sync --force` only when you intentionally overwrite unmanaged entries. Import never reads `.agents/mcp.local.json`.
+2. **rulesync / Ruler already used in the repo:** choose one canonical source. Preferred: keep `.agents/` (and AgentsKit `targets.json`) canonical and treat rulesync/Ruler output as downstream consumers of the exported rules/skills/agents (for example `.agents/rules/`, `.agents/skills/`, `.opencode/agents/`), or migrate once and keep only one source committed. Do not let two tools both claim ownership of the same generated files.
+3. **Unsupported host:** do not add a native adapter ad hoc. Use the existing adapters (OpenCode/project MCP/CodeBuddy/Qoder), a small project-owned export script invoked outside `agents-kit sync`, or document an owner-approved adapter ADR. Generated files outside kit-managed outputs stay unmanaged; never create a second hidden config tree.
+4. **Cleanup after switching tools:** remove tool-specific legacy files deliberately and run `agents-kit sync --prune`/`check --json` to verify stale kit outputs are gone and the canonical tree stays clean.
+
+### Using init with root documents
+
+`agents-kit init --with-root-docs` creates a minimal root `AGENTS.md` from the kit template with generated marker regions; it refuses to overwrite an existing file. Run `agents-kit sync` afterwards to populate the skill index and memory router. Without the flag, root docs are only updated when they already contain marker pairs (or when a memory backend is active).
+
 ## Troubleshooting
 
 | Symptom | Cause / Fix |

@@ -21,4 +21,4 @@ fi
 export PYTHONPATH="$ROOT${PYTHONPATH:+:$PYTHONPATH}"
 "$PYTHON" -m agents_kit --repo "$ROOT" check --json
 "$PYTHON" "$ROOT/scripts/check-doc-links.py"
-"$PYTHON" -m unittest discover -s tests
+"$PYTHON" "$ROOT/scripts/run_tests.py"

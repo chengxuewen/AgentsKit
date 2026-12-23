@@ -43,7 +43,7 @@ jobs:
           AGENTS_KIT_FORBID_DEV: "1"
           PYTHONIOENCODING: "utf-8"
         run: |
-          python -m unittest discover -s tests
+          python scripts/run_tests.py
           python -m agents_kit --repo . check --json
           python scripts/check-doc-links.py
       - name: Build release artifacts
@@ -69,9 +69,16 @@ jobs:
               handle.write("\n".join(lines) + "\n")
           print("\n".join(lines))
           PY
+      - name: Generate release notes from CHANGELOG
+        run: |
+          python scripts/release_notes.py --version "${TAG#v}" --output RELEASE_NOTES.md
       - name: Publish GitHub Release artifacts
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "AgentsKit $TAG" --generate-notes
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --notes-file RELEASE_NOTES.md
+          else
+            gh release create "$TAG" --title "AgentsKit $TAG" --notes-file RELEASE_NOTES.md
+          fi
           gh release upload "$TAG" dist/* --clobber

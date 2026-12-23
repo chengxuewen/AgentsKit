@@ -30,4 +30,4 @@
 
 ## 决策记录索引
 
-完整 ADR 索引、状态与修订说明见 [adr/README.md](adr/README.md)（ADR-0001 至 ADR-0043）。
+完整 ADR 索引、状态与修订说明见 [adr/README.md](adr/README.md)（ADR-0001 至 ADR-0044）。

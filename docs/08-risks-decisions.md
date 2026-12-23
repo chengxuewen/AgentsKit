@@ -30,4 +30,4 @@ English | [简体中文](zh-CN/08-risks-decisions.md)
 
 ## Decision Record Index
 
-See [adr/README.md](adr/README.md) for the authoritative ADR index with statuses and amendment notes (ADR-0001 through ADR-0043).
+See [adr/README.md](adr/README.md) for the authoritative ADR index with statuses and amendment notes (ADR-0001 through ADR-0044).
