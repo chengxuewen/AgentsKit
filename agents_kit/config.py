@@ -10,11 +10,16 @@ from typing import Any, Dict, List, Optional, Tuple
 from . import LOCK_SCHEMA, PROTOCOL_SCHEMA
 from .memory import parse_memory_config
 from .model import (
+    DEFAULT_MAX_CHUNK_ENTRIES,
+    DEFAULT_MAX_FILE_BYTES,
+    DEFAULT_MAX_STATUS_BYTES,
     DEFAULT_ROOT_DOC_MARKERS,
+    MEMORY_LINT_PROFILES,
     ROLE_FIELD_POLICIES,
     ROOT_DOC_ROLES,
     ROOT_DOC_SKILLS_SUMMARIES,
     LockFile,
+    MemoryLintSpec,
     MemorySpec,
     ProjectConfig,
     RoleFieldsSpec,
@@ -214,6 +219,54 @@ def _parse_role_fields(raw: Any, present: bool = False) -> RoleFieldsSpec:
     return RoleFieldsSpec(policy=policy)
 
 
+def _positive_int_field(raw: Dict[str, Any], key: str, default: int) -> int:
+    if key not in raw:
+        return default
+    value = raw.get(key)
+    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+        raise ConfigError("targets memory_lint %s must be a positive integer" % key)
+    return value
+
+
+def _parse_memory_lint(raw: Any, present: bool = False) -> MemoryLintSpec:
+    if not present:
+        return MemoryLintSpec()
+    if not isinstance(raw, dict):
+        raise ConfigError("targets memory_lint must be an object")
+    allowed = {
+        "profile", "allow_ids", "evidence_lint",
+        "max_status_bytes", "max_file_bytes", "max_chunk_entries",
+    }
+    unknown = sorted(set(raw.keys()) - allowed)
+    if unknown:
+        raise ConfigError("targets memory_lint has unknown field(s): %s" % ", ".join(unknown))
+    profile = raw.get("profile", "off")
+    if not isinstance(profile, str) or profile not in MEMORY_LINT_PROFILES:
+        raise ConfigError(
+            "targets memory_lint profile must be one of: %s" % ", ".join(MEMORY_LINT_PROFILES)
+        )
+    allow_ids = []
+    if "allow_ids" in raw:
+        value = raw.get("allow_ids")
+        if not isinstance(value, list) or not all(isinstance(item, str) and item.strip() for item in value):
+            raise ConfigError("targets memory_lint allow_ids must be a list of non-empty strings")
+        allow_ids = [item.strip() for item in value]
+    evidence_lint = False
+    if "evidence_lint" in raw:
+        value = raw.get("evidence_lint")
+        if not isinstance(value, bool):
+            raise ConfigError("targets memory_lint evidence_lint must be a boolean")
+        evidence_lint = value
+    return MemoryLintSpec(
+        profile=profile,
+        allow_ids=allow_ids,
+        evidence_lint=evidence_lint,
+        max_status_bytes=_positive_int_field(raw, "max_status_bytes", DEFAULT_MAX_STATUS_BYTES),
+        max_file_bytes=_positive_int_field(raw, "max_file_bytes", DEFAULT_MAX_FILE_BYTES),
+        max_chunk_entries=_positive_int_field(raw, "max_chunk_entries", DEFAULT_MAX_CHUNK_ENTRIES),
+    )
+
+
 def find_targets_path(repo: str) -> Optional[str]:
     """Return the first existing targets file, preferring the canonical path."""
     for rel in LEGACY_TARGETS_RELS:
@@ -251,6 +304,7 @@ def load_targets_from_path(path: str) -> Tuple[ProjectConfig, str, bool]:
             raise ConfigError(str(exc))
     root_docs = _parse_root_docs(data.get("root_docs"), present="root_docs" in data)
     role_fields = _parse_role_fields(data.get("role_fields"), present="role_fields" in data)
+    memory_lint = _parse_memory_lint(data.get("memory_lint"), present="memory_lint" in data)
     config = ProjectConfig(
         schema=schema,
         kit_version=str(data.get("kit_version", "")),
@@ -262,6 +316,7 @@ def load_targets_from_path(path: str) -> Tuple[ProjectConfig, str, bool]:
         memory=memory,
         root_docs=root_docs,
         role_fields=role_fields,
+        memory_lint=memory_lint,
         raw=data,
     )
     return config, path, legacy

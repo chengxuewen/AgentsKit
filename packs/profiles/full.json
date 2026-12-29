@@ -116,6 +116,7 @@
     "memorys/backlog",
     "memorys/conventions",
     "memorys/decisions",
+    "memorys/history-archive",
     "memorys/pitfalls",
     "memorys/status",
     "skills/codebase-design",

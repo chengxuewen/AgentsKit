@@ -16,6 +16,32 @@ DEFAULT_ROOT_DOC_MARKERS = {
 }
 ROOT_DOC_SKILLS_SUMMARIES = ("full", "compact")
 ROLE_FIELD_POLICIES = ("warn", "preserve", "strict", "off")
+MEMORY_LINT_PROFILES = ("off", "structured")
+DEFAULT_MAX_STATUS_BYTES = 8000
+DEFAULT_MAX_FILE_BYTES = 262144
+DEFAULT_MAX_CHUNK_ENTRIES = 64
+
+
+@dataclass
+class MemoryLintSpec:
+    """Optional structured memory lint configuration."""
+
+    profile: str = "off"
+    allow_ids: List[str] = field(default_factory=list)
+    evidence_lint: bool = False
+    max_status_bytes: int = DEFAULT_MAX_STATUS_BYTES
+    max_file_bytes: int = DEFAULT_MAX_FILE_BYTES
+    max_chunk_entries: int = DEFAULT_MAX_CHUNK_ENTRIES
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "profile": self.profile,
+            "allow_ids": list(self.allow_ids),
+            "evidence_lint": self.evidence_lint,
+            "max_status_bytes": self.max_status_bytes,
+            "max_file_bytes": self.max_file_bytes,
+            "max_chunk_entries": self.max_chunk_entries,
+        }
 
 
 @dataclass
@@ -109,6 +135,7 @@ class ProjectConfig:
     memory: MemorySpec = field(default_factory=MemorySpec)
     root_docs: RootDocsSpec = field(default_factory=RootDocsSpec)
     role_fields: RoleFieldsSpec = field(default_factory=RoleFieldsSpec)
+    memory_lint: MemoryLintSpec = field(default_factory=MemoryLintSpec)
     raw: Dict[str, Any] = field(default_factory=dict)
 
     def enabled_hosts(self) -> List[TargetSpec]:

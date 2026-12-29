@@ -18,7 +18,7 @@ Built-in AgentsKit preset catalog/distribution layer: thin metadata (`index.json
 packs/                       thin catalog/distribution metadata (no content duplication)
   targets/default.json       default host declarations (schema 3)
   mcp/servers.json           schema 2 built-in MCP pin catalog (4 servers)
-  memorys/                   memory templates (status/conventions/decisions/pitfalls/backlog)
+  memorys/                   memory templates (status/conventions/decisions/pitfalls/backlog/history-archive)
   index.json                 machine-readable catalog (logical paths resolved to .agents/ in checkout)
   profiles/                  selection profiles: minimal/standard/product-delivery/frontend/backend-security/full
   optional/                  namespace and policy for non-default domain/third-party packs
@@ -59,7 +59,7 @@ Role cards declare `mode`, `read_only`, `tools`, `skills` and `model`, plus stru
 
 ### Memory Templates (`packs/memorys/`)
 
-`status.md`, `conventions.md`, `decisions.md`, `pitfalls.md`, `backlog.md` with consistent ID/evidence formats. Markdown is the single canonical source; AgentsKit embeds no storage engine, locks or leases; external memory backends are optional user-installed MCP tools selected through `targets.json.memory` (ADR-0027).
+`status.md`, `conventions.md`, `decisions.md`, `pitfalls.md`, `backlog.md`, `history-archive.md` with consistent ID/evidence formats; optional `memory_lint.profile=structured` validates structured IDs/chunks/index/citations/size/evidence/digest (ADR-0052). Markdown is the single canonical source; AgentsKit embeds no storage engine, locks or leases; external memory backends are optional user-installed MCP tools selected through `targets.json.memory` (ADR-0027).
 
 ### Index, Profiles, Optional Packs and Evaluation
 

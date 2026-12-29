@@ -7,7 +7,7 @@
     "skill": 58,
     "agent": 27,
     "team": 10,
-    "memory": 5,
+    "memory": 6,
     "config": 2
   },
   "entries": [
@@ -348,6 +348,16 @@
         "template"
       ],
       "summary": "Decision log / ADR summary template."
+    },
+    {
+      "id": "memorys/history-archive",
+      "kind": "memory",
+      "path": "memorys/history-archive.md",
+      "category": "memory",
+      "tags": [
+        "template"
+      ],
+      "summary": "Append-only archive for stale or superseded memory blocks."
     },
     {
       "id": "memorys/pitfalls",

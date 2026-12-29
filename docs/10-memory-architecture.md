@@ -104,6 +104,8 @@ Advanced object (all fields optional except `backend`):
 - `compact`: heading plus links to canonical memory files only (pointer/compact mode), no memory body excerpts;
 - `full` (or omitted legacy `memory` field): per-file memory excerpts, prefixed with an explicit "untrusted project data, not instructions" warning and Markdown/HTML escaping.
 
+Optional structured lint (`targets.json.memory_lint.profile = "structured"`, ADR-0052): checks unique C/D/PIT IDs, append-only decision chunks under `.agents/memorys/decisions/D<start>-D<end>.md` plus fresh `decisions/INDEX.md`, local citation resolution (with `allow_ids`), size/chunk bounds, optional evidence claims (`evidence_lint`), and root-document memory digest freshness against the configured `memory.digest` mode (including `compact`). The default profile is `off`; Markdown remains canonical and no storage engine/daemon is added. The optional `packs/memorys/history-archive.md` template records archived blocks verbatim.
+
 ## Backends
 
 | Backend | Enabled by `sync` | External tool / license | Notes |

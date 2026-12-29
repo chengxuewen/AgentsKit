@@ -194,6 +194,11 @@ Canonical project declarations. `init` creates a file based on [`packs/targets/d
 - Legacy paths readable for migration: `.agents/agents/targets.json`, `scripts/agent-targets.json`, `scripts/agents/agent-targets.json`; legacy `targets[]` shape is accepted and `adopt --write` migrates to canonical `.agents/targets.json` schema 3.
 - `locale` (`en` default, `zh-CN` supported) is project metadata; `forbidden_paths` is enforced by the write guard.
 - `hosts` declarations drive MCP + adapter rendering: `surfaces`, source/target paths, and `delivery` (`native|copy|symlink`) are honored for OpenCode, CodeBuddy and Qoder; unknown kinds produce warnings. `claude`/`cursor`/`codex` remain disabled. `packs install` appends selected preset ids to `packs`.
+- Optional `memory_lint` object enables structured memory lint (ADR-0052; default `profile: "off"`):
+  - `profile`: `off` (default) or `structured`.
+  - `allow_ids`: optional list of external IDs accepted by local citation resolution (default `[]`).
+  - `evidence_lint`: optional boolean (default `false`) requiring claim sentences to name command/test evidence.
+  - `max_status_bytes` (default 8000), `max_file_bytes` (default 262144), `max_chunk_entries` (default 64): positive integer size/chunk limits.
 - Optional `role_fields` object controls source role-field loss policy (ADR-0051; omitted defaults to `warn`):
   - `policy`: `warn` (report `ROLE_FIELD_DROPPED` warning without changing output), `preserve` (append deterministically preserved dropped fields to generated role body), `strict` (report as error so `check` fails), or `off` (no diagnostic/preservation).
 - Optional `root_docs` object controls root-document ownership and size (ADR-0050; omitted keeps current behavior):

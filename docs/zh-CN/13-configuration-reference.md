@@ -194,6 +194,11 @@ OpenCode 对应条目：stdio/local 使用 `command` 数组，环境变量键名
 - 兼容读取旧位置用于迁移：`.agents/agents/targets.json`、`scripts/agent-targets.json`、`scripts/agents/agent-targets.json`；旧 `targets[]` 形态被接受，`adopt --write` 迁移到规范 `.agents/targets.json` schema 3。
 - `locale`（默认 `en`，支持 `zh-CN`）为项目元数据；`forbidden_paths` 由写入 guard 强制执行。
 - `hosts` 声明确实驱动 MCP + adapter 渲染：`surfaces`、源/目标路径与 `delivery`（`native|copy|symlink`）对 OpenCode、CodeBuddy、Qoder 生效；未知 kind 给 warning。`claude`/`cursor`/`codex` 仍禁用。`packs install` 会把所选预设 id 追加到 `packs`。
+- 可选 `memory_lint` 对象启用结构化记忆检查（ADR-0052；默认 `profile: "off"`）：
+  - `profile`：`off`（默认）或 `structured`。
+  - `allow_ids`：本地引用解析接受的外部 ID 可选列表（默认 `[]`）。
+  - `evidence_lint`：可选布尔值（默认 `false`），要求声明句写明命令/测试证据。
+  - `max_status_bytes`（默认 8000）、`max_file_bytes`（默认 262144）、`max_chunk_entries`（默认 64）：正整数值/分块上限。
 - 可选 `role_fields` 对象控制源角色字段丢失策略（ADR-0051；省略默认 `warn`）：
   - `policy`：`warn`（报告 `ROLE_FIELD_DROPPED` warning，不改变输出）、`preserve`（把保留的丢弃字段确定性追加到生成角色正文）、`strict`（提升为 error 使 `check` 失败）或 `off`（不诊断不保留）。
 - 可选 `root_docs` 对象控制根文档所有权与大小（ADR-0050；省略保持当前行为）：

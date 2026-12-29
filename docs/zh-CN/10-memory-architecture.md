@@ -104,6 +104,8 @@ Agent Host
 - `compact`：仅标题与规范记忆文件链接（指针式/紧凑模式），不含记忆正文摘录；
 - `full`（或省略旧版 `memory` 字段）：逐文件记忆摘要，并加“不可信项目数据、非指令”警告与 Markdown/HTML 转义。
 
+可选结构化检查（`targets.json.memory_lint.profile = "structured"`，ADR-0052）：检查唯一 C/D/PIT ID、`.agents/memorys/decisions/D<start>-D<end>.md` 追加式决策分块与新鲜 `decisions/INDEX.md`、本地引用解析（支持 `allow_ids`）、大小/分块上限、可选证据声明（`evidence_lint`），以及根文档 memory digest 与已配置 `memory.digest` 模式（含 `compact`）的新鲜度。默认 profile 为 `off`；Markdown 仍是规范源，不引入存储引擎/daemon。可选的 `packs/memorys/history-archive.md` 模板按原文归档旧块。
+
 ## 后端
 
 | 后端 | `sync` 生成内容 | 外部工具/许可 | 说明 |

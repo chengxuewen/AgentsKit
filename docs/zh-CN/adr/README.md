@@ -52,4 +52,5 @@
 | [0046](0046-mcp-guidance-and-usage-audit.md) | Accepted（计划裁决；2026-12-29 已实现；host e2e 已接受；rollout 基线已采集，trial 待完成） | MCP 指引 router 第三 marker `agents-mcp`、确定性 eligibility/stamp、独立只读 SQLite 使用审计与隐私/快照契约及隔离宿主 e2e 签核；核心门禁不读取宿主会话、不新增 daemon/网关 |
 | [0050](0050-root-document-ownership-and-budget.md) | Accepted（2026-12-29；实现进行中） | 可选 `root_docs` 所有权/自定义 marker/预算与紧凑技能摘要/指针式记忆摘要；缺省配置保持现有输出；不新增引擎/命令树 |
 | [0051](0051-role-field-capability-and-loss-policy.md) | Accepted（2026-12-29；实现进行中） | 按宿主角色字段能力元数据与可选 `role_fields.policy`（默认 `warn`/`preserve`/`strict`/`off`）用于丢字段诊断/保留 |
+| [0052](0052-optional-structured-memory-lint.md) | Accepted（2026-12-29；实现进行中） | 可选结构化记忆模板（`history-archive`）与 `memory_lint` profile 检查（ID、分块/索引、引用、大小、证据、摘要），不引入引擎/daemon |
 新增 ADR 使用 `NNNN-title.md`，包含：状态、背景、决策、后果。

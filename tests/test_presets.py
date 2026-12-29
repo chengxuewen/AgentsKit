@@ -124,7 +124,7 @@ EXPECTED_TEAMS = [
     "ui-design-team", "architecture-review-team", "migration-team",
     "incident-postmortem-team",
 ]
-MEMORY_FILES = ["status.md", "conventions.md", "decisions.md", "pitfalls.md", "backlog.md"]
+MEMORY_FILES = ["status.md", "conventions.md", "decisions.md", "pitfalls.md", "backlog.md", "history-archive.md"]
 EXPECTED_PROFILES = ["minimal", "standard", "product-delivery", "frontend", "backend-security", "full"]
 PIPELINE_SKILLS = [
     "spec-driven-development",

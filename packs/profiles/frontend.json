@@ -42,6 +42,7 @@
     "memorys/backlog",
     "memorys/conventions",
     "memorys/decisions",
+    "memorys/history-archive",
     "memorys/pitfalls",
     "memorys/status",
     "skills/source-driven-development",
