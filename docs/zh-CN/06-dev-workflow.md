@@ -63,11 +63,11 @@ git -C /tmp/proj-test diff
 
 ```bash
 rsync -a --delete --exclude .git --exclude __pycache__ \
-  ./ 10.144.0.18-MSRTC-Ubuntu20-esxi:/tmp/AgentsKit-dev/
-ssh 10.144.0.18-MSRTC-Ubuntu20-esxi \
-  'cd /home/maxsense/Documents/ms_rtc && \
+  ./ dev-host:/tmp/AgentsKit-dev/
+ssh dev-host \
+  'cd /srv/project && \
    PYTHONPATH=/tmp/AgentsKit-dev python3 -m agents_kit \
-     --repo /home/maxsense/Documents/ms_rtc check --json'
+     --repo /srv/project check --json'
 ```
 
 或用分支/tag + `uvx --from git+...@<commit>`；后续可提供 `scripts/dev.py remote`。

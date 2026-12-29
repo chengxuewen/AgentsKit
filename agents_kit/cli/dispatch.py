@@ -32,7 +32,6 @@ from ..services.workspace import (
     write_workspace_upgrade_rejects,
 )
 from ..services.status import collect_status
-from ..services.stub import ServiceNotImplemented, not_implemented
 from ..services.upgrade import apply_upgrade, plan_upgrade, write_upgrade_rejects
 from ..services.sync import run_sync
 from ..transaction import recover_transaction
@@ -772,11 +771,8 @@ def _cmd_dev(args, tr) -> int:
             sys.stdout.write(tr.t("dev.cache_present", name=name, destination=data["destination"]) + "\n")
         sys.stdout.write(tr.t("dev.cache_hint") + "\n")
         return 0
-    try:
-        not_implemented("dev")
-    except ServiceNotImplemented:
-        sys.stderr.write("agents-kit: %s\n" % tr.t("err.not_implemented", command="dev"))
-        return 2
+    sys.stderr.write("agents-kit: %s\n" % tr.t("err.dev_action_required"))
+    return 2
 
 
 def _cmd_recover(args, repo, tr) -> int:

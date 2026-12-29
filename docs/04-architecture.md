@@ -68,7 +68,7 @@ AgentsKit/
       base.py            Finding/Gate base
       drift.py skills.py rules.py memory.py mcp.py nested.py
     services/
-      init.py adopt.py sync.py check.py status.py doctor.py mcp.py cache.py stub.py
+      init.py adopt.py sync.py check.py status.py doctor.py mcp.py cache.py
       packs/
         __init__.py lock.py install.py
       workspace/

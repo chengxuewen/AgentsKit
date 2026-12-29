@@ -14,6 +14,10 @@ on:
 permissions:
   contents: write
 
+env:
+  AGENTS_KIT_FORBID_DEV: "1"
+  PYTHONIOENCODING: "utf-8"
+
 jobs:
   release:
     name: Verify and publish release artifacts
@@ -39,16 +43,11 @@ jobs:
           print("release tag/version:", tag)
           PY
       - name: Full verification
-        env:
-          AGENTS_KIT_FORBID_DEV: "1"
-          PYTHONIOENCODING: "utf-8"
         run: |
           python scripts/run_tests.py
           python -m agents_kit --repo . check --json
           python scripts/check-doc-links.py
       - name: Build release artifacts
-        env:
-          AGENTS_KIT_FORBID_DEV: "1"
         run: |
           VERSION=$(python -c "import agents_kit; print(agents_kit.__version__)")
           python scripts/build_release.py --version "$VERSION" --out dist

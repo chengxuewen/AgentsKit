@@ -346,15 +346,15 @@ class CliTest(unittest.TestCase):
             self.assertEqual(human.stdout.count("worktree:"), 2)
             self.assertIn("MCP_PIXI_MANIFEST_MISSING", human.stdout)
 
-    def test_adopt_conflict_and_placeholder_commands_exit_2(self):
+    def test_adopt_conflict_and_dev_usage_exit_2(self):
         with tempfile.TemporaryDirectory() as tmp:
             proc = self.run_cli(["--repo", tmp, "adopt", "--check", "--write"])
             self.assertEqual(proc.returncode, 2)
             self.assertIn("mutually exclusive", proc.stderr)
-            for args in (["--repo", tmp, "dev"],):
+            for args in (["--repo", tmp, "dev"], ["--lang", "zh-CN", "--repo", tmp, "dev"]):
                 proc = self.run_cli(args)
                 self.assertEqual(proc.returncode, 2, args)
-                self.assertIn("not implemented", proc.stderr.lower())
+                self.assertIn("install-cache", proc.stderr)
             proc = self.run_cli(["--repo", tmp, "upgrade"])
             self.assertEqual(proc.returncode, 2)
             self.assertIn("targets.json", proc.stderr)
