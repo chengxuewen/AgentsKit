@@ -194,6 +194,11 @@ Canonical project declarations. `init` creates a file based on [`packs/targets/d
 - Legacy paths readable for migration: `.agents/agents/targets.json`, `scripts/agent-targets.json`, `scripts/agents/agent-targets.json`; legacy `targets[]` shape is accepted and `adopt --write` migrates to canonical `.agents/targets.json` schema 3.
 - `locale` (`en` default, `zh-CN` supported) is project metadata; `forbidden_paths` is enforced by the write guard.
 - `hosts` declarations drive MCP + adapter rendering: `surfaces`, source/target paths, and `delivery` (`native|copy|symlink`) are honored for OpenCode, CodeBuddy and Qoder; unknown kinds produce warnings. `claude`/`cursor`/`codex` remain disabled. `packs install` appends selected preset ids to `packs`.
+- Optional `root_docs` object controls root-document ownership and size (ADR-0050; omitted keeps current behavior):
+  - `markers`: logical roles `skills`/`memory`/`mcp` mapped to marker names (defaults `agents-skills`/`agents-memory`/`agents-mcp`); names match `[A-Za-z0-9][A-Za-z0-9_.-]*` and must be unique across roles.
+  - `managed`: ordered unique subset of `["skills","memory","mcp"]` (default all); unmanaged markers are not rendered, appended, replaced, paired-checked, or drift-checked; `[]` disables root-document management.
+  - `skills_summary`: `full` (default) or `compact` (skill table descriptions truncated to 80 characters plus `...`).
+  - `max_bytes`: optional positive integer byte budget for each kit-managed root document; `check` reports `ROOT_DOC_BUDGET_EXCEEDED` when exceeded.
 
 ## `.agents/kit.lock` (schema 1)
 

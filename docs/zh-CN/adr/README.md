@@ -50,4 +50,5 @@
 | [0044](0044-maintenance-mode-scope-governance.md) | Accepted（Phase 2 范围治理） | workspace/事务日志/ecosystem-scan/upgrade 编排进入维护模式；不滑向 daemon/租约/控制平面；宿主扩展走桥接指引；预设定期裁剪；签名/provenance 与远程 packs 为 owner 决策 |
 | [0045](0045-memory-mcp-server-naming.md) | Accepted（owner 指示；修订 ADR-0027） | 带后端描述语义的默认 memory MCP 服务器名 `local-memory-<backend>`（`local-memory-basic-memory`、`local-memory-reme`、`local-memory-sqlite-fts5`）；保留显式 `mcp_server` 覆盖；sync 重命名派生服务器并清理旧版 `memory` |
 | [0046](0046-mcp-guidance-and-usage-audit.md) | Accepted（计划裁决；2026-12-29 已实现；host e2e 已接受；rollout 基线已采集，trial 待完成） | MCP 指引 router 第三 marker `agents-mcp`、确定性 eligibility/stamp、独立只读 SQLite 使用审计与隐私/快照契约及隔离宿主 e2e 签核；核心门禁不读取宿主会话、不新增 daemon/网关 |
+| [0050](0050-root-document-ownership-and-budget.md) | Accepted（2026-12-29；实现进行中） | 可选 `root_docs` 所有权/自定义 marker/预算与紧凑技能摘要/指针式记忆摘要；缺省配置保持现有输出；不新增引擎/命令树 |
 新增 ADR 使用 `NNNN-title.md`，包含：状态、背景、决策、后果。

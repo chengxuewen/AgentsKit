@@ -76,6 +76,7 @@ def collect_status(repo: str, info: KitInfo) -> Dict[str, Any]:
             "hosts": [h.to_dict() for h in config.hosts],
             "forbidden_paths": list(config.forbidden_paths),
             "memory": config.memory.to_dict(),
+            "root_docs": config.root_docs.to_dict(),
         }
         result["memory"] = memory_status_summary(repo_abs, config.memory)
     result["mcp"] = _collect_mcp_summary(

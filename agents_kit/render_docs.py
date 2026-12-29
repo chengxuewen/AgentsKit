@@ -8,6 +8,7 @@ from collections import OrderedDict
 from typing import Any, Dict, Iterable, List, Tuple
 
 from .frontmatter import parse_frontmatter
+from .model import ROOT_DOC_ROLES, RootDocsSpec
 
 SKILL_MARKER = "agents-skills"
 MEMORY_MARKER = "agents-memory"
@@ -15,6 +16,7 @@ MCP_MARKER = "agents-mcp"
 MARKERS = (SKILL_MARKER, MEMORY_MARKER, MCP_MARKER)
 ROOT_DOCS = ("AGENTS.md", "AGENTS.zh-CN.md")
 MEMORY_ORDER = ("status.md", "conventions.md", "decisions.md", "pitfalls.md", "backlog.md")
+SKILLS_COMPACT_LIMIT = 80
 
 
 def _decode(value: Any) -> str:
@@ -124,19 +126,33 @@ def _escape_cell(text: str) -> str:
     return " ".join(str(text).split()).replace("|", "\\|")
 
 
-def _render_skill_table(skills: List[Tuple[str, str]], lang: str) -> List[str]:
+def _compact_skill_description(text: str, limit: int = SKILLS_COMPACT_LIMIT) -> str:
+    value = " ".join(str(text or "").split())
+    if len(value) <= limit:
+        return value
+    return value[: limit - 3].rstrip() + "..."
+
+
+def _render_skill_table(
+    skills: List[Tuple[str, str]], lang: str, skills_summary: str = "full"
+) -> List[str]:
     zh = lang == "zh-CN"
     header = "| 技能 | 用途 |" if zh else "| Skill | Purpose |"
     lines = [header, "|---|---|"]
     for name, description in skills:
-        purpose = _escape_cell(description) or ("（无描述）" if zh else "(no description)")
+        value = description
+        if skills_summary == "compact":
+            value = _compact_skill_description(description)
+        purpose = _escape_cell(value) or ("（无描述）" if zh else "(no description)")
         lines.append("| [`%s`](.agents/skills/%s/SKILL.md) | %s |" % (name, name, purpose))
     if not skills:
         lines.append("| %s | %s |" % (("（无）" if zh else "(none)"), ("暂无技能" if zh else "No skills installed")))
     return lines
 
 
-def render_skills_section(skills: List[Tuple[str, str, str]], lang: str) -> str:
+def render_skills_section(
+    skills: List[Tuple[str, str, str]], lang: str, skills_summary: str = "full"
+) -> str:
     zh = lang == "zh-CN"
     normalized: List[Tuple[str, str, str]] = []
     for item in skills:
@@ -148,15 +164,15 @@ def render_skills_section(skills: List[Tuple[str, str, str]], lang: str) -> str:
     specialists = [(name, description) for name, description, tier in normalized if tier != "workflow"]
     if not workflows:
         lines = ["### 技能索引" if zh else "### Skills Index", ""]
-        lines.extend(_render_skill_table(specialists, lang))
+        lines.extend(_render_skill_table(specialists, lang, skills_summary))
         return "\n".join(lines)
     lines = [
         "### 工作流入口技能" if zh else "### Workflow Entry Skills",
         "",
     ]
-    lines.extend(_render_skill_table(workflows, lang))
+    lines.extend(_render_skill_table(workflows, lang, skills_summary))
     lines.extend(["", "### 专项技能" if zh else "### Specialist Skills", ""])
-    lines.extend(_render_skill_table(specialists, lang))
+    lines.extend(_render_skill_table(specialists, lang, skills_summary))
     return "\n".join(lines)
 
 
@@ -166,6 +182,19 @@ def render_memory_section(memories: List[Tuple[str, str]], lang: str, memory: An
     digest = str(getattr(memory, "digest", "full") or "full") if memory is not None else "full"
     if digest == "off":
         return ""
+    if digest == "compact":
+        heading = "### 记忆" if zh else "### Memory"
+        lines = [heading, ""]
+        if memories:
+            links = ", ".join(
+                "[%s](.agents/memorys/%s)"
+                % (name.replace("]", "\\]"), name.replace("(", "%28").replace(")", "%29"))
+                for name, _ in memories
+            )
+            lines.append("- " + ("文件：" if zh else "Files: ") + links)
+        else:
+            lines.append("- %s" % ("（无本地记忆文件）" if zh else "(no local memory files)"))
+        return "\n".join(lines)
     if digest == "tiny":
         heading = "### 记忆" if zh else "### Memory"
         lines = [heading, ""]
@@ -312,6 +341,17 @@ def render_mcp_section(resolved: List[Dict[str, Any]], lang: str) -> str:
     return "\n".join(lines)
 
 
+def _root_docs_spec(root_docs: Any = None) -> RootDocsSpec:
+    if isinstance(root_docs, RootDocsSpec):
+        return root_docs
+    return RootDocsSpec()
+
+
+def _managed_roles(spec: RootDocsSpec) -> List[str]:
+    managed = set(spec.managed)
+    return [role for role in ROOT_DOC_ROLES if role in managed]
+
+
 def render_minimal_root_doc(
     project_name: str,
     skills: List[Tuple[str, str, str]],
@@ -320,8 +360,10 @@ def render_minimal_root_doc(
     mcp_entries: Any = None,
     lang: str = "en",
     overview: str = "Repository agent governance hub. Keep `.agents/` as the canonical source and edit only outside generated markers.",
+    root_docs: Any = None,
 ) -> str:
     """Single minimal root document renderer shared by sync and init."""
+    spec = _root_docs_spec(root_docs)
     entries = list(mcp_entries or [])
     memory_active = bool(
         memory is not None
@@ -330,11 +372,15 @@ def render_minimal_root_doc(
     )
     memory_section = render_memory_section(memories, lang, memory=memory) if memory_active else ""
     mcp_section = render_mcp_section(entries, lang)
-    blocks = [
-        _marker_block(SKILL_MARKER, render_skills_section(skills, lang)),
-        _marker_block(MEMORY_MARKER, memory_section),
-        _marker_block(MCP_MARKER, mcp_section),
-    ]
+    blocks = []
+    for role in _managed_roles(spec):
+        if role == "skills":
+            inner = render_skills_section(skills, lang, spec.skills_summary)
+        elif role == "memory":
+            inner = memory_section
+        else:
+            inner = mcp_section
+        blocks.append(_marker_block(spec.markers[role], inner))
     return (
         "# %s — Agent Hub\n\n"
         "> Generated hub regions are maintained by agents-kit; hand-edit only outside markers.\n\n"
@@ -360,15 +406,19 @@ def _append_missing_markers(text: str, names: List[str]) -> str:
 
 
 _ANY_MARKER_RE = re.compile(
-    r"<!--\s*(BEGIN|END)\s*:\s*(agents-(?:skills|memory|mcp))\s*-->"
+    r"<!--\s*(BEGIN|END)\s*:\s*([A-Za-z0-9][A-Za-z0-9_.-]*)\s*-->"
 )
 
 
-def _marker_issues(text: str) -> List[str]:
+def _marker_issues(text: str, marker_names: Any = None) -> List[str]:
+    names = list(marker_names if marker_names is not None else MARKERS)
+    managed = set(names)
     issues: List[str] = []
     stack: List[str] = []
     for match in _ANY_MARKER_RE.finditer(text):
         kind, name = match.group(1), match.group(2)
+        if name not in managed:
+            continue
         canonical = "<!-- %s:%s -->" % (kind, name)
         if match.group(0) != canonical:
             if name not in issues:
@@ -389,7 +439,7 @@ def _marker_issues(text: str) -> List[str]:
     for name in stack:
         if name not in issues:
             issues.append(name)
-    for name in MARKERS:
+    for name in names:
         begin_re, end_re = _marker_re(name)
         begins = list(begin_re.finditer(text))
         ends = list(end_re.finditer(text))
@@ -411,8 +461,9 @@ def _has_valid_pair(text: str, name: str) -> bool:
     return len(begins) == 1 and len(ends) == 1 and ends[0].start() >= begins[0].end()
 
 
-def _has_any_kit_pair(text: str) -> bool:
-    return any(_has_valid_pair(text, name) for name in MARKERS)
+def _has_any_kit_pair(text: str, marker_names: Any = None) -> bool:
+    names = list(marker_names if marker_names is not None else MARKERS)
+    return any(_has_valid_pair(text, name) for name in names)
 
 
 def _marker_re(name: str) -> Tuple[re.Pattern, re.Pattern]:
@@ -459,6 +510,7 @@ def render_root_docs(
     memory: Any = None,
     mcp_entries: Any = None,
     strict: bool = False,
+    root_docs: Any = None,
 ) -> "OrderedDict[str, Tuple[str, bool]]":
     """Return mapping filename -> (expected_content, markers_valid).
 
@@ -466,6 +518,12 @@ def render_root_docs(
     require it; new AGENTS.md is created when memory or eligible MCP is active.
     """
     planned: "OrderedDict[str, Tuple[str, bool]]" = OrderedDict()
+    spec = _root_docs_spec(root_docs)
+    managed_roles = _managed_roles(spec)
+    if not managed_roles:
+        return planned
+    managed_set = set(managed_roles)
+    managed_markers = [spec.markers[role] for role in managed_roles]
     entries = list(mcp_entries or [])
     memory_active = bool(
         memory is not None
@@ -473,12 +531,14 @@ def render_root_docs(
         and getattr(memory, "backend", "none") not in ("none", "", None)
     )
     mcp_active = bool(_router_eligible(entries))
-    active = memory_active or mcp_active
+    root_active = (mcp_active and "mcp" in managed_set) or (
+        memory_active and bool({"skills", "memory"} & managed_set)
+    )
     for filename in filenames:
         path = os.path.join(repo, filename)
         exists = os.path.isfile(path)
         if not exists:
-            if filename == "AGENTS.md" and active:
+            if filename == "AGENTS.md" and root_active:
                 lang = _lang_for(filename)
                 project_name = "Agents"
                 planned[filename] = (
@@ -489,6 +549,7 @@ def render_root_docs(
                         memory=memory,
                         mcp_entries=entries,
                         lang=lang,
+                        root_docs=spec,
                     ),
                     True,
                 )
@@ -498,30 +559,36 @@ def render_root_docs(
                 text = handle.read()
         except (OSError, UnicodeDecodeError):
             continue
-        issues = _marker_issues(text)
+        issues = _marker_issues(text, managed_markers)
         if issues and strict:
             raise RootMarkerError("malformed or duplicate root document marker: %s" % ", ".join(sorted(issues)))
         lang = _lang_for(filename)
-        kit_managed = _has_any_kit_pair(text)
+        kit_managed = _has_any_kit_pair(text, managed_markers)
         expected = text
         missing_append: List[str] = []
-        if mcp_active or memory_active or kit_managed:
-            if not _has_marker_token(text, MCP_MARKER):
-                missing_append.append(MCP_MARKER)
+        if "mcp" in managed_set and (
+            mcp_active or kit_managed or (memory_active and bool({"skills", "memory"} & managed_set))
+        ):
+            name = spec.markers["mcp"]
+            if not _has_marker_token(text, name):
+                missing_append.append(name)
         if memory_active:
-            for name in (SKILL_MARKER, MEMORY_MARKER):
-                if not _has_marker_token(text, name):
-                    missing_append.append(name)
+            for role in ("skills", "memory"):
+                if role in managed_set:
+                    name = spec.markers[role]
+                    if not _has_marker_token(text, name):
+                        missing_append.append(name)
         if missing_append:
             expected = _append_missing_markers(expected, missing_append)
         touched = expected != text
         markers_valid = not issues
-        for name in MARKERS:
+        for role in managed_roles:
+            name = spec.markers[role]
             if not _has_valid_pair(expected, name):
                 continue
-            if name == SKILL_MARKER:
-                inner = render_skills_section(skills, lang)
-            elif name == MEMORY_MARKER:
+            if role == "skills":
+                inner = render_skills_section(skills, lang, spec.skills_summary)
+            elif role == "memory":
                 omitted = memory is None or not bool(getattr(memory, "configured", False))
                 if omitted and not memory_active and not _marker_inner(expected, name).strip():
                     inner = ""
@@ -534,6 +601,6 @@ def render_root_docs(
                 touched = touched or changed
             else:
                 markers_valid = False
-        if touched and (kit_managed or active):
+        if touched and (kit_managed or root_active):
             planned[filename] = (expected, markers_valid)
     return planned

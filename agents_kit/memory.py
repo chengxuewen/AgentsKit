@@ -22,7 +22,7 @@ from .model import MemorySpec, PlannedFile
 
 MEMORY_BACKENDS = ("basic-memory", "reme", "sqlite-fts5", "markdown", "none")
 MCP_MEMORY_BACKENDS = ("basic-memory", "reme", "sqlite-fts5")
-MEMORY_DIGESTS = ("off", "tiny", "full")
+MEMORY_DIGESTS = ("off", "tiny", "compact", "full")
 DEFAULT_MEMORY_BACKEND = "basic-memory"
 DEFAULT_MEMORY_DIGEST = "tiny"
 DEFAULT_MCP_SERVER = "memory"

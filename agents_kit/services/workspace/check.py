@@ -325,6 +325,7 @@ def workspace_check(
                 memories,
                 memory=root_config.memory if root_config is not None else None,
                 mcp_entries=marker_entries,
+                root_docs=root_config.root_docs if root_config is not None else None,
             )
         )
         findings.extend(lock_findings(root_abs))

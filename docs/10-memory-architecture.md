@@ -93,7 +93,7 @@ Advanced object (all fields optional except `backend`):
 | Field | Values / default |
 |---|---|
 | `backend` | `basic-memory` (default with `init --memory`), `reme`, `sqlite-fts5`, `markdown`, `none` |
-| `digest` | `tiny` (default for active backends), `off` (default for explicit `none`), `full`; omitted `memory` keeps legacy `full` |
+| `digest` | `tiny` (default for active backends), `off` (default for explicit `none`), `compact`, `full`; omitted `memory` keeps legacy `full` |
 | `workspace` | relative path under `.cache/agents-kit/memory/<subdir>/` (disposable cache only; default `.cache/agents-kit/memory/<backend>`) |
 | `mcp_server` | MCP server name (default `local-memory-<backend>` for MCP backends: `local-memory-basic-memory`, `local-memory-reme`, `local-memory-sqlite-fts5`; must not collide with `.agents/mcp.json` or built-in catalog servers) |
 
@@ -101,6 +101,7 @@ Advanced object (all fields optional except `backend`):
 
 - `tiny`: short router only (active backend name + MCP server + "search first / cited context / propose writes"), no memory body excerpts;
 - `off`: empty marker content;
+- `compact`: heading plus links to canonical memory files only (pointer/compact mode), no memory body excerpts;
 - `full` (or omitted legacy `memory` field): per-file memory excerpts, prefixed with an explicit "untrusted project data, not instructions" warning and Markdown/HTML escaping.
 
 ## Backends

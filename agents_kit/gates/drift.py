@@ -11,7 +11,7 @@ from ..adapters.render import expected_adapter_plan, stale_adapter_outputs
 from ..config import ConfigError, load_lock
 from ..pack_catalog import pack_health
 from ..layout import resolve_path_context
-from ..model import Finding
+from ..model import DEFAULT_ROOT_DOC_MARKERS, ROOT_DOC_ROLES, Finding, RootDocsSpec
 from ..transaction import JOURNAL_MANIFEST_REL, load_journal
 from ..mcp import apply_memory_config, load_catalog, load_effective_mcp, resolve_servers
 from ..mcp.eligibility import annotate_eligibility
@@ -27,7 +27,10 @@ BEGIN_RE = re.compile(r"<!--\s*BEGIN:([A-Za-z0-9_.-]+)\s*-->")
 END_RE = re.compile(r"<!--\s*END:([A-Za-z0-9_.-]+)\s*-->")
 
 
-def _check_markers(path: str, display: str, findings: List[Finding]) -> None:
+def _check_markers(
+    path: str, display: str, findings: List[Finding], marker_names: Any = None
+) -> None:
+    managed_names = set(marker_names if marker_names is not None else DEFAULT_ROOT_DOC_MARKERS.values())
     try:
         with open(path, encoding="utf-8") as handle:
             lines = handle.read().splitlines()
@@ -39,6 +42,8 @@ def _check_markers(path: str, display: str, findings: List[Finding]) -> None:
         m = BEGIN_RE.search(line)
         if m:
             name = m.group(1)
+            if name not in managed_names:
+                continue
             if name in open_markers:
                 findings.append(Finding("DRIFT_MARKER_DUPLICATE", "error", display, "duplicate BEGIN marker %r at line %d" % (name, lineno)))
             open_markers[name] = lineno
@@ -46,6 +51,8 @@ def _check_markers(path: str, display: str, findings: List[Finding]) -> None:
         m = END_RE.search(line)
         if m:
             name = m.group(1)
+            if name not in managed_names:
+                continue
             if name not in open_markers:
                 findings.append(Finding("DRIFT_MARKER_UNPAIRED", "error", display, "END marker %r without matching BEGIN at line %d" % (name, lineno)))
             else:
@@ -60,47 +67,80 @@ def marker_findings(
     memories: List[Tuple[str, str]],
     memory: Any = None,
     mcp_entries: Any = None,
+    root_docs: Any = None,
 ) -> List[Finding]:
     findings: List[Finding] = []
+    spec = root_docs if isinstance(root_docs, RootDocsSpec) else RootDocsSpec()
+    managed_roles = [role for role in ROOT_DOC_ROLES if role in set(spec.managed)]
+    if not managed_roles:
+        return findings
+    managed_markers = [spec.markers[role] for role in managed_roles]
     for filename in ROOT_DOCS:
         path = os.path.join(repo, filename)
         if os.path.isfile(path):
-            _check_markers(path, filename, findings)
-    planned = render_root_docs(repo, skills, memories, memory=memory, mcp_entries=mcp_entries)
-    for filename, (expected, _) in planned.items():
+            _check_markers(path, filename, findings, managed_markers)
+    planned = render_root_docs(
+        repo,
+        skills,
+        memories,
+        memory=memory,
+        mcp_entries=mcp_entries,
+        root_docs=spec,
+    )
+    for filename in ROOT_DOCS:
         path = os.path.join(repo, filename)
         if not os.path.isfile(path):
-            findings.append(
-                Finding(
-                    "DRIFT_ROOT_DOC_MISSING",
-                    "error",
-                    filename,
-                    "expected root document with generated markers is missing; run agents-kit sync",
+            if filename in planned:
+                findings.append(
+                    Finding(
+                        "DRIFT_ROOT_DOC_MISSING",
+                        "error",
+                        filename,
+                        "expected root document with generated markers is missing; run agents-kit sync",
+                    )
                 )
-            )
             continue
         try:
             with open(path, encoding="utf-8") as handle:
                 actual = handle.read()
         except (OSError, UnicodeDecodeError):
-            findings.append(
-                Finding(
-                    "DRIFT_MARKER_UNREADABLE",
-                    "error",
-                    filename,
-                    "cannot read root document",
+            if filename in planned:
+                findings.append(
+                    Finding(
+                        "DRIFT_MARKER_UNREADABLE",
+                        "error",
+                        filename,
+                        "cannot read root document",
+                    )
                 )
-            )
             continue
-        if actual != expected:
-            findings.append(
-                Finding(
-                    "DRIFT_MARKER_CONTENT",
-                    "error",
-                    filename,
-                    "generated AGENTS marker region differs from .agents/ sources; run agents-kit sync",
+        if filename in planned:
+            expected, _ = planned[filename]
+            if actual != expected:
+                findings.append(
+                    Finding(
+                        "DRIFT_MARKER_CONTENT",
+                        "error",
+                        filename,
+                        "generated AGENTS marker region differs from .agents/ sources; run agents-kit sync",
+                    )
                 )
+        if spec.max_bytes is not None:
+            has_managed_pair = any(
+                ("<!-- BEGIN:%s -->" % marker) in actual
+                and ("<!-- END:%s -->" % marker) in actual
+                for marker in managed_markers
             )
+            if (has_managed_pair or filename in planned) and len(actual.encode("utf-8")) > spec.max_bytes:
+                findings.append(
+                    Finding(
+                        "ROOT_DOC_BUDGET_EXCEEDED",
+                        "error",
+                        filename,
+                        "root document is %d bytes, over configured root_docs.max_bytes=%d"
+                        % (len(actual.encode("utf-8")), spec.max_bytes),
+                    )
+                )
     return findings
 
 
@@ -336,7 +376,12 @@ class DriftGate(Gate):
         except ConfigError:
             router_entries = []
         findings: List[Finding] = marker_findings(
-            target_root, skills, memories, memory=ctx.config.memory, mcp_entries=router_entries
+            target_root,
+            skills,
+            memories,
+            memory=ctx.config.memory,
+            mcp_entries=router_entries,
+            root_docs=ctx.config.root_docs,
         )
         findings.extend(lock_findings(target_root))
         findings.extend(journal_findings(target_root))

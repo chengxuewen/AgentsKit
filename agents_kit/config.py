@@ -4,11 +4,21 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from typing import Any, Dict, List, Optional, Tuple
 
 from . import LOCK_SCHEMA, PROTOCOL_SCHEMA
 from .memory import parse_memory_config
-from .model import LockFile, MemorySpec, ProjectConfig, TargetSpec
+from .model import (
+    DEFAULT_ROOT_DOC_MARKERS,
+    ROOT_DOC_ROLES,
+    ROOT_DOC_SKILLS_SUMMARIES,
+    LockFile,
+    MemorySpec,
+    ProjectConfig,
+    RootDocsSpec,
+    TargetSpec,
+)
 
 TARGETS_REL = os.path.join(".agents", "targets.json")
 LOCK_REL = os.path.join(".agents", "kit.lock")
@@ -120,6 +130,72 @@ def _parse_hosts(raw_hosts: Any) -> List[TargetSpec]:
     return hosts
 
 
+ROOT_DOC_MARKER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
+
+
+def _parse_root_docs(raw: Any, present: bool = False) -> RootDocsSpec:
+    if not present:
+        return RootDocsSpec()
+    if not isinstance(raw, dict):
+        raise ConfigError("targets root_docs must be an object")
+    allowed = {"markers", "managed", "skills_summary", "max_bytes"}
+    unknown = sorted(set(raw.keys()) - allowed)
+    if unknown:
+        raise ConfigError("targets root_docs has unknown field(s): %s" % ", ".join(unknown))
+    markers = dict(DEFAULT_ROOT_DOC_MARKERS)
+    if "markers" in raw:
+        raw_markers = raw.get("markers")
+        if not isinstance(raw_markers, dict):
+            raise ConfigError("targets root_docs markers must be an object")
+        unknown_roles = sorted(set(raw_markers.keys()) - set(ROOT_DOC_ROLES))
+        if unknown_roles:
+            raise ConfigError(
+                "targets root_docs markers has unknown role(s): %s" % ", ".join(unknown_roles)
+            )
+        for role, value in raw_markers.items():
+            if not isinstance(value, str) or not ROOT_DOC_MARKER_RE.match(value):
+                raise ConfigError(
+                    "targets root_docs markers.%s must match [A-Za-z0-9][A-Za-z0-9_.-]*" % role
+                )
+            markers[role] = value
+        if len(set(markers.values())) != len(markers):
+            raise ConfigError("targets root_docs markers must be unique across roles")
+    managed = list(ROOT_DOC_ROLES)
+    if "managed" in raw:
+        raw_managed = raw.get("managed")
+        if not isinstance(raw_managed, list) or not all(isinstance(item, str) for item in raw_managed):
+            raise ConfigError("targets root_docs managed must be a list of roles")
+        unknown_roles = sorted(set(raw_managed) - set(ROOT_DOC_ROLES))
+        if unknown_roles:
+            raise ConfigError(
+                "targets root_docs managed has unknown role(s): %s" % ", ".join(unknown_roles)
+            )
+        if len(raw_managed) != len(set(raw_managed)):
+            raise ConfigError("targets root_docs managed contains duplicate roles")
+        managed = list(raw_managed)
+    skills_summary = "full"
+    if "skills_summary" in raw:
+        value = raw.get("skills_summary")
+        if not isinstance(value, str) or value not in ROOT_DOC_SKILLS_SUMMARIES:
+            raise ConfigError(
+                "targets root_docs skills_summary must be one of: %s"
+                % ", ".join(ROOT_DOC_SKILLS_SUMMARIES)
+            )
+        skills_summary = value
+    max_bytes: Optional[int] = None
+    if "max_bytes" in raw:
+        value = raw.get("max_bytes")
+        if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+            raise ConfigError("targets root_docs max_bytes must be a positive integer")
+        max_bytes = value
+    return RootDocsSpec(
+        markers=markers,
+        managed=managed,
+        skills_summary=skills_summary,
+        max_bytes=max_bytes,
+    )
+
+
 def find_targets_path(repo: str) -> Optional[str]:
     """Return the first existing targets file, preferring the canonical path."""
     for rel in LEGACY_TARGETS_RELS:
@@ -155,6 +231,7 @@ def load_targets_from_path(path: str) -> Tuple[ProjectConfig, str, bool]:
             memory = parse_memory_config(data.get("memory"), present=True)
         except ValueError as exc:
             raise ConfigError(str(exc))
+    root_docs = _parse_root_docs(data.get("root_docs"), present="root_docs" in data)
     config = ProjectConfig(
         schema=schema,
         kit_version=str(data.get("kit_version", "")),
@@ -164,6 +241,7 @@ def load_targets_from_path(path: str) -> Tuple[ProjectConfig, str, bool]:
         hosts=_parse_hosts(raw_hosts or []),
         forbidden_paths=_string_list(data, "forbidden_paths"),
         memory=memory,
+        root_docs=root_docs,
         raw=data,
     )
     return config, path, legacy

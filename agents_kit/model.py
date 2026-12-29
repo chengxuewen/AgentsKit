@@ -8,6 +8,32 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
+ROOT_DOC_ROLES = ("skills", "memory", "mcp")
+DEFAULT_ROOT_DOC_MARKERS = {
+    "skills": "agents-skills",
+    "memory": "agents-memory",
+    "mcp": "agents-mcp",
+}
+ROOT_DOC_SKILLS_SUMMARIES = ("full", "compact")
+
+
+@dataclass
+class RootDocsSpec:
+    """Optional root-document ownership and budget configuration."""
+
+    markers: Dict[str, str] = field(default_factory=lambda: dict(DEFAULT_ROOT_DOC_MARKERS))
+    managed: List[str] = field(default_factory=lambda: list(ROOT_DOC_ROLES))
+    skills_summary: str = "full"
+    max_bytes: Optional[int] = None
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "markers": dict(self.markers),
+            "managed": list(self.managed),
+            "skills_summary": self.skills_summary,
+            "max_bytes": self.max_bytes,
+        }
+
 
 @dataclass
 class TargetSpec:
@@ -70,6 +96,7 @@ class ProjectConfig:
     hosts: List[TargetSpec] = field(default_factory=list)
     forbidden_paths: List[str] = field(default_factory=list)
     memory: MemorySpec = field(default_factory=MemorySpec)
+    root_docs: RootDocsSpec = field(default_factory=RootDocsSpec)
     raw: Dict[str, Any] = field(default_factory=dict)
 
     def enabled_hosts(self) -> List[TargetSpec]:

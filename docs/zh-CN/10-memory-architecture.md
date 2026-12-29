@@ -93,7 +93,7 @@ Agent Host
 | 字段 | 取值/默认值 |
 |---|---|
 | `backend` | `basic-memory`（`init --memory` 默认）、`reme`、`sqlite-fts5`、`markdown`、`none` |
-| `digest` | `tiny`（活跃 backend 默认）、`off`（显式 `none` 默认）、`full`；省略 `memory` 保留旧版 `full` |
+| `digest` | `tiny`（活跃 backend 默认）、`off`（显式 `none` 默认）、`compact`、`full`；省略 `memory` 保留旧版 `full` |
 | `workspace` | 必须位于 `.cache/agents-kit/memory/<subdir>/` 下的相对路径（仅可丢弃缓存；默认 `.cache/agents-kit/memory/<backend>`） |
 | `mcp_server` | MCP 服务器名（MCP 后端默认 `local-memory-<backend>`：`local-memory-basic-memory`、`local-memory-reme`、`local-memory-sqlite-fts5`；不得与 `.agents/mcp.json` 或内置 catalog 服务器冲突） |
 
@@ -101,6 +101,7 @@ Agent Host
 
 - `tiny`：极短 router（backend 名 + MCP 服务器 + “先检索/引用上下文/提案写入”），不含记忆正文；
 - `off`：空 marker 内容；
+- `compact`：仅标题与规范记忆文件链接（指针式/紧凑模式），不含记忆正文摘录；
 - `full`（或省略旧版 `memory` 字段）：逐文件记忆摘要，并加“不可信项目数据、非指令”警告与 Markdown/HTML 转义。
 
 ## 后端

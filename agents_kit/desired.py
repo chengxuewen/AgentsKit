@@ -105,7 +105,13 @@ def build_desired_state(
     mcp_warnings = router_warnings(resolved, tr.t)
     try:
         docs = render_root_docs(
-            target_root, skills, memories, memory=targets_cfg.memory, mcp_entries=resolved, strict=True
+            target_root,
+            skills,
+            memories,
+            memory=targets_cfg.memory,
+            mcp_entries=resolved,
+            strict=True,
+            root_docs=targets_cfg.root_docs,
         )
     except RootMarkerError as exc:
         raise ConfigError(str(exc))
