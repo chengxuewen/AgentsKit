@@ -15,6 +15,7 @@ from ...gates.drift import (
     marker_findings,
     pack_declaration_findings,
 )
+from ...gates.governance import GovernanceGate
 from ...gates.mcp import mcp_output_findings, mcp_resolution_findings
 from ...gates.memory import MemoryGate
 from ...gates.rules import RulesGate
@@ -125,7 +126,7 @@ def _member_gate_findings(model, member, resolve_memo=None) -> List[Finding]:
         if rel.startswith("skills/") and len(rel.split("/")) >= 2
     )
     ctx = GateContext(repo=member.abs_path, config=config, options={"extra_skills": extra_skills})
-    for gate_cls in (SkillsGate, RulesGate, MemoryGate):
+    for gate_cls in (SkillsGate, RulesGate, MemoryGate, GovernanceGate):
         for finding in gate_cls().validate(ctx):
             findings.append(
                 Finding(

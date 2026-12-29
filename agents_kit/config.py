@@ -21,7 +21,10 @@ from .model import (
     RULE_LINT_PROFILES,
     SKILL_LINT_PROFILES,
     SKILL_TRIGGER_SEVERITIES,
+    DEFAULT_GENERATED_PATHS,
+    GOVERNANCE_LINT_PROFILES,
     LockFile,
+    GovernanceLintSpec,
     MemoryLintSpec,
     MemorySpec,
     ProjectConfig,
@@ -377,6 +380,60 @@ def _parse_rule_lint(raw: Any, present: bool = False) -> RuleLintSpec:
     )
 
 
+def _parse_governance_lint(raw: Any, present: bool = False) -> GovernanceLintSpec:
+    if not present:
+        return GovernanceLintSpec()
+    if not isinstance(raw, dict):
+        raise ConfigError("targets governance_lint must be an object")
+    allowed = {"profile", "require_acceptance", "generated_tracked", "generated_paths"}
+    unknown = sorted(set(raw.keys()) - allowed)
+    if unknown:
+        raise ConfigError("targets governance_lint has unknown field(s): %s" % ", ".join(unknown))
+    profile = raw.get("profile", "off")
+    if not isinstance(profile, str) or profile not in GOVERNANCE_LINT_PROFILES:
+        raise ConfigError(
+            "targets governance_lint profile must be one of: %s"
+            % ", ".join(GOVERNANCE_LINT_PROFILES)
+        )
+    require_acceptance = False
+    if "require_acceptance" in raw:
+        value = raw.get("require_acceptance")
+        if not isinstance(value, bool):
+            raise ConfigError("targets governance_lint require_acceptance must be a boolean")
+        require_acceptance = value
+    generated_tracked = False
+    if "generated_tracked" in raw:
+        value = raw.get("generated_tracked")
+        if not isinstance(value, bool):
+            raise ConfigError("targets governance_lint generated_tracked must be a boolean")
+        generated_tracked = value
+    generated_paths = list(DEFAULT_GENERATED_PATHS)
+    if "generated_paths" in raw:
+        value = raw.get("generated_paths")
+        if not isinstance(value, list) or not all(isinstance(item, str) and item.strip() for item in value):
+            raise ConfigError("targets governance_lint generated_paths must be a list of non-empty strings")
+        generated_paths = []
+        for item in value:
+            normalized = item.strip().replace("\\", "/")
+            parts = normalized.split("/") if normalized else []
+            if (
+                not normalized
+                or normalized.startswith("/")
+                or ":" in parts[0]
+                or any(part in ("", ".", "..") for part in parts)
+            ):
+                raise ConfigError(
+                    "targets governance_lint generated_paths entries must be safe relative paths"
+                )
+            generated_paths.append(normalized)
+    return GovernanceLintSpec(
+        profile=profile,
+        require_acceptance=require_acceptance,
+        generated_tracked=generated_tracked,
+        generated_paths=generated_paths,
+    )
+
+
 def find_targets_path(repo: str) -> Optional[str]:
     """Return the first existing targets file, preferring the canonical path."""
     for rel in LEGACY_TARGETS_RELS:
@@ -417,6 +474,9 @@ def load_targets_from_path(path: str) -> Tuple[ProjectConfig, str, bool]:
     memory_lint = _parse_memory_lint(data.get("memory_lint"), present="memory_lint" in data)
     skill_lint = _parse_skill_lint(data.get("skill_lint"), present="skill_lint" in data)
     rule_lint = _parse_rule_lint(data.get("rule_lint"), present="rule_lint" in data)
+    governance_lint = _parse_governance_lint(
+        data.get("governance_lint"), present="governance_lint" in data
+    )
     config = ProjectConfig(
         schema=schema,
         kit_version=str(data.get("kit_version", "")),
@@ -431,6 +491,7 @@ def load_targets_from_path(path: str) -> Tuple[ProjectConfig, str, bool]:
         memory_lint=memory_lint,
         skill_lint=skill_lint,
         rule_lint=rule_lint,
+        governance_lint=governance_lint,
         raw=data,
     )
     return config, path, legacy

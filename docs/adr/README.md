@@ -55,4 +55,5 @@ English | [简体中文](../zh-CN/adr/README.md)
 | [0052](0052-optional-structured-memory-lint.md) | Accepted (2026-12-29; implementation in progress) | Optional structured memory templates (`history-archive`) and `memory_lint` profile checks (IDs, chunks/index, citations, size bounds, evidence, digest) without engine/daemon |
 | [0053](0053-optional-skill-trigger-and-reference-lint.md) | Accepted (2026-12-29; implementation in progress) | Optional `skill_lint` strict profile and trigger matrix checks (frontmatter escapes, `@file`/`/skill`/local links/paths, owner/unrouted severity) |
 | [0054](0054-optional-rule-reference-and-mcp-lock.md) | Accepted (2026-12-29; implementation in progress) | Optional `rule_lint` strict profile: citation/path checks and host-aware mounted-rule/MCP-router lock |
+| [0055](0055-optional-governance-lint-and-templates.md) | Accepted (2026-12-29; implementation in progress) | Optional `governance_lint` strict checks (role/team structure, acceptance, generated tracked) and copyable governance templates |
 New ADRs use `NNNN-title.md` with: Status, Context, Decision, Consequences.

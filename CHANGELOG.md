@@ -5,6 +5,7 @@
 ## [Unreleased]
 
 ### Added
+- 可选治理检查与可复用模板（2026-12-29，ADR-0055）：新增 `governance` gate 与 `targets.json.governance_lint`（默认 `off`，`strict` 开启）检查角色必填字段/名称一致/可选 `My acceptance:` 行、团队必填字段/lead/member 角色存在，以及可选 `generated_tracked` 本地只读 git 跟踪/忽略/缺失/不可用诊断；新增 `templates/governance-patterns.md` 三态门禁/可执行约束/负向证明/证据/配额模板；不在 `check` 内执行项目门禁框架。
 - 可选规则引用完整性与挂载/MCP 锁（2026-12-29，ADR-0054）：`targets.json.rule_lint`（默认 `off`，`strict` 开启）检查规则中的 C/D/PIT 本地引用（`allow_ids`）、反引号仓库路径（`allow_paths`/跳过围栏与占位符），以及可选 `mcp_router_rule` 与已启用有效 MCP 服务器的双向点名锁、OpenCode `instructions[]` 路径存在性/路由规则挂载检查。
 - 可选技能触发矩阵与引用/格式检查（2026-12-29，ADR-0053）：`targets.json.skill_lint`（默认 `off`，`strict` 开启）新增严格 frontmatter 转义检查、`@file`/`/skill`/技能本地相对链接与路径检查（支持 `allow_commands`/`allow_paths` 与代码围栏/占位符跳过），以及可选 `triggers_file` 触发归属矩阵检查（owner 未知/重复/unrouted，`triggers_severity` 可配 warning/error）；不引入评测服务或命令树。
 - 可选结构化记忆模板与检查（2026-12-29，ADR-0052）：新增 `packs/memorys/history-archive.md` 模板与 `packs/index.json`/profiles 条目；`targets.json.memory_lint`（默认 `off`，`structured` 开启）检查唯一 C/D/PIT ID、决策分块范围与 `decisions/INDEX.md` 新鲜度、本地引用解析（`allow_ids`）、大小/分块上限、可选 `evidence_lint` 证据声明及根文档 `memory.digest` 新鲜度（`MEMORY_DUPLICATE_ID`/`MEMORY_CHUNK_RANGE`/`MEMORY_INDEX_STALE`/`MEMORY_SIZE_EXCEEDED`/`MEMORY_DANGLING_REFERENCE`/`MEMORY_UNEVIDENCED_CLAIM`/`MEMORY_DIGEST_STALE`）；不引入引擎/daemon/子命令树。

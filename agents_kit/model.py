@@ -19,10 +19,30 @@ ROLE_FIELD_POLICIES = ("warn", "preserve", "strict", "off")
 SKILL_LINT_PROFILES = ("off", "strict")
 SKILL_TRIGGER_SEVERITIES = ("warning", "error")
 RULE_LINT_PROFILES = ("off", "strict")
+GOVERNANCE_LINT_PROFILES = ("off", "strict")
+DEFAULT_GENERATED_PATHS = ["AGENTS.md", ".mcp.json", ".opencode/opencode.json"]
 MEMORY_LINT_PROFILES = ("off", "structured")
 DEFAULT_MAX_STATUS_BYTES = 8000
 DEFAULT_MAX_FILE_BYTES = 262144
 DEFAULT_MAX_CHUNK_ENTRIES = 64
+
+
+@dataclass
+class GovernanceLintSpec:
+    """Optional role/team structural and generated-tracked lint configuration."""
+
+    profile: str = "off"
+    require_acceptance: bool = False
+    generated_tracked: bool = False
+    generated_paths: List[str] = field(default_factory=lambda: list(DEFAULT_GENERATED_PATHS))
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "profile": self.profile,
+            "require_acceptance": self.require_acceptance,
+            "generated_tracked": self.generated_tracked,
+            "generated_paths": list(self.generated_paths),
+        }
 
 
 @dataclass
@@ -179,6 +199,7 @@ class ProjectConfig:
     memory_lint: MemoryLintSpec = field(default_factory=MemoryLintSpec)
     skill_lint: SkillLintSpec = field(default_factory=SkillLintSpec)
     rule_lint: RuleLintSpec = field(default_factory=RuleLintSpec)
+    governance_lint: GovernanceLintSpec = field(default_factory=GovernanceLintSpec)
     raw: Dict[str, Any] = field(default_factory=dict)
 
     def enabled_hosts(self) -> List[TargetSpec]:

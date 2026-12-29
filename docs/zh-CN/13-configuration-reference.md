@@ -194,6 +194,11 @@ OpenCode 对应条目：stdio/local 使用 `command` 数组，环境变量键名
 - 兼容读取旧位置用于迁移：`.agents/agents/targets.json`、`scripts/agent-targets.json`、`scripts/agents/agent-targets.json`；旧 `targets[]` 形态被接受，`adopt --write` 迁移到规范 `.agents/targets.json` schema 3。
 - `locale`（默认 `en`，支持 `zh-CN`）为项目元数据；`forbidden_paths` 由写入 guard 强制执行。
 - `hosts` 声明确实驱动 MCP + adapter 渲染：`surfaces`、源/目标路径与 `delivery`（`native|copy|symlink`）对 OpenCode、CodeBuddy、Qoder 生效；未知 kind 给 warning。`claude`/`cursor`/`codex` 仍禁用。`packs install` 会把所选预设 id 追加到 `packs`。
+- 可选 `governance_lint` 对象启用角色/团队结构与生成文件跟踪检查（ADR-0055；默认 `profile: "off"`）：
+  - `profile`：`off` 或 `strict`。
+  - `require_acceptance`：要求每个角色正文含非空 `My acceptance:` 行（默认 `false`）。
+  - `generated_tracked`：启用本地只读 git 跟踪/忽略检查（默认 `false`）；git/worktree 不可用时报 `GENERATED_TRACKED_UNAVAILABLE`。
+  - `generated_paths`：待校验的安全相对生成路径（默认 `["AGENTS.md", ".mcp.json", ".opencode/opencode.json"]`）。
 - 可选 `rule_lint` 对象启用规则引用/路径与 MCP/挂载检查（ADR-0054；默认 `profile: "off"`）：
   - `profile`：`off` 或 `strict`。
   - `allow_ids`：引用解析接受的外部 C/D/PIT ID。

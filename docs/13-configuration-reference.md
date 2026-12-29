@@ -194,6 +194,11 @@ Canonical project declarations. `init` creates a file based on [`packs/targets/d
 - Legacy paths readable for migration: `.agents/agents/targets.json`, `scripts/agent-targets.json`, `scripts/agents/agent-targets.json`; legacy `targets[]` shape is accepted and `adopt --write` migrates to canonical `.agents/targets.json` schema 3.
 - `locale` (`en` default, `zh-CN` supported) is project metadata; `forbidden_paths` is enforced by the write guard.
 - `hosts` declarations drive MCP + adapter rendering: `surfaces`, source/target paths, and `delivery` (`native|copy|symlink`) are honored for OpenCode, CodeBuddy and Qoder; unknown kinds produce warnings. `claude`/`cursor`/`codex` remain disabled. `packs install` appends selected preset ids to `packs`.
+- Optional `governance_lint` object enables role/team structure and generated-tracked checks (ADR-0055; default `profile: "off"`):
+  - `profile`: `off` or `strict`.
+  - `require_acceptance`: require a non-empty `My acceptance:` line in every role body (default `false`).
+  - `generated_tracked`: enable local read-only git tracking/ignore checks (default `false`); unavailable git/worktree reports `GENERATED_TRACKED_UNAVAILABLE`.
+  - `generated_paths`: safe relative generated paths to verify (default `["AGENTS.md", ".mcp.json", ".opencode/opencode.json"]`).
 - Optional `rule_lint` object enables rule reference/path and MCP/mount checks (ADR-0054; default `profile: "off"`):
   - `profile`: `off` or `strict`.
   - `allow_ids`: external C/D/PIT IDs accepted by citation resolution.

@@ -2,6 +2,7 @@
 
 from .base import Gate, GateContext
 from .drift import DriftGate
+from .governance import GovernanceGate
 from .memory import MemoryGate
 from .mcp import McpGate
 from .nested import NestedGate
@@ -14,6 +15,7 @@ GATES = {
     "rules": RulesGate,
     "memory": MemoryGate,
     "mcp": McpGate,
+    "governance": GovernanceGate,
     "nested": NestedGate,
 }
 

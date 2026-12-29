@@ -20,6 +20,7 @@ def _run_check_at(
     target_root: Optional[str] = None,
     targets: Optional[str] = None,
     nested: bool = False,
+    git_repo: Optional[str] = None,
 ) -> Dict[str, Any]:
     pathctx = resolve_path_context(repo_abs, source=source, target_root=target_root, targets=targets)
     if not os.path.isdir(pathctx.target_root):
@@ -39,9 +40,10 @@ def _run_check_at(
             "target_root": target_root,
             "targets": targets,
             "nested": bool(nested),
+            "git_repo": git_repo or repo_abs,
         },
     )
-    gate_names: List[str] = ["mcp", "skills", "rules", "memory", "drift"]
+    gate_names: List[str] = ["mcp", "skills", "rules", "memory", "drift", "governance"]
     if nested:
         gate_names.append("nested")
     findings_by_gate: Dict[str, List[Dict[str, Any]]] = {}
@@ -142,6 +144,7 @@ def run_check(
                 target_root=target_root,
                 targets=targets,
                 nested=nested,
+                git_repo=repo_abs,
             )
     except GitError as exc:
         raise ConfigError(tr.t("err.staged_unavailable", detail=str(exc)))
