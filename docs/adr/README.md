@@ -54,4 +54,5 @@ English | [简体中文](../zh-CN/adr/README.md)
 | [0051](0051-role-field-capability-and-loss-policy.md) | Accepted (2026-12-29; implementation in progress) | Per-host role-field capability metadata and optional `role_fields.policy` (`warn` default/`preserve`/`strict`/`off`) for dropped-field diagnostics/preservation |
 | [0052](0052-optional-structured-memory-lint.md) | Accepted (2026-12-29; implementation in progress) | Optional structured memory templates (`history-archive`) and `memory_lint` profile checks (IDs, chunks/index, citations, size bounds, evidence, digest) without engine/daemon |
 | [0053](0053-optional-skill-trigger-and-reference-lint.md) | Accepted (2026-12-29; implementation in progress) | Optional `skill_lint` strict profile and trigger matrix checks (frontmatter escapes, `@file`/`/skill`/local links/paths, owner/unrouted severity) |
+| [0054](0054-optional-rule-reference-and-mcp-lock.md) | Accepted (2026-12-29; implementation in progress) | Optional `rule_lint` strict profile: citation/path checks and host-aware mounted-rule/MCP-router lock |
 New ADRs use `NNNN-title.md` with: Status, Context, Decision, Consequences.

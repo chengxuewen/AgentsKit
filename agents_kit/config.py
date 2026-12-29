@@ -18,6 +18,7 @@ from .model import (
     ROLE_FIELD_POLICIES,
     ROOT_DOC_ROLES,
     ROOT_DOC_SKILLS_SUMMARIES,
+    RULE_LINT_PROFILES,
     SKILL_LINT_PROFILES,
     SKILL_TRIGGER_SEVERITIES,
     LockFile,
@@ -26,6 +27,7 @@ from .model import (
     ProjectConfig,
     RoleFieldsSpec,
     RootDocsSpec,
+    RuleLintSpec,
     SkillLintSpec,
     TargetSpec,
 )
@@ -326,6 +328,55 @@ def _parse_skill_lint(raw: Any, present: bool = False) -> SkillLintSpec:
     )
 
 
+def _parse_rule_lint(raw: Any, present: bool = False) -> RuleLintSpec:
+    if not present:
+        return RuleLintSpec()
+    if not isinstance(raw, dict):
+        raise ConfigError("targets rule_lint must be an object")
+    allowed = {"profile", "allow_ids", "allow_paths", "mcp_router_rule"}
+    unknown = sorted(set(raw.keys()) - allowed)
+    if unknown:
+        raise ConfigError("targets rule_lint has unknown field(s): %s" % ", ".join(unknown))
+    profile = raw.get("profile", "off")
+    if not isinstance(profile, str) or profile not in RULE_LINT_PROFILES:
+        raise ConfigError(
+            "targets rule_lint profile must be one of: %s" % ", ".join(RULE_LINT_PROFILES)
+        )
+    allow_ids = []
+    if "allow_ids" in raw:
+        value = raw.get("allow_ids")
+        if not isinstance(value, list) or not all(isinstance(item, str) and item.strip() for item in value):
+            raise ConfigError("targets rule_lint allow_ids must be a list of non-empty strings")
+        allow_ids = [item.strip() for item in value]
+    allow_paths = []
+    if "allow_paths" in raw:
+        value = raw.get("allow_paths")
+        if not isinstance(value, list) or not all(isinstance(item, str) and item.strip() for item in value):
+            raise ConfigError("targets rule_lint allow_paths must be a list of non-empty strings")
+        allow_paths = [item.strip() for item in value]
+    router: Optional[str] = None
+    if "mcp_router_rule" in raw and raw.get("mcp_router_rule") not in (None, ""):
+        value = raw.get("mcp_router_rule")
+        if not isinstance(value, str):
+            raise ConfigError("targets rule_lint mcp_router_rule must be a relative path string")
+        normalized = value.strip().replace("\\", "/")
+        parts = normalized.split("/") if normalized else []
+        if (
+            not normalized
+            or normalized.startswith("/")
+            or ":" in parts[0]
+            or any(part in ("", ".", "..") for part in parts)
+        ):
+            raise ConfigError("targets rule_lint mcp_router_rule must be a safe relative path under source")
+        router = normalized
+    return RuleLintSpec(
+        profile=profile,
+        allow_ids=allow_ids,
+        allow_paths=allow_paths,
+        mcp_router_rule=router,
+    )
+
+
 def find_targets_path(repo: str) -> Optional[str]:
     """Return the first existing targets file, preferring the canonical path."""
     for rel in LEGACY_TARGETS_RELS:
@@ -365,6 +416,7 @@ def load_targets_from_path(path: str) -> Tuple[ProjectConfig, str, bool]:
     role_fields = _parse_role_fields(data.get("role_fields"), present="role_fields" in data)
     memory_lint = _parse_memory_lint(data.get("memory_lint"), present="memory_lint" in data)
     skill_lint = _parse_skill_lint(data.get("skill_lint"), present="skill_lint" in data)
+    rule_lint = _parse_rule_lint(data.get("rule_lint"), present="rule_lint" in data)
     config = ProjectConfig(
         schema=schema,
         kit_version=str(data.get("kit_version", "")),
@@ -378,6 +430,7 @@ def load_targets_from_path(path: str) -> Tuple[ProjectConfig, str, bool]:
         role_fields=role_fields,
         memory_lint=memory_lint,
         skill_lint=skill_lint,
+        rule_lint=rule_lint,
         raw=data,
     )
     return config, path, legacy

@@ -194,6 +194,11 @@ Canonical project declarations. `init` creates a file based on [`packs/targets/d
 - Legacy paths readable for migration: `.agents/agents/targets.json`, `scripts/agent-targets.json`, `scripts/agents/agent-targets.json`; legacy `targets[]` shape is accepted and `adopt --write` migrates to canonical `.agents/targets.json` schema 3.
 - `locale` (`en` default, `zh-CN` supported) is project metadata; `forbidden_paths` is enforced by the write guard.
 - `hosts` declarations drive MCP + adapter rendering: `surfaces`, source/target paths, and `delivery` (`native|copy|symlink`) are honored for OpenCode, CodeBuddy and Qoder; unknown kinds produce warnings. `claude`/`cursor`/`codex` remain disabled. `packs install` appends selected preset ids to `packs`.
+- Optional `rule_lint` object enables rule reference/path and MCP/mount checks (ADR-0054; default `profile: "off"`):
+  - `profile`: `off` or `strict`.
+  - `allow_ids`: external C/D/PIT IDs accepted by citation resolution.
+  - `allow_paths`: backticked repository path tokens accepted missing.
+  - `mcp_router_rule`: optional safe relative path under the source directory for the MCP routing rule; when set, enabled MCP servers must be named there and it must be mounted in OpenCode `instructions[]`.
 - Optional `skill_lint` object enables stronger skill checks (ADR-0053; default `profile: "off"`):
   - `profile`: `off` or `strict` (strict enables frontmatter/reference/path lint).
   - `triggers_file`: optional safe relative matrix path under `.agents/skills/` (e.g. `TRIGGERS.md`); `null`/empty disables matrix checks.

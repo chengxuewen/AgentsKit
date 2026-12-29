@@ -18,10 +18,29 @@ ROOT_DOC_SKILLS_SUMMARIES = ("full", "compact")
 ROLE_FIELD_POLICIES = ("warn", "preserve", "strict", "off")
 SKILL_LINT_PROFILES = ("off", "strict")
 SKILL_TRIGGER_SEVERITIES = ("warning", "error")
+RULE_LINT_PROFILES = ("off", "strict")
 MEMORY_LINT_PROFILES = ("off", "structured")
 DEFAULT_MAX_STATUS_BYTES = 8000
 DEFAULT_MAX_FILE_BYTES = 262144
 DEFAULT_MAX_CHUNK_ENTRIES = 64
+
+
+@dataclass
+class RuleLintSpec:
+    """Optional rule citation/path and MCP/mount lint configuration."""
+
+    profile: str = "off"
+    allow_ids: List[str] = field(default_factory=list)
+    allow_paths: List[str] = field(default_factory=list)
+    mcp_router_rule: Optional[str] = None
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "profile": self.profile,
+            "allow_ids": list(self.allow_ids),
+            "allow_paths": list(self.allow_paths),
+            "mcp_router_rule": self.mcp_router_rule,
+        }
 
 
 @dataclass
@@ -159,6 +178,7 @@ class ProjectConfig:
     role_fields: RoleFieldsSpec = field(default_factory=RoleFieldsSpec)
     memory_lint: MemoryLintSpec = field(default_factory=MemoryLintSpec)
     skill_lint: SkillLintSpec = field(default_factory=SkillLintSpec)
+    rule_lint: RuleLintSpec = field(default_factory=RuleLintSpec)
     raw: Dict[str, Any] = field(default_factory=dict)
 
     def enabled_hosts(self) -> List[TargetSpec]:
