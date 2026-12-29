@@ -40,7 +40,7 @@ Direct specialist calls remain valid; use them when the user names one or the ta
    - Security -> `security-hardening`; Performance -> `performance-optimization`
    - UI -> `frontend-design` + `browser-testing`; throwaway variants/logic demo -> `prototype`
    - Docs -> `doc-audit` / `repo-audit`; Agent system -> `ecosystem-scan` / `self-governance`
-   - Multi-option design/governance rulings -> `adjudication-walkthrough`
+   - Multi-option design/governance rulings -> `adjudication-walkthrough` (+ `decision-lenses` for community/long-term/recommendation lenses); bounded multi-role artifact review -> `expert-panel-review`
    - Memory curation/cold-hot memory queries -> `memory-curation`
    - Agent documents/skills/steering files -> `writing-skills`; agent-environment retro -> `lesson-review`
 4. **Output a short recommendation**: skill name(s), why each applies, expected order and any skill explicitly not needed. Ask the user to choose when directions are genuinely ambiguous.
@@ -49,7 +49,7 @@ Direct specialist calls remain valid; use them when the user names one or the ta
 
 Workflow entry aliases: `feature`/`deliver` -> `deliver-feature`; `code-review`/`review` -> `review-change`; `bug`/`fix` -> `debug-fix`; `refactor`/`architecture` -> `refactor-architecture`; `ui`/`frontend` -> `ui-delivery`; `release`/`security` -> `security-release`; `research`/`decide` -> `research-decide`; `docs`/`governance` -> `docs-governance`.
 
-Specialist/community aliases: `grill-me`/`grill-with-docs`/`grilling` -> `brainstorming` (+ `domain-modeling` for docs); `to-spec` -> `spec-driven-development`; `to-tickets` -> `writing-plans`; `implement`/`implement-spec` -> `executing-plans` or `subagent-driven-development`; `tdd` -> `test-driven-development`; `diagnosing-bugs` -> `systematic-debugging`; `improve-codebase-architecture` -> `codebase-design` + `code-simplification`; `pr` -> `finishing-a-development-branch`; `retro` -> `lesson-review`; `writing-for-agents` -> `writing-skills` + `context-engineering`.
+Specialist/community aliases: `grill-me`/`grill-with-docs`/`grilling` -> `brainstorming` (+ `domain-modeling` for docs); `to-spec` -> `spec-driven-development`; `to-tickets` -> `writing-plans`; `implement`/`implement-spec` -> `executing-plans` or `subagent-driven-development`; `tdd` -> `test-driven-development`; `diagnosing-bugs` -> `systematic-debugging`; `improve-codebase-architecture` -> `codebase-design` + `code-simplification`; `pr` -> `finishing-a-development-branch`; `retro` -> `lesson-review`; `writing-for-agents` -> `writing-skills` + `context-engineering`; `expert-panel`/`panel-review` -> `expert-panel-review`; `community practice`/`long-term account`/`most reasonable option` -> `decision-lenses`.
 
 Common project aliases: `api-and-interface-design` -> `api-interface-design`; `frontend-ui-engineering` -> `frontend-design`; `browser-testing-with-devtools` -> `browser-testing`.
 

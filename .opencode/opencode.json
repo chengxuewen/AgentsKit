@@ -10,6 +10,14 @@
         "local-codegraph"
       ]
     },
+    "local-playwright": {
+      "type": "local",
+      "enabled": true,
+      "command": [
+        "scripts/agents/mcp-launch.sh",
+        "local-playwright"
+      ]
+    },
     "local-serena": {
       "type": "local",
       "enabled": true,
@@ -18,7 +26,7 @@
         "local-serena"
       ]
     },
-    "memory": {
+    "local-memory-sqlite-fts5": {
       "type": "local",
       "enabled": true,
       "command": [

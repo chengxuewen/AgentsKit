@@ -29,6 +29,8 @@ from ...mcp import (
     resolve_servers,
 )
 from ...model import Finding, ProjectConfig
+from ...mcp.eligibility import annotate_eligibility
+from ...mcp.sanitize import sanitize_text
 from ...render_docs import (
     memory_entries_from_dir,
     skill_entries_from_files,
@@ -66,8 +68,13 @@ def _check_mcp_outputs(root_abs: str, mcp_config, catalog: Dict[str, Any], memor
     try:
         mcp_config = apply_memory_config(mcp_config, memory)
     except ConfigError as exc:
-        return [Finding("MEMORY_CONFIG_INVALID", "error", ".agents/targets.json", str(exc))]
+        raise ConfigError("invalid MCP config: %s" % sanitize_text(exc))
     resolved = resolve_servers(catalog, mcp_config, root_abs)
+    invalid = [entry for entry in resolved if entry.get("error")]
+    if invalid:
+        details = "; ".join(sorted(set(sanitize_text(entry.get("error")) for entry in invalid)))
+        raise ConfigError("invalid MCP selection: %s" % details)
+    resolved = annotate_eligibility(resolved, root_abs, mcp_config.launcher)
     findings = mcp_resolution_findings(
         root_abs,
         resolved,
@@ -221,6 +228,15 @@ def workspace_check(
         raise ConfigError(tr.t("err.workspace_unknown_node", node=node_id))
     aggregate = aggregate_files(model)
     mcp_config, mcp_findings = aggregate_mcp(model)
+    mcp_config_errors = [
+        finding
+        for finding in mcp_findings
+        if finding.severity == "error" and finding.code in ("WORKSPACE_MCP_INVALID", "MCP_CONFIG_INVALID")
+    ]
+    if mcp_config_errors:
+        raise ConfigError(
+            "invalid MCP config: %s" % "; ".join(sanitize_text(f.message) for f in mcp_config_errors)
+        )
     findings: List[Finding] = list(model.findings) + list(aggregate.findings) + list(mcp_findings)
     selected = [model.by_id[node_id]] if node_id else model.members
     resolve_memo: Dict[str, Any] = {}
@@ -292,12 +308,23 @@ def workspace_check(
         memories = memory_entries_from_dir(
             os.path.join(root_member.abs_path, ".agents", "memorys") if root_member else os.path.join(root_abs, ".agents", "memorys")
         )
+        marker_entries = []
+        if mcp_config.found:
+            try:
+                marker_entries = apply_memory_config(
+                    mcp_config, root_config.memory if root_config is not None else None
+                )
+                marker_entries = resolve_servers(load_catalog(), marker_entries, root_abs)
+                marker_entries = annotate_eligibility(marker_entries, root_abs, mcp_config.launcher)
+            except ConfigError:
+                marker_entries = []
         findings.extend(
             marker_findings(
                 root_abs,
                 skills,
                 memories,
                 memory=root_config.memory if root_config is not None else None,
+                mcp_entries=marker_entries,
             )
         )
         findings.extend(lock_findings(root_abs))

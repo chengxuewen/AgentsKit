@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 
 from .config import ConfigError, load_json
+from .mcp.sanitize import sanitize_text
 from .mcp import DEFAULT_LAUNCHER, McpConfig, load_mcp_config, merge_server_dict
 from .model import Finding
 
@@ -540,7 +541,7 @@ def aggregate_mcp(model: WorkspaceModel) -> Tuple[McpConfig, List[Finding]]:
                     "WORKSPACE_MCP_INVALID",
                     "error",
                     _member_display_path(member.path, ".agents", "mcp.json"),
-                    "cannot load member MCP config: %s" % exc,
+                    "cannot load member MCP config: %s" % sanitize_text(exc),
                 )
             )
             continue

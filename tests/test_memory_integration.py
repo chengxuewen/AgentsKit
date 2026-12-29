@@ -95,7 +95,7 @@ class MemoryIntegrationTest(unittest.TestCase):
             )
 
             generated = self.read_json(os.path.join(tmp, ".mcp.json"))
-            memory = generated["mcpServers"]["memory"]
+            memory = generated["mcpServers"]["local-memory-basic-memory"]
             self.assertEqual(memory["command"], "basic-memory")
             self.assertEqual(memory["args"], ["mcp"])
             env = memory["env"]
@@ -109,12 +109,12 @@ class MemoryIntegrationTest(unittest.TestCase):
             self.assertEqual(env["BASIC_MEMORY_DEFAULT_PROJECT"], "main")
             self.assertEqual(env["BASIC_MEMORY_MCP_PROJECT"], "main")
             opencode = self.read_json(os.path.join(tmp, ".opencode", "opencode.json"))
-            self.assertIn("memory", opencode["mcp"]["servers"])
-            self.assertEqual(opencode["mcp"]["servers"]["memory"]["environment"], env)
+            self.assertIn("local-memory-basic-memory", opencode["mcp"]["servers"])
+            self.assertEqual(opencode["mcp"]["servers"]["local-memory-basic-memory"]["environment"], env)
 
             marker = self.marker_text(tmp)
             self.assertIn("basic-memory", marker)
-            self.assertIn("MCP server `memory`", marker)
+            self.assertIn("MCP server `local-memory-basic-memory`", marker)
             self.assertLess(len(marker), 800)
             self.assertNotIn("standard-library CLI", marker)
 
@@ -151,9 +151,9 @@ class MemoryIntegrationTest(unittest.TestCase):
             self.assertEqual(proc.returncode, 0, proc.stderr)
             status_data = json.loads(proc.stdout)
             self.assertEqual(status_data["memory"]["backend"], "basic-memory")
-            self.assertEqual(status_data["memory"]["mcp_server"], "memory")
+            self.assertEqual(status_data["memory"]["mcp_server"], "local-memory-basic-memory")
             self.assertEqual(status_data["config"]["memory"]["backend"], "basic-memory")
-            self.assertIn("memory", status_data["mcp"]["enabled"])
+            self.assertIn("local-memory-basic-memory", status_data["mcp"]["enabled"])
 
             proc = self.run_cli(["--repo", tmp, "doctor", "--json"])
             self.assertEqual(proc.returncode, 0, proc.stderr)
@@ -164,8 +164,8 @@ class MemoryIntegrationTest(unittest.TestCase):
             proc = self.run_cli(["--repo", tmp, "mcp", "list", "--json"])
             self.assertEqual(proc.returncode, 0, proc.stderr)
             servers = {s["name"]: s for s in json.loads(proc.stdout)["servers"]}
-            self.assertEqual(servers["memory"]["source"], "memory")
-            self.assertEqual(servers["memory"]["command"], ["basic-memory", "mcp"])
+            self.assertEqual(servers["local-memory-basic-memory"]["source"], "memory")
+            self.assertEqual(servers["local-memory-basic-memory"]["command"], ["basic-memory", "mcp"])
 
     def test_memory_default_flag_switch_backends_and_cache_independence(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -190,7 +190,7 @@ class MemoryIntegrationTest(unittest.TestCase):
             proc = self.run_cli(["--repo", tmp, "check", "--json"])
             self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
             generated = self.read_json(os.path.join(tmp, ".mcp.json"))
-            memory = generated["mcpServers"]["memory"]
+            memory = generated["mcpServers"]["local-memory-reme"]
             self.assertEqual(memory["command"], "reme")
             self.assertIn("service.backend=mcp", memory["args"])
             self.assertIn("workspace_dir=.cache/agents-kit/memory/reme", memory["args"])
@@ -208,8 +208,10 @@ class MemoryIntegrationTest(unittest.TestCase):
             self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
             generated = self.read_json(os.path.join(tmp, ".mcp.json"))
             self.assertNotIn("memory", generated["mcpServers"])
+            self.assertNotIn("local-memory-reme", generated["mcpServers"])
             opencode = self.read_json(os.path.join(tmp, ".opencode", "opencode.json"))
             self.assertNotIn("memory", opencode["mcp"]["servers"])
+            self.assertNotIn("local-memory-reme", opencode["mcp"]["servers"])
             marker = self.marker_text(tmp)
             self.assertIn("Cold Markdown only", marker)
             self.assertIn(".agents/memorys/status.md", marker)
@@ -226,7 +228,7 @@ class MemoryIntegrationTest(unittest.TestCase):
             script_abs = os.path.join(tmp, *script_rel.split("/"))
             self.assertTrue(os.path.isfile(script_abs))
             generated = self.read_json(os.path.join(tmp, ".mcp.json"))
-            memory = generated["mcpServers"]["memory"]
+            memory = generated["mcpServers"]["local-memory-sqlite-fts5"]
             self.assertIn(script_rel, memory["args"])
             self.assertIn("serve", memory["args"])
             proc = self.run_cli(["--repo", tmp, "status", "--json"])
@@ -286,7 +288,7 @@ class MemoryIntegrationTest(unittest.TestCase):
             proc = self.run_cli(["--repo", tmp, "check", "--json"])
             self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
             generated = self.read_json(os.path.join(tmp, ".mcp.json"))
-            env = generated["mcpServers"]["memory"]["env"]
+            env = generated["mcpServers"]["local-memory-basic-memory"]["env"]
             self.assertEqual(env["BASIC_MEMORY_CONFIG_DIR"], ".cache/agents-kit/memory/custom-memory/state")
 
             # Invalid config values fail with exit 2.
@@ -316,6 +318,7 @@ class MemoryIntegrationTest(unittest.TestCase):
             generated = self.read_json(os.path.join(tmp, ".mcp.json"))
             self.assertIn("project-memory", generated["mcpServers"])
             self.assertNotIn("memory", generated["mcpServers"])
+            self.assertNotIn("local-memory-basic-memory", generated["mcpServers"])
             proc = self.run_cli(["--repo", tmp, "check", "--json"])
             self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
 
@@ -324,7 +327,7 @@ class MemoryIntegrationTest(unittest.TestCase):
             self.write_json(targets_path, targets)
             mcp_path = os.path.join(tmp, ".agents", "mcp.json")
             mcp = self.read_json(mcp_path)
-            mcp["servers"]["memory"] = {"enabled": True, "type": "stdio", "command": "custom"}
+            mcp["servers"]["local-memory-basic-memory"] = {"enabled": True, "type": "stdio", "command": "custom"}
             self.write_json(mcp_path, mcp)
             proc = self.run_cli(["--repo", tmp, "sync"])
             self.assertEqual(proc.returncode, 2)
@@ -363,7 +366,11 @@ class MemoryIntegrationTest(unittest.TestCase):
             self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
             generated = self.read_json(os.path.join(tmp, ".mcp.json"))
             self.assertNotIn("memory", generated["mcpServers"])
-            self.assertFalse(os.path.exists(os.path.join(tmp, "AGENTS.md")))
+            self.assertTrue(os.path.isfile(os.path.join(tmp, "AGENTS.md")))
+            with open(os.path.join(tmp, "AGENTS.md"), encoding="utf-8") as handle:
+                hub = handle.read()
+            self.assertIn("<!-- BEGIN:agents-mcp -->", hub)
+            self.assertIn("<!-- BEGIN:agents-memory -->", hub)
         proc = self.run_cli(["--lang", "zh-CN", "init", "--help"])
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertIn("记忆后端", proc.stdout)
@@ -544,14 +551,14 @@ class MemoryIntegrationTest(unittest.TestCase):
             self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
             validate_data = json.loads(proc.stdout)
             self.assertTrue(validate_data["valid"])
-            self.assertIn("memory", validate_data["mcp_servers"])
+            self.assertIn("local-memory-sqlite-fts5", validate_data["mcp_servers"])
             proc = self.run_cli(["--repo", tmp, "workspace", "list", "--json"])
             self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
             self.assertTrue(json.loads(proc.stdout)["valid"])
             proc = self.run_cli(["--repo", tmp, "workspace", "sync"])
             self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
             generated = self.read_json(os.path.join(tmp, ".mcp.json"))
-            self.assertIn("memory", generated["mcpServers"])
+            self.assertIn("local-memory-sqlite-fts5", generated["mcpServers"])
             script = os.path.join(
                 tmp, ".cache", "agents-kit", "memory", "sqlite-fts5", "memory-cache.py"
             )

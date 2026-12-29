@@ -1,6 +1,6 @@
 # ADR-0021: Post-Review Hardening for Generated Layer, Host Contracts and Workspace Semantics
 
-- Status: Accepted (2026-12-21, owner-delegated adjudication for non-owner items); root LICENSE resolved as personal MIT by [ADR-0023](0023-mit-license-adoption.md)
+- Status: Accepted (2026-12-21, owner-delegated adjudication for non-owner items); amended by [ADR-0046](0046-mcp-guidance-and-usage-audit.md) for root-doc three-marker lifecycle and MCP guidance/usage audit; root LICENSE resolved as personal MIT by [ADR-0023](0023-mit-license-adoption.md)
 - Related: [ADR-0016](0016-self-governance-non-mcp-transition.md), [ADR-0019](0019-packs-install-and-multihost-adapters.md), [ADR-0020](0020-multi-workspace-manifest.md), [PROTOCOL.md](../../PROTOCOL.md)
 
 ## Context

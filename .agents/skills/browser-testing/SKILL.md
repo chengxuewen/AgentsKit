@@ -13,6 +13,10 @@ Compile success is not runtime success. Verify what the user actually sees and i
 2. Use the project's browser tooling (Playwright tests, browser MCP tools, Chrome DevTools protocol/CLI or project test runner) with configurable base URL/port; do not hardcode environment-specific ports.
 3. Attach console/error/network capture before navigation and use local fixtures or non-production data.
 
+## MCP Triggers
+
+- Prefer Playwright MCP (`local-playwright`) for browser verification when available; fall back to project Playwright/browser tooling and tests otherwise.
+
 ## Workflow
 
 1. Navigate to the target route; wait for readiness and capture an initial screenshot/DOM snapshot. For UI design iterations, capture stable full-page desktop/mobile screenshots and key states for screenshot-only `design-reviewer` review.

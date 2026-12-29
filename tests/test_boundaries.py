@@ -175,6 +175,33 @@ class FoundationHelpersTest(unittest.TestCase):
 
 
 class AssetAndAdapterConformanceTest(unittest.TestCase):
+    def test_mcp_usage_report_script_and_template_are_identical(self):
+        script = os.path.join(ROOT, "scripts", "agents", "mcp-usage-report.py")
+        template = os.path.join(ROOT, "templates", "mcp-usage-report.py.tmpl")
+        with open(script, "rb") as handle:
+            script_bytes = handle.read()
+        with open(template, "rb") as handle:
+            template_bytes = handle.read()
+        self.assertEqual(script_bytes, template_bytes)
+
+    def test_core_does_not_import_sqlite3_or_usage_report(self):
+        violations = []
+        for path in _python_files("agents_kit"):
+            module = _module_name(path)
+            for target, names in _iter_imports(path, module):
+                if target == "sqlite3" or target.startswith("sqlite3."):
+                    violations.append("%s imports sqlite3" % module)
+                if target.startswith("mcp-usage-report") or target.startswith("mcp_usage_report"):
+                    violations.append("%s imports usage report" % module)
+                if target == "agents_kit" and names and any(n in ("mcp-usage-report", "mcp_usage_report") for n in names):
+                    violations.append("%s imports usage report" % module)
+        self.assertEqual(violations, [], "boundary violations:\n" + "\n".join(violations))
+
+    def test_usage_report_script_is_standalone(self):
+        path = os.path.join(ROOT, "scripts", "agents", "mcp-usage-report.py")
+        for target, _names in _iter_imports(path, "mcp_usage_report"):
+            self.assertFalse(target == "agents_kit" or target.startswith("agents_kit."), target)
+
     def test_memory_cache_script_and_template_are_identical(self):
         script = os.path.join(ROOT, "scripts", "agents", "memory-cache.py")
         template = os.path.join(ROOT, "templates", "memory-cache.py.tmpl")

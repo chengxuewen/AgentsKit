@@ -49,7 +49,7 @@ AgentsKit/
       constants.py catalog.py config.py resolve.py render.py launcher.py migrate.py
     resources.py         asset resolution: AGENTS_KIT_ASSETS -> package _assets -> checkout
     memory.py            optional memory backend selection/derivation (no engine; MCP entry, tiny router, cache assets)
-    render_docs.py       deterministic root AGENTS marker rendering (skills index + memory router/digest)
+    render_docs.py       deterministic root AGENTS marker rendering (skills index + memory router/digest + agents-mcp router)
     kit_templates.py      deterministic kit-managed template targets for lock.files/upgrade
     workspace.py         explicit workspace manifest validation, aggregation and memory summaries
     plan.py              RenderPlan computation and guarded writes
@@ -81,7 +81,7 @@ AgentsKit/
     rules|skills|agents|teams/README.md  catalog/layering docs
     EVALUATION.md README.md NOTICE.md evaluation guidance, catalog, provenance
   templates/
-    AGENTS.md.tmpl     minimal root AGENTS.md template (used by init --with-root-docs)
+    AGENTS.md.tmpl     legacy minimal root AGENTS.md template (sync/init --with-root-docs share render_minimal_root_doc)
     agents-kit.shim.tmpl  agents-kit.shim.cmd.tmpl   POSIX / Windows shim templates
     mcp-launch.py.tmpl    cross-platform MCP launcher core (catalog embedded at init)
     mcp-launch.sh.tmpl  mcp-launch.cmd.tmpl   POSIX / Windows launcher wrappers

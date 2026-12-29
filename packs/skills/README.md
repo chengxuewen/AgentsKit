@@ -1,6 +1,6 @@
 # Skills Packs
 
-Built-in skill presets: **56 core skills** — 8 thin workflow entry skills (`tier: workflow`) plus 48 specialist skills (`tier: specialist`, default). Each skill lives in `.agents/skills/<name>/SKILL.md` (single authoring source in this repository; release builds assemble logical `packs/skills/` assets) with YAML frontmatter (`name`, `description`) and a concise Markdown workflow. Workflow entries also declare `tier: workflow` and `requires: [...]`; see [docs/11-workflow-layering.md](../../docs/11-workflow-layering.md) and [ADR-0037](../../docs/adr/0037-layered-workflow-entry-skills.md). Default language is English; projects can add locale-specific skills separately.
+Built-in skill presets: **58 core skills** — 8 thin workflow entry skills (`tier: workflow`) plus 50 specialist skills (`tier: specialist`, default). Each skill lives in `.agents/skills/<name>/SKILL.md` (single authoring source in this repository; release builds assemble logical `packs/skills/` assets) with YAML frontmatter (`name`, `description`) and a concise Markdown workflow. Workflow entries also declare `tier: workflow` and `requires: [...]`; see [docs/11-workflow-layering.md](../../docs/11-workflow-layering.md) and [ADR-0037](../../docs/adr/0037-layered-workflow-entry-skills.md). Default language is English; projects can add locale-specific skills separately.
 
 ## Workflow Entry Skills (8)
 
@@ -17,7 +17,7 @@ These are the small user-facing front door. Each is a thin orchestration contrac
 | `research-decide` | `research`, `brainstorming`, `domain-modeling`, `documentation-and-adrs` | Research leading to a decision/design |
 | `docs-governance` | `documentation-and-adrs`, `doc-audit`, `repo-audit`, `self-governance` | Docs/ADRs/memory/agent-governance work |
 
-## Specialist Skills (48)
+## Specialist Skills (50)
 
 Specialist skills remain directly callable; they hold the detailed procedures used by workflow entries. Omitted `tier` means `specialist`, and specialist skills must not declare `requires`.
 
@@ -43,7 +43,9 @@ Specialist skills remain directly callable; they hold the detailed procedures us
 | `doc-audit` | Governance | Audit docs/decisions/mirrors for consistency |
 | `repo-audit` | Governance | Read-only whole-repository audit |
 | `self-governance` | Governance | Maintain `.agents/` governance safely |
-| `adjudication-walkthrough` | Governance | Walk owner adjudication one decision at a time with evidence and rulings |
+| `adjudication-walkthrough` | Governance | One-at-a-time owner adjudication protocol: seven-part plain-text template, seven-part lens, queue/landing/closure discipline |
+| `decision-lenses` | Governance | Default-on community-practice, long-term and most-reasonable-option lenses for any option set |
+| `expert-panel-review` | Quality | Bounded multi-role review with isolated lenses and preserved disagreement |
 | `memory-curation` | Governance | Curate cold Markdown memory, disposable hot caches and reviewed promotions |
 | `ecosystem-scan` | Governance | Audit `.agents/` and screen external skills/rules/roles |
 | `code-simplification` | Engineering | Behavior-preserving simplification and deepening surveys |

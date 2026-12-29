@@ -8,6 +8,13 @@
         "local-codegraph"
       ]
     },
+    "local-playwright": {
+      "type": "stdio",
+      "command": "scripts/agents/mcp-launch.sh",
+      "args": [
+        "local-playwright"
+      ]
+    },
     "local-serena": {
       "type": "stdio",
       "command": "scripts/agents/mcp-launch.sh",
@@ -15,7 +22,7 @@
         "local-serena"
       ]
     },
-    "memory": {
+    "local-memory-sqlite-fts5": {
       "type": "stdio",
       "command": "python3",
       "args": [

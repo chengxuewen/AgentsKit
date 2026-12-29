@@ -1,0 +1,89 @@
+{
+  "db": "~/.local/share/opencode/opencode.db",
+  "errors": [],
+  "ok": true,
+  "schema": 1,
+  "scope": {
+    "all_projects": false,
+    "now": "2026-12-29T02:00:00Z",
+    "repo": "~/Documents/Code/Work/AgentsKit",
+    "since": "2026-12-15T02:00:00Z"
+  },
+  "servers": [
+    {
+      "calls": 0,
+      "derived": false,
+      "eligible": true,
+      "enabled": true,
+      "failures": 0,
+      "last_used": null,
+      "name": "local-codegraph",
+      "sessions": 0,
+      "tools": [],
+      "unused": true
+    },
+    {
+      "calls": 0,
+      "derived": true,
+      "eligible": true,
+      "enabled": true,
+      "failures": 0,
+      "last_used": null,
+      "name": "local-memory-sqlite-fts5",
+      "sessions": 0,
+      "tools": [],
+      "unused": false
+    },
+    {
+      "calls": 0,
+      "derived": false,
+      "eligible": true,
+      "enabled": true,
+      "failures": 0,
+      "last_used": null,
+      "name": "local-playwright",
+      "sessions": 0,
+      "tools": [],
+      "unused": true
+    },
+    {
+      "calls": 57,
+      "derived": false,
+      "eligible": true,
+      "enabled": true,
+      "failures": 1,
+      "last_used": "2026-12-29T01:36:15Z",
+      "name": "local-serena",
+      "sessions": 3,
+      "tools": [
+        {
+          "calls": 4,
+          "failures": 0,
+          "last_used": "2026-12-29T01:25:22Z",
+          "name": "initial_instructions"
+        },
+        {
+          "calls": 53,
+          "failures": 1,
+          "last_used": "2026-12-29T01:36:15Z",
+          "name": "serena_repl"
+        }
+      ],
+      "unused": false
+    }
+  ],
+  "unused": [
+    "local-codegraph",
+    "local-playwright"
+  ],
+  "warnings": [
+    {
+      "code": "ROW_MALFORMED",
+      "message": "113883 malformed row(s) skipped"
+    },
+    {
+      "code": "ROW_TOO_LARGE",
+      "message": "38 oversized row(s) skipped"
+    }
+  ]
+}

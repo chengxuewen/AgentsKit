@@ -104,6 +104,20 @@ class PackagingTest(unittest.TestCase):
                 for line in lines:
                     self.assertEqual(os.path.realpath(line), os.path.realpath(ROOT))
 
+    def test_usage_report_and_helper_scripts_compile(self):
+        import py_compile
+
+        for rel in (
+            "scripts/agents/mcp-usage-report.py",
+            "templates/mcp-usage-report.py.tmpl",
+            "scripts/verify-mcp-e2e.py",
+            "scripts/verify-mcp-host-e2e.py",
+        ):
+            path = os.path.join(ROOT, *rel.split("/"))
+            self.assertTrue(os.path.isfile(path), rel)
+            with tempfile.TemporaryDirectory() as tmp:
+                py_compile.compile(path, cfile=os.path.join(tmp, "out.pyc"), doraise=True)
+
     def test_license_file_and_metadata(self):
         license_path = os.path.join(ROOT, "LICENSE")
         self.assertTrue(os.path.isfile(license_path))
@@ -131,6 +145,7 @@ class PackagingTest(unittest.TestCase):
         text = resources.read_text("packs/mcp/servers.json")
         self.assertIn('"schema"', text)
         self.assertTrue(resources.exists("templates/mcp-launch.py.tmpl"))
+        self.assertTrue(resources.exists("templates/mcp-usage-report.py.tmpl"))
         # Checkout maps logical pack content to the single .agents authoring source.
         skill_rel = "packs/skills/repo-audit/SKILL.md"
         with open(os.path.join(ROOT, ".agents", "skills", "repo-audit", "SKILL.md"), encoding="utf-8") as handle:

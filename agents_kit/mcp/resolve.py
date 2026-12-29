@@ -10,6 +10,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from .catalog import mcp_offline_forced
 from .config import McpConfig, merge_server_dict
+from .sanitize import sanitize_text
 
 def _which_any(names: List[str]) -> Optional[str]:
     for name in names:
@@ -238,23 +239,23 @@ def _resolve_entry(
             entry_type = "remote"
             url = raw.get("url")
             if not url:
-                error = "server %r is remote but has no url" % name
+                error = "remote MCP server has no url"
         else:
             entry_type = "stdio"
             if raw.get("command"):
                 command_list = _normalize_command(raw.get("command"), raw.get("args"))
             elif enabled:
-                error = "unknown server %r is not in catalog and has no command/url" % name
+                error = "unknown MCP server is not in catalog and has no command/url"
         if not error and enabled:
             if entry_type == "stdio" and not command_list:
-                error = "server %r requires a command" % name
+                error = "MCP server requires a command"
             if entry_type == "remote" and not url:
-                error = "server %r requires a url" % name
+                error = "MCP server requires a url"
 
     # Unknown non-builtin entries with only enabled flag must error even if disabled.
     if not is_builtin and not raw.get("command") and not raw.get("url"):
         if not error:
-            error = "unknown server %r is not in catalog and has no command/url" % name
+            error = "unknown MCP server is not in catalog and has no command/url"
 
     env = dict(merged.get("env") or {}) if isinstance(merged.get("env"), dict) else {}
     if entry_type == "remote" and url is None:
@@ -298,6 +299,8 @@ def _resolve_entry(
         "command": command_list,
         "url": url,
         "version": merged.get("version"),
+        "pixi_env": merged.get("pixi_env") or base.get("pixi_env"),
+        "task": merged.get("task") or base.get("task"),
         "provider": provider_path,
         "provider_found": provider_found,
         "env_keys": sorted(str(k) for k in env.keys()),

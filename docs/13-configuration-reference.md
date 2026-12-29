@@ -12,7 +12,7 @@ Catalog: [`packs/mcp/servers.json`](../packs/mcp/servers.json) schema 2 (no secr
 |---|---|---|---|---|
 | `local-codegraph` | npm `@colbymchenry/codegraph` `1.6.7`, args `serve --mcp` | `node` (and `npx`) | enabled | launcher runs `npx --yes @colbymchenry/codegraph@1.6.7 serve --mcp` (fetch allowed by default; offline: `npm exec --offline` preflight + `npx --offline --yes`) |
 | `local-playwright` | npm `@playwright/mcp` `0.0.82` | `node`, `chromium` (Playwright browser) | disabled | launcher runs `npx --yes @playwright/mcp@0.0.82` (plus overridden args if any; fetch allowed by default/offline `--offline`) |
-| `local-serena` | pixi env `serena`, task `mcp-serena` `2.1.0` | `pixi` | enabled | launcher runs `pixi run -e serena mcp-serena` (fetch allowed by default; offline: `pixi run --as-is`) |
+| `local-serena` | pixi env `serena`, task `mcp-serena` `2.1.0` | `pixi` + project pixi manifest (`serena` env and `mcp-serena` task) | enabled | launcher runs `pixi run -e serena mcp-serena` (fetch allowed by default; offline: `pixi run --as-is`); the target repository must provide a pixi manifest such as `pixi.toml` with the `serena` environment and task |
 | `local-mcap` | kind `project`, provider `MediaServo` | `python3` + project provider (or explicit `command`) | disabled | launcher runs `python3 <provider>`; default candidates `scripts/agents/mcp-mcap.py` and `3rdparty/MediaServo/scripts/agents/mcp-mcap.py` |
 
 Notes:
@@ -20,7 +20,7 @@ Notes:
 - The launcher is a thin dispatcher (not a gateway). Pinned npm/pixi built-ins may fetch/install on launch by default for out-of-box use; disable with top-level or per-server `allow_fetch: false` in `.agents/mcp.json`/`.agents/mcp.local.json` or `AGENTS_KIT_MCP_OFFLINE=1`, which preflights local npm cache offline and uses `npx --offline --yes`/`pixi run --as-is`, failing clearly without network when missing. `mcp list`/`mcp status` / doctor expose fetch mode (`fetch=allowed|disabled` / `mcp_fetch`) without downloading; explicit `command`/`args` overrides remain user-owned.
 - The launcher has a cross-platform Python core (`mcp-launch.py`) plus thin POSIX `.sh` and Windows `.cmd` wrappers. POSIX uses `exec` (stdio inherited); Windows uses `subprocess` with inherited stdio and `cmd /c` for `.cmd`/`.bat` commands. `mcp list`/`doctor` accept the local Python executable on Windows.
 - `local-mcap` provider code is project-owned; AgentsKit never vendors MediaServo code. If enabled without a provider file and without an explicit `command`, `check` reports `MCP_PROVIDER_MISSING` (exit 1) and the launcher exits 2 with a clear error.
-- `mcp list`/`doctor` probe availability without installing or downloading: node executable, `pixi`, Chromium/Playwright browser locations, `python3`, provider file; output includes fetch mode (`allow_fetch`/`mcp_fetch`).
+- `mcp list`/`doctor` probe availability without installing or downloading: node executable, `pixi`, Chromium/Playwright browser locations, `python3`, provider file; output includes fetch mode (`allow_fetch`/`mcp_fetch`). The current probes check tool binaries and browser caches, not project pixi manifest/env/task readiness; a project without a pixi manifest still fails when launching `local-serena` until it provides one (see troubleshooting in [14-recipes-and-troubleshooting.md](14-recipes-and-troubleshooting.md)).
 
 ## `.agents/mcp.json` (schema 2)
 

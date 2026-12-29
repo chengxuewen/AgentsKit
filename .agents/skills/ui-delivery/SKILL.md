@@ -21,6 +21,10 @@ Start with one short line naming this workflow and its phases. Name each special
 4. **Verify** — load `verification-before-completion` after accessibility/browser fixes and before claiming ready.
 5. **Release prep** — load `shipping-and-launch` when the UI change is release-facing or the user asks for launch readiness.
 
+## MCP Triggers
+
+- When available, use `local-playwright` MCP for browser verification and `local-codegraph`/`local-serena` MCP for code exploration and semantic edits; fall back to project tests, grep/read and native tools otherwise.
+
 ## Loading Contract
 
 - This is a thin orchestration entry: load each required specialist skill's `SKILL.md` when its phase starts and follow that skill in full.

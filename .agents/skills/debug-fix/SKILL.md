@@ -20,6 +20,10 @@ Start with one short line naming this workflow and its phases. Name each special
 3. **Fix and lock in** — load `test-driven-development` to add a regression test at the correct seam before or with the minimal fix.
 4. **Verify** — load `verification-before-completion` after the fix to rerun focused and relevant checks and inspect fresh output.
 
+## MCP Triggers
+
+- When available, use `local-codegraph` MCP for code exploration and `local-serena` MCP for semantic edits; use Playwright MCP for browser evidence when relevant. Fall back to grep/read, native edit tools and project tests otherwise.
+
 ## Loading Contract
 
 - This is a thin orchestration entry: load each required specialist skill's `SKILL.md` when its phase starts and follow that skill in full.

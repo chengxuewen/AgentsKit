@@ -4,7 +4,7 @@
   "description": "Machine-readable catalog of built-in presets. Optional packs under packs/optional are excluded until explicitly promoted.",
   "counts": {
     "rules": 17,
-    "skill": 56,
+    "skill": 58,
     "agent": 27,
     "team": 10,
     "memory": 5,
@@ -558,7 +558,7 @@
       "tags": [
         "governance"
       ],
-      "summary": "Use when multiple design, governance or process choices need explicit owner adjudication one decision at a time before implementation. Walks each deci..."
+      "summary": "Use when multiple design, governance or process choices need explicit owner adjudication one decision at a time. One adjudication per message using the seven-part template with paired pros/cons, sources, impact, recommendation, community/long-term lenses, landed rulings and closure protocol."
     },
     {
       "id": "skills/api-interface-design",
@@ -629,6 +629,16 @@
         "engineering"
       ],
       "summary": "Use when working in a multi-language or multi-module repository, or when rules/skills from many packs could apply, or when deciding whether to continu..."
+    },
+    {
+      "id": "skills/decision-lenses",
+      "kind": "skill",
+      "path": "skills/decision-lenses/SKILL.md",
+      "category": "governance",
+      "tags": [
+        "governance"
+      ],
+      "summary": "Use when presenting options for a commitment choice such as an adjudication, dependency pick, design A/B/C or which tool to use. Applies default-on community/mainstream practice with evidence caliber, long-term horizon account and explicit recommendation."
     },
     {
       "id": "skills/deprecation-and-migration",
@@ -709,6 +719,16 @@
         "workflow"
       ],
       "summary": "Use when an approved written implementation plan will be executed in the current session. Executes tasks in verified batches with review checkpoints a..."
+    },
+    {
+      "id": "skills/expert-panel-review",
+      "kind": "skill",
+      "path": "skills/expert-panel-review/SKILL.md",
+      "category": "quality",
+      "tags": [
+        "quality"
+      ],
+      "summary": "Use when a plan, decision, design or material conclusion needs bounded independent multi-role review with preserved disagreement; runs isolated lens passes and merges without forcing consensus."
     },
     {
       "id": "skills/finishing-a-development-branch",

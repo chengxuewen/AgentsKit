@@ -57,7 +57,7 @@ agents-kit init [--languages LANG[,LANG...]]... [--hosts opencode,project]
 - `--memory`：省略 = 不写 memory 字段（保留旧行为）；只写 `--memory` = `basic-memory`；其他值 `reme`、`sqlite-fts5`、`markdown`、`none`。非 `none` 后端写入 `targets.json.memory`，并向初始 packs 追加五个 `memorys/*` 与 `skills/memory-curation`。未知后端在任何写入前退出 2；随后运行 `sync` 渲染派生 MCP 条目/router/缓存资产。
 - 写入 `.agents/mcp.json` schema 2、`.agents/mcp.local.json.example`、`.agents/targets.json` 以及 launcher 文件 `scripts/agents/mcp-launch.py`（共享核心）、`scripts/agents/mcp-launch.sh`（可执行 POSIX 包装）与 `scripts/agents/mcp-launch.cmd`（Windows 包装）。所有写入目标先过 guard 再统一落盘。
 - `--with-hooks` 写入可执行 `.githooks/pre-commit`（POSIX shell hook，运行 `agents-kit --repo "$ROOT" check --staged`，或通过 `AGENTS_KIT_DEV` 回退到 `python3 -m agents_kit`）并打印 `git config core.hooksPath .githooks` 提示。若 `.githooks/pre-commit` 已存在则拒绝覆盖（写入任何文件前退出 2）。
-- `--with-root-docs` 基于 `templates/AGENTS.md.tmpl` 生成带生成标记区域的最小根 `AGENTS.md`（随后运行 `sync` 填充）；若 `AGENTS.md` 已存在则拒绝覆盖（在任何写入前退出 2）。
+- `--with-root-docs` 通过共享 `render_minimal_root_doc` 生成含三组生成标记区域（skills、memory、MCP）的最小根 `AGENTS.md`（随后运行 `sync` 填充）；若 `AGENTS.md` 已存在则拒绝覆盖（在任何写入前退出 2）。
 - `.agents/targets.json` 或 `.agents/mcp.json` 已存在时拒绝并退出 2。
 
 ## adopt
@@ -145,7 +145,7 @@ agents-kit sync [--dry-run] [--prune] [--diff] [--worktrees] [--force]
   - OpenCode agents：`.agents/agents/*.md` → `.opencode/agents/*.md`，输出 v2 原生 frontmatter（只读角色用 `permissions` 数组；省略 `model: inherit`；不透传 v1 `permission`/`tools`）；skills 保持 `.agents/skills` 原生读取（不复制）。
   - CodeBuddy：`.agents/rules/**/*.md` → `.codebuddy/rules/**/*.md`（带 `description`/`alwaysApply` 与块列表 `paths:` frontmatter），skills 复制到 `.codebuddy/skills/<name>/`（带 `.agents-kit-generated` 标记），agents 渲染到 `.codebuddy/agents/`。
   - Qoder：rules 复制到 `.qoder/rules/`，skills 复制到 `.qoder/skills/<name>/`，agents 渲染到 `.qoder/agents/`。
-  - 根 AGENTS `agents-skills`/`agents-memory` marker 区域从 `.agents/` 确定性渲染并做漂移校验（`DRIFT_MARKER_CONTENT`）；markers 外内容保留。
+  - 根 AGENTS `agents-skills`/`agents-memory`/`agents-mcp` marker 区域从 `.agents/` 确定性渲染并做漂移校验（`DRIFT_MARKER_CONTENT`）；markers 外内容保留。
   - 宿主路径与 `delivery`（`native|copy|symlink`）可在 `targets.json` 配置（`agents_source`/`agents_target`、`skills_source`/`skills_target`、`rules_source`/`rules_target` 或 `constraints_target`）；默认 OpenCode skills native、其余 copy。配置类型严格校验；symlink 为显式 opt-in；agents 与规则 frontmatter 转换拒绝 symlink。
   - 只读角色（`read_only: true`）统一降级：OpenCode 输出 v2 `permissions`（`edit`/`shell` deny），CodeBuddy/Qoder 去除写/执行工具并添加 `permission` deny 映射（`edit`/`write`/`shell`/`bash`）。生成角色卡/规则在 frontmatter 后（或顶部）携带稳定头，不写 kit 版本；保留二进制/可执行技能资产。
   - 源树含 symlink 时拒绝（绝不跟随/复制）。未实现的 surface/投递产生 warning（`ADAPTER_SURFACE_UNSUPPORTED`、`ADAPTER_DELIVERY_UNSUPPORTED`）；OpenCode `instructions[]` 缺失字面路径产生 `ADAPTER_INSTRUCTIONS_MISSING`；未知启用宿主产生 `ADAPTER_UNKNOWN_HOST`；陈旧的 kit 生成宿主产物（带头部注释文件、带 marker 的复制技能目录、指向 `.agents` 的受管软链）在 `check` 报 `ADAPTER_STALE`，仅 `--prune` 清理；无标记的用户宿主技能/外部 symlink 会被保留。

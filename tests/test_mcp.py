@@ -45,6 +45,8 @@ class CliMixin:
             args.extend(extra)
         proc = self.run_cli(args)
         self.assertEqual(proc.returncode, 0, proc.stderr)
+        with open(os.path.join(tmp, "pixi.toml"), "w", encoding="utf-8") as handle:
+            handle.write("[environments]\nserena = { features = [\"serena\"] }\n[tasks]\nmcp-serena = \"serena start-mcp-server --context=ide --project-from-cwd\"\n")
         return proc
 
     def read_json(self, path):
@@ -594,6 +596,8 @@ class SyncAndCheckTest(CliMixin, unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             proc = self.run_cli(["--repo", tmp, "init", "--languages", "rust,cpp"])
             self.assertEqual(proc.returncode, 0, proc.stderr)
+            with open(os.path.join(tmp, "pixi.toml"), "w", encoding="utf-8") as handle:
+                handle.write("[environments]\nserena = { features = [\"serena\"] }\n[tasks]\nmcp-serena = \"serena start-mcp-server --context=ide --project-from-cwd\"\n")
             for lang in ("rust", "cpp"):
                 installed = os.path.join(tmp, ".agents", "rules", lang, "coding-style.md")
                 self.assertTrue(os.path.isfile(installed), installed)
@@ -627,6 +631,7 @@ class SyncAndCheckTest(CliMixin, unittest.TestCase):
             provider = os.path.join(tmp, "scripts", "agents", "mcp-mcap.py")
             with open(provider, "w", encoding="utf-8") as handle:
                 handle.write("import sys\nprint('mcap')\n")
+            self.run_cli(["--repo", tmp, "sync"])
             proc = self.run_cli(["--repo", tmp, "check", "--json"])
             self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
             # explicit command also satisfies provider requirement

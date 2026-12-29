@@ -36,7 +36,7 @@
 | 类别 | 位置 | 内容 |
 |---|---|---|
 | 规则 | [`packs/rules/`](../../packs/rules/README.md) | 22 个通用规则 + 16 个语言/领域包（83 个语言/领域规则文件；共 105 个规则文件） |
-| 技能 | [`packs/skills/`](../../packs/skills/README.md) | 56 个技能：8 个薄工作流入口技能（[11-workflow-layering.md](11-workflow-layering.md)，ADR-0037）+ 48 个专项技能，覆盖质量、工程、运维、设计与治理；吸收 mattpocock/skills 工程纪律（ADR-0034） |
+| 技能 | [`packs/skills/`](../../packs/skills/README.md) | 58 个技能：8 个薄工作流入口技能（[11-workflow-layering.md](11-workflow-layering.md)，ADR-0037）+ 50 个专项技能，覆盖质量、工程、运维、设计与治理；吸收 mattpocock/skills 工程纪律（ADR-0034） |
 | 专家/角色 | [`packs/agents/`](../../packs/agents/README.md) | 27 张角色卡（3 lead + 24 专家/评审），带 Output format / Stop / When-not-to-use 契约；只读角色禁用 edit/write/shell |
 | 专家团 | [`packs/teams/`](../../packs/teams/README.md) | 10 个团队：功能交付、调试响应、代码评审委员会、安全审计、发布就绪、文档治理、UI 设计、架构评审、迁移、事故复盘；均暴露停止/轮次/交接/交付物元数据 |
 | 元数据/选择 | [`packs/index.json`](../../packs/index.json)、[`packs/profiles/`](../../packs/profiles/full.json)、[`packs/optional/`](../../packs/optional/README.md)、[`packs/EVALUATION.md`](../../packs/EVALUATION.md) | 机器可读目录；minimal/standard/product-delivery/frontend/backend-security/full profiles；optional 命名空间策略/模板；离线评测指引 |

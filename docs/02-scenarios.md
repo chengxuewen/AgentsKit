@@ -18,7 +18,7 @@ agents-kit check
 
 Result:
 - After `init`: `.agents/targets.json` schema 3, `.agents/mcp.json` schema 2 with explicit four built-ins (`local-codegraph`, `local-playwright`, `local-serena`, `local-mcap`; codegraph/serena enabled by default), `.agents/mcp.local.json.example`, declared initial rule packs under `.agents/rules/`, and `scripts/agents/mcp-launch.py` plus `mcp-launch.sh` / `mcp-launch.cmd` wrappers. `init` does not write root docs, generated host configs or `kit.lock`; `packs install` writes the pack ledger and records/refreshes `lock.files` baselines for matching known kit template outputs (customized/unrelated files stay unmanaged).
-- After `sync`: `.mcp.json` and `.opencode/opencode.json` generated MCP config, enabled host adapter outputs, and generated marker regions in existing root docs (active memory backends may also create a tiny `AGENTS.md` router). Root project docs (`AGENTS.md`, `SKILL.md`, `CONSTRAINTS.md`) remain project-owned and are not created by `init`; hooks/CI remain explicit project integration.
+- After `sync`: `.mcp.json` and `.opencode/opencode.json` generated MCP config, enabled host adapter outputs, and generated marker regions in existing root docs. Active memory or eligible MCP creates a minimal `AGENTS.md` with all three marker pairs; existing markerless docs gain only the missing `agents-mcp` pair when MCP is active. `init` itself writes root docs only with `--with-root-docs`; other root project docs (`SKILL.md`, `CONSTRAINTS.md`) remain project-owned; hooks/CI remain explicit project integration.
 
 ### Scenario 1.1: Manage MCP Selection
 

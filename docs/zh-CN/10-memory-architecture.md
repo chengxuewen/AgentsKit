@@ -48,7 +48,7 @@ agents-kit --repo /work/demo check --json
 ```text
 Agent Host
   ├─ AGENTS.md：极短 Memory Router（默认不含记忆正文摘要）
-  └─ MCP server "memory"（由 targets.json.memory 派生）
+  └─ MCP server "local-memory-<backend>"（由 targets.json.memory 派生）
         ├─ basic-memory  （默认；外部 Markdown+SQLite 混合检索 MCP 工具）
         ├─ reme          （高级外部 Apache-2.0 MCP 服务）
         ├─ sqlite-fts5   （可选 stdlib sidecar，本地 stdio MCP `serve`）
@@ -68,7 +68,7 @@ Agent Host
 
 - **冷 Markdown 规范源**：`.agents/memorys/{status,conventions,decisions,pitfalls,backlog}.md` 永远优先；热缓存与外部引擎绝不写规范 `.agents/`。
 - **`agents_kit` 无记忆引擎**：不内嵌 SQLite/向量库/daemon/第三方运行时依赖；核心只校验配置并派生 MCP/router/生成缓存资产。`check` 保持只读且不依赖缓存/外部可执行文件。
-- **派生 MCP 条目**：`sync` 从 `targets.json.memory` 派生 `memory` 服务器，不改写 `.agents/mcp.json`；若 `.agents/mcp.json` 存在同名自定义服务器或 `mcp_server` 命中内置 catalog 名称则 fail-closed（退出 2）。
+- **派生 MCP 条目**：`sync` 从 `targets.json.memory` 派生默认名为 `local-memory-<backend>` 的记忆服务器（如 `local-memory-basic-memory`、`local-memory-reme`、`local-memory-sqlite-fts5`；可显式覆盖 `mcp_server`），不改写 `.agents/mcp.json`；若 `.agents/mcp.json` 存在同名自定义服务器或 `mcp_server` 命中内置 catalog 名称则 fail-closed（退出 2）。
 - **最小切换**：编辑 `targets.json` 的 `memory` 后运行已有 `agents-kit sync`；冷记忆不变，旧 backend 缓存目录彼此隔离。修改配置不等于外部框架已就绪：`basic-memory`/`reme` 仍需各自安装与配置。
 
 ## 配置
@@ -86,7 +86,7 @@ Agent Host
   "backend": "basic-memory",
   "digest": "tiny",
   "workspace": ".cache/agents-kit/memory/basic-memory",
-  "mcp_server": "memory"
+  "mcp_server": "local-memory-basic-memory"
 }
 ```
 
@@ -95,7 +95,7 @@ Agent Host
 | `backend` | `basic-memory`（`init --memory` 默认）、`reme`、`sqlite-fts5`、`markdown`、`none` |
 | `digest` | `tiny`（活跃 backend 默认）、`off`（显式 `none` 默认）、`full`；省略 `memory` 保留旧版 `full` |
 | `workspace` | 必须位于 `.cache/agents-kit/memory/<subdir>/` 下的相对路径（仅可丢弃缓存；默认 `.cache/agents-kit/memory/<backend>`） |
-| `mcp_server` | MCP 服务器名（默认 `memory`；不得与 `.agents/mcp.json` 或内置 catalog 服务器冲突） |
+| `mcp_server` | MCP 服务器名（MCP 后端默认 `local-memory-<backend>`：`local-memory-basic-memory`、`local-memory-reme`、`local-memory-sqlite-fts5`；不得与 `.agents/mcp.json` 或内置 catalog 服务器冲突） |
 
 生成的 `agents-memory` marker 在 `digest` 下的行为：
 
@@ -107,9 +107,9 @@ Agent Host
 
 | 后端 | `sync` 生成内容 | 外部工具/许可 | 说明 |
 |---|---|---|---|
-| `basic-memory` | `.mcp.json` 的 `memory` 运行 `basic-memory mcp`，在缓存工作区隔离 `BASIC_MEMORY_CONFIG_DIR`/`BASIC_MEMORY_HOME`，设 `BASIC_MEMORY_DEFAULT_PROJECT=main`、`BASIC_MEMORY_MCP_PROJECT=main`、`BASIC_MEMORY_READ_ONLY=true`；`sync` 将 `.agents/memorys/*.md` 镜像到 `<workspace>/notes/`（跳过 secret-like/二进制/超大文件） | Basic Memory，AGPL-3.0 外部工具；安装提示 `uv tool install basic-memory` | 默认；Markdown+SQLite 混合检索；只读 MCP 隐藏写工具（`bm_search`/`bm_context`/`bm_read`；工具名与只读行为随版本变化，请使用当前 pinned 版本）；索引器最多在缓存镜像内添加 `permalink` 元数据；冷源修改在下次 `sync` 后进入索引；规范 `.agents/` 不被触碰 |
-| `reme` | `.mcp.json` 的 `memory` 运行 `reme start service.backend=mcp service.transport=stdio workspace_dir=<workspace>` | ReMe，Apache-2.0 外部服务/工具；安装提示 `pip install "reme-ai[core]"` | **高级/手工后端**：用户需 pin ReMe 版本、配置 LLM/embedding 环境并另行导入/配置工作区；默认缓存工作区可丢弃（不要当作持久存储）；`status`/`doctor` 只探测可执行文件而非完整就绪；绝不自动安装 |
-| `sqlite-fts5` | `sync` 将模板物化到 `<workspace>/memory-cache.py`；`.mcp.json` 的 `memory` 运行 `python3`（POSIX）或 `py -3`（Windows）执行 `<workspace>/memory-cache.py --root . --cache-dir <workspace> serve` | 内置参考 sidecar 模板（Python stdlib `sqlite3`/FTS5；无外部框架） | 离线兜底；需要 Python + SQLite FTS5 且已运行 `sync` 物化脚本；`serve` 暴露 `memory_search`、`memory_get`、`memory_status`、`memory_propose`；缓存缺失/stale/损坏时按需重建 FTS5 索引 |
+| `basic-memory` | `.mcp.json` 的 `local-memory-basic-memory` 运行 `basic-memory mcp`，在缓存工作区隔离 `BASIC_MEMORY_CONFIG_DIR`/`BASIC_MEMORY_HOME`，设 `BASIC_MEMORY_DEFAULT_PROJECT=main`、`BASIC_MEMORY_MCP_PROJECT=main`、`BASIC_MEMORY_READ_ONLY=true`；`sync` 将 `.agents/memorys/*.md` 镜像到 `<workspace>/notes/`（跳过 secret-like/二进制/超大文件） | Basic Memory，AGPL-3.0 外部工具；安装提示 `uv tool install basic-memory` | 默认；Markdown+SQLite 混合检索；只读 MCP 隐藏写工具（`bm_search`/`bm_context`/`bm_read`；工具名与只读行为随版本变化，请使用当前 pinned 版本）；索引器最多在缓存镜像内添加 `permalink` 元数据；冷源修改在下次 `sync` 后进入索引；规范 `.agents/` 不被触碰 |
+| `reme` | `.mcp.json` 的 `local-memory-reme` 运行 `reme start service.backend=mcp service.transport=stdio workspace_dir=<workspace>` | ReMe，Apache-2.0 外部服务/工具；安装提示 `pip install "reme-ai[core]"` | **高级/手工后端**：用户需 pin ReMe 版本、配置 LLM/embedding 环境并另行导入/配置工作区；默认缓存工作区可丢弃（不要当作持久存储）；`status`/`doctor` 只探测可执行文件而非完整就绪；绝不自动安装 |
+| `sqlite-fts5` | `sync` 将模板物化到 `<workspace>/memory-cache.py`；`.mcp.json` 的 `local-memory-sqlite-fts5` 运行 `python3`（POSIX）或 `py -3`（Windows）执行 `<workspace>/memory-cache.py --root . --cache-dir <workspace> serve` | 内置参考 sidecar 模板（Python stdlib `sqlite3`/FTS5；无外部框架） | 离线兜底；需要 Python + SQLite FTS5 且已运行 `sync` 物化脚本；`serve` 暴露 `memory_search`、`memory_get`、`memory_status`、`memory_propose`；缓存缺失/stale/损坏时按需重建 FTS5 索引 |
 | `markdown` | 无 memory MCP 服务器；极短 router 仅链接 `.agents/memorys/*.md` | 无 | 仅冷存储，零外部框架，配置最少 |
 | `none` | 无 memory MCP 服务器；memory marker 为空（`off`） | 无 | 显式禁用 |
 

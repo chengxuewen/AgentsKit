@@ -47,7 +47,7 @@ AgentsKit/
       constants.py catalog.py config.py resolve.py render.py launcher.py migrate.py
     resources.py        资产解析：AGENTS_KIT_ASSETS -> 包内 _assets -> checkout
     memory.py           可选记忆后端选择/派生（无引擎；MCP 条目、极短 router、缓存资产）
-    render_docs.py      根 AGENTS marker 确定性渲染（技能索引 + 记忆 router/摘要）
+    render_docs.py      根 AGENTS marker 确定性渲染（技能索引 + 记忆 router/摘要 + agents-mcp router）
     kit_templates.py     供 lock.files/upgrade 使用的确定性 kit 模板目标
     workspace.py        显式工作区 manifest 校验、聚合与记忆摘要
     plan.py             RenderPlan 生成与统一写入
@@ -79,7 +79,7 @@ AgentsKit/
     rules|skills|agents|teams/README.md  目录/分层说明
     EVALUATION.md README.md NOTICE.md 评测指引、目录、来源署名
   templates/
-    AGENTS.md.tmpl     minimal root AGENTS.md template (used by init --with-root-docs)
+    AGENTS.md.tmpl     旧版最小根 AGENTS.md 模板（sync/init --with-root-docs 共用 render_minimal_root_doc）
     agents-kit.shim.tmpl  agents-kit.shim.cmd.tmpl   POSIX / Windows shim 模板
     mcp-launch.py.tmpl    跨平台 MCP launcher 核心（init 时嵌入 catalog）
     mcp-launch.sh.tmpl  mcp-launch.cmd.tmpl   POSIX / Windows launcher 包装

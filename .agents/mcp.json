@@ -6,7 +6,7 @@
       "enabled": true
     },
     "local-playwright": {
-      "enabled": false
+      "enabled": true
     },
     "local-serena": {
       "enabled": true

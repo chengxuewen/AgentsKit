@@ -193,7 +193,18 @@ AgentsKit 保持 `.agents/` 为唯一真源，并有意识地不追求通用原�
 
 ### 使用 init 生成根文档
 
-`agents-kit init --with-root-docs` 基于 kit 模板创建带生成标记区域的最小根 `AGENTS.md`；已存在则拒绝覆盖。随后运行 `agents-kit sync` 填充技能索引与记忆 router。不带该参数时，根文档仅在已含标记配对（或启用记忆后端）时才会更新。
+`agents-kit init --with-root-docs` 通过共享最小文档 renderer 创建含三组标记区域（skills、memory、MCP）的最小根 `AGENTS.md`；已存在则拒绝覆盖。随后运行 `agents-kit sync` 填充。不带该参数时，根文档仅在已含标记配对（或启用记忆后端/eligible MCP）时才会更新。
+
+### MCP 使用报告（只读咨询性）
+
+至少启用一个 MCP server 时，`sync` 会把 `templates/mcp-usage-report.py.tmpl` 物化到 git-ignored `.cache/agents-kit/tools/mcp-usage-report.py` 并写入 `.cache/agents-kit/mcp-sync.json`。该报告为独立 Python 3.8+ 标准库脚本，绝不在 `check`/CI 中运行，也不修改宿主数据。默认通过 SQLite 在线备份生成私有快照；可传 `--db PATH`（或 `OPENCODE_DB`/`--discover-db-via-opencode`）及边界参数如 `--max-db-bytes 12G --max-wal-bytes 1G --max-rows 5000000 --timeout-seconds 600`。P-mode 使用 `--source-dir`/`--targets`（与 sync 的 `--source`/`--targets` 对应）解析 freshness stamp；仅在数据库已静止时使用 `--snapshot-mode quiesced-copy`（或显式 `--quiesce-confirm`）。人类输出支持 `--lang en|zh-CN`；JSON 键保持英文。报告输出 schema 1 JSON，绝不输出 prompt/args/秘密/session ID，对畸形/超大行跳过并给清洗后的 warning，对过期/缺失 stamp 或不支持 schema fail-closed。Windows 使用 `py -3` 调用。
+
+### MCP 使用 Rollout Runbook
+
+1. 在同步触发词/router 前采集 pre-rollout 基线：在 `docs/plans/2026-12-28-mcp-usage-assurance-rollout-record.md` 固定 `rollout_start`，并对历史窗口运行 `--now <rollout_start-UTC-ISO>`（`--since 14d`）；不要把 rollout 后会话当基线。
+2. trial 至少运行 14 天且范围内至少 10 个项目会话；低于该下限结果为 `inconclusive`，不得禁用任何 server。
+3. 达到下限后，对 eligible 非派生且 calls 为零的 server 记录 per-server calls/failures、会话分母、决策、owner/date 与报告 evidence hash，再执行 `agents-kit mcp disable <name>` + `agents-kit sync`。
+4. 用 `agents-kit mcp enable <name>` + `sync` 重新启用后，启用集非空时会重新生成缓存报告；派生 memory server 永不给出禁用建议。Windows 使用 `py -3` 及上述报告参数。
 
 ## 故障排查
 
@@ -210,6 +221,9 @@ AgentsKit 保持 `.agents/` 为唯一真源，并有意识地不追求通用原�
 | `MCP_LAUNCHER_MISSING` | 恢复当前平台 launcher 包装（POSIX 为 `scripts/agents/mcp-launch.sh`，Windows 为 `scripts/agents/mcp-launch.cmd`）及 `mcp-launch.py` 核心（例如在临时副本重新 `init`），或配置显式 `command` |
 | `MCP_PROVIDER_MISSING` | 启用 `local-mcap` 前先在 `scripts/agents/mcp-mcap.py` / `3rdparty/MediaServo/scripts/agents/mcp-mcap.py` 提供项目 provider（或设置 `provider_path` / 显式 `command`） |
 | Launcher 报缺 provider/node/pixi | 在环境中安装/配置对应工具；launcher 有意不自动安装。npm 离线主机请预填充缓存或使用 `command`/`args` 覆盖 |
+| `local-serena` 报 pixi `found pyproject.toml without tool.pixi section` | 仓库有 `pixi` 但缺少项目 pixi manifest。新增项目自有 `pixi.toml`（或 `[tool.pixi]` 段），定义 `serena` 环境（Python >=3.11、`serena-agent==2.1.0`）与 task `mcp-serena = "serena start-mcp-server --context=ide --project-from-cwd"`；随后运行 `sync`/重载 MCP 宿主。仅有 `pixi` 可执行文件不代表已就绪 |
+| MCP 面板缺少 `local-playwright` | Catalog 默认禁用，但本仓库在 `.agents/mcp.json` 中显式启用 `local-playwright`；其他项目需执行 `agents-kit mcp enable local-playwright` 再 `sync`，用 `doctor` 确认 node/Chromium，并重载宿主会话 |
+| 宿主 MCP 面板出现仓库配置里没有的 `remote-desktop` | 它是宿主/会话注入的服务器（例如 Orca Remote Desktop），不在 `.agents/mcp.json`、内置 catalog 或生成文件中；`agents-kit check`/`sync` 不管理它 |
 | `MCP_LOCAL_SECRET_LEAK` | 从跟踪配置/生成文件移除密钥；把本地 env 覆盖移到不跟踪的 `.agents/mcp.local.json` 并运行 `sync` |
 | `MCP_LEGACY_SCHEMA` warning | `.agents/mcp.json` 使用 schema 1 `mcpServers`；运行 `adopt --write` 后 `sync` |
 | `MCP_UNKNOWN_SERVER` | 自定义条目缺少 command/url、启用的 stdio 缺少 command，或 remote 缺少 url；检查 `.agents/mcp.json` |

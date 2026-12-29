@@ -23,6 +23,7 @@ from ..mcp import (
     read_json_file,
     read_opencode_config,
 )
+from ..memory import derived_mcp_server_names
 from ..model import PlannedFile, RenderPlan
 from ..plan import apply_plan
 
@@ -144,7 +145,7 @@ def _prepare_mcp_import(
     memory = getattr(target_cfg, "memory", None) if target_cfg is not None else None
     if memory is not None and (getattr(memory, "configured", False) or getattr(memory, "mcp_enabled", False)):
         managed.add(str(getattr(memory, "mcp_server", "memory") or "memory"))
-        managed.add("memory")
+        managed.update(derived_mcp_server_names())
 
     sources: List[Tuple[str, Dict[str, Any]]] = []
     if from_mcp:

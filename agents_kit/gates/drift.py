@@ -13,6 +13,8 @@ from ..pack_catalog import pack_health
 from ..layout import resolve_path_context
 from ..model import Finding
 from ..transaction import JOURNAL_MANIFEST_REL, load_journal
+from ..mcp import apply_memory_config, load_catalog, load_effective_mcp, resolve_servers
+from ..mcp.eligibility import annotate_eligibility
 from ..render_docs import (
     ROOT_DOCS,
     memory_entries_from_dir,
@@ -57,13 +59,14 @@ def marker_findings(
     skills: List[Tuple[str, str]],
     memories: List[Tuple[str, str]],
     memory: Any = None,
+    mcp_entries: Any = None,
 ) -> List[Finding]:
     findings: List[Finding] = []
     for filename in ROOT_DOCS:
         path = os.path.join(repo, filename)
         if os.path.isfile(path):
             _check_markers(path, filename, findings)
-    planned = render_root_docs(repo, skills, memories, memory=memory)
+    planned = render_root_docs(repo, skills, memories, memory=memory, mcp_entries=mcp_entries)
     for filename, (expected, _) in planned.items():
         path = os.path.join(repo, filename)
         if not os.path.isfile(path):
@@ -323,7 +326,18 @@ class DriftGate(Gate):
         source_dir = pathctx.source_dir
         skills = skill_entries_from_source(source_dir)
         memories = memory_entries_from_dir(os.path.join(source_dir, "memorys"))
-        findings: List[Finding] = marker_findings(target_root, skills, memories, memory=ctx.config.memory)
+        router_entries = []
+        try:
+            mcp_cfg = load_effective_mcp(pathctx)
+            if mcp_cfg.found:
+                mcp_cfg = apply_memory_config(mcp_cfg, ctx.config.memory if ctx.config is not None else None)
+                router_entries = resolve_servers(load_catalog(), mcp_cfg, target_root)
+                router_entries = annotate_eligibility(router_entries, target_root, mcp_cfg.launcher)
+        except ConfigError:
+            router_entries = []
+        findings: List[Finding] = marker_findings(
+            target_root, skills, memories, memory=ctx.config.memory, mcp_entries=router_entries
+        )
         findings.extend(lock_findings(target_root))
         findings.extend(journal_findings(target_root))
         findings.extend(pack_declaration_findings(target_root, list(ctx.config.packs or [])))

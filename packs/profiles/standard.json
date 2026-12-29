@@ -4,7 +4,9 @@
   "description": "Recommended default: common rules, all core skills/roles/teams and memory templates (no language-specific rule packs).",
   "packs": [
     "rules/common",
+    "skills/decision-lenses",
     "skills/deliver-feature",
+    "skills/expert-panel-review",
     "skills/review-change",
     "skills/debug-fix",
     "skills/refactor-architecture",

@@ -9,7 +9,7 @@ import sys
 import urllib.parse
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SKIP_DIRS = {".git", "__pycache__", "dist", "build", ".venv", "venv", ".cache"}
+SKIP_DIRS = {".git", "__pycache__", "dist", "build", ".venv", "venv", ".pixi", ".serena", ".cache"}
 LINK_RE = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
 FENCE_RE = re.compile(r"^```.*?^```[^\n]*$", re.S | re.M)
 ROOT_MIRRORS = {

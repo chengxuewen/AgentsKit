@@ -1,0 +1,52 @@
+{
+  "containment_mode": "opencode-debug-paths",
+  "date": "2026-12-29T01:54:32Z",
+  "errors": [],
+  "exit_code": 0,
+  "instruction_evidence": "instruction_entry-empty",
+  "mcp_json_sha256": "8ef53fd4b1bfaebe4c6c2b7f4d703abd1136d7cd67dd50cee11752df64f8f6f9",
+  "model": "deepseek/deepseek-flash",
+  "ok": true,
+  "opencode_version": "opencode v2.6.7",
+  "prompt_sha256": "dde0e10ba7a7b9db0b12abd6cd19cd39ae49dc5630c846e68c35b287f8183c5c",
+  "provider_id": "deepseek",
+  "router_sha256": "53b9f56e2e483cad7083f667ce3ce1e9cd49b108fa9a3fc0afdf9951edc9d1a6",
+  "schema": 1,
+  "servers": [
+    {
+      "baseline_calls": 0,
+      "baseline_failures": 0,
+      "calls": 1,
+      "delta_calls": 1,
+      "delta_failures": 0,
+      "failures": 0,
+      "name": "local-codegraph",
+      "status": "ok",
+      "tools_count": 1,
+      "tools_ok": true
+    },
+    {
+      "baseline_calls": 0,
+      "baseline_failures": 0,
+      "calls": 3,
+      "delta_calls": 3,
+      "delta_failures": 0,
+      "failures": 0,
+      "name": "local-serena",
+      "status": "ok",
+      "tools_count": 2,
+      "tools_ok": true
+    }
+  ],
+  "signoff": {
+    "date": "2026-12-29T01:54:32Z",
+    "exit_code": 0,
+    "owner": null,
+    "reason_code": null,
+    "rerun_condition": null,
+    "status": "accepted",
+    "unlock": null
+  },
+  "skipped": false,
+  "warnings": []
+}

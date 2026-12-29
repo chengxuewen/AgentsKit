@@ -26,6 +26,7 @@ MEMORY_DIGESTS = ("off", "tiny", "full")
 DEFAULT_MEMORY_BACKEND = "basic-memory"
 DEFAULT_MEMORY_DIGEST = "tiny"
 DEFAULT_MCP_SERVER = "memory"
+MCP_SERVER_PREFIX = "local-memory-"
 SIDECAR_TEMPLATE = "templates/memory-cache.py.tmpl"
 CACHE_PREFIX = ".cache/agents-kit/memory"
 MAX_MIRROR_BYTES = 512 * 1024
@@ -59,6 +60,26 @@ BACKEND_DESCRIPTIONS = {
     "markdown": "Cold Markdown only (no MCP/index)",
     "none": "Memory framework disabled",
 }
+
+
+def default_mcp_server(backend: str) -> str:
+    """Return the backend-derived default MCP server name.
+
+    MCP-capable backends expose their type in the host server panel via
+    ``local-memory-<backend>`` while keeping the logical ``memory`` role for
+    non-MCP backends and legacy unconfigured specs.
+    """
+    if backend in MCP_MEMORY_BACKENDS:
+        return MCP_SERVER_PREFIX + backend
+    return DEFAULT_MCP_SERVER
+
+
+def derived_mcp_server_names() -> List[str]:
+    """Return all reserved derived memory server names (current defaults + legacy)."""
+    names = [default_mcp_server(backend) for backend in MCP_MEMORY_BACKENDS]
+    if DEFAULT_MCP_SERVER not in names:
+        names.append(DEFAULT_MCP_SERVER)
+    return names
 
 
 def default_workspace(backend: str) -> str:
@@ -108,7 +129,7 @@ def parse_memory_config(raw: Any, present: bool = False) -> MemorySpec:
             backend=backend,
             digest=digest,
             workspace=default_workspace(backend),
-            mcp_server=DEFAULT_MCP_SERVER,
+            mcp_server=default_mcp_server(backend),
             configured=True,
         )
     if not isinstance(raw, dict):
@@ -137,7 +158,7 @@ def parse_memory_config(raw: Any, present: bool = False) -> MemorySpec:
         workspace = _validate_workspace(workspace_raw)
     server_raw = raw.get("mcp_server")
     if server_raw is None:
-        mcp_server = DEFAULT_MCP_SERVER
+        mcp_server = default_mcp_server(backend)
     elif isinstance(server_raw, str) and SERVER_NAME_RE.match(server_raw.strip()):
         mcp_server = server_raw.strip()
     else:

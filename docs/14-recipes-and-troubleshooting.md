@@ -193,7 +193,18 @@ AgentsKit keeps `.agents/` as the single source of truth and intentionally does 
 
 ### Using init with root documents
 
-`agents-kit init --with-root-docs` creates a minimal root `AGENTS.md` from the kit template with generated marker regions; it refuses to overwrite an existing file. Run `agents-kit sync` afterwards to populate the skill index and memory router. Without the flag, root docs are only updated when they already contain marker pairs (or when a memory backend is active).
+`agents-kit init --with-root-docs` creates a minimal root `AGENTS.md` via the shared minimal-document renderer with all three marker regions (skills, memory, MCP); it refuses to overwrite an existing file. Run `agents-kit sync` afterwards to populate them. Without the flag, root docs are only updated when they already contain marker pairs (or when a memory backend or eligible MCP server is active).
+
+### MCP Usage Report (Read-Only Advisory)
+
+`sync` materializes `templates/mcp-usage-report.py.tmpl` to git-ignored `.cache/agents-kit/tools/mcp-usage-report.py` when at least one MCP server is enabled and writes `.cache/agents-kit/mcp-sync.json`. The standalone Python 3.8+ stdlib report never runs in `check`/CI and never mutates host data. It defaults to a private SQLite online-backup snapshot of OpenCode's database; pass `--db PATH` (or `OPENCODE_DB`/`--discover-db-via-opencode`) and bounds such as `--max-db-bytes 12G --max-wal-bytes 1G --max-rows 5000000 --timeout-seconds 600`. P-mode accepts `--source-dir`/`--targets` (matching sync `--source`/`--targets`) to resolve the freshness stamp; use `--snapshot-mode quiesced-copy` only with a quiescent database (or explicit `--quiesce-confirm`). Human output supports `--lang en|zh-CN`; JSON keys stay English. The report emits schema 1 JSON, never prompt/args/secrets/session IDs, skips malformed/oversized rows with sanitized warnings, and fails closed on stale/missing stamps or unsupported schemas. On Windows invoke with `py -3`.
+
+### MCP Usage Rollout Runbook
+
+1. Capture the pre-rollout baseline before syncing triggers/router: pin `rollout_start` in `docs/plans/2026-12-28-mcp-usage-assurance-rollout-record.md` and run the report with `--now <rollout_start-UTC-ISO>` over the historical window (`--since 14d`). Do not use post-rollout sessions as baseline.
+2. Run the trial for at least 14 days AND at least 10 project sessions in scope. Below that floor the result is `inconclusive` and no server may be disabled.
+3. For eligible, non-derived servers with zero calls after the floor is met, record the per-server calls/failures, session denominator, decision, owner/date and report evidence hash, then disable with `agents-kit mcp disable <name>` and `agents-kit sync`.
+4. Re-enabling a server with `agents-kit mcp enable <name>` + `sync` regenerates the cached report when the enabled set becomes non-empty; derived memory servers are never disable-advised. Use `py -3` on Windows and the same report options documented above.
 
 ## Troubleshooting
 
@@ -210,6 +221,9 @@ AgentsKit keeps `.agents/` as the single source of truth and intentionally does 
 | `MCP_LAUNCHER_MISSING` | Restore the platform launcher wrapper (`scripts/agents/mcp-launch.sh` on POSIX, `scripts/agents/mcp-launch.cmd` on Windows) and its `mcp-launch.py` core (for example re-run `init` on a fresh copy), or configure an explicit `command` |
 | `MCP_PROVIDER_MISSING` | Enable `local-mcap` only after adding a project provider at `scripts/agents/mcp-mcap.py` / `3rdparty/MediaServo/scripts/agents/mcp-mcap.py` (or set `provider_path` / explicit `command`) |
 | Launcher reports missing provider/node/pixi | Install/configure node/npx/pixi or provide provider/command; default fetch only covers pinned npm/pixi packages. For offline hosts set `allow_fetch: false`/`AGENTS_KIT_MCP_OFFLINE=1`, pre-populate caches or use `command`/`args` override |
+| `local-serena` exits with pixi `found pyproject.toml without tool.pixi section` | The repository has `pixi` but no project pixi manifest. Add a project-owned `pixi.toml` (or `[tool.pixi]` section) defining a `serena` environment (Python >=3.11, `serena-agent==2.1.0`) and task `mcp-serena = "serena start-mcp-server --context=ide --project-from-cwd"`; then run `sync`/reload the MCP host. `pixi` binary presence alone is not readiness |
+| `local-playwright` missing from the MCP panel | Catalog default is disabled, but this repository explicitly enables `local-playwright` in `.agents/mcp.json`; other projects enable it with `agents-kit mcp enable local-playwright` then `sync`, verify node/Chromium with `doctor`, and reload the host session |
+| Host MCP panel shows `remote-desktop` not in repository config | It is a host/session-injected server (for example Orca Remote Desktop), not defined in `.agents/mcp.json`, the built-in catalog or generated files; `agents-kit check`/`sync` do not manage it |
 | `MCP_LOCAL_SECRET_LEAK` | Remove secrets from tracked config/generated files; move local env overrides to untracked `.agents/mcp.local.json` and run `sync` |
 | `MCP_LEGACY_SCHEMA` warning | `.agents/mcp.json` uses schema 1 `mcpServers`; run `adopt --write` then `sync` |
 | `MCP_UNKNOWN_SERVER` | Custom entry has no command/url, enabled stdio missing command, or remote missing url; check `.agents/mcp.json` |

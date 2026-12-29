@@ -48,4 +48,6 @@
 | [0042](0042-workspace-upgrade-and-lock-ledger.md) | Accepted（ADR-0020/0039/0041 后续） | `workspace lock` 根 `.agents/workspace.lock` 快照；`workspace check` 成员 lock/pack 漂移与账本 stale/drift 检查；跨已初始化成员原子 `workspace upgrade`（事务回滚、带工作区前缀 `.rej` 候选） |
 | [0043](0043-durable-transaction-journal.md) | Accepted（ADR-0039/0042 后续） | `.cache/agents-kit/transaction/` 仓库内持久化事务日志（fsync 备份 + active/committed 清单、首次修改前快照）；`recover [--write] [--json]` 校验规划/恢复/清理与损坏 fail-closed；`check`/workspace check 报告待恢复/无效日志；已捕获回滚与回滚不完整保留 |
 | [0044](0044-maintenance-mode-scope-governance.md) | Accepted（Phase 2 范围治理） | workspace/事务日志/ecosystem-scan/upgrade 编排进入维护模式；不滑向 daemon/租约/控制平面；宿主扩展走桥接指引；预设定期裁剪；签名/provenance 与远程 packs 为 owner 决策 |
+| [0045](0045-memory-mcp-server-naming.md) | Accepted（owner 指示；修订 ADR-0027） | 带后端描述语义的默认 memory MCP 服务器名 `local-memory-<backend>`（`local-memory-basic-memory`、`local-memory-reme`、`local-memory-sqlite-fts5`）；保留显式 `mcp_server` 覆盖；sync 重命名派生服务器并清理旧版 `memory` |
+| [0046](0046-mcp-guidance-and-usage-audit.md) | Accepted（计划裁决；实现进行中） | MCP 指引 router 第三 marker `agents-mcp`、确定性 eligibility/stamp、独立只读 SQLite 使用审计与隐私/快照契约及隔离宿主 e2e 签核；核心门禁不读取宿主会话、不新增 daemon/网关 |
 新增 ADR 使用 `NNNN-title.md`，包含：状态、背景、决策、后果。

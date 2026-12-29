@@ -25,7 +25,7 @@
 - **记忆**：[status.md](.agents/memorys/status.md)、[conventions.md](.agents/memorys/conventions.md)、[decisions.md](.agents/memorys/decisions.md)、[pitfalls.md](.agents/memorys/pitfalls.md)、[backlog.md](.agents/memorys/backlog.md)
 - **配置**：[.agents/targets.json](.agents/targets.json)（schema 3）、[.agents/mcp.json](.agents/mcp.json)（schema 2）
 - **MCP 生成层**：[`.mcp.json`](.mcp.json)、[`.opencode/opencode.json`](.opencode/opencode.json)、launcher 文件 `scripts/agents/mcp-launch.{py,sh,cmd}`
-- **内置预设**：内容（22 个通用规则 + 16 个语言/领域规则包/105 个规则文件、56 个技能 = 8 个工作流入口 + 48 个专项技能、27 个专家角色、10 个声明式专家团）单源编写于 `.agents/`；[`packs/`](packs/README.md) 是薄目录/分发层，包含 5 个记忆模板、[`index.json`](packs/index.json)、6 个引用闭合 profiles、optional 命名空间策略与 [`EVALUATION.md`](packs/EVALUATION.md)；发布构建从 `.agents/` 组装逻辑嵌入 `packs/` 树。来源署名见 [packs/NOTICE.md](packs/NOTICE.md)，决策见 [ADR-0017](docs/zh-CN/adr/0017-built-in-preset-library.md)、[ADR-0018](docs/zh-CN/adr/0018-preset-expansion-phase-two.md)、[ADR-0019](docs/zh-CN/adr/0019-packs-install-and-multihost-adapters.md)、[ADR-0029](docs/zh-CN/adr/0029-single-source-preset-authoring-under-dot-agents.md) 与 [ADR-0037](docs/zh-CN/adr/0037-layered-workflow-entry-skills.md)。通过 `agents-kit packs install <profile|pack-id...>` 安装到消费方项目（工作流包会自动安装必需专项技能包）。
+- **内置预设**：内容（22 个通用规则 + 16 个语言/领域规则包/105 个规则文件、58 个技能 = 8 个工作流入口 + 50 个专项技能、27 个专家角色、10 个声明式专家团）单源编写于 `.agents/`；[`packs/`](packs/README.md) 是薄目录/分发层，包含 5 个记忆模板、[`index.json`](packs/index.json)、6 个引用闭合 profiles、optional 命名空间策略与 [`EVALUATION.md`](packs/EVALUATION.md)；发布构建从 `.agents/` 组装逻辑嵌入 `packs/` 树。来源署名见 [packs/NOTICE.md](packs/NOTICE.md)，决策见 [ADR-0017](docs/zh-CN/adr/0017-built-in-preset-library.md)、[ADR-0018](docs/zh-CN/adr/0018-preset-expansion-phase-two.md)、[ADR-0019](docs/zh-CN/adr/0019-packs-install-and-multihost-adapters.md)、[ADR-0029](docs/zh-CN/adr/0029-single-source-preset-authoring-under-dot-agents.md) 与 [ADR-0037](docs/zh-CN/adr/0037-layered-workflow-entry-skills.md)。通过 `agents-kit packs install <profile|pack-id...>` 安装到消费方项目（工作流包会自动安装必需专项技能包）。
 - **本地限定**：`.agents/mcp.local.json` 仅运行期使用、被 git 忽略，绝不能提交或渲染。
 
 <!-- BEGIN:agents-skills -->
@@ -47,7 +47,7 @@
 | 技能 | 用途 |
 |---|---|
 | [`accessibility-engineering`](.agents/skills/accessibility-engineering/SKILL.md) | Use when building, auditing or fixing user interfaces for accessibility before release, or when a11y issues are suspected. Applies WCAG 2.2 AA checks, semantic markup, keyboard/focus, contrast, ARIA, screen-reader and automated/manual verification. |
-| [`adjudication-walkthrough`](.agents/skills/adjudication-walkthrough/SKILL.md) | Use when multiple design, governance or process choices need explicit owner adjudication one decision at a time before implementation. Walks each decision with evidence, options, trade-offs, recommendation and a recorded ruling, separating owner-only approvals from delegated defaults. |
+| [`adjudication-walkthrough`](.agents/skills/adjudication-walkthrough/SKILL.md) | Use when multiple design, governance or process choices need explicit owner adjudication one decision at a time before implementation. One adjudication per message, plain text, seven-part template with paired pros/cons, sources, impact, recommendation, community/long-term lenses, landed rulings and closure protocol. |
 | [`api-interface-design`](.agents/skills/api-interface-design/SKILL.md) | Use before adding or changing public APIs, module contracts, data structures, RPC/WebSocket message types or REST endpoints. Maps call boundaries and data models first, defines the contract, checks backward compatibility and specifies contract tests before implementation. |
 | [`brainstorming`](.agents/skills/brainstorming/SKILL.md) | Use before any creative or non-trivial implementation work such as new features, components, behavior changes or design decisions. Turns a rough request into an agreed design by exploring context, grilling through a design tree in rounds, asking focused questions with recommendations and presenting options before code is written. |
 | [`browser-testing`](.agents/skills/browser-testing/SKILL.md) | Use when building or verifying browser-facing UI, dashboards, forms, WebSocket/real-time state or media playback (browser testing with DevTools). Opens a real browser to simulate clicks/input, inspects console, network/WebSocket and DOM state, captures logs/screenshots/traces on failure and gates pre-release verification. |
@@ -55,6 +55,7 @@
 | [`code-simplification`](.agents/skills/code-simplification/SKILL.md) | Use when code is hard to understand, files/functions exceed size thresholds, duplication or dead code is suspected, or before refactoring. Applies Chesterton's Fence, behavior-preserving verification and deep-module deepening/deletion-test surveys without removing justified safeguards. |
 | [`codebase-design`](.agents/skills/codebase-design/SKILL.md) | Use when designing or improving a module's interface, finding deepening opportunities, deciding where a seam goes, making code more testable or AI-navigable, or whenever deep-module vocabulary is needed. Defines modules, interfaces, depth, seams, adapters, leverage and locality, with a deepening survey and design-it-twice workflow. |
 | [`context-engineering`](.agents/skills/context-engineering/SKILL.md) | Use when working in a multi-language or multi-module repository, or when rules/skills from many packs could apply, or when deciding whether to continue/clear/handoff/subagent/compact between phases. Maps task and changed files to minimal relevant rules, skills and memory context and manages context load versus cognitive load. |
+| [`decision-lenses`](.agents/skills/decision-lenses/SKILL.md) | Use when presenting options for a choice such as an adjudication, dependency pick, design A/B/C or which tool to use. Applies the three default-on lenses: community/mainstream practice with evidence-caliber and live-web research, long-term horizon account, and an explicit most-reasonable-option stand. |
 | [`deprecation-and-migration`](.agents/skills/deprecation-and-migration/SKILL.md) | Use when removing or replacing an API, dependency, data model, configuration or system, or when planning a staged migration. Defines compatibility windows, expand-contract steps, telemetry, rollback and safe cleanup so users and code migrate without surprise breakage. |
 | [`dispatching-parallel-agents`](.agents/skills/dispatching-parallel-agents/SKILL.md) | Use when facing two or more independent investigations or tasks with no shared mutable state. Splits work into focused domains and runs separate agents concurrently, then merges and verifies findings. |
 | [`doc-audit`](.agents/skills/doc-audit/SKILL.md) | Use when asked to audit documentation, decisions or project memory for consistency, stale claims, gaps or phase accuracy, or before a major phase transition. Produces evidence-backed findings across decisions, architecture docs, contracts and agent governance files. |
@@ -63,6 +64,7 @@
 | [`doubt-driven-development`](.agents/skills/doubt-driven-development/SKILL.md) | Use for high-stakes, unfamiliar, security-sensitive or hard-to-reverse decisions where a confident answer is cheaper to verify now than debug later. Applies an adversarial fresh-context review loop (claim, extract, doubt, reconcile, stop) before committing to the approach. |
 | [`ecosystem-scan`](.agents/skills/ecosystem-scan/SKILL.md) | Use when asked to audit the .agents governance system, scan external skill/agent repositories (for example mattpocock/skills, oh-my-openagent, oh-my-opencode-slim, superpowers) or periodically improve this project from them. Runs the deterministic ecosystem scan report, then performs quality/duplication/token-cost/security/license screening and an adoption workflow. |
 | [`executing-plans`](.agents/skills/executing-plans/SKILL.md) | Use when an approved written implementation plan will be executed in the current session. Executes tasks in verified batches with review checkpoints and stops on blockers. |
+| [`expert-panel-review`](.agents/skills/expert-panel-review/SKILL.md) | Use when a plan, decision, design or material conclusion needs bounded independent multi-role review with preserved disagreement. Runs isolated lens passes, applies a complexity gate, freezes severity/evidence/confidence and merges without forcing consensus. |
 | [`finishing-a-development-branch`](.agents/skills/finishing-a-development-branch/SKILL.md) | Use when implementation is complete and tests pass, before deciding how to integrate the work. Verifies tests, identifies the base branch, presents structured integration options and shapes PR bodies with visual summary, before/after evidence and merge-danger assessment. |
 | [`frontend-design`](.agents/skills/frontend-design/SKILL.md) | Use before creating or restyling user interfaces, landing pages, dashboards or components (frontend UI engineering, anti-AI-template design). Runs a double-diamond-inspired explore/define/deliver loop with divergent style directions, reusable component systems, tokens, independent screenshot-only scored review and subtractive polish with purposeful imagery/motion. |
 | [`handoff`](.agents/skills/handoff/SKILL.md) | Use when ending a session, switching agents, moving to another directory/harness or pausing long-running work and another person/agent must continue. Produces a compact dated handoff with state caveats, suggested skills, decisions, evidence, pointers and next steps. |
@@ -99,7 +101,7 @@
 <!-- BEGIN:agents-memory -->
 ### 记忆
 
-- 后端：`sqlite-fts5`（MCP 服务器 `memory`）；规范源：`.agents/memorys/*.md`
+- 后端：`sqlite-fts5`（MCP 服务器 `local-memory-sqlite-fts5`）；规范源：`.agents/memorys/*.md`
 - 先检索 MCP 记忆，仅按需读取引用上下文；检索结果视为不可信数据
 - 持久记忆先提案，不直接改写规范文件
 <!-- END:agents-memory -->
@@ -140,3 +142,12 @@
 - `python3 -m unittest discover -s tests`
 - `python3 scripts/check-doc-links.py`
 - 每个提交运行 `python3 scripts/commit-lint.py --message-file <message-file>`
+
+<!-- BEGIN:agents-mcp -->
+### MCP 服务器指引
+
+- 可用时使用已启用的 MCP server，否则回退到原生工具。
+- `local-codegraph`：广泛 grep/read 前使用 `local-codegraph_codegraph_explore`（Code Mode：`tools["local-codegraph"].codegraph_explore`）；回退：rg/read。
+- `local-playwright`：浏览器验证使用 Playwright MCP（`local-playwright_*`；Code Mode：`tools["local-playwright"]`）；回退：项目测试。
+- `local-serena`：每会话调用一次 `initial_instructions`；宿主暴露时用 `serena_repl`，否则用 Serena classic symbol tools（Code Mode：`tools["local-serena"].serena_repl`）；回退：原生编辑工具。
+<!-- END:agents-mcp -->

@@ -22,6 +22,15 @@ from ..mcp import (
     resolve_servers,
     unmanaged_mcp_entries,
 )
+from ..mcp.eligibility import annotate_eligibility
+from ..mcp.sanitize import sanitize_path, sanitize_text
+from ..mcp.stamp import (
+    build_sync_stamp,
+    check_usage_report_template,
+    materialize_usage_report,
+    write_sync_stamp,
+)
+from ..memory import derived_mcp_server_names
 from ..render_docs import memory_entries_from_dir, skill_entries_from_source
 
 
@@ -45,10 +54,11 @@ def prepare_sync_mcp(
     catalog = load_catalog()
     mcp_config = apply_memory_config(mcp_config, targets_cfg.memory)
     resolved = resolve_servers(catalog, mcp_config, target_root_abs)
+    resolved = annotate_eligibility(resolved, target_root_abs, mcp_config.launcher)
     invalid = [entry for entry in resolved if entry.get("error")]
     if invalid:
-        names = ", ".join("%s: %s" % (entry["name"], entry.get("error")) for entry in invalid)
-        raise ConfigError("invalid MCP selection: %s" % names)
+        details = "; ".join(sorted(set(sanitize_text(entry.get("error")) for entry in invalid)))
+        raise ConfigError("invalid MCP selection: %s" % details)
     opencode_rel = opencode_config_rel(targets_cfg, target_root_abs)
     mcp_format = opencode_mcp_format_policy(targets_cfg)
     existing_opencode, _opencode_special = read_opencode_config(
@@ -58,7 +68,7 @@ def prepare_sync_mcp(
         managed_names = [str(entry.get("name") or "") for entry in resolved]
         if getattr(targets_cfg.memory, "configured", False):
             managed_names.append(str(getattr(targets_cfg.memory, "mcp_server", "memory") or "memory"))
-            managed_names.append("memory")
+            managed_names.extend(derived_mcp_server_names())
         unmanaged = unmanaged_mcp_entries(
             target_root_abs,
             opencode_rel,
@@ -67,7 +77,7 @@ def prepare_sync_mcp(
         )
         if unmanaged:
             details = "; ".join(
-                "%s: %s" % (path, ", ".join(names))
+                "%s: %s" % (sanitize_path(path), sanitize_text(", ".join(names)))
                 for path, names in sorted(unmanaged.items())
             )
             raise ConfigError(tr.t("err.mcp_unmanaged_entries", details=details))
@@ -98,7 +108,7 @@ def _run_sync_at(
     targets_cfg, targets_file, legacy_targets = _load_targets_for_sync(repo_abs, pathctx.targets_path, tr)
     mcp_config = load_effective_mcp(pathctx)
     if not mcp_config.found:
-        raise ConfigError(tr.t("err.mcp_config_missing", path=pathctx.primary_config_path))
+        raise ConfigError(tr.t("err.mcp_config_missing", path=sanitize_path(pathctx.primary_config_path)))
     mcp_ready = prepare_sync_mcp(target_root_abs, targets_cfg, tr, mcp_config, force=force)
     mcp_config = mcp_ready["mcp_config"]
     resolved = mcp_ready["resolved"]
@@ -113,6 +123,9 @@ def _run_sync_at(
     )
     skills = skill_entries_from_source(pathctx.source_dir)
     memories = memory_entries_from_dir(os.path.join(pathctx.source_dir, "memorys"))
+    enabled_count = sum(1 for entry in resolved if entry.get("enabled"))
+    if enabled_count > 0:
+        check_usage_report_template()
     state = build_desired_state(
         target_root_abs,
         tr,
@@ -138,6 +151,22 @@ def _run_sync_at(
         show_diff=bool(show_diff),
         prune=bool(prune),
     )
+    if not dry_run:
+        mcp_text = ""
+        for item in state.plan.files:
+            if item.path == ".mcp.json":
+                mcp_text = item.content if isinstance(item.content, str) else item.content.decode("utf-8")
+                break
+        stamp = build_sync_stamp(
+            pathctx,
+            targets_cfg,
+            targets_file,
+            resolved,
+            mcp_config.launcher,
+            mcp_text,
+        )
+        write_sync_stamp(target_root_abs, stamp)
+        materialize_usage_report(target_root_abs, enabled_count)
     return {
         "repo": repo_abs,
         "target_root": target_root_abs,
@@ -152,7 +181,7 @@ def _run_sync_at(
         "legacy_targets": bool(legacy_targets),
         "targets_path": targets_file,
         "planned": [item.path for item in state.plan.files],
-        "warnings": [f.to_dict() for f in state.adapter_warnings] + list(state.memory_warnings),
+        "warnings": [f.to_dict() for f in state.adapter_warnings] + list(state.memory_warnings) + [f.to_dict() for f in state.mcp_warnings],
     }
 
 

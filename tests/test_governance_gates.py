@@ -30,6 +30,8 @@ class GovernanceGateTest(unittest.TestCase):
     def init_project(self, tmp):
         proc = self.run_cli(["--repo", tmp, "init"])
         self.assertEqual(proc.returncode, 0, proc.stderr)
+        with open(os.path.join(tmp, "pixi.toml"), "w", encoding="utf-8") as handle:
+            handle.write("[environments]\nserena = { features = [\"serena\"] }\n[tasks]\nmcp-serena = \"serena start-mcp-server --context=ide --project-from-cwd\"\n")
         proc = self.run_cli(["--repo", tmp, "sync"])
         self.assertEqual(proc.returncode, 0, proc.stderr)
 
@@ -117,7 +119,7 @@ class GovernanceGateTest(unittest.TestCase):
         agent_ids = [e["id"] for e in entries if e["kind"] == "agent"]
         team_ids = [e["id"] for e in entries if e["kind"] == "team"]
         rule_ids = [e["id"] for e in entries if e["kind"] == "rules"]
-        self.assertEqual(len(skill_ids), 56)
+        self.assertEqual(len(skill_ids), 58)
         self.assertEqual(len(agent_ids), 27)
         self.assertEqual(len(team_ids), 10)
         self.assertEqual(len(rule_ids), 17)
@@ -134,7 +136,7 @@ class GovernanceGateTest(unittest.TestCase):
             name for name in os.listdir(os.path.join(ROOT, ".agents", "skills"))
             if os.path.isfile(os.path.join(ROOT, ".agents", "skills", name, "SKILL.md"))
         )
-        self.assertEqual(len(agent_skills), 56)
+        self.assertEqual(len(agent_skills), 58)
         local_agents = set(os.listdir(os.path.join(ROOT, ".agents", "agents")))
         for entry in entries:
             if entry["kind"] == "agent":

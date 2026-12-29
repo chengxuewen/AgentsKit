@@ -18,7 +18,7 @@ agents-kit check
 
 结果：
 - `init` 之后：`.agents/targets.json` schema 3、`.agents/mcp.json` schema 2（显式包含 4 个内置项：`local-codegraph`、`local-playwright`、`local-serena`、`local-mcap`；默认 codegraph/serena 启用）、`.agents/mcp.local.json.example`、`.agents/rules/` 下已声明的初始规则包，以及 `scripts/agents/mcp-launch.py` 与 `mcp-launch.sh`/`mcp-launch.cmd` 包装脚本。`init` 不写根文档、宿主生成配置或 `kit.lock`；`packs install` 写入 pack 账本，并为内容匹配的已知 kit 模板输出记录/刷新 `lock.files` 基线（自定义/无关文件保持不受管理）。
-- `sync` 之后：`.mcp.json` 与 `.opencode/opencode.json` MCP 生成配置、启用的宿主 adapter 输出，以及已有根文档中的生成 marker 区域（活跃记忆后端还可能创建极短 `AGENTS.md` router）。根项目文档（`AGENTS.md`、`SKILL.md`、`CONSTRAINTS.md`）归项目所有，`init` 不会创建；hooks/CI 仍由项目显式接入。
+- `sync` 之后：`.mcp.json` 与 `.opencode/opencode.json` MCP 生成配置、启用的宿主 adapter 输出，以及已有根文档中的生成 marker 区域。活跃记忆或 eligible MCP 会创建含三组 marker 配对的最小 `AGENTS.md`；已有无 marker 文档在 MCP 活跃时只追加缺失的 `agents-mcp` 配对。`init` 仅在 `--with-root-docs` 时写根文档；其他根项目文档（`SKILL.md`、`CONSTRAINTS.md`）仍归项目所有；hooks/CI 仍由项目显式接入。
 
 ### 场景 1.1：管理 MCP 选择
 

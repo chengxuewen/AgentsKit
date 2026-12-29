@@ -48,7 +48,7 @@ For an existing project with an `AGENTS.md` but no marker blocks, `sync` appends
 ```text
 Agent Host
   ├─ AGENTS.md: tiny Memory Router (no memory body excerpts by default)
-  └─ MCP server "memory" (derived from targets.json.memory)
+  └─ MCP server "local-memory-<backend>" (derived from targets.json.memory)
         ├─ basic-memory  (default; external Markdown+SQLite hybrid MCP tool)
         ├─ reme          (advanced external Apache-2.0 MCP service)
         ├─ sqlite-fts5   (optional stdlib sidecar with local stdio MCP `serve`)
@@ -68,7 +68,7 @@ Core boundaries:
 
 - **Cold Markdown is canonical**: `.agents/memorys/{status,conventions,decisions,pitfalls,backlog}.md` always wins. Hot caches and external engines never write canonical `.agents/`.
 - **No memory engine in `agents_kit`**: no SQLite/vector store/daemon/third-party runtime dependency; core only validates config and derives MCP/router/generated cache assets. `check` stays read-only and independent of caches/external binaries.
-- **Generated MCP entry**: `sync` derives the `memory` server from `targets.json.memory`; `.agents/mcp.json` is not edited. A same-name custom server in `.agents/mcp.json` or a built-in catalog server name fails closed (exit 2).
+- **Generated MCP entry**: `sync` derives the memory server named `local-memory-<backend>` by default (e.g. `local-memory-basic-memory`, `local-memory-reme`, `local-memory-sqlite-fts5`; explicit `mcp_server` overrides) from `targets.json.memory`; `.agents/mcp.json` is not edited. A same-name custom server in `.agents/mcp.json` or a built-in catalog server name fails closed (exit 2).
 - **Minimal switching**: edit `memory` in `targets.json` and run `agents-kit sync`; cold memory is untouched and old backend cache directories remain separate. Switching config is not the same as making an external framework ready: `basic-memory`/`reme` still need their own installation/configuration.
 
 ## Configuration
@@ -86,7 +86,7 @@ Advanced object (all fields optional except `backend`):
   "backend": "basic-memory",
   "digest": "tiny",
   "workspace": ".cache/agents-kit/memory/basic-memory",
-  "mcp_server": "memory"
+  "mcp_server": "local-memory-basic-memory"
 }
 ```
 
@@ -95,7 +95,7 @@ Advanced object (all fields optional except `backend`):
 | `backend` | `basic-memory` (default with `init --memory`), `reme`, `sqlite-fts5`, `markdown`, `none` |
 | `digest` | `tiny` (default for active backends), `off` (default for explicit `none`), `full`; omitted `memory` keeps legacy `full` |
 | `workspace` | relative path under `.cache/agents-kit/memory/<subdir>/` (disposable cache only; default `.cache/agents-kit/memory/<backend>`) |
-| `mcp_server` | MCP server name (default `memory`; must not collide with `.agents/mcp.json` or built-in catalog servers) |
+| `mcp_server` | MCP server name (default `local-memory-<backend>` for MCP backends: `local-memory-basic-memory`, `local-memory-reme`, `local-memory-sqlite-fts5`; must not collide with `.agents/mcp.json` or built-in catalog servers) |
 
 `digest` behavior for the generated `agents-memory` marker:
 
@@ -107,9 +107,9 @@ Advanced object (all fields optional except `backend`):
 
 | Backend | Enabled by `sync` | External tool / license | Notes |
 |---|---|---|---|
-| `basic-memory` | `.mcp.json` server `memory` runs `basic-memory mcp` with isolated `BASIC_MEMORY_CONFIG_DIR`/`BASIC_MEMORY_HOME` under the cache workspace, `BASIC_MEMORY_DEFAULT_PROJECT=main`, `BASIC_MEMORY_MCP_PROJECT=main`, `BASIC_MEMORY_READ_ONLY=true`; `sync` mirrors `.agents/memorys/*.md` into `<workspace>/notes/` (skipping secret-like/binary/oversized files) | Basic Memory, AGPL-3.0 external tool; install hint `uv tool install basic-memory` | Default; Markdown+SQLite hybrid search; read-only MCP tools hide write tools (`bm_search`, `bm_context`, `bm_read`; tool names/read-only behavior are version-dependent, use a current pinned release); the indexer may add `permalink` metadata in the cache mirror only; cold edits flow to the index on next `sync`; cold canonical stays untouched |
-| `reme` | `.mcp.json` server `memory` runs `reme start service.backend=mcp service.transport=stdio workspace_dir=<workspace>` | ReMe, Apache-2.0 external service/tool; install hint `pip install "reme-ai[core]"` | **Advanced/manual backend**: user must pin a ReMe release, configure LLM/embedding env, and import/configure the workspace separately; the default cache workspace is disposable (do not rely on it as durable storage); `status`/`doctor` probe only the binary, not full readiness; never auto-installed |
-| `sqlite-fts5` | `sync` materializes the template at `<workspace>/memory-cache.py`; `.mcp.json` server `memory` runs `python3` (POSIX) or `py -3` (Windows) with `<workspace>/memory-cache.py --root . --cache-dir <workspace> serve` | Bundled reference sidecar template (Python stdlib `sqlite3`/FTS5; no external framework) | Offline first-party fallback; requires Python + SQLite FTS5 and `sync` to materialize the script; `serve` exposes `memory_search`, `memory_get`, `memory_status`, `memory_propose`; lazily rebuilds a missing/stale/corrupt FTS5 cache |
+| `basic-memory` | `.mcp.json` server `local-memory-basic-memory` runs `basic-memory mcp` with isolated `BASIC_MEMORY_CONFIG_DIR`/`BASIC_MEMORY_HOME` under the cache workspace, `BASIC_MEMORY_DEFAULT_PROJECT=main`, `BASIC_MEMORY_MCP_PROJECT=main`, `BASIC_MEMORY_READ_ONLY=true`; `sync` mirrors `.agents/memorys/*.md` into `<workspace>/notes/` (skipping secret-like/binary/oversized files) | Basic Memory, AGPL-3.0 external tool; install hint `uv tool install basic-memory` | Default; Markdown+SQLite hybrid search; read-only MCP tools hide write tools (`bm_search`, `bm_context`, `bm_read`; tool names/read-only behavior are version-dependent, use a current pinned release); the indexer may add `permalink` metadata in the cache mirror only; cold edits flow to the index on next `sync`; cold canonical stays untouched |
+| `reme` | `.mcp.json` server `local-memory-reme` runs `reme start service.backend=mcp service.transport=stdio workspace_dir=<workspace>` | ReMe, Apache-2.0 external service/tool; install hint `pip install "reme-ai[core]"` | **Advanced/manual backend**: user must pin a ReMe release, configure LLM/embedding env, and import/configure the workspace separately; the default cache workspace is disposable (do not rely on it as durable storage); `status`/`doctor` probe only the binary, not full readiness; never auto-installed |
+| `sqlite-fts5` | `sync` materializes the template at `<workspace>/memory-cache.py`; `.mcp.json` server `local-memory-sqlite-fts5` runs `python3` (POSIX) or `py -3` (Windows) with `<workspace>/memory-cache.py --root . --cache-dir <workspace> serve` | Bundled reference sidecar template (Python stdlib `sqlite3`/FTS5; no external framework) | Offline first-party fallback; requires Python + SQLite FTS5 and `sync` to materialize the script; `serve` exposes `memory_search`, `memory_get`, `memory_status`, `memory_propose`; lazily rebuilds a missing/stale/corrupt FTS5 cache |
 | `markdown` | No memory MCP server; tiny router links `.agents/memorys/*.md` | None | Cold-only, zero external framework, lowest setup |
 | `none` | No memory MCP server; memory marker empty (`off`) | None | Explicitly disabled |
 

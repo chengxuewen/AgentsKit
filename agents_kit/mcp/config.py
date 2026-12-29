@@ -10,6 +10,7 @@ from typing import Any, Dict, Optional
 
 from ..config import ConfigError
 from ..layout import PathContext
+from .sanitize import sanitize_path, sanitize_text
 from ..memory import memory_mcp_entry
 from .catalog import load_catalog
 from .constants import ALLOWED_TYPES, DEFAULT_LAUNCHER
@@ -38,44 +39,44 @@ def _validate_string_or_list(value: Any) -> bool:
 
 def _validate_server_entry(name: str, item: Any) -> Dict[str, Any]:
     if not isinstance(item, dict):
-        raise ConfigError("MCP server %r must be an object" % (name,))
+        raise ConfigError("MCP server entry must be an object")
     if "enabled" in item and not isinstance(item.get("enabled"), bool):
-        raise ConfigError("MCP server %r enabled must be a boolean" % (name,))
+        raise ConfigError("MCP server enabled must be a boolean")
     if "allow_fetch" in item and not isinstance(item.get("allow_fetch"), bool):
-        raise ConfigError("MCP server %r allow_fetch must be a boolean" % (name,))
+        raise ConfigError("MCP server allow_fetch must be a boolean")
     if "type" in item and item.get("type") is not None:
         if not isinstance(item.get("type"), str) or item.get("type") not in ALLOWED_TYPES:
-            raise ConfigError("MCP server %r has unsupported type %r" % (name, item.get("type")))
+            raise ConfigError("MCP server has unsupported type")
     command = item.get("command")
     if command is not None and not _validate_string_or_list(command):
-        raise ConfigError("MCP server %r command must be a non-empty string or list of non-empty strings" % (name,))
+        raise ConfigError("MCP server command must be a non-empty string or list of non-empty strings")
     for key in ("args", "provider_paths"):
         value = item.get(key)
         if value is not None and (
             not isinstance(value, list) or not all(isinstance(entry, str) for entry in value)
         ):
-            raise ConfigError("MCP server %r %s must be a list of strings" % (name, key))
+            raise ConfigError("MCP server %s must be a list of strings" % key)
     provider_path = item.get("provider_path")
     if provider_path is not None and not _validate_string_or_list(provider_path):
         raise ConfigError(
-            "MCP server %r provider_path must be a non-empty string or list of non-empty strings" % (name,)
+            "MCP server provider_path must be a non-empty string or list of non-empty strings"
         )
     url = item.get("url")
     if url is not None and (not isinstance(url, str) or not url.strip()):
-        raise ConfigError("MCP server %r url must be a non-empty string" % (name,))
+        raise ConfigError("MCP server url must be a non-empty string")
     for key in ("env", "environment"):
         env = item.get(key)
         if env is not None:
             if not isinstance(env, dict):
-                raise ConfigError("MCP server %r %s must be an object" % (name, key))
+                raise ConfigError("MCP server %s must be an object" % key)
             if not all(isinstance(env_key, str) and isinstance(value, str) for env_key, value in env.items()):
-                raise ConfigError("MCP server %r %s must map strings to strings" % (name, key))
+                raise ConfigError("MCP server %s must map strings to strings" % key)
     requires = item.get("requires")
     if requires is not None and (
         not isinstance(requires, list)
         or not all(isinstance(req, str) and req.strip() for req in requires)
     ):
-        raise ConfigError("MCP server %r requires must be a list of non-empty strings" % (name,))
+        raise ConfigError("MCP server requires must be a list of non-empty strings")
     return item
 
 
@@ -87,25 +88,25 @@ def load_mcp_config(path: str) -> McpConfig:
         with open(path, encoding="utf-8") as handle:
             data = json.load(handle)
     except OSError as exc:
-        raise ConfigError("cannot read %s: %s" % (path, exc))
+        raise ConfigError("cannot read %s: %s" % (sanitize_path(path), sanitize_text(exc)))
     except ValueError as exc:
-        raise ConfigError("invalid JSON in %s: %s" % (path, exc))
+        raise ConfigError("invalid JSON in %s: %s" % (sanitize_path(path), sanitize_text(exc)))
     if not isinstance(data, dict):
-        raise ConfigError("MCP config %s must contain a JSON object" % path)
+        raise ConfigError("MCP config %s must contain a JSON object" % sanitize_path(path))
     if "schema" in data:
         schema = data.get("schema")
         if not isinstance(schema, int) or isinstance(schema, bool):
-            raise ConfigError("MCP config schema must be an integer in %s" % path)
+            raise ConfigError("MCP config schema must be an integer in %s" % sanitize_path(path))
     else:
         schema = 1 if "mcpServers" in data else 2
     if schema not in (1, 2):
-        raise ConfigError("unsupported .agents/mcp.json schema %r in %s" % (schema, path))
+        raise ConfigError("unsupported .agents/mcp.json schema in %s" % sanitize_path(path))
     legacy = schema == 1 or ("mcpServers" in data and "servers" not in data)
     raw_servers = data.get("mcpServers" if legacy else "servers")
     if raw_servers is None:
         raw_servers = {}
     if not isinstance(raw_servers, dict):
-        raise ConfigError("MCP config servers must be an object in %s" % path)
+        raise ConfigError("MCP config servers must be an object in %s" % sanitize_path(path))
     servers: Dict[str, Dict[str, Any]] = {}
     sources: Dict[str, str] = {}
     for name, item in raw_servers.items():
@@ -118,10 +119,10 @@ def load_mcp_config(path: str) -> McpConfig:
         sources[name] = "legacy" if legacy else "project"
     launcher = data.get("launcher", DEFAULT_LAUNCHER) or DEFAULT_LAUNCHER
     if not isinstance(launcher, str):
-        raise ConfigError("MCP config launcher must be a string in %s" % path)
+        raise ConfigError("MCP config launcher must be a string in %s" % sanitize_path(path))
     allow_fetch = data.get("allow_fetch", True)
     if not isinstance(allow_fetch, bool):
-        raise ConfigError("MCP config allow_fetch must be a boolean in %s" % path)
+        raise ConfigError("MCP config allow_fetch must be a boolean in %s" % sanitize_path(path))
     return McpConfig(
         path=path,
         schema=1 if legacy else 2,

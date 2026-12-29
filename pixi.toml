@@ -1,0 +1,16 @@
+[workspace]
+name = "agents-kit"
+channels = ["conda-forge"]
+platforms = ["osx-64", "osx-arm64", "linux-64", "win-64"]
+
+[environments]
+serena = { features = ["serena"], solve-group = "serena" }
+
+[feature.serena.dependencies]
+python = "3.12.*"
+
+[feature.serena.pypi-dependencies]
+serena-agent = "==2.1.0"
+
+[tasks]
+mcp-serena = "serena start-mcp-server --context=ide --project-from-cwd"

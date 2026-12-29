@@ -22,7 +22,7 @@ User intent
 Workflow entry skill (tier: workflow)       ← 8 scenario entry points
    │  explicit phase plan + loading contract
    ▼
-Specialist skill(s) on demand               ← existing 48 atomic skills
+Specialist skill(s) on demand               ← existing 50 atomic skills
    │
    ▼
 Roles / teams / rules / gates               ← execution and safety boundaries

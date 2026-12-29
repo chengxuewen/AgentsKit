@@ -4,6 +4,8 @@ __pycache__/
 *.pyo
 .venv/
 venv/
+.pixi/
+.serena/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/

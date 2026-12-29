@@ -8,6 +8,14 @@ from typing import Any, Dict, Optional
 from ...config import ConfigError
 from ...desired import apply_desired_state, build_desired_state
 from ...i18n import Translator
+from ...mcp.sanitize import sanitize_path, sanitize_text
+from ...mcp.stamp import (
+    build_sync_stamp,
+    check_usage_report_template,
+    materialize_usage_report,
+    write_sync_stamp,
+)
+from ...layout import PathContext
 from ...render_docs import (
     memory_entries_from_dir,
     skill_entries_from_files,
@@ -35,21 +43,23 @@ def workspace_sync(
     if node_id and node_id != model.root_id:
         raise ConfigError(tr.t("err.workspace_sync_node", node=node_id))
     if model.has_errors():
-        detail = "; ".join(f.message for f in model.findings if f.severity == "error")
+        detail = "; ".join(sanitize_text(f.message) for f in model.findings if f.severity == "error")
         raise ConfigError(tr.t("err.workspace_invalid", detail=detail))
     aggregate = aggregate_files(model)
     aggregate_errors = [f for f in aggregate.findings if f.severity == "error"]
     if aggregate_errors:
-        raise ConfigError(tr.t("err.workspace_invalid", detail="; ".join(f.message for f in aggregate_errors)))
+        raise ConfigError(tr.t("err.workspace_invalid", detail="; ".join(sanitize_text(f.message) for f in aggregate_errors)))
     mcp_config, mcp_findings = aggregate_mcp(model)
     mcp_errors = [f for f in mcp_findings if f.severity == "error"]
     if mcp_errors:
-        raise ConfigError(tr.t("err.workspace_invalid", detail="; ".join(f.message for f in mcp_errors)))
+        raise ConfigError(
+            tr.t("err.workspace_invalid", detail="; ".join(sanitize_text(f.message) for f in mcp_errors))
+        )
     if not mcp_config.found:
-        raise ConfigError(tr.t("err.mcp_config_missing", path=os.path.join(root_abs, ".agents", "mcp.json")))
+        raise ConfigError(tr.t("err.mcp_config_missing", path=sanitize_path(os.path.join(root_abs, ".agents", "mcp.json"))))
     root_member, root_config, _ = _root_config(model, tr, required=True)
     if root_config is None:
-        raise ConfigError(tr.t("err.workspace_root_targets", repo=root_abs))
+        raise ConfigError(tr.t("err.workspace_root_targets", repo=sanitize_path(root_abs)))
     mcp_ready = prepare_sync_mcp(root_abs, root_config, tr, mcp_config, force=force)
     mcp_config = mcp_ready["mcp_config"]
     resolved = mcp_ready["resolved"]
@@ -76,6 +86,9 @@ def workspace_sync(
     root_memory_source = root_memory_dir
     skills = skill_entries_from_files(aggregate.files)
     memories = memory_entries_from_dir(os.path.join(root_memory_dir, "memorys"))
+    enabled_count = sum(1 for entry in resolved if entry.get("enabled"))
+    if enabled_count > 0:
+        check_usage_report_template()
     state = build_desired_state(
         root_abs,
         tr,
@@ -101,6 +114,42 @@ def workspace_sync(
         show_diff=bool(show_diff),
         prune=bool(prune),
     )
+    if not dry_run:
+        extra_sources = []
+        workspace_manifest = os.path.join(root_abs, ".agents", "workspace.json")
+        if os.path.isfile(workspace_manifest):
+            extra_sources.append(workspace_manifest)
+        for member in model.members:
+            for rel in (".agents/mcp.json", ".agents/targets.json"):
+                candidate = os.path.join(member.abs_path, *rel.split("/"))
+                if os.path.isfile(candidate):
+                    extra_sources.append(candidate)
+        targets_file = os.path.join(root_abs, ".agents", "targets.json")
+        pathctx = PathContext(
+            repo_abs=root_abs,
+            source_explicit=False,
+            source_dir=os.path.join(root_abs, ".agents"),
+            target_root=root_abs,
+            targets_path=targets_file if os.path.isfile(targets_file) else None,
+            primary_config_path=os.path.join(root_abs, ".agents", "mcp.json"),
+            parent_config_path=None,
+        )
+        mcp_text = ""
+        for item in state.plan.files:
+            if item.path == ".mcp.json":
+                mcp_text = item.content if isinstance(item.content, str) else item.content.decode("utf-8")
+                break
+        stamp = build_sync_stamp(
+            pathctx,
+            root_config,
+            pathctx.targets_path,
+            resolved,
+            mcp_config.launcher,
+            mcp_text,
+            extra_sources=extra_sources,
+        )
+        write_sync_stamp(root_abs, stamp)
+        materialize_usage_report(root_abs, enabled_count)
     warning_findings = [
         f.to_dict()
         for f in list(model.findings) + list(aggregate.findings) + list(mcp_findings)
@@ -108,6 +157,7 @@ def workspace_sync(
     ]
     warning_findings.extend(f.to_dict() for f in state.adapter_warnings)
     warning_findings.extend(state.memory_warnings)
+    warning_findings.extend(f.to_dict() for f in state.mcp_warnings)
     return {
         "repo": root_abs,
         "root": root_member.id if root_member else None,

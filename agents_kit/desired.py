@@ -18,7 +18,8 @@ from .mcp import expected_generated_files
 from .memory import MemoryAssetError, memory_generated_files, prune_memory_cache
 from .model import Finding, PlannedFile, ProjectConfig, RenderPlan
 from .plan import apply_plan, plan_diff
-from .render_docs import render_root_docs
+from .mcp.eligibility import router_warnings
+from .render_docs import RootMarkerError, render_root_docs
 
 
 @dataclass
@@ -28,6 +29,7 @@ class DesiredState:
     stale_entries: List[Any]
     adapter_warnings: List[Any]
     memory_warnings: List[Any]
+    mcp_warnings: List[Any]
 
 
 def build_desired_state(
@@ -99,7 +101,13 @@ def build_desired_state(
             )
         )
         planned_paths.add(normalized)
-    docs = render_root_docs(target_root, skills, memories, memory=targets_cfg.memory)
+    mcp_warnings = router_warnings(resolved, tr.t)
+    try:
+        docs = render_root_docs(
+            target_root, skills, memories, memory=targets_cfg.memory, mcp_entries=resolved, strict=True
+        )
+    except RootMarkerError as exc:
+        raise ConfigError(str(exc))
     for filename, (content, _) in docs.items():
         normalized = filename.replace(os.sep, "/")
         ensure_path(normalized)
@@ -113,6 +121,7 @@ def build_desired_state(
         stale_entries=stale_entries,
         adapter_warnings=adapter_warnings,
         memory_warnings=memory_warnings,
+        mcp_warnings=mcp_warnings,
     )
 
 

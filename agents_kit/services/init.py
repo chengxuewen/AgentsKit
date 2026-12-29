@@ -17,15 +17,19 @@ from ..mcp import (
     LAUNCHER_SH_REL,
     MCP_CONFIG_REL,
     MCP_LOCAL_REL,
+    McpConfig,
+    apply_memory_config,
     dump_json,
     load_catalog,
     render_launchers,
+    resolve_servers,
 )
+from ..mcp.eligibility import annotate_eligibility
 from ..memory import DEFAULT_MEMORY_BACKEND, memory_install_hint, parse_memory_config
 from ..model import MemorySpec, PlannedFile, RenderPlan
 from ..plan import apply_plan
 from ..pack_catalog import load_index, pack_files, read_pack_file
-from ..render_docs import render_memory_section, render_skills_section
+from ..render_docs import render_minimal_root_doc
 
 
 def _default_targets(languages: List[str], hosts_value: str, tr: Translator) -> Dict[str, Any]:
@@ -210,18 +214,33 @@ def run_init(
         root_doc_abs = os.path.join(repo_abs, root_doc_rel)
         if os.path.lexists(root_doc_abs):
             raise ConfigError(tr.t("err.init_root_doc_exists", path=root_doc_rel))
-        try:
-            template = resources.read_text("templates/AGENTS.md.tmpl")
-        except (OSError, ValueError) as exc:
-            raise ConfigError("cannot read root document template: %s" % exc)
-        project_name = os.path.basename(os.path.normpath(repo_abs)) or "Project"
-        content = template.replace("{{PROJECT_NAME}}", project_name)
-        content = content.replace(
-            "{{OVERVIEW}}",
-            "Repository agent governance hub. Keep `.agents/` as the canonical source and edit only outside generated markers.",
+        mcp_cfg = McpConfig(
+            path=os.path.join(repo_abs, "mcp.json"),
+            schema=2,
+            launcher=launcher,
+            allow_fetch=True,
+            servers={name: {"enabled": bool(enabled)} for name, enabled in selection.items()},
+            sources={name: "project" for name in selection},
+            found=True,
+            raw=dict(mcp_data),
         )
-        content = content.replace("{{SKILLS_TABLE}}", render_skills_section([], "en"))
-        content = content.replace("{{MEMORY_DIGEST}}", render_memory_section([], "en", memory=memory_spec))
+        try:
+            mcp_cfg = apply_memory_config(mcp_cfg, memory_spec)
+        except ConfigError:
+            pass
+        resolved = resolve_servers(catalog, mcp_cfg, repo_abs)
+        resolved = annotate_eligibility(
+            resolved, repo_abs, launcher, planned_paths=set(launcher_files.keys())
+        )
+        project_name = os.path.basename(os.path.normpath(repo_abs)) or "Project"
+        content = render_minimal_root_doc(
+            project_name,
+            [],
+            [],
+            memory=memory_spec,
+            mcp_entries=resolved,
+            lang="en",
+        )
         plan.files.append(PlannedFile(root_doc_rel, content, source="init"))
     for rel_path, content in launcher_files.items():
         plan.files.append(

@@ -344,7 +344,7 @@ class CliTest(unittest.TestCase):
             human = self.run_cli(["--repo", tmp, "check", "--worktrees"])
             self.assertEqual(human.returncode, 0, human.stdout + human.stderr)
             self.assertEqual(human.stdout.count("worktree:"), 2)
-            self.assertIn("check: ok", human.stdout)
+            self.assertIn("MCP_PIXI_MANIFEST_MISSING", human.stdout)
 
     def test_adopt_conflict_and_placeholder_commands_exit_2(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -73,6 +73,7 @@ EXPECTED_SKILLS = [
     "session-diagnosis", "research", "codebase-design", "prototype",
     "deliver-feature", "review-change", "debug-fix", "refactor-architecture",
     "ui-delivery", "security-release", "research-decide", "docs-governance",
+    "expert-panel-review", "decision-lenses",
 ]
 WORKFLOW_REQUIRES = {
     "deliver-feature": [
@@ -268,7 +269,7 @@ class PresetPacksTest(unittest.TestCase):
 
     def test_skills_frontmatter_uniqueness_catalog_and_budget(self):
         dirs = sorted(d for d in os.listdir(SKILLS_DIR) if os.path.isdir(os.path.join(SKILLS_DIR, d)))
-        self.assertEqual(len(dirs), 56)
+        self.assertEqual(len(dirs), 58)
         names = []
         total_chars = 0
         for dirname in dirs:
@@ -307,6 +308,18 @@ class PresetPacksTest(unittest.TestCase):
         catalog = _read(os.path.join(PACKS, "skills", "README.md"))
         for name in names:
             self.assertIn("`%s`" % name, catalog, name)
+
+    def test_workflow_skills_include_conditional_mcp_triggers(self):
+        for name in ("debug-fix", "deliver-feature", "review-change", "ui-delivery", "browser-testing"):
+            body = _read(os.path.join(SKILLS_DIR, name, "SKILL.md"))
+            self.assertIn("MCP", body, name)
+            self.assertIn("fall back", body.lower(), name)
+        for name in ("debug-fix", "deliver-feature", "review-change", "ui-delivery"):
+            body = _read(os.path.join(SKILLS_DIR, name, "SKILL.md"))
+            self.assertIn("local-codegraph", body, name)
+            self.assertIn("local-serena", body, name)
+        self.assertIn("local-playwright", _read(os.path.join(SKILLS_DIR, "ui-delivery", "SKILL.md")))
+        self.assertIn("local-playwright", _read(os.path.join(SKILLS_DIR, "browser-testing", "SKILL.md")))
 
     def test_agents_frontmatter_references_contracts_and_budget(self):
         skill_names = set(_skill_meta().keys())

@@ -38,6 +38,8 @@ class PacksAndAdaptersTest(unittest.TestCase):
             args.extend(["--hosts", hosts])
         proc = self.run_cli(args)
         self.assertEqual(proc.returncode, 0, proc.stderr)
+        with open(os.path.join(tmp, "pixi.toml"), "w", encoding="utf-8") as handle:
+            handle.write("[environments]\nserena = { features = [\"serena\"] }\n[tasks]\nmcp-serena = \"serena start-mcp-server --context=ide --project-from-cwd\"\n")
         return proc
 
     def read_json(self, path):

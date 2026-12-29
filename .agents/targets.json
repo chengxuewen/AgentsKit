@@ -114,7 +114,9 @@
     "skills/ui-delivery",
     "skills/security-release",
     "skills/research-decide",
-    "skills/docs-governance"
+    "skills/docs-governance",
+    "skills/expert-panel-review",
+    "skills/decision-lenses"
   ],
   "hosts": [
     {

@@ -1,5 +1,6 @@
 """Single-project vs root-only workspace parity tests for the shared DesiredState builder."""
 
+import hashlib
 import json
 import os
 import shutil
@@ -65,6 +66,19 @@ class DesiredStateParityTest(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
 
         self.assertEqual(self._generated_files(single), self._generated_files(workspace))
+        with open(os.path.join(ROOT, "templates", "mcp-usage-report.py.tmpl"), "rb") as handle:
+            template_bytes = handle.read()
+        for repo in (single, workspace):
+            cache = os.path.join(repo, ".cache", "agents-kit", "tools", "mcp-usage-report.py")
+            with open(cache, "rb") as handle:
+                self.assertEqual(handle.read(), template_bytes)
+            stamp_path = os.path.join(repo, ".cache", "agents-kit", "mcp-sync.json")
+            with open(stamp_path, encoding="utf-8") as handle:
+                stamp = json.load(handle)
+            with open(os.path.join(repo, ".mcp.json"), "rb") as handle:
+                digest = hashlib.sha256(handle.read()).hexdigest()
+            self.assertEqual(stamp.get("schema"), 1)
+            self.assertEqual(stamp.get("output_sha256"), digest)
 
         # A second workspace sync is idempotent and reports no diff.
         proc = self._run(["--repo", workspace, "workspace", "sync", "--dry-run", "--diff", "--json"])

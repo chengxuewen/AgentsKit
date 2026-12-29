@@ -5,6 +5,9 @@
 ## [Unreleased]
 
 ### Added
+- MCP 使用保障（2026-12-28/29，ADR-0046）：根文档新增第三 `agents-mcp` 指引 router（确定性 eligibility，含 `pixi.toml` env/task 与 stamp 记录；不安全名称清洗省略；`sync` 与 `init --with-root-docs` 共用最小文档 renderer）；新增只读 usage report 独立脚本/模板（`templates/mcp-usage-report.py.tmpl` 字节一致、`.cache/agents-kit/tools/mcp-usage-report.py` 物化与篡改恢复、`.cache/agents-kit/mcp-sync.json` freshness stamp、schema 1/隐私/快照/边界/本地化）；新增 `scripts/verify-mcp-e2e.py` 与 `scripts/verify-mcp-host-e2e.py` 及确定性 helper 测试；`scripts/run_tests.py` 增加全量 env scrub、零测试失败、每模块超时与自测；工作流 skill 增加条件式 MCP 触发；docs/14、PROTOCOL、ADR-0046 与中英文镜像同步。迁移说明：默认 `init` 启用 MCP，`sync` 现在会为 active（memory 或 eligible MCP）项目创建最小 `AGENTS.md`，并为既有 kit-managed 文档追加空的 `agents-mcp` 配对。真实宿主验收与 rollout record 待 owner 执行。
+- Ported the `expert-panel-review` skill into `.agents/skills/expert-panel-review/SKILL.md` (bounded independent multi-role review with complexity gate, isolated lens passes, preserved disagreement and merge pass); registered in `packs/index.json`, standard/full profiles, targets/pack ledger and skill catalog docs (58 skills = 8 workflow entries + 50 specialists).
+- 记忆 MCP 服务器默认命名（2026-12-28，ADR-0045）：MCP 记忆后端默认服务器名改为带后端描述语义的 `local-memory-<backend>`（`local-memory-basic-memory`、`local-memory-reme`、`local-memory-sqlite-fts5`），显式 `memory.mcp_server` 覆盖保留；`sync` 派生新名称并清理旧版 `memory` 等陈旧派生条目；文档/PROTOCOL/ADR 中英文镜像与测试同步。
 - Phase 2 治理、互操作、发布与测试提速批次（2026-12-23）：
   - 范围治理：新增 [ADR-0044](docs/adr/0044-maintenance-mode-scope-governance.md)（及 zh-CN 镜像），将 `workspace`/事务日志/`recover`/`upgrade` 编排/`ecosystem-scan` 置于维护模式（bug/安全/正确性修复可做，新能力需 owner 批准 ADR，禁止 daemon/租约/控制平面漂移）；ADR 索引、docs/08、ROADMAP 同步；`packs/EVALUATION.md` 增加定期预设裁剪节奏。
   - 宿主互操作：docs/14（中英文）新增 rulesync/Ruler/其他宿主桥接与导入指引，明确单一真源策略与 `adopt --from-mcp/--from-opencode`/`sync --force`/`sync --prune` 用法，以及 `init --with-root-docs` 配方。

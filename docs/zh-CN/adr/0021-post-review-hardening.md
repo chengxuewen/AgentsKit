@@ -1,6 +1,6 @@
 # ADR-0021：评审后加固：生成层收敛、宿主契约与工作区语义
 
-- 状态：Accepted（2026-12-21，非 owner 项由 owner 委托裁决）；根 LICENSE 已由 [ADR-0023](0023-mit-license-adoption.md) 采用个人 MIT
+- 状态：Accepted（2026-12-21，非 owner 项由 owner 委托裁决）；根文档三 marker 生命周期与 MCP 指引/使用审计已由 [ADR-0046](0046-mcp-guidance-and-usage-audit.md) 修订；根 LICENSE 已由 [ADR-0023](0023-mit-license-adoption.md) 采用个人 MIT
 - 关联：[ADR-0016](0016-self-governance-non-mcp-transition.md)、[ADR-0019](0019-packs-install-and-multihost-adapters.md)、[ADR-0020](0020-multi-workspace-manifest.md)、[PROTOCOL.zh-CN.md](../../../PROTOCOL.zh-CN.md)
 
 ## 背景

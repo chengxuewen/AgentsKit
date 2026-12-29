@@ -30,6 +30,8 @@ from ..mcp import (
 )
 from ..layout import resolve_path_context
 from ..model import Finding
+from ..mcp.eligibility import annotate_eligibility
+from ..mcp.sanitize import sanitize_path, sanitize_text
 from .base import Gate, GateContext
 
 
@@ -119,7 +121,7 @@ def _check_secret_leak(
                             "MCP_LOCAL_SECRET_LEAK",
                             "error",
                             rel_path,
-                            "generated MCP server %r contains secret-like env values; use .agents/mcp.local.json at runtime" % name,
+                            "generated MCP server contains secret-like env values; use .agents/mcp.local.json at runtime",
                         )
                     )
 
@@ -173,7 +175,26 @@ def mcp_resolution_findings(
                     "MCP_UNKNOWN_SERVER",
                     "error",
                     MCP_CONFIG_REL,
-                    str(entry.get("error")),
+                    sanitize_text(entry.get("error")),
+                )
+            )
+        reason = entry.get("eligibility_reason")
+        if entry.get("enabled") and reason == "MCP_PIXI_MANIFEST_MISSING":
+            findings.append(
+                Finding(
+                    "MCP_PIXI_MANIFEST_MISSING",
+                    "warning",
+                    MCP_CONFIG_REL,
+                    "built-in pixi MCP server is enabled but repo-root pixi.toml is missing; omitted from router",
+                )
+            )
+        elif entry.get("enabled") and reason == "MCP_PIXI_TASK_MISSING":
+            findings.append(
+                Finding(
+                    "MCP_PIXI_TASK_MISSING",
+                    "warning",
+                    MCP_CONFIG_REL,
+                    "built-in pixi MCP server is enabled but required environment/task is not declared in pixi.toml; omitted from router",
                 )
             )
         if (
@@ -181,27 +202,10 @@ def mcp_resolution_findings(
             and entry.get("enabled")
             and not mcap_provider_satisfied(entry)
         ):
-            detail = ""
-            deps = entry.get("dependencies") or {}
-            if include_provider_detail and isinstance(deps.get("provider"), dict):
-                detail = str(deps["provider"].get("detail") or "")
-            findings.append(
-                Finding(
-                    "MCP_PROVIDER_MISSING",
-                    "error",
-                    MCP_CONFIG_REL,
-                    "local-mcap is enabled but has no provider implementation and no explicit command%s"
-                    % (
-                        (" (%s)" % detail)
-                        if detail
-                        else (
-                            " (expected e.g. scripts/agents/mcp-mcap.py)"
-                            if include_provider_detail
-                            else ""
-                        )
-                    ),
-                )
-            )
+            message = "local-mcap is enabled but has no provider implementation and no explicit command"
+            if include_provider_detail:
+                message += " (expected e.g. scripts/agents/mcp-mcap.py)"
+            findings.append(Finding("MCP_PROVIDER_MISSING", "error", MCP_CONFIG_REL, message))
     launcher_effective = effective_launcher(launcher)
     launcher_abs = (
         launcher_effective
@@ -244,7 +248,7 @@ def mcp_output_findings(
                 "MCP_DRIFT",
                 "error",
                 opencode_rel,
-                "cannot validate generated opencode config: %s" % opencode_error,
+                "cannot validate generated opencode config: %s" % sanitize_text(opencode_error),
             )
         )
     else:
@@ -253,7 +257,7 @@ def mcp_output_findings(
                 target_root, opencode_rel, resolved, launcher, mcp_format=mcp_format
             )
         except ConfigError as exc:
-            findings.append(Finding("MCP_DRIFT", "error", opencode_rel, str(exc)))
+            findings.append(Finding("MCP_DRIFT", "error", opencode_rel, sanitize_text(exc)))
             expected_opencode_text = None
 
     # .mcp.json consistency
@@ -274,7 +278,7 @@ def mcp_output_findings(
                 "MCP_DRIFT",
                 "error",
                 MCP_PROJECT_REL,
-                "generated .mcp.json is invalid: %s; %s" % (mcp_error, sync_hint),
+                "generated .mcp.json is invalid: %s; %s" % (sanitize_text(mcp_error), sync_hint),
             )
         )
     else:
@@ -297,7 +301,7 @@ def mcp_output_findings(
                         "MCP_DISABLED_RESIDUE",
                         "error",
                         MCP_PROJECT_REL,
-                        "disabled MCP server %r is still present in generated .mcp.json" % name,
+                        "disabled MCP server %s is still present in generated .mcp.json" % sanitize_text(name),
                     )
                 )
 
@@ -336,7 +340,7 @@ def mcp_output_findings(
                         "MCP_DISABLED_RESIDUE",
                         "error",
                         opencode_rel,
-                        "disabled MCP server %r is still present in opencode mcp block" % name,
+                        "disabled MCP server %s is still present in opencode mcp block" % sanitize_text(name),
                     )
                 )
 
@@ -376,6 +380,7 @@ class McpGate(Gate):
             findings.append(Finding("MEMORY_CONFIG_INVALID", "error", ".agents/targets.json", str(exc)))
             return findings
         resolved = resolve_servers(catalog, config, target_root)
+        resolved = annotate_eligibility(resolved, target_root, config.launcher)
 
         if config.legacy:
             findings.append(

@@ -21,6 +21,10 @@ Start with one short line naming this workflow and its phases. Name each special
 4. **Simplify** — load `code-simplification` when review reveals avoidable complexity, duplication or dead code within the changed scope.
 5. **Re-verify** — load `verification-before-completion` after fixes, before presenting the verdict or claiming the change is ready.
 
+## MCP Triggers
+
+- When available, use `local-codegraph` MCP for code exploration and `local-serena` MCP for semantic review; fall back to grep/read and native tools otherwise.
+
 ## Loading Contract
 
 - This is a thin orchestration entry: load each required specialist skill's `SKILL.md` when its phase starts and follow that skill in full.
