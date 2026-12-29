@@ -193,7 +193,7 @@ AgentsKit keeps `.agents/` as the single source of truth and intentionally does 
 
 ### Using init with root documents
 
-`agents-kit init --with-root-docs` creates a minimal root `AGENTS.md` via the shared minimal-document renderer with all three marker regions (skills, memory, MCP); it refuses to overwrite an existing file. Run `agents-kit sync` afterwards to populate them. Without the flag, root docs are only updated when they already contain marker pairs (or when a memory backend or eligible MCP server is active).
+`agents-kit init --with-root-docs` creates a minimal root `AGENTS.md` via the shared minimal-document renderer with all three marker regions (skills, memory, MCP); it refuses to overwrite an existing file. `init` also ensures `.cache/agents-kit/` is ignored in `.gitignore`. Run `agents-kit sync` afterwards to populate the markers. Without the flag, root docs are only updated when they already contain marker pairs (or when a memory backend or eligible MCP server is active).
 
 ### MCP Usage Report (Read-Only Advisory)
 

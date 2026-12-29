@@ -570,6 +570,75 @@ class CliTest(unittest.TestCase):
         self.assertIn("DOC_STYLE_OK", proc.stdout)
         self.assertIn("checked_mirrors=", proc.stdout)
 
+    def test_active_docs_and_memory_truth_alignment(self):
+        def read(rel):
+            with open(os.path.join(ROOT, *rel.split("/")), encoding="utf-8") as handle:
+                return handle.read()
+
+        active = [
+            ".agents/rules/agentskit/security.md",
+            ".agents/memorys/conventions.md",
+            ".agents/memorys/decisions.md",
+            ".agents/memorys/status.md",
+            ".agents/memorys/pitfalls.md",
+            "README.md",
+            "README.zh-CN.md",
+            "docs/03-features.md",
+            "docs/zh-CN/03-features.md",
+            "docs/08-risks-decisions.md",
+            "docs/zh-CN/08-risks-decisions.md",
+            "docs/12-cli-reference.md",
+            "docs/zh-CN/12-cli-reference.md",
+            "docs/14-recipes-and-troubleshooting.md",
+            "docs/zh-CN/14-recipes-and-troubleshooting.md",
+            "PROTOCOL.md",
+            "PROTOCOL.zh-CN.md",
+            "docs/adr/0031-mcp-launcher-default-fetch-with-offline-opt-out.md",
+            "docs/zh-CN/adr/0031-mcp-launcher-default-fetch-with-offline-opt-out.md",
+            "agents_kit/i18n.py",
+        ]
+        false_read_only = re.compile(
+            r"`?init`?/`?sync`?[^\n]{0,120}(?:offline[/ ](?:and )?read-only|离线只读)"
+        )
+        for rel in active:
+            self.assertNotRegex(read(rel), false_read_only, rel)
+
+        readme = read("README.md")
+        readme_zh = read("README.zh-CN.md")
+        self.assertIn("--with-root-docs", readme)
+        self.assertIn("--with-root-docs", readme_zh)
+        self.assertIn(".gitignore", readme)
+        self.assertIn(".gitignore", readme_zh)
+        self.assertIn(".gitignore", read("docs/12-cli-reference.md"))
+        self.assertIn(".gitignore", read("docs/zh-CN/12-cli-reference.md"))
+        self.assertIn(".gitignore", read("PROTOCOL.md"))
+        self.assertIn(".gitignore", read("PROTOCOL.zh-CN.md"))
+
+        for rel in ("docs/12-cli-reference.md", "docs/zh-CN/12-cli-reference.md"):
+            self.assertNotIn("placeholder", read(rel).lower(), rel)
+        self.assertNotIn("remain placeholders", readme)
+        self.assertNotIn("仍为占位", readme_zh)
+        self.assertNotIn("not implemented", read("agents_kit/i18n.py").lower())
+        self.assertNotIn("未实现", read("agents_kit/i18n.py"))
+
+        packs_row = [line for line in read("docs/03-features.md").splitlines() if line.startswith("| Packs |")][0]
+        packs_row_zh = [line for line in read("docs/zh-CN/03-features.md").splitlines() if line.startswith("| 模板包")][0]
+        self.assertNotIn("pack upgrade", packs_row.lower())
+        self.assertNotIn("pack 升级", packs_row_zh)
+        for rel in ("docs/08-risks-decisions.md", "docs/zh-CN/08-risks-decisions.md"):
+            text = read(rel)
+            self.assertNotIn("First pilot repo", text)
+            self.assertNotIn("首个试点仓库", text)
+            self.assertNotIn("OpenDIADS or PolyOrch", text)
+
+        decisions = read(".agents/memorys/decisions.md")
+        self.assertNotIn("Unimplemented CLI flags", decisions)
+        self.assertIn("docs/adr/README.md", decisions)
+
+        status = read(".agents/memorys/status.md")
+        self.assertNotRegex(status, r"\b\d+\s+(?:tests?|total)\b")
+        self.assertIn("scripts/run_tests.py", status)
+
     def test_mcp_missing_action_is_localized(self):
         with tempfile.TemporaryDirectory() as tmp:
             proc = self.run_cli(["--repo", tmp, "mcp"])

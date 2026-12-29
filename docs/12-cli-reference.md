@@ -42,7 +42,7 @@ Exit codes:
 |---|---|
 | `0` | Success; `check` clean (or only warnings) |
 | `1` | `check` found at least one `error` finding |
-| `2` | Usage/config error, invalid `--repo`, unsupported schema, uninitialized project, unknown MCP name, guard violation, refused dev override, or unimplemented placeholder command |
+| `2` | Usage/config error, invalid `--repo`, unsupported schema, uninitialized project, unknown MCP name, guard violation, or refused dev override |
 
 ## init
 
@@ -56,7 +56,7 @@ agents-kit init [--languages LANG[,LANG...]]... [--hosts opencode,project]
 - `--languages` is repeatable and splits comma values; each adds `rules/<lang>` to `targets.json.packs` and materializes the corresponding rule files under `.agents/rules/<lang>/` (unknown language pack exits 2 before any write).
 - `--mcp`: omitted or `--mcp` alone uses catalog `default_enabled` (explicit 4 entries: codegraph/serena enabled, playwright/mcap disabled); `all` enables all 4; `none` disables all 4; comma list enables exactly those built-ins. Unknown name exits 2 before writing.
 - `--memory`: omitted = no memory field (legacy behavior); bare `--memory` = `basic-memory`; other values `reme`, `sqlite-fts5`, `markdown`, `none`. Non-`none` backends write `targets.json.memory` and append the five `memorys/*` packs + `skills/memory-curation` to initial packs. Unknown backend exits 2 before writing; run `sync` next to render the derived MCP entry/router/cache assets.
-- Writes `.agents/mcp.json` schema 2, `.agents/mcp.local.json.example`, `.agents/targets.json`, and launcher files `scripts/agents/mcp-launch.py` (shared core), `scripts/agents/mcp-launch.sh` (executable POSIX wrapper), and `scripts/agents/mcp-launch.cmd` (Windows wrapper). All targets are guard-checked before any write.
+- Writes `.agents/mcp.json` schema 2, `.agents/mcp.local.json.example`, `.agents/targets.json`, launcher files `scripts/agents/mcp-launch.py` (shared core), `scripts/agents/mcp-launch.sh` (executable POSIX wrapper), `scripts/agents/mcp-launch.cmd` (Windows wrapper), and ensures `.cache/agents-kit/` is ignored in `.gitignore`. All targets are guard-checked before any write.
 - `--with-hooks` writes executable `.githooks/pre-commit` (a POSIX shell hook running `agents-kit --repo "$ROOT" check --staged`, or `python3 -m agents_kit` with `AGENTS_KIT_DEV` fallback) and prints the `git config core.hooksPath .githooks` hint. It refuses to overwrite an existing `.githooks/pre-commit` (exits 2 before any writes).
 - `--with-root-docs` writes a minimal root `AGENTS.md` via the shared `render_minimal_root_doc` renderer with all three generated marker regions (skills, memory, MCP); run `sync` next to populate them. It refuses to overwrite an existing `AGENTS.md` (exits 2 before any writes).
 - Refuses and exits 2 if `.agents/targets.json` or `.agents/mcp.json` already exists.

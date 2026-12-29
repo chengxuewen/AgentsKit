@@ -193,7 +193,7 @@ AgentsKit 保持 `.agents/` 为唯一真源，并有意识地不追求通用原�
 
 ### 使用 init 生成根文档
 
-`agents-kit init --with-root-docs` 通过共享最小文档 renderer 创建含三组标记区域（skills、memory、MCP）的最小根 `AGENTS.md`；已存在则拒绝覆盖。随后运行 `agents-kit sync` 填充。不带该参数时，根文档仅在已含标记配对（或启用记忆后端/eligible MCP）时才会更新。
+`agents-kit init --with-root-docs` 通过共享最小文档 renderer 创建含三组标记区域（skills、memory、MCP）的最小根 `AGENTS.md`；已存在则拒绝覆盖。`init` 也会确保 `.gitignore` 忽略 `.cache/agents-kit/`。随后运行 `agents-kit sync` 填充标记。不带该参数时，根文档仅在已含标记配对（或启用记忆后端/eligible MCP）时才会更新。
 
 ### MCP 使用报告（只读咨询性）
 

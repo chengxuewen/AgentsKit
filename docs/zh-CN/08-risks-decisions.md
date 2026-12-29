@@ -24,9 +24,8 @@
 2. ~~是否将 `mcp-launch.sh` 纳入 kit 生成，还是只校验配置、启动器保留各仓？~~ 部分解决：`init` 生成内嵌 catalog 的 launcher 核心/包装，ADR-0009/ADR-0031 定义 fetch/离线行为；通用 launcher + 独立 catalog 快照（ADR-0010）与跨平台包装等价 warning（ADR-0011）仍延后。
 3. 是否需要个人全局技能安装（Superpowers 式）作为独立命令，还是只做项目级？
 4. Gitee Release 产物与内部镜像/缓存目录如何运维？是否需要 Gitee CI 自动发布？
-5. 首个试点仓库选 OpenDIADS 还是 PolyOrch？以哪个仓的现有输出作为 golden 基线？
-6. ~~许可证选择（内部使用 vs MIT 等）待所有者确认。~~ 已解决：由 [ADR-0023](adr/0023-mit-license-adoption.md) 采用个人 MIT License。
-7. 后续除 `en`/`zh-CN` 外还需要哪些语言？
+5. ~~许可证选择（内部使用 vs MIT 等）待所有者确认。~~ 已解决：由 [ADR-0023](adr/0023-mit-license-adoption.md) 采用个人 MIT License。
+6. 后续除 `en`/`zh-CN` 外还需要哪些语言？
 
 ## 决策记录索引
 

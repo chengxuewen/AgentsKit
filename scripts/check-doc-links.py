@@ -64,7 +64,18 @@ STALE_CLAIMS = (
     (re.compile(r"`upgrade`/3-way merge remains pending"), "STALE_UPGRADE"),
     (re.compile(r"packs/`? continues as the single authoring source"), "STALE_SINGLE_SOURCE"),
     (re.compile(r"Only a released `init/adopt/upgrade/packs install` may write"), "STALE_LOCK_WRITER"),
+    (
+        re.compile(r"`?init`?/`?sync`?[^\n]{0,120}(?:offline[/ ](?:and )?read-only|离线只读)"),
+        "STALE_INIT_SYNC_READONLY",
+    ),
+    (re.compile(r"unimplemented placeholder command"), "STALE_PLACEHOLDER"),
+    (re.compile(r"remain placeholders"), "STALE_PLACEHOLDER"),
+    (re.compile(r"Unimplemented CLI flags"), "STALE_ADR0013"),
+    (re.compile(r"First pilot repo"), "STALE_PILOT"),
+    (re.compile(r"Independent pack versions / pack upgrade"), "STALE_PACK_UPGRADE"),
+    (re.compile(r"pack 独立版本/pack 升级"), "STALE_PACK_UPGRADE"),
 )
+HISTORICAL_STALE_SKIP = {"CHANGELOG.md", "CHANGELOG.zh-CN.md"}
 
 
 def _style_checks(rel: str, text: str):
@@ -108,10 +119,11 @@ def _style_checks(rel: str, text: str):
         else:
             table_active = False
             table_gap = False
-        for pattern, code in STALE_CLAIMS:
-            if pattern.search(line):
-                issues.append((code, rel, lineno))
-                break
+        if rel not in HISTORICAL_STALE_SKIP:
+            for pattern, code in STALE_CLAIMS:
+                if pattern.search(line):
+                    issues.append((code, rel, lineno))
+                    break
     if in_code:
         issues.append(("UNBALANCED_FENCE", rel, fence_line))
     return issues

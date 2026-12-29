@@ -41,7 +41,7 @@
 |---|---|
 | `0` | 成功；`check` 无问题（或仅 warning） |
 | `1` | `check` 至少发现一个 `error` finding |
-| `2` | 用法/配置错误、非法 `--repo`、不支持的 schema、未初始化项目、未知 MCP 名称、guard 拒绝、被拒绝的 dev 覆盖或未实现占位命令 |
+| `2` | 用法/配置错误、非法 `--repo`、不支持的 schema、未初始化项目、未知 MCP 名称、guard 拒绝或被拒绝的 dev 覆盖 |
 
 ## init
 
@@ -55,7 +55,7 @@ agents-kit init [--languages LANG[,LANG...]]... [--hosts opencode,project]
 - `--languages` 可重复并拆分逗号值；每项向 `targets.json.packs` 追加 `rules/<lang>` 并在 `.agents/rules/<lang>/` 物化对应规则文件（未知语言包在任何写入前退出 2）。
 - `--mcp`：省略或只写 `--mcp` 时按 catalog `default_enabled` 生成显式 4 项（codegraph/serena 启用，playwright/mcap 禁用）；`all` 全启用；`none` 全禁用；逗号列表仅启用指定内置项。未知名称在写入前退出 2。
 - `--memory`：省略 = 不写 memory 字段（保留旧行为）；只写 `--memory` = `basic-memory`；其他值 `reme`、`sqlite-fts5`、`markdown`、`none`。非 `none` 后端写入 `targets.json.memory`，并向初始 packs 追加五个 `memorys/*` 与 `skills/memory-curation`。未知后端在任何写入前退出 2；随后运行 `sync` 渲染派生 MCP 条目/router/缓存资产。
-- 写入 `.agents/mcp.json` schema 2、`.agents/mcp.local.json.example`、`.agents/targets.json` 以及 launcher 文件 `scripts/agents/mcp-launch.py`（共享核心）、`scripts/agents/mcp-launch.sh`（可执行 POSIX 包装）与 `scripts/agents/mcp-launch.cmd`（Windows 包装）。所有写入目标先过 guard 再统一落盘。
+- 写入 `.agents/mcp.json` schema 2、`.agents/mcp.local.json.example`、`.agents/targets.json`、launcher 文件 `scripts/agents/mcp-launch.py`（共享核心）、`scripts/agents/mcp-launch.sh`（可执行 POSIX 包装）与 `scripts/agents/mcp-launch.cmd`（Windows 包装），并确保 `.gitignore` 忽略 `.cache/agents-kit/`。所有写入目标先过 guard 再统一落盘。
 - `--with-hooks` 写入可执行 `.githooks/pre-commit`（POSIX shell hook，运行 `agents-kit --repo "$ROOT" check --staged`，或通过 `AGENTS_KIT_DEV` 回退到 `python3 -m agents_kit`）并打印 `git config core.hooksPath .githooks` 提示。若 `.githooks/pre-commit` 已存在则拒绝覆盖（写入任何文件前退出 2）。
 - `--with-root-docs` 通过共享 `render_minimal_root_doc` 生成含三组生成标记区域（skills、memory、MCP）的最小根 `AGENTS.md`（随后运行 `sync` 填充）；若 `AGENTS.md` 已存在则拒绝覆盖（在任何写入前退出 2）。
 - `.agents/targets.json` 或 `.agents/mcp.json` 已存在时拒绝并退出 2。

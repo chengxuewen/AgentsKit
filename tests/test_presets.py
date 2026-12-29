@@ -267,6 +267,23 @@ class PresetPacksTest(unittest.TestCase):
         )
         self.assertEqual(rule_files, 105)
 
+    def test_readme_skill_counts_match_catalog(self):
+        specialist_count = len(EXPECTED_SKILLS) - len(WORKFLOW_REQUIRES)
+        total_count = len(EXPECTED_SKILLS)
+        self.assertEqual(specialist_count, 50)
+        self.assertEqual(total_count, 58)
+        for name, english in (("README.md", True), ("README.zh-CN.md", False)):
+            with open(os.path.join(ROOT, name), encoding="utf-8") as handle:
+                text = handle.read()
+            if english:
+                self.assertRegex(text, r"\b%d\b[^\n]{0,40}specialist" % specialist_count)
+                self.assertRegex(text, r"\b%d\b[^\n]{0,30}skills" % total_count)
+                self.assertNotRegex(text, r"\b48\b[^\n]{0,40}specialist")
+            else:
+                self.assertIn("%d 个" % specialist_count, text)
+                self.assertIn("%d 个技能" % total_count, text)
+                self.assertNotIn("48 个仍可直接调用的专项技能", text)
+
     def test_skills_frontmatter_uniqueness_catalog_and_budget(self):
         dirs = sorted(d for d in os.listdir(SKILLS_DIR) if os.path.isdir(os.path.join(SKILLS_DIR, d)))
         self.assertEqual(len(dirs), 58)

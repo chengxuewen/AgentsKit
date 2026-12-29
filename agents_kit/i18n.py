@@ -17,7 +17,7 @@ CATALOG: Dict[str, Dict[str, str]] = {
     "en": {
         "app.description": "AgentsKit: repo-local agent governance single-source toolkit",
         "warn.mcp_unsafe_name": "unsafe custom MCP server name omitted from agents-mcp router",
-        "app.epilog": "Examples:\n  agents-kit init --hosts opencode,project\n  agents-kit packs install standard\n  agents-kit sync --dry-run --diff\n  agents-kit sync && agents-kit check --json\n\nLayered workflow model:\n  Install a curated profile or workflow entry skill first. Workflow entry skills\n  (deliver-feature, review-change, debug-fix, refactor-architecture, ui-delivery,\n  security-release, research-decide, docs-governance) orchestrate specialist\n  skills on demand; installing a workflow pack automatically installs its\n  required specialist skill packs. Specialist skills and direct calls remain available.\n\nDocumentation:\n  README.md · MANUAL.md · PROTOCOL.md · docs/README.md · docs/12-cli-reference.md\n\nExit codes:\n  0 success/clean · 1 findings/conflicts · 2 usage/config/guard/not implemented",
+        "app.epilog": "Examples:\n  agents-kit init --hosts opencode,project\n  agents-kit packs install standard\n  agents-kit sync --dry-run --diff\n  agents-kit sync && agents-kit check --json\n\nLayered workflow model:\n  Install a curated profile or workflow entry skill first. Workflow entry skills\n  (deliver-feature, review-change, debug-fix, refactor-architecture, ui-delivery,\n  security-release, research-decide, docs-governance) orchestrate specialist\n  skills on demand; installing a workflow pack automatically installs its\n  required specialist skill packs. Specialist skills and direct calls remain available.\n\nDocumentation:\n  README.md · MANUAL.md · PROTOCOL.md · docs/README.md · docs/12-cli-reference.md\n\nExit codes:\n  0 success/clean · 1 findings/conflicts · 2 usage/config/guard/refused override",
         "help.options": "Options",
         "arg.help": "show this help message and exit",
         "arg.version": "show program's version number and exit",
@@ -316,7 +316,7 @@ CATALOG: Dict[str, Dict[str, str]] = {
     "zh-CN": {
         "app.description": "AgentsKit：仓库内 Agent 治理单源工具包",
         "warn.mcp_unsafe_name": "不安全的 MCP server 自定义名称已从 agents-mcp router 省略",
-        "app.epilog": "示例：\n  agents-kit init --hosts opencode,project\n  agents-kit packs install standard\n  agents-kit sync --dry-run --diff\n  agents-kit sync && agents-kit check --json\n\n分层工作流模型：\n  优先安装精选 profile 或工作流入口技能。工作流入口技能（deliver-feature、\n  review-change、debug-fix、refactor-architecture、ui-delivery、\n  security-release、research-decide、docs-governance）按需编排专项技能；\n  安装工作流包会自动安装其必需的专项技能包。专项技能与直接调用保持可用。\n\n文档：\n  README.zh-CN.md · MANUAL.zh-CN.md · PROTOCOL.zh-CN.md · docs/zh-CN/README.md\n\n退出码：\n  0 成功/通过 · 1 findings/冲突 · 2 用法/配置/guard/未实现",
+        "app.epilog": "示例：\n  agents-kit init --hosts opencode,project\n  agents-kit packs install standard\n  agents-kit sync --dry-run --diff\n  agents-kit sync && agents-kit check --json\n\n分层工作流模型：\n  优先安装精选 profile 或工作流入口技能。工作流入口技能（deliver-feature、\n  review-change、debug-fix、refactor-architecture、ui-delivery、\n  security-release、research-decide、docs-governance）按需编排专项技能；\n  安装工作流包会自动安装其必需的专项技能包。专项技能与直接调用保持可用。\n\n文档：\n  README.zh-CN.md · MANUAL.zh-CN.md · PROTOCOL.zh-CN.md · docs/zh-CN/README.md\n\n退出码：\n  0 成功/通过 · 1 findings/冲突 · 2 用法/配置/guard/拒绝覆盖",
         "help.options": "选项",
         "arg.help": "显示帮助信息并退出",
         "arg.version": "显示版本号并退出",
