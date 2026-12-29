@@ -18,12 +18,15 @@ from .model import (
     ROLE_FIELD_POLICIES,
     ROOT_DOC_ROLES,
     ROOT_DOC_SKILLS_SUMMARIES,
+    SKILL_LINT_PROFILES,
+    SKILL_TRIGGER_SEVERITIES,
     LockFile,
     MemoryLintSpec,
     MemorySpec,
     ProjectConfig,
     RoleFieldsSpec,
     RootDocsSpec,
+    SkillLintSpec,
     TargetSpec,
 )
 
@@ -267,6 +270,62 @@ def _parse_memory_lint(raw: Any, present: bool = False) -> MemoryLintSpec:
     )
 
 
+def _parse_skill_lint(raw: Any, present: bool = False) -> SkillLintSpec:
+    if not present:
+        return SkillLintSpec()
+    if not isinstance(raw, dict):
+        raise ConfigError("targets skill_lint must be an object")
+    allowed = {"profile", "triggers_file", "triggers_severity", "allow_commands", "allow_paths"}
+    unknown = sorted(set(raw.keys()) - allowed)
+    if unknown:
+        raise ConfigError("targets skill_lint has unknown field(s): %s" % ", ".join(unknown))
+    profile = raw.get("profile", "off")
+    if not isinstance(profile, str) or profile not in SKILL_LINT_PROFILES:
+        raise ConfigError(
+            "targets skill_lint profile must be one of: %s" % ", ".join(SKILL_LINT_PROFILES)
+        )
+    triggers_file: Optional[str] = None
+    if "triggers_file" in raw and raw.get("triggers_file") not in (None, ""):
+        value = raw.get("triggers_file")
+        if not isinstance(value, str):
+            raise ConfigError("targets skill_lint triggers_file must be a relative path string")
+        normalized = value.strip().replace("\\", "/")
+        parts = normalized.split("/") if normalized else []
+        if (
+            not normalized
+            or normalized.startswith("/")
+            or ":" in parts[0]
+            or any(part in ("", ".", "..") for part in parts)
+        ):
+            raise ConfigError("targets skill_lint triggers_file must be a safe relative path under skills/")
+        triggers_file = normalized
+    triggers_severity = raw.get("triggers_severity", "warning")
+    if not isinstance(triggers_severity, str) or triggers_severity not in SKILL_TRIGGER_SEVERITIES:
+        raise ConfigError(
+            "targets skill_lint triggers_severity must be one of: %s"
+            % ", ".join(SKILL_TRIGGER_SEVERITIES)
+        )
+    allow_commands = []
+    if "allow_commands" in raw:
+        value = raw.get("allow_commands")
+        if not isinstance(value, list) or not all(isinstance(item, str) and item.strip() for item in value):
+            raise ConfigError("targets skill_lint allow_commands must be a list of non-empty strings")
+        allow_commands = [item.strip() for item in value]
+    allow_paths = []
+    if "allow_paths" in raw:
+        value = raw.get("allow_paths")
+        if not isinstance(value, list) or not all(isinstance(item, str) and item.strip() for item in value):
+            raise ConfigError("targets skill_lint allow_paths must be a list of non-empty strings")
+        allow_paths = [item.strip() for item in value]
+    return SkillLintSpec(
+        profile=profile,
+        triggers_file=triggers_file,
+        triggers_severity=triggers_severity,
+        allow_commands=allow_commands,
+        allow_paths=allow_paths,
+    )
+
+
 def find_targets_path(repo: str) -> Optional[str]:
     """Return the first existing targets file, preferring the canonical path."""
     for rel in LEGACY_TARGETS_RELS:
@@ -305,6 +364,7 @@ def load_targets_from_path(path: str) -> Tuple[ProjectConfig, str, bool]:
     root_docs = _parse_root_docs(data.get("root_docs"), present="root_docs" in data)
     role_fields = _parse_role_fields(data.get("role_fields"), present="role_fields" in data)
     memory_lint = _parse_memory_lint(data.get("memory_lint"), present="memory_lint" in data)
+    skill_lint = _parse_skill_lint(data.get("skill_lint"), present="skill_lint" in data)
     config = ProjectConfig(
         schema=schema,
         kit_version=str(data.get("kit_version", "")),
@@ -317,6 +377,7 @@ def load_targets_from_path(path: str) -> Tuple[ProjectConfig, str, bool]:
         root_docs=root_docs,
         role_fields=role_fields,
         memory_lint=memory_lint,
+        skill_lint=skill_lint,
         raw=data,
     )
     return config, path, legacy

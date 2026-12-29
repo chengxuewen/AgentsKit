@@ -53,4 +53,5 @@
 | [0050](0050-root-document-ownership-and-budget.md) | Accepted（2026-12-29；实现进行中） | 可选 `root_docs` 所有权/自定义 marker/预算与紧凑技能摘要/指针式记忆摘要；缺省配置保持现有输出；不新增引擎/命令树 |
 | [0051](0051-role-field-capability-and-loss-policy.md) | Accepted（2026-12-29；实现进行中） | 按宿主角色字段能力元数据与可选 `role_fields.policy`（默认 `warn`/`preserve`/`strict`/`off`）用于丢字段诊断/保留 |
 | [0052](0052-optional-structured-memory-lint.md) | Accepted（2026-12-29；实现进行中） | 可选结构化记忆模板（`history-archive`）与 `memory_lint` profile 检查（ID、分块/索引、引用、大小、证据、摘要），不引入引擎/daemon |
+| [0053](0053-optional-skill-trigger-and-reference-lint.md) | Accepted（2026-12-29；实现进行中） | 可选 `skill_lint` strict profile 与触发矩阵检查（frontmatter 转义、`@file`/`/skill`/本地链接路径、owner/unrouted 级别） |
 新增 ADR 使用 `NNNN-title.md`，包含：状态、背景、决策、后果。

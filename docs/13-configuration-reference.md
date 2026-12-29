@@ -194,6 +194,12 @@ Canonical project declarations. `init` creates a file based on [`packs/targets/d
 - Legacy paths readable for migration: `.agents/agents/targets.json`, `scripts/agent-targets.json`, `scripts/agents/agent-targets.json`; legacy `targets[]` shape is accepted and `adopt --write` migrates to canonical `.agents/targets.json` schema 3.
 - `locale` (`en` default, `zh-CN` supported) is project metadata; `forbidden_paths` is enforced by the write guard.
 - `hosts` declarations drive MCP + adapter rendering: `surfaces`, source/target paths, and `delivery` (`native|copy|symlink`) are honored for OpenCode, CodeBuddy and Qoder; unknown kinds produce warnings. `claude`/`cursor`/`codex` remain disabled. `packs install` appends selected preset ids to `packs`.
+- Optional `skill_lint` object enables stronger skill checks (ADR-0053; default `profile: "off"`):
+  - `profile`: `off` or `strict` (strict enables frontmatter/reference/path lint).
+  - `triggers_file`: optional safe relative matrix path under `.agents/skills/` (e.g. `TRIGGERS.md`); `null`/empty disables matrix checks.
+  - `triggers_severity`: `warning` (default) or `error` for trigger ownership findings.
+  - `allow_commands`: external `/skill` command names accepted without local skill directories.
+  - `allow_paths`: relative path tokens accepted without existing local files.
 - Optional `memory_lint` object enables structured memory lint (ADR-0052; default `profile: "off"`):
   - `profile`: `off` (default) or `structured`.
   - `allow_ids`: optional list of external IDs accepted by local citation resolution (default `[]`).

@@ -5,6 +5,7 @@
 ## [Unreleased]
 
 ### Added
+- 可选技能触发矩阵与引用/格式检查（2026-12-29，ADR-0053）：`targets.json.skill_lint`（默认 `off`，`strict` 开启）新增严格 frontmatter 转义检查、`@file`/`/skill`/技能本地相对链接与路径检查（支持 `allow_commands`/`allow_paths` 与代码围栏/占位符跳过），以及可选 `triggers_file` 触发归属矩阵检查（owner 未知/重复/unrouted，`triggers_severity` 可配 warning/error）；不引入评测服务或命令树。
 - 可选结构化记忆模板与检查（2026-12-29，ADR-0052）：新增 `packs/memorys/history-archive.md` 模板与 `packs/index.json`/profiles 条目；`targets.json.memory_lint`（默认 `off`，`structured` 开启）检查唯一 C/D/PIT ID、决策分块范围与 `decisions/INDEX.md` 新鲜度、本地引用解析（`allow_ids`）、大小/分块上限、可选 `evidence_lint` 证据声明及根文档 `memory.digest` 新鲜度（`MEMORY_DUPLICATE_ID`/`MEMORY_CHUNK_RANGE`/`MEMORY_INDEX_STALE`/`MEMORY_SIZE_EXCEEDED`/`MEMORY_DANGLING_REFERENCE`/`MEMORY_UNEVIDENCED_CLAIM`/`MEMORY_DIGEST_STALE`）；不引入引擎/daemon/子命令树。
 - 角色字段能力与丢失策略（2026-12-29，ADR-0051）：新增 `role_field_capabilities` 每宿主支持/映射字段元数据与可选 `role_fields.policy`（默认 `warn` 报告 `ROLE_FIELD_DROPPED` warning 且不改输出；`preserve` 在生成角色正文保留丢弃字段；`strict` 令 `check` 失败；`off` 静默）；自举 targets 设为 `off` 保持零 finding。
 - 根文档所有权与预算控制（2026-12-29，ADR-0050）：`.agents/targets.json` 新增可选 `root_docs`（按角色自定义/停用 marker 名称与 `managed` 子集、`skills_summary` compact 截断 80 字符、`max_bytes` 预算诊断 `ROOT_DOC_BUDGET_EXCEEDED`）；`memory.digest` 新增 `compact` 指针式摘要；`sync`/`check`/workspace 与 `status --json` 共用该配置；缺省配置保持既有输出。

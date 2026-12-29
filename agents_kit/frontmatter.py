@@ -227,6 +227,66 @@ def parse_frontmatter(text: str) -> Tuple[Any, str]:
     return data, body
 
 
+_DQ_ESCAPES = set('0abtnvfre "/\\N_LP \nxU')
+
+
+def strict_frontmatter_errors(text: str) -> List[str]:
+    """Return strict-YAML issues for single-line quoted frontmatter values.
+
+    Hosts use strict YAML parsers; lenient parsing here must not hide invalid
+    escapes or unterminated quoted values.
+    """
+    if text.startswith("\ufeff"):
+        text = text[1:]
+    if not text.startswith("---"):
+        return ["no frontmatter block"]
+    lines = text.splitlines()
+    if not lines or lines[0].strip() != "---":
+        return ["no frontmatter block"]
+    end = None
+    for index in range(1, len(lines)):
+        if lines[index].strip() in ("---", "..."):
+            end = index
+            break
+    if end is None:
+        return ["frontmatter block is not closed"]
+    errors: List[str] = []
+    for line in lines[1:end]:
+        match = re.match(r"^([A-Za-z0-9_-]+):\s*(.*)$", line)
+        if not match:
+            continue
+        key, value = match.group(1), match.group(2).strip()
+        if not value or value[0] not in ("'", '"'):
+            continue
+        quote = value[0]
+        body = value[1:]
+        i = 0
+        closed = False
+        while i < len(body):
+            ch = body[i]
+            if quote == '"' and ch == "\\":
+                if i + 1 >= len(body) or body[i + 1] not in _DQ_ESCAPES:
+                    bad = body[i + 1] if i + 1 < len(body) else ""
+                    errors.append(
+                        "key %s: invalid escape \\%s in a double-quoted value" % (key, bad)
+                    )
+                i += 2
+                continue
+            if quote == "'" and ch == "'" and body[i + 1:i + 2] == "'":
+                i += 2
+                continue
+            if ch == quote:
+                closed = True
+                break
+            i += 1
+        if not closed:
+            errors.append(
+                "key %s: unterminated %s-quoted value"
+                % (key, "double" if quote == '"' else "single")
+            )
+    return errors
+
+
 def as_list(value: Any) -> List[Any]:
     if isinstance(value, list):
         return value

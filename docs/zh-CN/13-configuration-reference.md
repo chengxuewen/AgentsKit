@@ -194,6 +194,12 @@ OpenCode 对应条目：stdio/local 使用 `command` 数组，环境变量键名
 - 兼容读取旧位置用于迁移：`.agents/agents/targets.json`、`scripts/agent-targets.json`、`scripts/agents/agent-targets.json`；旧 `targets[]` 形态被接受，`adopt --write` 迁移到规范 `.agents/targets.json` schema 3。
 - `locale`（默认 `en`，支持 `zh-CN`）为项目元数据；`forbidden_paths` 由写入 guard 强制执行。
 - `hosts` 声明确实驱动 MCP + adapter 渲染：`surfaces`、源/目标路径与 `delivery`（`native|copy|symlink`）对 OpenCode、CodeBuddy、Qoder 生效；未知 kind 给 warning。`claude`/`cursor`/`codex` 仍禁用。`packs install` 会把所选预设 id 追加到 `packs`。
+- 可选 `skill_lint` 对象启用更强技能检查（ADR-0053；默认 `profile: "off"`）：
+  - `profile`：`off` 或 `strict`（strict 启用 frontmatter/引用/路径检查）。
+  - `triggers_file`：`.agents/skills/` 下可选安全相对矩阵路径（如 `TRIGGERS.md`）；`null`/空禁用矩阵检查。
+  - `triggers_severity`：触发归属 findings 的 `warning`（默认）或 `error`。
+  - `allow_commands`：无需本地技能目录即可接受的 `/skill` 外部命令名。
+  - `allow_paths`：本地不存在也接受的相对路径 token。
 - 可选 `memory_lint` 对象启用结构化记忆检查（ADR-0052；默认 `profile: "off"`）：
   - `profile`：`off`（默认）或 `structured`。
   - `allow_ids`：本地引用解析接受的外部 ID 可选列表（默认 `[]`）。

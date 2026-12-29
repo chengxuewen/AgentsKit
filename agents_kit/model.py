@@ -16,10 +16,32 @@ DEFAULT_ROOT_DOC_MARKERS = {
 }
 ROOT_DOC_SKILLS_SUMMARIES = ("full", "compact")
 ROLE_FIELD_POLICIES = ("warn", "preserve", "strict", "off")
+SKILL_LINT_PROFILES = ("off", "strict")
+SKILL_TRIGGER_SEVERITIES = ("warning", "error")
 MEMORY_LINT_PROFILES = ("off", "structured")
 DEFAULT_MAX_STATUS_BYTES = 8000
 DEFAULT_MAX_FILE_BYTES = 262144
 DEFAULT_MAX_CHUNK_ENTRIES = 64
+
+
+@dataclass
+class SkillLintSpec:
+    """Optional skill trigger-matrix and reference/format lint configuration."""
+
+    profile: str = "off"
+    triggers_file: Optional[str] = None
+    triggers_severity: str = "warning"
+    allow_commands: List[str] = field(default_factory=list)
+    allow_paths: List[str] = field(default_factory=list)
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "profile": self.profile,
+            "triggers_file": self.triggers_file,
+            "triggers_severity": self.triggers_severity,
+            "allow_commands": list(self.allow_commands),
+            "allow_paths": list(self.allow_paths),
+        }
 
 
 @dataclass
@@ -136,6 +158,7 @@ class ProjectConfig:
     root_docs: RootDocsSpec = field(default_factory=RootDocsSpec)
     role_fields: RoleFieldsSpec = field(default_factory=RoleFieldsSpec)
     memory_lint: MemoryLintSpec = field(default_factory=MemoryLintSpec)
+    skill_lint: SkillLintSpec = field(default_factory=SkillLintSpec)
     raw: Dict[str, Any] = field(default_factory=dict)
 
     def enabled_hosts(self) -> List[TargetSpec]:

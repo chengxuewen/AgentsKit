@@ -4,15 +4,23 @@ from __future__ import annotations
 
 import os
 import re
-from typing import Dict, List
+from typing import Dict, List, Set, Tuple
+from urllib.parse import unquote
 
-from ..frontmatter import as_list, parse_frontmatter, rel_path
+from ..frontmatter import as_list, parse_frontmatter, rel_path, strict_frontmatter_errors
 from ..layout import resolve_path_context
 from ..model import Finding
 from .base import Gate, GateContext
 
 SKILL_NAME_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 SKILL_TIERS = ("workflow", "specialist")
+FENCE_RE = re.compile(r"```.*?```", re.S)
+LINK_RE = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
+AT_REF_RE = re.compile(
+    r"@((?:\./)?[A-Za-z0-9_][A-Za-z0-9_./-]*\.(?:md|py|sh|json|toml|yaml|yml|cjs|mjs|js|ts|txt))"
+)
+SLASH_SKILL_RE = re.compile(r"`/([a-z][a-z0-9]*(?:-[a-z0-9]+)+)`")
+BACKTICK_PATH_RE = re.compile(r"`((?:\./|references/|scripts/|assets/|templates/)[^`\s]+)`")
 
 
 def _read_text(path: str) -> str:
@@ -21,6 +29,165 @@ def _read_text(path: str) -> str:
             return handle.read()
     except (OSError, UnicodeDecodeError):
         return ""
+
+
+def _link_target(raw: str) -> str:
+    value = raw.strip()
+    if value.startswith("<") and ">" in value:
+        value = value[1:value.index(">")]
+    else:
+        parts = value.split()
+        value = parts[0] if parts else ""
+    return unquote(value.split("#", 1)[0].strip())
+
+
+def _skill_lint_findings(
+    ctx: GateContext,
+    skills_dir: str,
+    target_root: str,
+    names: Dict[str, str],
+    records: List[Tuple[str, str, str, str]],
+) -> List[Finding]:
+    findings: List[Finding] = []
+    lint = getattr(ctx.config, "skill_lint", None)
+    profile = getattr(lint, "profile", "off")
+    if profile != "strict" or lint is None:
+        return findings
+    allow_commands = set(lint.allow_commands)
+    allow_paths = set(lint.allow_paths)
+    for name, skill_dir, display, text in records:
+        for error in strict_frontmatter_errors(text):
+            findings.append(Finding("SKILL_FRONTMATTER_INVALID", "error", display, error))
+        prose = FENCE_RE.sub("", text)
+        for ref in AT_REF_RE.findall(prose):
+            candidate = ref[2:] if ref.startswith("./") else ref
+            if (
+                not os.path.exists(os.path.join(skill_dir, candidate))
+                and ref not in allow_paths
+                and candidate not in allow_paths
+            ):
+                findings.append(
+                    Finding(
+                        "SKILL_REFERENCE_MISSING",
+                        "error",
+                        display,
+                        "dangling @reference `@%s`" % ref,
+                    )
+                )
+        for command in SLASH_SKILL_RE.findall(prose):
+            if command not in names and command not in allow_commands:
+                findings.append(
+                    Finding(
+                        "SKILL_COMMAND_REF_MISSING",
+                        "error",
+                        display,
+                        "references absent skill command `/%s`" % command,
+                    )
+                )
+        for match in LINK_RE.finditer(prose):
+            target = _link_target(match.group(1))
+            if (
+                not target
+                or target.startswith(("http://", "https://", "mailto:", "#", "/"))
+                or any(ch in target for ch in "<>*{}|$")
+                or "..." in target
+            ):
+                continue
+            normalized = target[2:] if target.startswith("./") else target
+            if target in allow_paths or normalized in allow_paths:
+                continue
+            if not os.path.exists(os.path.join(skill_dir, normalized)):
+                findings.append(
+                    Finding(
+                        "SKILL_LINK_BROKEN",
+                        "error",
+                        display,
+                        "broken relative link `%s`" % target,
+                    )
+                )
+        for token in BACKTICK_PATH_RE.findall(prose):
+            if any(ch in token for ch in "<>*{}|$") or "..." in token:
+                continue
+            normalized = token[2:] if token.startswith("./") else token
+            if token in allow_paths or normalized in allow_paths:
+                continue
+            if not os.path.exists(os.path.join(skill_dir, normalized)):
+                findings.append(
+                    Finding(
+                        "SKILL_PATH_MISSING",
+                        "error",
+                        display,
+                        "missing relative path `%s`" % token,
+                    )
+                )
+
+    if lint.triggers_file:
+        triggers_path = os.path.join(skills_dir, *lint.triggers_file.split("/"))
+        triggers_display = rel_path(triggers_path, target_root)
+        if not os.path.isfile(triggers_path) or os.path.islink(triggers_path):
+            findings.append(
+                Finding(
+                    "SKILL_TRIGGERS_FILE_MISSING",
+                    "error",
+                    triggers_display,
+                    "configured skill trigger matrix file is missing",
+                )
+            )
+        else:
+            triggers_text = _read_text(triggers_path)
+            owners: List[str] = []
+            for line in triggers_text.splitlines():
+                if not line.startswith("|"):
+                    continue
+                cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+                if len(cells) < 3:
+                    continue
+                match = re.search(r"`([a-z0-9-]+)`", cells[2])
+                if match:
+                    owners.append(match.group(1))
+            severity = lint.triggers_severity
+            seen_owners: Set[str] = set()
+            for owner in owners:
+                if owner not in names:
+                    findings.append(
+                        Finding(
+                            "SKILL_TRIGGER_OWNER_UNKNOWN",
+                            severity,
+                            triggers_display,
+                            "trigger matrix names absent skill `%s`" % owner,
+                        )
+                    )
+                if owner in seen_owners:
+                    findings.append(
+                        Finding(
+                            "SKILL_TRIGGER_DUPLICATE_OWNER",
+                            severity,
+                            triggers_display,
+                            "skill `%s` owns more than one trigger row" % owner,
+                        )
+                    )
+                seen_owners.add(owner)
+            for skill_name in sorted(names):
+                if skill_name not in seen_owners:
+                    findings.append(
+                        Finding(
+                            "SKILL_TRIGGER_UNROUTED",
+                            severity,
+                            triggers_display,
+                            "skill `%s` has no trigger matrix row" % skill_name,
+                        )
+                    )
+            for command in SLASH_SKILL_RE.findall(triggers_text):
+                if command not in names and command not in allow_commands:
+                    findings.append(
+                        Finding(
+                            "SKILL_COMMAND_REF_MISSING",
+                            "error",
+                            triggers_display,
+                            "trigger matrix references absent skill command `/%s`" % command,
+                        )
+                    )
+    return findings
 
 
 class SkillsGate(Gate):
@@ -41,6 +208,7 @@ class SkillsGate(Gate):
         names: Dict[str, str] = {}
         skill_tiers: Dict[str, str] = {}
         skill_requires: Dict[str, List[str]] = {}
+        skill_records: List[Tuple[str, str, str, str]] = []
         extra_skills = set(str(x) for x in (options.get("extra_skills") or []))
         if os.path.isdir(skills_dir):
             try:
@@ -82,6 +250,7 @@ class SkillsGate(Gate):
                 if meta is None:
                     findings.append(Finding("SKILL_FRONTMATTER_MISSING", "error", display, "SKILL.md must start with YAML frontmatter delimited by ---"))
                     continue
+                skill_records.append((entry, skill_dir, display, text))
                 name = str(meta.get("name", "")).strip()
                 description = str(meta.get("description", "")).strip()
                 if not name:
@@ -245,4 +414,7 @@ class SkillsGate(Gate):
                                 "%s references unknown skill %r" % (kind, ref),
                             )
                         )
+        findings.extend(
+            _skill_lint_findings(ctx, skills_dir, target_root, names, skill_records)
+        )
         return findings
