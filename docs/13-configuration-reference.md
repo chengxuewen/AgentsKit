@@ -194,6 +194,8 @@ Canonical project declarations. `init` creates a file based on [`packs/targets/d
 - Legacy paths readable for migration: `.agents/agents/targets.json`, `scripts/agent-targets.json`, `scripts/agents/agent-targets.json`; legacy `targets[]` shape is accepted and `adopt --write` migrates to canonical `.agents/targets.json` schema 3.
 - `locale` (`en` default, `zh-CN` supported) is project metadata; `forbidden_paths` is enforced by the write guard.
 - `hosts` declarations drive MCP + adapter rendering: `surfaces`, source/target paths, and `delivery` (`native|copy|symlink`) are honored for OpenCode, CodeBuddy and Qoder; unknown kinds produce warnings. `claude`/`cursor`/`codex` remain disabled. `packs install` appends selected preset ids to `packs`.
+- Optional `role_fields` object controls source role-field loss policy (ADR-0051; omitted defaults to `warn`):
+  - `policy`: `warn` (report `ROLE_FIELD_DROPPED` warning without changing output), `preserve` (append deterministically preserved dropped fields to generated role body), `strict` (report as error so `check` fails), or `off` (no diagnostic/preservation).
 - Optional `root_docs` object controls root-document ownership and size (ADR-0050; omitted keeps current behavior):
   - `markers`: logical roles `skills`/`memory`/`mcp` mapped to marker names (defaults `agents-skills`/`agents-memory`/`agents-mcp`); names match `[A-Za-z0-9][A-Za-z0-9_.-]*` and must be unique across roles.
   - `managed`: ordered unique subset of `["skills","memory","mcp"]` (default all); unmanaged markers are not rendered, appended, replaced, paired-checked, or drift-checked; `[]` disables root-document management.

@@ -15,6 +15,17 @@ DEFAULT_ROOT_DOC_MARKERS = {
     "mcp": "agents-mcp",
 }
 ROOT_DOC_SKILLS_SUMMARIES = ("full", "compact")
+ROLE_FIELD_POLICIES = ("warn", "preserve", "strict", "off")
+
+
+@dataclass
+class RoleFieldsSpec:
+    """Optional source role-field loss policy for host adapters."""
+
+    policy: str = "warn"
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {"policy": self.policy}
 
 
 @dataclass
@@ -97,6 +108,7 @@ class ProjectConfig:
     forbidden_paths: List[str] = field(default_factory=list)
     memory: MemorySpec = field(default_factory=MemorySpec)
     root_docs: RootDocsSpec = field(default_factory=RootDocsSpec)
+    role_fields: RoleFieldsSpec = field(default_factory=RoleFieldsSpec)
     raw: Dict[str, Any] = field(default_factory=dict)
 
     def enabled_hosts(self) -> List[TargetSpec]:

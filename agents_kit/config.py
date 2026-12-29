@@ -11,11 +11,13 @@ from . import LOCK_SCHEMA, PROTOCOL_SCHEMA
 from .memory import parse_memory_config
 from .model import (
     DEFAULT_ROOT_DOC_MARKERS,
+    ROLE_FIELD_POLICIES,
     ROOT_DOC_ROLES,
     ROOT_DOC_SKILLS_SUMMARIES,
     LockFile,
     MemorySpec,
     ProjectConfig,
+    RoleFieldsSpec,
     RootDocsSpec,
     TargetSpec,
 )
@@ -196,6 +198,22 @@ def _parse_root_docs(raw: Any, present: bool = False) -> RootDocsSpec:
     )
 
 
+def _parse_role_fields(raw: Any, present: bool = False) -> RoleFieldsSpec:
+    if not present:
+        return RoleFieldsSpec()
+    if not isinstance(raw, dict):
+        raise ConfigError("targets role_fields must be an object")
+    unknown = sorted(set(raw.keys()) - {"policy"})
+    if unknown:
+        raise ConfigError("targets role_fields has unknown field(s): %s" % ", ".join(unknown))
+    policy = raw.get("policy", "warn")
+    if not isinstance(policy, str) or policy not in ROLE_FIELD_POLICIES:
+        raise ConfigError(
+            "targets role_fields policy must be one of: %s" % ", ".join(ROLE_FIELD_POLICIES)
+        )
+    return RoleFieldsSpec(policy=policy)
+
+
 def find_targets_path(repo: str) -> Optional[str]:
     """Return the first existing targets file, preferring the canonical path."""
     for rel in LEGACY_TARGETS_RELS:
@@ -232,6 +250,7 @@ def load_targets_from_path(path: str) -> Tuple[ProjectConfig, str, bool]:
         except ValueError as exc:
             raise ConfigError(str(exc))
     root_docs = _parse_root_docs(data.get("root_docs"), present="root_docs" in data)
+    role_fields = _parse_role_fields(data.get("role_fields"), present="role_fields" in data)
     config = ProjectConfig(
         schema=schema,
         kit_version=str(data.get("kit_version", "")),
@@ -242,6 +261,7 @@ def load_targets_from_path(path: str) -> Tuple[ProjectConfig, str, bool]:
         forbidden_paths=_string_list(data, "forbidden_paths"),
         memory=memory,
         root_docs=root_docs,
+        role_fields=role_fields,
         raw=data,
     )
     return config, path, legacy

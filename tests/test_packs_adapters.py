@@ -94,7 +94,14 @@ class PacksAndAdaptersTest(unittest.TestCase):
             proc, data = self.check_json(["--repo", tmp, "check", "--json"])
             self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
             self.assertTrue(data["ok"])
-            self.assertEqual(data["findings"], [])
+            self.assertEqual(data["errors"], 0)
+            self.assertTrue(
+                all(
+                    f["code"] == "ROLE_FIELD_DROPPED" and f["severity"] == "warning"
+                    for f in data["findings"]
+                ),
+                data["findings"],
+            )
 
     def test_packs_install_records_matching_template_lock_files(self):
         with tempfile.TemporaryDirectory() as tmp:

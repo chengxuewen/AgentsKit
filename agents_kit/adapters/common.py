@@ -78,6 +78,45 @@ OPENCODE_V2_DENY = [
     {"action": "edit", "resource": "*", "effect": "deny"},
     {"action": "shell", "resource": "*", "effect": "deny"},
 ]
+OPENCODE_AGENT_FIELDS = [
+    "name", "description", "mode", "model", "variant", "hidden",
+    "color", "steps", "disabled", "permissions",
+]
+GENERIC_AGENT_FIELDS = ["name", "description", "mode", "model", "tools", "skills", "permission"]
+ROLE_FIELD_CAPABILITIES = {
+    "opencode": {"supported": list(OPENCODE_AGENT_FIELDS), "mapped": {"read_only": "permissions"}},
+    "codebuddy": {"supported": list(GENERIC_AGENT_FIELDS), "mapped": {"read_only": "tools+permission"}},
+    "qoder": {"supported": list(GENERIC_AGENT_FIELDS), "mapped": {"read_only": "tools+permission"}},
+}
+
+
+def role_field_capabilities(host_kind: str) -> Dict[str, Any]:
+    """Return read-only capability metadata for source role fields on a host."""
+    caps = ROLE_FIELD_CAPABILITIES.get(host_kind)
+    if not caps:
+        return {"supported": [], "mapped": {}}
+    return {"supported": list(caps["supported"]), "mapped": dict(caps["mapped"])}
+
+
+def _field_is_empty(value: Any) -> bool:
+    if value is None:
+        return True
+    if isinstance(value, (list, dict, tuple, set)):
+        return len(value) == 0
+    if isinstance(value, str):
+        return not value.strip()
+    return False
+
+
+def _preserved_field_lines(dropped: Dict[str, Any]) -> List[str]:
+    lines = [
+        "<!-- Preserved source role fields (not native on this host). -->",
+        "## Preserved role fields",
+        "",
+    ]
+    for key in sorted(dropped):
+        lines.append("- `%s`: %s" % (key, _yaml_scalar(dropped[key])))
+    return lines
 
 
 def host_surfaces(host: Any) -> List[str]:
@@ -279,18 +318,18 @@ def _frontmatter_lines(data: Dict[str, Any], ordered_keys: List[str]) -> List[st
     return lines
 
 
-def render_agent_card(text: str, host_kind: str, role_name: str) -> str:
+def render_agent_card_with_diagnostics(
+    text: str, host_kind: str, role_name: str, policy: str = "warn"
+):
     meta, body = parse_frontmatter(text)
     if meta is None:
-        return HEADER_COMMENT + "\n\n" + text
+        return HEADER_COMMENT + "\n\n" + text, {}
+    source = dict(meta)
     data = dict(meta)
     read_only = _truthy(data.get("read_only"))
     if host_kind == "opencode":
         # OpenCode 2.x native agent schema: ordered permissions array, no v1 tools/permission map.
-        allowed = [
-            "name", "description", "mode", "model", "variant", "hidden",
-            "color", "steps", "disabled", "permissions",
-        ]
+        allowed = OPENCODE_AGENT_FIELDS
         out: Dict[str, Any] = {}
         for key in allowed:
             if key in data and data[key] is not None:
@@ -302,7 +341,7 @@ def render_agent_card(text: str, host_kind: str, role_name: str) -> str:
         data = out
         ordered_keys = allowed
     else:
-        ordered_keys = ["name", "description", "mode", "model", "tools", "skills", "permission"]
+        ordered_keys = GENERIC_AGENT_FIELDS
         if read_only:
             tools = [t for t in as_list(data.get("tools")) if str(t).strip().lower() not in DISALLOWED_READONLY_TOOLS]
             if not tools:
@@ -317,13 +356,29 @@ def render_agent_card(text: str, host_kind: str, role_name: str) -> str:
             if key in data and data[key] is not None
         }
         data = out
+    handled = set(ordered_keys) | {"read_only"}
+    dropped = {
+        key: value
+        for key, value in source.items()
+        if key not in handled and not _field_is_empty(value)
+    }
     lines = _frontmatter_lines(data, ordered_keys)
     lines.append(HEADER_COMMENT)
     lines.append("")
+    if policy == "preserve" and dropped:
+        lines.extend(_preserved_field_lines(dropped))
+        lines.append("")
     body_text = body.lstrip("\n")
     if body_text and not body_text.endswith("\n"):
         body_text += "\n"
-    return "\n".join(lines) + "\n" + body_text
+    return "\n".join(lines) + "\n" + body_text, dropped
+
+
+def render_agent_card(
+    text: str, host_kind: str, role_name: str, policy: str = "warn"
+) -> str:
+    rendered, _dropped = render_agent_card_with_diagnostics(text, host_kind, role_name, policy)
+    return rendered
 
 
 def _render_codebuddy_rule(text: str, rel_path: str) -> str:
@@ -494,7 +549,25 @@ def _add_agents(
         if not os.path.isfile(src_path):
             continue
         role_name = filename[:-3]
-        rendered = render_agent_card(_read_text(src_path), ctx.target.kind, role_name)
+        policy = str(getattr(getattr(ctx.config, "role_fields", None), "policy", "warn") or "warn")
+        rendered, dropped = render_agent_card_with_diagnostics(
+            _read_text(src_path), ctx.target.kind, role_name, policy
+        )
+        if dropped and policy in ("warn", "strict"):
+            warnings = ctx.extra.setdefault("warnings", [])
+            try:
+                display = os.path.relpath(src_path, ctx.repo).replace(os.sep, "/")
+            except ValueError:
+                display = src_path.replace(os.sep, "/")
+            warnings.append(
+                Finding(
+                    "ROLE_FIELD_DROPPED",
+                    "error" if policy == "strict" else "warning",
+                    display,
+                    "host %s does not represent role field(s): %s"
+                    % (ctx.target.kind, ", ".join(sorted(dropped))),
+                )
+            )
         dest = target_rel + "/" + filename
         files[dest] = PlannedFile(dest, rendered, source=ctx.target.label, policy="replace")
 

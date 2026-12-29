@@ -4,6 +4,9 @@
   "source": ".agents",
   "locale": "en",
   "memory": "sqlite-fts5",
+  "role_fields": {
+    "policy": "off"
+  },
   "packs": [
     "rules/common",
     "skills/repo-audit",
