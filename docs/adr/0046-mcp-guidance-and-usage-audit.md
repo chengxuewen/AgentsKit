@@ -1,6 +1,6 @@
 # ADR-0046: MCP Guidance Router and Read-Only Usage Audit
 
-- Status: Accepted (2026-12-28, plan-adjudicated; implementation in progress)
+- Status: Accepted (2026-12-28, plan-adjudicated; implemented 2026-12-29; host e2e accepted; rollout baseline captured, trial pending)
 - Related: [ADR-0021](0021-post-review-hardening.md), [ADR-0026](0026-memory-architecture.md), [ADR-0027](0027-minimal-memory-backend-integration.md), [ADR-0031](0031-mcp-launcher-default-fetch-with-offline-opt-out.md), [PROTOCOL.md](../../PROTOCOL.md)
 
 ## Context

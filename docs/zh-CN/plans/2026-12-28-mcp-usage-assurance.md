@@ -1,5 +1,7 @@
 # MCP 使用保障实施计划
 
+状态：已实现（2026-12-29）；host e2e 已接受；rollout 基线已采集；trial 待完成，至 `2027-01-12T02:00:00Z`。
+
 目标：让已启用的 MCP 服务器（尤其是 `local-codegraph`、`local-serena` 以及可选的 `local-playwright`）真正可被智能体发现并使用，同时让未使用的服务器可观测，并保持 AgentsKit 的确定性、离线安全、`check` 只读以及无网关/无 daemon 约束。
 
 架构：从已启用的 MCP 服务器生成紧凑、确定性的 `agents-mcp` 路由区块写入 `AGENTS.md`/`AGENTS.zh-CN.md`，补充对应的工作流/skill 触发条件，并提供一个由模板物化到 git-ignored 缓存的独立只读使用报告脚本，读取宿主会话存储但不进入 `check`。验证结合 spec 驱动的单元/契约测试、marker/drift 门禁、基于 fixture 的报告测试、launcher 协议测试、可选 live MCP 检查以及隔离的真实宿主验收脚本。

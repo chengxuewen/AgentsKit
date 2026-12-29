@@ -1,5 +1,7 @@
 # Memory Switch CLI Implementation Plan
 
+Status: Planned (not implemented) — the `memory switch` command has not landed; Task 8 is proposed and requires separate approval.
+
 Goal: add an interactive, fail-closed `agents-kit memory switch [BACKEND]` command that changes the memory backend without hand-editing JSON, while keeping explicit non-interactive flags for automation.
 
 Architecture: the CLI collects a validated backend choice and delegates to a new service that reuses `parse_memory_config`, MCP collision checks, guarded transactional `RenderPlan` writes and the existing `sync` pipeline. Cold `.agents/memorys/*.md` content is never rewritten; interactive prompts are a thin TTY-only wrapper over the same flags-backed code path.

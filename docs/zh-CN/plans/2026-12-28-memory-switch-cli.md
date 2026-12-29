@@ -1,5 +1,7 @@
 # Memory Switch CLI 实施计划
 
+状态：计划中（尚未实现）——`memory switch` 命令尚未落地；Task 8 为提议项，需要单独批准。
+
 目标：新增 `agents-kit memory switch [BACKEND]` 交互式且 fail-closed 的命令，让用户无需手写 JSON 即可切换记忆后端，同时保留显式非交互参数供自动化使用。
 
 架构：CLI 收集经过校验的后端选择并委托给新 service，复用 `parse_memory_config`、MCP 冲突检查、受 guard 保护的事务性 `RenderPlan` 写入和既有 `sync` 管线。冷 `.agents/memorys/*.md` 内容永不重写；交互提示只是同一 flags 路径上的 TTY 薄封装。

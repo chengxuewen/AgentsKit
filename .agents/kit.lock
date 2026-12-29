@@ -230,7 +230,7 @@
         "pack": "skills/adjudication-walkthrough"
       },
       ".agents/skills/memory-curation/SKILL.md": {
-        "sha256": "91e76dae53bc0d2e55154808a10e67989b679526517a4211fb615f1934d803e8",
+        "sha256": "186d308536ff4ebc41d628b19c3ad97fdcc06789c863a7a5f7f73e36314c7e0c",
         "pack": "skills/memory-curation"
       },
       ".agents/rules/c/coding-style.md": {

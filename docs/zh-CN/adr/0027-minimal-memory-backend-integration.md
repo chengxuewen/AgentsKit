@@ -1,6 +1,6 @@
 # ADR-0027：最小记忆后端集成（targets.json、init --memory、sync/check）
 
-- 状态：Accepted（2026-12-21，owner 指示；修订 ADR-0026）
+- 状态：Accepted（2026-12-21，owner 指示；修订 ADR-0026；已由 [ADR-0045](0045-memory-mcp-server-naming.md) 修订）
 - 关联：[ADR-0001](0001-narrow-scope-agents-kit.md)、[ADR-0002](0002-python-stdlib-cli.md)、[ADR-0003](0003-keep-dot-agents-source-of-truth.md)、[ADR-0026](0026-memory-architecture.md)、[PROTOCOL.zh-CN.md](../../../PROTOCOL.zh-CN.md)
 
 ## 背景

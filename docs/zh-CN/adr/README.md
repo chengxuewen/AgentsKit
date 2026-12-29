@@ -30,7 +30,7 @@
 | [0024](0024-self-hosting-pack-bootstrap.md) | Accepted（owner 指示；已由 ADR-0028 修订） | 自举预设安装：`packs install --adopt` 记录显式本地覆盖、安装缺失 pack 文件，仓库跟踪 `.agents/kit.lock` |
 | [0025](0025-repo-audit-hardening.md) | Accepted（owner 指示） | 仓库审计加固：保守 prune、二进制/可执行 pack 物化、init 规则包物化、status pack 摘要、dry-run 文案 |
 | [0026](0026-memory-architecture.md) | Accepted（owner 逐项裁决；已由 ADR-0027 修订） | 分层记忆：冷 Markdown 为规范源、核心零记忆引擎、可选独立 FTS5 sidecar 与 staging 提案、外部 MCP 配方 |
-| [0027](0027-minimal-memory-backend-integration.md) | Accepted（owner 指示；修订 ADR-0026） | 最小记忆后端集成：`targets.json` memory 后端、`init --memory`、派生 MCP 条目 + 极短路由、默认 Basic Memory、配置 + sync 切换、无 memory 子命令树 |
+| [0027](0027-minimal-memory-backend-integration.md) | Accepted（owner 指示；修订 ADR-0026；已由 ADR-0045 修订） | 最小记忆后端集成：`targets.json` memory 后端、`init --memory`、派生 MCP 条目 + 极短路由、默认 Basic Memory、配置 + sync 切换、无 memory 子命令树 |
 | [0028](0028-self-hosted-pack-freshness-and-declared-refresh.md) | Accepted（owner 指示；修订 ADR-0024；已由 ADR-0029 修订） | 自举 pack 生命周期：`PACK_SOURCE_UPDATED` 新鲜度 warning、`packs install --declared`、只读 `status.lock.packs_health`、`--dry-run --diff` 覆盖上游差异、`rules/agentskit/` 本地项目规则且零覆盖 |
 | [0029](0029-single-source-preset-authoring-under-dot-agents.md) | Accepted（owner 指示；修订 ADR-0028） | 单源预设编写：`.agents/` 保存全部规则/技能/角色/专家团内容（含完整内置能力 profile）；`packs/` 为薄目录/profiles/模板/元数据；发布构建从 `.agents/` 组装逻辑嵌入 `packs/` 资产 |
 | [0030](0030-audit-remediation-asset-and-path-hardening.md) | Accepted（owner 指示；审计修复） | 资产完整性 + 路径边界加固：技能资产递归/fail-closed 组装/sdist 资产/权限一致、checkout 按索引映射、guard/lock/link 边界、packs 遵循 forbidden_paths、`source_unavailable` 健康度、sidecar stale-lock 回收 |
@@ -49,5 +49,5 @@
 | [0043](0043-durable-transaction-journal.md) | Accepted（ADR-0039/0042 后续） | `.cache/agents-kit/transaction/` 仓库内持久化事务日志（fsync 备份 + active/committed 清单、首次修改前快照）；`recover [--write] [--json]` 校验规划/恢复/清理与损坏 fail-closed；`check`/workspace check 报告待恢复/无效日志；已捕获回滚与回滚不完整保留 |
 | [0044](0044-maintenance-mode-scope-governance.md) | Accepted（Phase 2 范围治理） | workspace/事务日志/ecosystem-scan/upgrade 编排进入维护模式；不滑向 daemon/租约/控制平面；宿主扩展走桥接指引；预设定期裁剪；签名/provenance 与远程 packs 为 owner 决策 |
 | [0045](0045-memory-mcp-server-naming.md) | Accepted（owner 指示；修订 ADR-0027） | 带后端描述语义的默认 memory MCP 服务器名 `local-memory-<backend>`（`local-memory-basic-memory`、`local-memory-reme`、`local-memory-sqlite-fts5`）；保留显式 `mcp_server` 覆盖；sync 重命名派生服务器并清理旧版 `memory` |
-| [0046](0046-mcp-guidance-and-usage-audit.md) | Accepted（计划裁决；实现进行中） | MCP 指引 router 第三 marker `agents-mcp`、确定性 eligibility/stamp、独立只读 SQLite 使用审计与隐私/快照契约及隔离宿主 e2e 签核；核心门禁不读取宿主会话、不新增 daemon/网关 |
+| [0046](0046-mcp-guidance-and-usage-audit.md) | Accepted（计划裁决；2026-12-29 已实现；host e2e 已接受；rollout 基线已采集，trial 待完成） | MCP 指引 router 第三 marker `agents-mcp`、确定性 eligibility/stamp、独立只读 SQLite 使用审计与隐私/快照契约及隔离宿主 e2e 签核；核心门禁不读取宿主会话、不新增 daemon/网关 |
 新增 ADR 使用 `NNNN-title.md`，包含：状态、背景、决策、后果。

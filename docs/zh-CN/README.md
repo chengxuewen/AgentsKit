@@ -41,6 +41,16 @@
 - [10-memory-architecture](10-memory-architecture.md) — 记忆架构
 - [11-workflow-layering](11-workflow-layering.md) — 分层工作流模型
 
+## 计划与记录
+
+| 记录 | 状态 | 说明 |
+|---|---|---|
+| [MCP 使用保障计划](plans/2026-12-28-mcp-usage-assurance.md) | 已实现；host e2e 已接受；trial 待完成 | `agents-mcp` router、usage report 与验证 helper；rollout trial 至 `2027-01-12T02:00:00Z` |
+| [MCP 使用保障 Rollout 记录](plans/2026-12-28-mcp-usage-assurance-rollout-record.md) | 进行中 | 基线已采集；trial 窗口待完成 |
+| [MCP 使用保障 host e2e 证据](../plans/2026-12-28-mcp-usage-assurance-host-e2e-evidence.json) | Accepted | 脱敏的 exit-0 host e2e 签核证据 |
+| [MCP 使用保障 rollout 基线](../plans/2026-12-28-mcp-usage-assurance-rollout-baseline.json) | 已记录 | 上线前 usage report 证据 |
+| [Memory switch CLI 计划](plans/2026-12-28-memory-switch-cli.md) | 计划中（未实现） | 兄弟计划中的交互式 `memory switch`；当前尚无 `memory` 子命令树 |
+
 ## 治理与风格
 
 - [15-docs-and-cli-style](15-docs-and-cli-style.md) — 文档与 CLI 帮助风格契约

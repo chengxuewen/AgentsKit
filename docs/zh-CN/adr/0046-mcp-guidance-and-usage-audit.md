@@ -1,6 +1,6 @@
 # ADR-0046：MCP 指引路由与只读使用审计
 
-- 状态：已接受（2026-12-28，计划裁决；实现进行中）
+- 状态：已接受（2026-12-28，计划裁决；2026-12-29 已实现；host e2e 已接受；rollout 基线已采集，trial 待完成）
 - 相关：[ADR-0021](0021-post-review-hardening.md)、[ADR-0026](0026-memory-architecture.md)、[ADR-0027](0027-minimal-memory-backend-integration.md)、[ADR-0031](0031-mcp-launcher-default-fetch-with-offline-opt-out.md)、[PROTOCOL.zh-CN.md](../../../PROTOCOL.zh-CN.md)
 
 ## 背景

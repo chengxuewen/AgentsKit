@@ -10,7 +10,7 @@ Treat project memory as two layers: **cold canonical Markdown** and **disposable
 ## Layers
 
 - **Cold / canonical**: `.agents/memorys/*.md` (`status`, `conventions`, `decisions`, `pitfalls`, `backlog`) plus project docs/ADRs. Git-tracked, human-editable, auditable; always wins on conflict.
-- **Hot / configured backend**: derived `memory` MCP server from `targets.json.memory` (Basic Memory, ReMe, or local SQLite FTS5 sidecar). Rebuildable from cold sources; never authoritative; never writes `.agents/` directly. Cache lives under git-ignored `.cache/agents-kit/memory/<backend>/`.
+- **Hot / configured backend**: derived `local-memory-<backend>` MCP server from `targets.json.memory` (explicit `mcp_server` override preserved; legacy `memory` entries cleaned; Basic Memory, ReMe, or local SQLite FTS5 sidecar). Rebuildable from cold sources; never authoritative; never writes `.agents/` directly. Cache lives under git-ignored `.cache/agents-kit/memory/<backend>/`.
 - **Staging / inbox**: non-canonical proposal records for facts/decisions awaiting review and promotion.
 
 ## Workflow

@@ -1,6 +1,6 @@
 # ADR-0027: Minimal Memory Backend Integration (targets.json, init --memory, sync/check)
 
-- Status: Accepted (2026-12-21, owner-directed; amends ADR-0026)
+- Status: Accepted (2026-12-21, owner-directed; amends ADR-0026; amended by [ADR-0045](0045-memory-mcp-server-naming.md))
 - Related: [ADR-0001](0001-narrow-scope-agents-kit.md), [ADR-0002](0002-python-stdlib-cli.md), [ADR-0003](0003-keep-dot-agents-source-of-truth.md), [ADR-0026](0026-memory-architecture.md), [PROTOCOL.md](../../PROTOCOL.md)
 
 ## Context

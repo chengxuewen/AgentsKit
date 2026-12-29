@@ -41,6 +41,16 @@ Start with [../README.md](../README.md) for the landing page and quick start, or
 - [10-memory-architecture](10-memory-architecture.md) — memory architecture
 - [11-workflow-layering](11-workflow-layering.md) — layered workflow model
 
+## Plans and records
+
+| Record | Status | Notes |
+|---|---|---|
+| [MCP usage assurance plan](plans/2026-12-28-mcp-usage-assurance.md) | Implemented; host e2e accepted; trial pending | `agents-mcp` router, usage report, verification helpers; rollout trial ends `2027-01-12T02:00:00Z` |
+| [MCP usage assurance rollout record](plans/2026-12-28-mcp-usage-assurance-rollout-record.md) | In progress | Baseline captured; trial window pending |
+| [MCP usage assurance host e2e evidence](plans/2026-12-28-mcp-usage-assurance-host-e2e-evidence.json) | Accepted | Sanitized exit-0 host e2e sign-off evidence |
+| [MCP usage assurance rollout baseline](plans/2026-12-28-mcp-usage-assurance-rollout-baseline.json) | Recorded | Pre-rollout usage report evidence |
+| [Memory switch CLI plan](plans/2026-12-28-memory-switch-cli.md) | Planned (not implemented) | Adds interactive `memory switch` in a sibling plan; no `memory` subcommand tree exists yet |
+
 ## Governance and style
 
 - [15-docs-and-cli-style](15-docs-and-cli-style.md) — documentation and CLI help style contract
