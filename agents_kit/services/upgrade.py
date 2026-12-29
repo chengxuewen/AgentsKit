@@ -32,6 +32,8 @@ def _entry(
     old_sha: str = "",
     local_sha: str = "",
     new_sha: str = "",
+    local_mode: Optional[int] = None,
+    new_mode: Optional[int] = None,
     overridden: Optional[bool] = None,
     upstream_changed: Optional[bool] = None,
     source: str = "",
@@ -49,6 +51,10 @@ def _entry(
         item["local_sha256"] = local_sha
     if new_sha:
         item["new_sha256"] = new_sha
+    if local_mode is not None:
+        item["local_mode"] = int(local_mode) & 0o777
+    if new_mode is not None:
+        item["new_mode"] = int(new_mode) & 0o777
     if overridden is not None:
         item["overridden"] = bool(overridden)
     if upstream_changed is not None:
@@ -72,9 +78,16 @@ def _local_state(repo_abs: str, rel_path: str) -> Dict[str, Any]:
     try:
         with open(full, "rb") as handle:
             data = handle.read()
+        mode = os.stat(full).st_mode & 0o777
     except OSError as exc:
         return {"kind": "unreadable", "detail": str(exc)}
-    return {"kind": "file", "sha256": sha256_bytes(data)}
+    return {"kind": "file", "sha256": sha256_bytes(data), "mode": mode}
+
+
+def _mode_mismatch(local: Dict[str, Any], expected_mode: Optional[int]) -> bool:
+    if expected_mode is None or os.name == "nt":
+        return False
+    return local.get("mode") is not None and int(local.get("mode")) != (int(expected_mode) & 0o777)
 
 
 def _local_conflict_reason(local: Dict[str, Any]) -> Optional[str]:
@@ -102,11 +115,18 @@ def validate_upgrade_version(tr: Translator, to_version: Optional[str] = None) -
     return target_version
 
 
-def _classify_existing_file(local: Dict[str, Any], old_sha: str, new_sha: str):
+def _classify_existing_file(
+    local: Dict[str, Any],
+    old_sha: str,
+    new_sha: str,
+    new_mode: Optional[int] = None,
+):
     if local["kind"] == "missing":
         return "conflict", "file is missing locally; restore it before upgrading"
     local_sha = str(local.get("sha256") or "")
     if local_sha == new_sha:
+        if _mode_mismatch(local, new_mode):
+            return "update", "local file mode differs from upstream"
         return "unchanged", ""
     if local_sha == old_sha:
         return "update", ""
@@ -174,7 +194,9 @@ def _plan_template_files(
             )
             continue
         local_sha = str(local.get("sha256") or "")
-        action, reason = _classify_existing_file(local, old_sha, new_sha)
+        local_mode = local.get("mode") if local["kind"] == "file" else None
+        expected_mode = target.get("mode")
+        action, reason = _classify_existing_file(local, old_sha, new_sha, expected_mode)
         actions.append(
             _entry(
                 rel_path,
@@ -184,6 +206,8 @@ def _plan_template_files(
                 old_sha=old_sha,
                 local_sha=local_sha,
                 new_sha=new_sha,
+                local_mode=local_mode,
+                new_mode=expected_mode,
             )
         )
     return generic_desired
@@ -252,6 +276,7 @@ def build_upgrade_plan(
         overridden = old.get("overridden") is True
         new_sha = str(new.get("sha256") or "") if new else ""
         new_pack = str(new.get("pack") or "") if new else ""
+        new_mode = new.get("mode") if new else None
         pack_name = new_pack or old_pack
         if dest in collisions:
             actions.append(_entry(dest, "conflict", pack=pack_name, reason=collisions[dest], old_sha=old_sha, new_sha=new_sha, overridden=overridden if old else None))
@@ -299,12 +324,39 @@ def build_upgrade_plan(
             )
             continue
         local_sha = str(local.get("sha256") or "")
+        local_mode = local.get("mode") if local["kind"] == "file" else None
 
         if not old:
             if local["kind"] == "missing":
-                actions.append(_entry(dest, "create", pack=new_pack, new_sha=new_sha))
+                actions.append(
+                    _entry(dest, "create", pack=new_pack, new_sha=new_sha, new_mode=new_mode)
+                )
             elif local_sha == new_sha:
-                actions.append(_entry(dest, "unchanged", pack=new_pack, local_sha=local_sha, new_sha=new_sha))
+                if _mode_mismatch(local, new_mode):
+                    actions.append(
+                        _entry(
+                            dest,
+                            "update",
+                            pack=new_pack,
+                            reason="local file mode differs from upstream",
+                            local_sha=local_sha,
+                            new_sha=new_sha,
+                            local_mode=local_mode,
+                            new_mode=new_mode,
+                        )
+                    )
+                else:
+                    actions.append(
+                        _entry(
+                            dest,
+                            "unchanged",
+                            pack=new_pack,
+                            local_sha=local_sha,
+                            new_sha=new_sha,
+                            local_mode=local_mode,
+                            new_mode=new_mode,
+                        )
+                    )
             else:
                 actions.append(
                     _entry(
@@ -314,6 +366,8 @@ def build_upgrade_plan(
                         reason="existing file is not in kit.lock and differs from target pack file",
                         local_sha=local_sha,
                         new_sha=new_sha,
+                        local_mode=local_mode,
+                        new_mode=new_mode,
                     )
                 )
             continue
@@ -330,12 +384,22 @@ def build_upgrade_plan(
                         reason="upstream file removed; local override preserved",
                         old_sha=old_sha,
                         local_sha=local_sha,
+                        local_mode=local_mode,
                         overridden=True,
                         upstream_changed=True,
                     )
                 )
             elif local_sha == old_sha:
-                actions.append(_entry(dest, "delete", pack=old_pack, old_sha=old_sha, local_sha=local_sha))
+                actions.append(
+                    _entry(
+                        dest,
+                        "delete",
+                        pack=old_pack,
+                        old_sha=old_sha,
+                        local_sha=local_sha,
+                        local_mode=local_mode,
+                    )
+                )
             else:
                 actions.append(
                     _entry(
@@ -345,6 +409,7 @@ def build_upgrade_plan(
                         reason="local modification conflicts with upstream removal",
                         old_sha=old_sha,
                         local_sha=local_sha,
+                        local_mode=local_mode,
                     )
                 )
             continue
@@ -359,6 +424,7 @@ def build_upgrade_plan(
                         reason="recorded override file is missing locally",
                         old_sha=old_sha,
                         new_sha=new_sha,
+                        new_mode=new_mode,
                         overridden=True,
                     )
                 )
@@ -372,13 +438,15 @@ def build_upgrade_plan(
                         old_sha=old_sha,
                         local_sha=local_sha,
                         new_sha=new_sha,
+                        local_mode=local_mode,
+                        new_mode=new_mode,
                         overridden=True,
                         upstream_changed=(old_sha != new_sha),
                     )
                 )
             continue
 
-        action, reason = _classify_existing_file(local, old_sha, new_sha)
+        action, reason = _classify_existing_file(local, old_sha, new_sha, new_mode)
         actions.append(
             _entry(
                 dest,
@@ -388,6 +456,8 @@ def build_upgrade_plan(
                 old_sha=old_sha,
                 local_sha=local_sha,
                 new_sha=new_sha,
+                local_mode=local_mode,
+                new_mode=new_mode,
             )
         )
 
@@ -545,6 +615,10 @@ def prepare_upgrade_apply(plan: Dict[str, Any], context: Dict[str, Any]) -> Dict
                 if existing.get("overridden") is True:
                     record["overridden"] = True
                 new_pack_files[dest] = record
+            else:
+                # Upstream removed the file and it is already missing locally:
+                # drop the stale ledger entry instead of failing check afterward.
+                new_pack_files.pop(dest, None)
     # Guard-check delete targets before any write (writes are guard-checked by apply_plan).
     for dest in sorted(delete_paths):
         validate_pack_lock_path(dest)

@@ -5,13 +5,27 @@ from __future__ import annotations
 import os
 import re
 from typing import List
+from urllib.parse import unquote
 
 from ..frontmatter import rel_path
 from ..layout import resolve_path_context
 from ..model import Finding
 from .base import Gate, GateContext
 
+FENCE_RE = re.compile(r"```.*?```", re.S)
+INLINE_CODE_RE = re.compile(r"`[^`]*`")
 LINK_RE = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
+
+
+def _markdown_link_target(raw: str) -> str:
+    value = raw.strip()
+    if value.startswith("<") and ">" in value:
+        value = value[1:value.index(">")]
+    else:
+        parts = value.split()
+        value = parts[0] if parts else ""
+    target = value.split("#", 1)[0].strip()
+    return unquote(target)
 
 
 class RulesGate(Gate):
@@ -51,12 +65,11 @@ class RulesGate(Gate):
                     continue
                 # Check relative Markdown links inside .agents sources (repo-contained).
                 root_abs = os.path.abspath(pathctx.repo_abs)
-                for match in LINK_RE.finditer(text):
+                link_text = INLINE_CODE_RE.sub("", FENCE_RE.sub("", text))
+                for match in LINK_RE.finditer(link_text):
                     raw = match.group(1).strip()
-                    if raw.startswith("<") and raw.endswith(">"):
-                        raw = raw[1:-1]
-                    target = raw.split("#", 1)[0].strip()
-                    if not target or target.startswith(("http://", "https://", "mailto:")):
+                    target = _markdown_link_target(raw)
+                    if not target or target.startswith(("http://", "https://", "mailto:", "file:")):
                         continue
                     dest = os.path.normpath(os.path.join(dirpath, target))
                     dest_abs = os.path.abspath(dest)

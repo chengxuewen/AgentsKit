@@ -11,27 +11,15 @@ from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = ROOT
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+
+from tests._support import run_cli as _shared_run_cli  # noqa: E402
 
 
 class CliTest(unittest.TestCase):
     def run_cli(self, args, env_extra=None, cwd=None):
-        env = dict(os.environ)
-        env["PYTHONPATH"] = SRC + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
-        env.pop("AGENTS_KIT_DEV", None)
-        env.pop("AGENTS_KIT_BIN", None)
-        env.pop("AGENTS_KIT_FORBID_DEV", None)
-        for key in list(env.keys()):
-            if key.startswith("GIT_"):
-                env.pop(key, None)
-        if env_extra:
-            env.update(env_extra)
-        return subprocess.run(
-            [sys.executable, "-m", "agents_kit"] + list(args),
-            cwd=cwd or ROOT,
-            env=env,
-            capture_output=True,
-            text=True,
-        )
+        return _shared_run_cli(args, env_extra=env_extra, cwd=cwd)
 
     def test_version(self):
         proc = self.run_cli(["--version"])
@@ -254,6 +242,71 @@ class CliTest(unittest.TestCase):
             self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
             self.assertIn("refusing to overwrite", proc.stderr)
             self.assertFalse(os.path.exists(os.path.join(tmp, ".agents")))
+
+    def test_cli_output_survives_non_ascii_stdout(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = os.path.join(tmp, "仓库-é")
+            os.makedirs(repo)
+            proc = self.run_cli(
+                ["--repo", repo, "--lang", "zh-CN", "init"],
+                env_extra={"PYTHONIOENCODING": "ascii"},
+            )
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertNotIn("Traceback", proc.stderr)
+
+    def test_worktrees_non_ascii_paths_and_nul_parsing(self):
+        from agents_kit.gitutil import _parse_worktree_paths, worktree_project_roots
+
+        parsed = _parse_worktree_paths(
+            "worktree /tmp/a\x00HEAD abc\x00\x00worktree /tmp/line\nbreak\x00HEAD def\x00\x00"
+        )
+        self.assertEqual(parsed, ["/tmp/a", "/tmp/line\nbreak"])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = os.path.join(tmp, "仓库-é")
+            os.makedirs(repo)
+            init = subprocess.run(["git", "init", "-q", repo], capture_output=True, text=True)
+            if init.returncode != 0:
+                self.skipTest("git not available")
+            with open(os.path.join(repo, "seed.txt"), "w", encoding="utf-8") as handle:
+                handle.write("seed\n")
+            hooks = os.path.join(repo, "no-hooks")
+            os.makedirs(hooks, exist_ok=True)
+            git_base = [
+                "git",
+                "-C",
+                repo,
+                "-c",
+                "user.name=Test",
+                "-c",
+                "user.email=test@example.com",
+                "-c",
+                "core.hooksPath=" + hooks,
+            ]
+            self.assertEqual(subprocess.run(git_base + ["add", "seed.txt"], capture_output=True).returncode, 0)
+            commit = subprocess.run(git_base + ["commit", "-q", "-m", "chore(test): seed"], capture_output=True, text=True)
+            if commit.returncode != 0:
+                self.skipTest("git commit unavailable: %s" % commit.stderr)
+            linked = os.path.join(tmp, "linked-工作树")
+            add = subprocess.run(
+                git_base + ["worktree", "add", "-q", "-b", "linked-分支", linked, "HEAD"],
+                capture_output=True,
+                text=True,
+            )
+            if add.returncode != 0:
+                self.skipTest("git worktree unavailable: %s" % add.stderr)
+            roots = worktree_project_roots(repo)
+            expected = {os.path.realpath(repo), os.path.realpath(linked)}
+            self.assertEqual({os.path.realpath(root) for root in roots}, expected)
+
+    def test_gitattributes_enforces_lf(self):
+        path = os.path.join(ROOT, ".gitattributes")
+        self.assertTrue(os.path.isfile(path))
+        with open(path, encoding="utf-8") as handle:
+            lines = [line.strip() for line in handle if line.strip()]
+        self.assertIn("* text=auto eol=lf", lines)
+        self.assertIn("*.sh text eol=lf", lines)
+        self.assertIn("*.cmd text eol=lf", lines)
 
     def test_check_and_sync_worktrees(self):
         with tempfile.TemporaryDirectory() as tmp:

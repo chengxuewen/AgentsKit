@@ -436,11 +436,9 @@ def _build_index(root_abs: str, includes: List[str], cache_dir: Optional[str]) -
     cache_root = _cache_root(root_abs, cache_dir)
     cache_path = os.path.join(cache_root, "memory.sqlite")
     lock_path = _acquire_lock(cache_root)
-    tmp_path = os.path.join(cache_root, "memory.sqlite.tmp.%d" % os.getpid())
+    fd, tmp_path = tempfile.mkstemp(prefix=".memory-", suffix=".sqlite.tmp", dir=cache_root)
+    os.close(fd)
     try:
-        for leftover in (tmp_path, tmp_path + "-journal"):
-            if os.path.exists(leftover):
-                os.unlink(leftover)
         conn = sqlite3.connect(tmp_path)
         try:
             conn.executescript(
@@ -503,7 +501,7 @@ def _build_index(root_abs: str, includes: List[str], cache_dir: Optional[str]) -
         os.replace(tmp_path, cache_path)
     finally:
         for leftover in (tmp_path, tmp_path + "-journal"):
-            if os.path.exists(leftover):
+            if os.path.lexists(leftover):
                 try:
                     os.unlink(leftover)
                 except OSError:

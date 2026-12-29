@@ -11,19 +11,20 @@ import tempfile
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+
+from tests._support import cli_env  # noqa: E402
+
 SCRIPT = os.path.join(ROOT, "scripts", "ecosystem_scan.py")
 
 
 class EcosystemScanTest(unittest.TestCase):
     def run_scan(self, *args, **kwargs):
-        env = dict(os.environ)
-        env.pop("AGENTS_KIT_DEV", None)
-        env.pop("AGENTS_KIT_BIN", None)
-        env.pop("AGENTS_KIT_FORBID_DEV", None)
         return subprocess.run(
             [sys.executable, SCRIPT] + list(args),
             cwd=kwargs.get("cwd", ROOT),
-            env=env,
+            env=cli_env(),
             capture_output=True,
             text=True,
         )

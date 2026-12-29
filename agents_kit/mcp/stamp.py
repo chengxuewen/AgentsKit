@@ -5,11 +5,12 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import tempfile
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from .. import resources
 from ..config import ConfigError
-from ..guard import GuardError, has_symlink_component
+from ..guard import GuardError, check_write_target, has_symlink_component
 from .launcher import effective_launcher
 from .sanitize import sanitize_path, sanitize_text
 
@@ -187,11 +188,25 @@ def _write_if_changed(path: str, content: bytes, mode: int = 0o644) -> bool:
                 except OSError:
                     pass
                 return False
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        tmp = path + ".tmp"
-        with open(tmp, "wb") as handle:
-            handle.write(content)
-        os.replace(tmp, path)
+        parent = os.path.dirname(path) or "."
+        os.makedirs(parent, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(prefix=".agents-kit-cache-", suffix=".tmp", dir=parent)
+        try:
+            with os.fdopen(fd, "wb") as handle:
+                handle.write(content)
+                handle.flush()
+                os.fsync(handle.fileno())
+            try:
+                os.chmod(tmp, mode)
+            except OSError:
+                pass
+            os.replace(tmp, path)
+        except BaseException:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+            raise
         try:
             os.chmod(path, mode)
         except OSError:
@@ -201,9 +216,49 @@ def _write_if_changed(path: str, content: bytes, mode: int = 0o644) -> bool:
         raise ConfigError("cannot write MCP cache file %s: %s" % (sanitize_path(path), sanitize_text(exc)))
 
 
-def write_sync_stamp(target_root: str, data: Dict[str, Any]) -> bool:
-    path = _safe_cache_path(target_root, STAMP_REL)
-    return _write_if_changed(path, stamp_text(data).encode("utf-8"), 0o644)
+def _write_cache_rel(
+    target_root: str,
+    rel: str,
+    content: bytes,
+    mode: int,
+    forbidden_paths: Optional[Iterable[str]],
+    transaction: Any = None,
+) -> bool:
+    path = _safe_cache_path(target_root, rel)
+    check_write_target(target_root, rel, list(forbidden_paths or []))
+    if transaction is None:
+        return _write_if_changed(path, content, mode)
+    try:
+        if os.path.isfile(path) and not os.path.islink(path):
+            with open(path, "rb") as handle:
+                same = handle.read() == content
+            if same:
+                try:
+                    if (os.stat(path).st_mode & 0o777) != mode:
+                        transaction.write_bytes(rel, content, mode=mode)
+                except OSError:
+                    pass
+                return False
+        transaction.write_bytes(rel, content, mode=mode)
+        return True
+    except OSError as exc:
+        raise ConfigError("cannot write MCP cache file %s: %s" % (sanitize_path(path), sanitize_text(exc)))
+
+
+def write_sync_stamp(
+    target_root: str,
+    data: Dict[str, Any],
+    forbidden_paths: Optional[Iterable[str]] = None,
+    transaction: Any = None,
+) -> bool:
+    return _write_cache_rel(
+        target_root,
+        STAMP_REL,
+        stamp_text(data).encode("utf-8"),
+        0o644,
+        forbidden_paths,
+        transaction,
+    )
 
 
 def check_usage_report_template() -> None:
@@ -215,14 +270,23 @@ def check_usage_report_template() -> None:
         raise ConfigError("MCP usage report template %s is empty" % REPORT_TEMPLATE)
 
 
-def materialize_usage_report(target_root: str, enabled_count: int) -> Tuple[bool, bool]:
+def materialize_usage_report(
+    target_root: str,
+    enabled_count: int,
+    forbidden_paths: Optional[Iterable[str]] = None,
+    transaction: Any = None,
+) -> Tuple[bool, bool]:
     """Materialize or remove the cached usage report; returns (written, removed)."""
     rel = REPORT_CACHE_REL
     path = _safe_cache_path(target_root, rel)
+    check_write_target(target_root, rel, list(forbidden_paths or []))
     if enabled_count <= 0:
         if os.path.isfile(path) and not os.path.islink(path):
             try:
-                os.unlink(path)
+                if transaction is not None:
+                    transaction.delete(rel)
+                else:
+                    os.unlink(path)
                 return False, True
             except OSError as exc:
                 raise ConfigError("cannot remove cached MCP usage report %s: %s" % (sanitize_path(path), sanitize_text(exc)))
@@ -233,5 +297,5 @@ def materialize_usage_report(target_root: str, enabled_count: int) -> Tuple[bool
         raise ConfigError("cannot read MCP usage report template %s: %s" % (REPORT_TEMPLATE, sanitize_text(exc)))
     if not content:
         raise ConfigError("MCP usage report template %s is empty" % REPORT_TEMPLATE)
-    written = _write_if_changed(path, content, 0o644)
+    written = _write_cache_rel(target_root, rel, content, 0o644, forbidden_paths, transaction)
     return written, False

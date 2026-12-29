@@ -15,22 +15,12 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
+from tests._support import run_cli as _shared_run_cli  # noqa: E402
+
 
 class SecurityHardeningTest(unittest.TestCase):
     def run_cli(self, args, env_extra=None):
-        env = dict(os.environ)
-        env["PYTHONPATH"] = ROOT + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
-        for key in ("AGENTS_KIT_DEV", "AGENTS_KIT_BIN", "AGENTS_KIT_FORBID_DEV", "AGENTS_KIT_MCP_CATALOG"):
-            env.pop(key, None)
-        if env_extra:
-            env.update(env_extra)
-        return subprocess.run(
-            [sys.executable, "-m", "agents_kit"] + list(args),
-            cwd=ROOT,
-            env=env,
-            capture_output=True,
-            text=True,
-        )
+        return _shared_run_cli(args, env_extra=env_extra)
 
     def write_json(self, path, data):
         with open(path, "w", encoding="utf-8") as handle:
@@ -197,6 +187,94 @@ class SecurityHardeningTest(unittest.TestCase):
             self.assertFalse(data["ok"])
             self.assertNotIn("Traceback", proc.stderr)
 
+    def test_commit_manifest_failure_preserves_active_journal(self):
+        from agents_kit.transaction import ApplyTransaction
+
+        with tempfile.TemporaryDirectory() as tmp:
+            txn = ApplyTransaction(tmp)
+            txn.prepare(["file.txt"])
+            txn.write_bytes("file.txt", b"new\n")
+
+            def fail(_data):
+                raise OSError("disk full")
+
+            txn._write_manifest = fail
+            with self.assertRaises(OSError):
+                txn.commit()
+            manifest = os.path.join(tmp, ".cache", "agents-kit", "transaction", "journal.json")
+            self.assertTrue(os.path.isfile(manifest))
+            with open(manifest, encoding="utf-8") as handle:
+                self.assertEqual(json.load(handle)["state"], "active")
+            with open(os.path.join(tmp, "file.txt"), encoding="utf-8") as handle:
+                self.assertEqual(handle.read(), "new\n")
+            recovered = self.run_cli(["--repo", tmp, "recover", "--write", "--json"])
+            self.assertEqual(recovered.returncode, 0, recovered.stdout + recovered.stderr)
+            self.assertFalse(os.path.exists(os.path.join(tmp, "file.txt")))
+
+    def test_stamp_temp_write_does_not_follow_symlink(self):
+        from agents_kit.mcp.stamp import STAMP_REL, write_sync_stamp
+
+        if os.name == "nt":
+            self.skipTest("symlink assertion is POSIX-oriented")
+        with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as outside:
+            victim = os.path.join(outside, "victim.txt")
+            with open(victim, "w", encoding="utf-8") as handle:
+                handle.write("keep\n")
+            stamp_path = os.path.join(tmp, *STAMP_REL.split("/"))
+            os.makedirs(os.path.dirname(stamp_path), exist_ok=True)
+            try:
+                os.symlink(victim, stamp_path + ".tmp")
+            except (OSError, NotImplementedError):
+                self.skipTest("symlink creation unavailable")
+            written = write_sync_stamp(tmp, {"schema": 1, "ok": True})
+            self.assertTrue(written)
+            with open(victim, encoding="utf-8") as handle:
+                self.assertEqual(handle.read(), "keep\n")
+            self.assertTrue(os.path.isfile(stamp_path))
+
+    def test_memory_cache_temp_ignores_dangling_predictable_symlink(self):
+        import importlib.util
+
+        if os.name == "nt":
+            self.skipTest("symlink assertion is POSIX-oriented")
+        script = os.path.join(ROOT, "scripts", "agents", "memory-cache.py")
+        spec = importlib.util.spec_from_file_location("agentskit_memory_cache_test", script)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as outside:
+            os.makedirs(os.path.join(tmp, ".agents", "memorys"))
+            with open(os.path.join(tmp, ".agents", "memorys", "status.md"), "w", encoding="utf-8") as handle:
+                handle.write("# Status\n\nHello memory.\n")
+            cache_dir = os.path.join(tmp, ".cache", "agent-memory-test")
+            os.makedirs(cache_dir)
+            victim = os.path.join(outside, "victim.txt")
+            link = os.path.join(cache_dir, "memory.sqlite.tmp.%d" % os.getpid())
+            try:
+                os.symlink(victim, link)
+            except (OSError, NotImplementedError):
+                self.skipTest("symlink creation unavailable")
+            result = module._build_index(tmp, [".agents/memorys/**/*.md"], ".cache/agent-memory-test")
+            self.assertTrue(result["ok"])
+            self.assertFalse(os.path.exists(victim))
+            self.assertTrue(os.path.exists(os.path.join(cache_dir, "memory.sqlite")))
+
+    def test_canonical_agents_check_is_case_insensitive(self):
+        from agents_kit.guard import is_canonical_agents_path
+
+        for value in (".agents", ".Agents", ".AGENTS/agents/foo.md", "./.Agents/x"):
+            self.assertTrue(is_canonical_agents_path(value), value)
+        for value in (".agents-other/x", "docs/.agents/x", ".agent"):
+            self.assertFalse(is_canonical_agents_path(value), value)
+
+    def test_cache_stamp_respects_forbidden_paths(self):
+        from agents_kit.guard import GuardError
+        from agents_kit.mcp.stamp import STAMP_REL, write_sync_stamp
+
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(GuardError):
+                write_sync_stamp(tmp, {"schema": 1}, forbidden_paths=[".cache/agents-kit"])
+            self.assertFalse(os.path.exists(os.path.join(tmp, *STAMP_REL.split("/"))))
+
     def test_build_release_rejects_symlinked_package_file(self):
         import importlib.util
 
@@ -280,6 +358,116 @@ class SecurityHardeningTest(unittest.TestCase):
             self.assertIn("RULE_FILE_SYMLINK", codes)
             self.assertIn("SKILL_FILE_SYMLINK", codes)
             self.assertNotIn("OUTSIDE_RULE_MARKER", proc.stdout)
+
+    def test_transaction_delete_tree_rolls_back_and_commits(self):
+        from agents_kit.transaction import ApplyTransaction
+
+        with tempfile.TemporaryDirectory() as tmp:
+            rel = ".opencode/skills/demo"
+            root = os.path.join(tmp, *rel.split("/"))
+            os.makedirs(os.path.join(root, "nested", "empty"))
+            with open(os.path.join(root, "SKILL.md"), "w", encoding="utf-8") as handle:
+                handle.write("# Demo\n")
+            with open(os.path.join(root, "nested", "file.txt"), "w", encoding="utf-8") as handle:
+                handle.write("data\n")
+            txn = ApplyTransaction(tmp)
+            txn.delete_tree(rel)
+            self.assertFalse(os.path.exists(root))
+            self.assertEqual(txn.rollback(), [])
+            self.assertTrue(os.path.isfile(os.path.join(root, "SKILL.md")))
+            self.assertTrue(os.path.isfile(os.path.join(root, "nested", "file.txt")))
+            self.assertTrue(os.path.isdir(os.path.join(root, "nested", "empty")))
+            txn2 = ApplyTransaction(tmp)
+            txn2.delete_tree(rel)
+            txn2.commit()
+            self.assertFalse(os.path.exists(root))
+            self.assertFalse(os.path.exists(os.path.join(tmp, ".cache", "agents-kit", "transaction")))
+
+    def test_apply_desired_state_rolls_back_plan_prune_cache_and_callback(self):
+        from agents_kit.desired import DesiredState, apply_desired_state
+        from agents_kit.model import MemorySpec, PlannedFile, RenderPlan
+
+        with tempfile.TemporaryDirectory() as tmp:
+            gen = os.path.join(tmp, "gen.md")
+            with open(gen, "w", encoding="utf-8") as handle:
+                handle.write("old\n")
+            stale_root = os.path.join(tmp, "stale-dir")
+            os.makedirs(os.path.join(stale_root, "sub"))
+            with open(os.path.join(stale_root, "sub", "old.txt"), "w", encoding="utf-8") as handle:
+                handle.write("stale\n")
+            workspace = ".cache/agents-kit/memory/basic-memory"
+            notes = os.path.join(tmp, *workspace.split("/"), "notes")
+            os.makedirs(notes)
+            stale_note = os.path.join(notes, "old.md")
+            with open(stale_note, "w", encoding="utf-8") as handle:
+                handle.write("# Old\n")
+            state = DesiredState(
+                plan=RenderPlan(files=[PlannedFile("gen.md", "new\n", source="test")]),
+                stale_findings=[],
+                stale_entries=[("stale-dir", "dir")],
+                adapter_warnings=[],
+                memory_warnings=[],
+                mcp_warnings=[],
+            )
+            memory = MemorySpec(backend="basic-memory", workspace=workspace, configured=True)
+
+            def fail(_txn):
+                raise RuntimeError("injected callback failure")
+
+            with self.assertRaises(RuntimeError):
+                apply_desired_state(
+                    tmp,
+                    state,
+                    memory_spec=memory,
+                    forbidden_paths=[],
+                    dry_run=False,
+                    show_diff=False,
+                    prune=True,
+                    report_callback=fail,
+                )
+            with open(gen, encoding="utf-8") as handle:
+                self.assertEqual(handle.read(), "old\n")
+            self.assertTrue(os.path.isfile(os.path.join(stale_root, "sub", "old.txt")))
+            self.assertTrue(os.path.isfile(stale_note))
+            self.assertFalse(os.path.exists(os.path.join(tmp, ".cache", "agents-kit", "transaction")))
+
+    def test_apply_desired_state_blocks_forbidden_cache_prune_before_writes(self):
+        from agents_kit.desired import DesiredState, apply_desired_state
+        from agents_kit.guard import GuardError
+        from agents_kit.model import MemorySpec, PlannedFile, RenderPlan
+
+        with tempfile.TemporaryDirectory() as tmp:
+            gen = os.path.join(tmp, "gen.md")
+            with open(gen, "w", encoding="utf-8") as handle:
+                handle.write("old\n")
+            workspace = ".cache/agents-kit/memory/basic-memory"
+            notes = os.path.join(tmp, *workspace.split("/"), "notes")
+            os.makedirs(notes)
+            stale_rel = workspace + "/notes/old.md"
+            with open(os.path.join(tmp, *stale_rel.split("/")), "w", encoding="utf-8") as handle:
+                handle.write("# Old\n")
+            state = DesiredState(
+                plan=RenderPlan(files=[PlannedFile("gen.md", "new\n", source="test")]),
+                stale_findings=[],
+                stale_entries=[],
+                adapter_warnings=[],
+                memory_warnings=[],
+                mcp_warnings=[],
+            )
+            memory = MemorySpec(backend="basic-memory", workspace=workspace, configured=True)
+            with self.assertRaises(GuardError):
+                apply_desired_state(
+                    tmp,
+                    state,
+                    memory_spec=memory,
+                    forbidden_paths=[stale_rel],
+                    dry_run=False,
+                    show_diff=False,
+                    prune=False,
+                )
+            with open(gen, encoding="utf-8") as handle:
+                self.assertEqual(handle.read(), "old\n")
+            self.assertTrue(os.path.isfile(os.path.join(tmp, *stale_rel.split("/"))))
 
     def test_recover_rejects_symlinked_journal_ancestor_without_deleting_outside(self):
         if os.name == "nt":

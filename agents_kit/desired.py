@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass
-from typing import Any, Callable, Dict, List
+from typing import Any, Callable, Dict, List, Optional
 
 from .adapters.render import prune_stale_entries, stale_adapter_outputs, validate_stale_entries
 from .config import ConfigError
@@ -18,6 +18,7 @@ from .mcp import expected_generated_files
 from .memory import MemoryAssetError, memory_generated_files, prune_memory_cache
 from .model import Finding, PlannedFile, ProjectConfig, RenderPlan
 from .plan import apply_plan, plan_diff
+from .transaction import ApplyTransaction
 from .mcp.eligibility import router_warnings
 from .render_docs import RootMarkerError, render_root_docs
 
@@ -134,28 +135,76 @@ def apply_desired_state(
     dry_run: bool,
     show_diff: bool,
     prune: bool,
+    stamp_callback: Optional[Callable[[ApplyTransaction], Any]] = None,
+    report_callback: Optional[Callable[[ApplyTransaction], Any]] = None,
 ) -> Dict[str, Any]:
     """Emit diff/outputs for a built desired state using the shared write guardrails."""
     diff_text = plan_diff(target_root, state.plan) if show_diff else ""
     if prune and state.stale_entries:
         validate_stale_entries(target_root, state.stale_entries, forbidden_paths)
-    written = apply_plan(
+    planned_paths = [item.path for item in state.plan.files]
+    cache_candidates = prune_memory_cache(
         target_root,
-        state.plan,
+        memory_spec,
+        planned_paths,
+        dry_run=True,
         forbidden_paths=forbidden_paths,
-        dry_run=dry_run,
     )
-    pruned: List[str] = []
-    if prune and not dry_run:
-        pruned = prune_stale_entries(target_root, state.stale_entries, forbidden_paths)
-    cache_pruned = prune_memory_cache(
-        target_root, memory_spec, [item.path for item in state.plan.files], dry_run=bool(dry_run)
-    )
+    if dry_run:
+        written = apply_plan(
+            target_root,
+            state.plan,
+            forbidden_paths=forbidden_paths,
+            dry_run=True,
+        )
+        return {
+            "diff": diff_text,
+            "written": written,
+            "pruned": [],
+            "cache_pruned": [],
+            "cache_would_prune": cache_candidates,
+            "would_prune": [rel for rel, _ in state.stale_entries] if prune else [],
+        }
+    txn = ApplyTransaction(target_root)
+    try:
+        written = apply_plan(
+            target_root,
+            state.plan,
+            forbidden_paths=forbidden_paths,
+            dry_run=False,
+            transaction=txn,
+        )
+        pruned: List[str] = []
+        if prune and state.stale_entries:
+            pruned = prune_stale_entries(
+                target_root,
+                state.stale_entries,
+                forbidden_paths,
+                transaction=txn,
+            )
+        cache_pruned = prune_memory_cache(
+            target_root,
+            memory_spec,
+            planned_paths,
+            dry_run=False,
+            forbidden_paths=forbidden_paths,
+            transaction=txn,
+        )
+        if stamp_callback is not None:
+            stamp_callback(txn)
+        if report_callback is not None:
+            report_callback(txn)
+    except BaseException as exc:
+        errors = txn.rollback()
+        if errors:
+            raise OSError("sync apply failed: %s; rollback incomplete: %s" % (exc, "; ".join(errors)))
+        raise
+    txn.commit()
     return {
         "diff": diff_text,
         "written": written,
         "pruned": pruned,
-        "cache_pruned": [] if dry_run else cache_pruned,
-        "cache_would_prune": cache_pruned if dry_run else [],
-        "would_prune": [rel for rel, _ in state.stale_entries] if prune and dry_run else [],
+        "cache_pruned": cache_pruned,
+        "cache_would_prune": [],
+        "would_prune": [],
     }

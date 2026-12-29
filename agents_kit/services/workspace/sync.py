@@ -7,6 +7,7 @@ from typing import Any, Dict, Optional
 
 from ...config import ConfigError
 from ...desired import apply_desired_state, build_desired_state
+from ...guard import is_canonical_agents_path
 from ...i18n import Translator
 from ...mcp.sanitize import sanitize_path, sanitize_text
 from ...mcp.stamp import (
@@ -69,7 +70,7 @@ def workspace_sync(
 
     def _ensure_root_only(normalized: str) -> None:
         folded = normalized.casefold()
-        if folded == ".agents" or folded.startswith(".agents/"):
+        if is_canonical_agents_path(normalized):
             raise ConfigError("workspace sync must not write canonical .agents/ source: %s" % normalized)
         for member in model.members:
             if member.path == ".":
@@ -105,16 +106,8 @@ def workspace_sync(
         ensure_path=_ensure_root_only,
     )
     root_forbidden_paths = list(root_config.forbidden_paths)
-    applied = apply_desired_state(
-        root_abs,
-        state,
-        memory_spec=root_config.memory,
-        forbidden_paths=root_forbidden_paths,
-        dry_run=bool(dry_run),
-        show_diff=bool(show_diff),
-        prune=bool(prune),
-    )
-    if not dry_run:
+
+    def _write_stamp(txn):
         extra_sources = []
         workspace_manifest = os.path.join(root_abs, ".agents", "workspace.json")
         if os.path.isfile(workspace_manifest):
@@ -148,8 +141,32 @@ def workspace_sync(
             mcp_text,
             extra_sources=extra_sources,
         )
-        write_sync_stamp(root_abs, stamp)
-        materialize_usage_report(root_abs, enabled_count)
+        write_sync_stamp(
+            root_abs,
+            stamp,
+            forbidden_paths=root_forbidden_paths,
+            transaction=txn,
+        )
+
+    def _write_report(txn):
+        materialize_usage_report(
+            root_abs,
+            enabled_count,
+            forbidden_paths=root_forbidden_paths,
+            transaction=txn,
+        )
+
+    applied = apply_desired_state(
+        root_abs,
+        state,
+        memory_spec=root_config.memory,
+        forbidden_paths=root_forbidden_paths,
+        dry_run=bool(dry_run),
+        show_diff=bool(show_diff),
+        prune=bool(prune),
+        stamp_callback=None if dry_run else _write_stamp,
+        report_callback=None if dry_run else _write_report,
+    )
     warning_findings = [
         f.to_dict()
         for f in list(model.findings) + list(aggregate.findings) + list(mcp_findings)

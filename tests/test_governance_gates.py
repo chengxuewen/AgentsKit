@@ -10,22 +10,15 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = ROOT
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+
+from tests._support import run_cli as _shared_run_cli  # noqa: E402
 
 
 class GovernanceGateTest(unittest.TestCase):
     def run_cli(self, args, cwd=None):
-        env = dict(os.environ)
-        env["PYTHONPATH"] = SRC + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
-        env.pop("AGENTS_KIT_DEV", None)
-        env.pop("AGENTS_KIT_BIN", None)
-        env.pop("AGENTS_KIT_FORBID_DEV", None)
-        return subprocess.run(
-            [sys.executable, "-m", "agents_kit"] + list(args),
-            cwd=cwd or ROOT,
-            env=env,
-            capture_output=True,
-            text=True,
-        )
+        return _shared_run_cli(args, cwd=cwd)
 
     def init_project(self, tmp):
         proc = self.run_cli(["--repo", tmp, "init"])
@@ -285,6 +278,18 @@ class GovernanceGateTest(unittest.TestCase):
             self.assertEqual(proc.returncode, 1)
             data = self.read_json(proc)
             self.assertIn("RULE_LINK_BROKEN", [f["code"] for f in data["findings"]])
+
+    def test_rules_gate_ignores_code_links_and_accepts_titles(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.init_project(tmp)
+            self.write(tmp, ".agents/rules/common/target.md", "# Target\n")
+            self.write(
+                tmp,
+                ".agents/rules/common/doc.md",
+                "# Doc\n\nSee [target](target.md \"title\") and [space](target.md).\n\n```markdown\n[missing](not-real.md)\n```\n\nInline `[missing](not-real.md)` too.\n",
+            )
+            proc = self.run_cli(["--repo", tmp, "check", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
 
     def test_memory_gate_reports_dangling_symlink(self):
         with tempfile.TemporaryDirectory() as tmp:

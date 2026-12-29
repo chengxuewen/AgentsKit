@@ -10,6 +10,18 @@ from ..i18n import Translator
 from ..services.upgrade import ACTION_ORDER
 
 
+def configure_stdio() -> None:
+    """Keep human/JSON output from crashing on non-UTF-8 or narrow consoles."""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if not callable(reconfigure):
+            continue
+        try:
+            reconfigure(errors="replace")
+        except (AttributeError, OSError, ValueError):
+            pass
+
+
 def _print_json(data) -> None:
     sys.stdout.write(json.dumps(data, ensure_ascii=False, indent=2, sort_keys=True) + "\n")
 

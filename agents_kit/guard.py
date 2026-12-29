@@ -28,6 +28,11 @@ def is_forbidden(rel_path: str, forbidden: Iterable[str]) -> bool:
     return False
 
 
+def is_canonical_agents_path(rel_path: str) -> bool:
+    rel = _norm_rel(rel_path).casefold()
+    return rel == ".agents" or rel.startswith(".agents/")
+
+
 def has_symlink_component(root: str, rel_path: str) -> bool:
     """True if target path or any existing parent under root is a symlink."""
     rel = _norm_rel(rel_path)

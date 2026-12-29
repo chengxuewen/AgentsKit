@@ -16,29 +16,16 @@ import sys
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
 
-SCRUB_KEYS = (
-    "AGENTS_KIT_DEV",
-    "AGENTS_KIT_BIN",
-    "AGENTS_KIT_FORBID_DEV",
-    "AGENTS_KIT_MCP_E2E",
-    "AGENTS_KIT_MCP_HOST_E2E",
-    "AGENTS_KIT_MCP_HOST_CONFIG",
-    "AGENTS_KIT_MCP_OFFLINE",
-    "OPENCODE_DB",
-    "SERENA_HOME",
-    "APPDATA",
-    "LOCALAPPDATA",
-)
-SCRUB_PREFIXES = ("AGENTS_KIT_MCP_REPORT_", "AGENTS_KIT_MCP_HOST_E2E_", "XDG_", "CODEGRAPH_")
+from tests._support import SCRUB_KEYS, SCRUB_PREFIXES, scrub_env  # noqa: E402
+
 DEFAULT_MODULE_TIMEOUT = 300.0
 
 
 def _scrub_env(env):
-    for key in list(env.keys()):
-        if key in SCRUB_KEYS or any(key.startswith(prefix) for prefix in SCRUB_PREFIXES):
-            env.pop(key, None)
-    return env
+    return scrub_env(env)
 
 
 def _discover():

@@ -7,20 +7,62 @@ import re
 from typing import Any, Dict, List, Tuple
 
 
+def _split_key_value(text: str):
+    quote = ""
+    depth = 0
+    i = 0
+    while i < len(text):
+        ch = text[i]
+        if quote:
+            if quote == '"' and ch == "\\" and i + 1 < len(text):
+                i += 2
+                continue
+            if quote == "'" and ch == "'" and i + 1 < len(text) and text[i + 1] == "'":
+                i += 2
+                continue
+            if ch == quote:
+                quote = ""
+            i += 1
+            continue
+        if ch in ("'", '"'):
+            quote = ch
+        elif ch in "[{(":
+            depth += 1
+        elif ch in "]})":
+            depth = max(0, depth - 1)
+        elif ch == ":" and depth == 0:
+            return text[:i], text[i + 1:]
+        i += 1
+    return None
+
+
 def _split_flow(inner: str, separators=(",")) -> List[str]:
     parts: List[str] = []
     buf: List[str] = []
     quote = ""
     depth = 0
-    for ch in inner:
+    i = 0
+    while i < len(inner):
+        ch = inner[i]
         if quote:
+            if quote == '"' and ch == "\\" and i + 1 < len(inner):
+                buf.append(ch)
+                buf.append(inner[i + 1])
+                i += 2
+                continue
+            if quote == "'" and ch == "'" and i + 1 < len(inner) and inner[i + 1] == "'":
+                buf.append("''")
+                i += 2
+                continue
             buf.append(ch)
             if ch == quote:
                 quote = ""
+            i += 1
             continue
         if ch in ("'", '"'):
             quote = ch
             buf.append(ch)
+            i += 1
             continue
         if ch in "[{(":
             depth += 1
@@ -29,8 +71,10 @@ def _split_flow(inner: str, separators=(",")) -> List[str]:
         if ch in separators and depth == 0:
             parts.append("".join(buf).strip())
             buf = []
+            i += 1
             continue
         buf.append(ch)
+        i += 1
     tail = "".join(buf).strip()
     if tail or parts:
         parts.append(tail)
@@ -40,9 +84,20 @@ def _split_flow(inner: str, separators=(",")) -> List[str]:
 def _unquote(value: str) -> str:
     if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
         inner = value[1:-1]
-        if value[0] == '"':
-            inner = inner.replace('\\"', '"').replace("\\\\", "\\")
-        return inner
+        if value[0] == "'":
+            return inner.replace("''", "'")
+        escapes = {'"': '"', "\\": "\\", "/": "/", "n": "\n", "t": "\t", "r": "\r"}
+        out: List[str] = []
+        i = 0
+        while i < len(inner):
+            ch = inner[i]
+            if ch == "\\" and i + 1 < len(inner) and inner[i + 1] in escapes:
+                out.append(escapes[inner[i + 1]])
+                i += 2
+                continue
+            out.append(ch)
+            i += 1
+        return "".join(out)
     return value
 
 
@@ -61,11 +116,14 @@ def _parse_scalar(raw: str) -> Any:
             return {}
         result: Dict[str, Any] = {}
         for part in _split_flow(inner):
-            if ":" not in part:
+            pair = _split_key_value(part)
+            if pair is None:
                 continue
-            key, raw_value = part.split(":", 1)
+            key, raw_value = pair
             result[_unquote(key.strip())] = _parse_scalar(raw_value)
         return result
+    # Only plain true/false are booleans; YAML 1.1 words such as yes/no/on/off
+    # and numeric-looking strings stay strings to avoid ambiguous coercion.
     if value.lower() == "true":
         return True
     if value.lower() == "false":
@@ -83,14 +141,19 @@ def parse_frontmatter(text: str) -> Tuple[Any, str]:
     Supports scalars, inline/block lists, inline/block maps, quoted strings,
     and literal/folded block scalars (``|``/``>`` with optional chomping).
     """
+    if text.startswith("\ufeff"):
+        text = text[1:]
     if not text.startswith("---"):
         return None, text
     lines = text.splitlines()
     if not lines or lines[0].strip() != "---":
         return None, text
-    try:
-        end = lines.index("---", 1)
-    except ValueError:
+    end = None
+    for index in range(1, len(lines)):
+        if lines[index].strip() in ("---", "..."):
+            end = index
+            break
+    if end is None:
         return None, text
     meta_lines = lines[1:end]
     body = "\n".join(lines[end + 1:])
@@ -105,9 +168,10 @@ def parse_frontmatter(text: str) -> Tuple[Any, str]:
             i += 1
             continue
         indent = _indent_of(line)
-        if indent == 0 and ":" in line:
-            key, raw = line.split(":", 1)
-            key = key.strip()
+        pair = _split_key_value(line) if indent == 0 else None
+        if pair is not None:
+            raw_key, raw = pair
+            key = _unquote(raw_key.strip())
             value = raw.strip()
             current_key = None
             if value in (">", ">-", ">+", "|", "|-", "|+"):
@@ -148,11 +212,11 @@ def parse_frontmatter(text: str) -> Tuple[Any, str]:
                 if not isinstance(data.get(current_key), list):
                     data[current_key] = []
                 data[current_key].append(_parse_scalar(stripped[2:].strip()))
-            elif ":" in stripped:
+            elif _split_key_value(stripped) is not None:
                 if not isinstance(data.get(current_key), dict):
                     data[current_key] = {}
-                nested_key, nested_raw = stripped.split(":", 1)
-                data[current_key][_unquote(nested_key.strip())] = _parse_scalar(nested_raw)
+                nested_key_raw, nested_raw = _split_key_value(stripped)
+                data[current_key][_unquote(nested_key_raw.strip())] = _parse_scalar(nested_raw)
             else:
                 existing = data.get(current_key)
                 if isinstance(existing, str):

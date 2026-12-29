@@ -17,7 +17,7 @@ from collections import OrderedDict
 from typing import Any, Dict, List, Optional
 
 from . import resources
-from .guard import has_symlink_component
+from .guard import GuardError, has_symlink_component, is_forbidden
 from .model import MemorySpec, PlannedFile
 
 MEMORY_BACKENDS = ("basic-memory", "reme", "sqlite-fts5", "markdown", "none")
@@ -351,6 +351,8 @@ def prune_memory_cache(
     spec: Optional[MemorySpec],
     planned_rel_paths: List[str],
     dry_run: bool = False,
+    forbidden_paths: Optional[List[str]] = None,
+    transaction: Optional[object] = None,
 ) -> List[str]:
     """Remove stale Basic Memory mirror notes after sync (cache-only, no canonical writes)."""
     if spec is None or spec.backend != "basic-memory":
@@ -380,8 +382,14 @@ def prune_memory_cache(
         full = os.path.join(notes_abs, name)
         if os.path.islink(full) or not os.path.isfile(full):
             continue
-        removed.append(notes_rel + "/" + name)
+        rel = notes_rel + "/" + name
+        if forbidden_paths and is_forbidden(rel, forbidden_paths):
+            raise GuardError("path is forbidden by targets.forbidden_paths: %s" % rel)
+        removed.append(rel)
         if dry_run:
+            continue
+        if transaction is not None:
+            transaction.delete(rel)
             continue
         try:
             os.unlink(full)

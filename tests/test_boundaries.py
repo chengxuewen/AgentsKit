@@ -45,6 +45,14 @@ def _iter_imports(path: str, module: str):
             yield base, [alias.name for alias in node.names]
 
 
+def _iter_import_targets(path: str, module: str):
+    for base, names in _iter_imports(path, module):
+        if base:
+            yield base
+        for name in names or []:
+            yield ("%s.%s" % (base, name)) if base else name
+
+
 def _python_files(package: str):
     base = os.path.join(ROOT, *package.split("."))
     for dirpath, dirnames, filenames in os.walk(base):
@@ -82,11 +90,19 @@ class ImportBoundaryTest(unittest.TestCase):
         for layer, forbidden_prefixes in FORBIDDEN.items():
             for path in _python_files(layer):
                 module = _module_name(path)
-                for target, _names in _iter_imports(path, module):
+                for target in _iter_import_targets(path, module):
                     for prefix in forbidden_prefixes:
                         if target == prefix or target.startswith(prefix + "."):
                             violations.append("%s imports %s" % (module, target))
         self.assertEqual(violations, [], "import boundary violations:\n" + "\n".join(violations))
+
+    def test_parent_package_from_import_targets_are_expanded(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "sample.py")
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write("from .. import services\n")
+            targets = list(_iter_import_targets(path, "agents_kit.gates.sample"))
+            self.assertIn("agents_kit.services", targets)
 
     def test_workspace_uses_public_upgrade_api_only(self):
         private = []

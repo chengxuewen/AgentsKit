@@ -38,9 +38,23 @@ class RunTestsSelfTest(unittest.TestCase):
             "APPDATA": "/x",
             "LOCALAPPDATA": "/x",
             "AGENTS_KIT_DEV": "/x",
+            "AGENTS_KIT_LANG": "zh-CN",
+            "AGENTS_KIT_ASSETS": "/x",
+            "AGENTS_KIT_CACHE": "/x",
+            "AGENTS_KIT_MCP_CATALOG": "/x",
+            "AGENTS_KIT_PYTHON": "/x",
+            "GIT_DIR": "/x",
         }
         runner._scrub_env(env)
         self.assertEqual(env, {"KEEP": "1"})
+        for key in (
+            "AGENTS_KIT_LANG",
+            "AGENTS_KIT_ASSETS",
+            "AGENTS_KIT_CACHE",
+            "AGENTS_KIT_MCP_CATALOG",
+            "AGENTS_KIT_PYTHON",
+        ):
+            self.assertIn(key, runner.SCRUB_KEYS)
 
     def test_zero_test_module_fails(self):
         runner = _load_runner()

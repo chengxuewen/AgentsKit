@@ -50,6 +50,8 @@ Start with [../README.md](../README.md) for the landing page and quick start, or
 | [MCP usage assurance host e2e evidence](plans/2026-12-28-mcp-usage-assurance-host-e2e-evidence.json) | Accepted | Sanitized exit-0 host e2e sign-off evidence |
 | [MCP usage assurance rollout baseline](plans/2026-12-28-mcp-usage-assurance-rollout-baseline.json) | Recorded | Pre-rollout usage report evidence |
 | [Memory switch CLI plan](plans/2026-12-28-memory-switch-cli.md) | Planned (not implemented) | Adds interactive `memory switch` in a sibling plan; no `memory` subcommand tree exists yet |
+| [Expert panel remediation plan](plans/2026-12-29-expert-panel-remediation.md) | In progress (started 2026-12-29) | 9 owner adjudications ruled; batches for correctness/security, release/evidence, architecture/standards |
+| [Long-range task plan](plans/2026-12-29-long-range-plan.md) | Planned (adjudicated 2026-12-29) | Private-use 0.2 -> 0.3 -> 1.0 horizons; contract freeze, hooks, docs reconciliation and 1.0 readiness gates |
 
 ## Governance and style
 

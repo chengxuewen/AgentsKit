@@ -15,20 +15,28 @@ if SRC not in sys.path:
     sys.path.insert(0, SRC)
 
 from agents_kit import resources  # noqa: E402
+from tests._support import scrub_env  # noqa: E402
 
 
 def _clean_env(extra=None):
-    env = dict(os.environ)
-    for key in ("PYTHONPATH", "AGENTS_KIT_DEV", "AGENTS_KIT_BIN", "AGENTS_KIT_ASSETS", "AGENTS_KIT_MCP_CATALOG"):
-        env.pop(key, None)
-    env.pop("AGENTS_KIT_FORBID_DEV", None)
+    env = scrub_env(dict(os.environ))
+    env.pop("PYTHONPATH", None)
     if extra:
         env.update(extra)
     return env
 
 
 def _run(cmd, cwd, env=None, timeout=90):
-    return subprocess.run(cmd, cwd=cwd, env=env or _clean_env(), capture_output=True, text=True, timeout=timeout)
+    return subprocess.run(
+        cmd,
+        cwd=cwd,
+        env=env or _clean_env(),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=timeout,
+    )
 
 
 class PackagingTest(unittest.TestCase):

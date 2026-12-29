@@ -299,6 +299,12 @@ def _restore_journal_entry(repo_abs: str, journal_abs: str, entry: Dict[str, Any
     key = entry["path"]
     kind = entry["kind"]
     if kind == "directory":
+        target = _ensure_restore_parent(repo_abs, key)
+        if os.path.isdir(target) and not os.path.islink(target):
+            return
+        if os.path.lexists(target):
+            raise OSError("cannot restore directory over non-directory: %s" % key)
+        os.mkdir(target)
         return
     target = _validate_parent_chain(repo_abs, key)
     if kind == "missing":
@@ -739,6 +745,47 @@ class ApplyTransaction:
             os.unlink(target)
             _fsync_dir(os.path.dirname(target) or ".")
 
+    def delete_tree(self, rel_path: str) -> List[str]:
+        """Snapshot and remove a directory tree without following symlinks."""
+        key = self._key(rel_path)
+        target = self._target(key)
+        if os.path.islink(target) or not os.path.isdir(target):
+            raise GuardError("refusing to delete non-directory tree: %s" % key)
+        dirs: List[str] = [key]
+        files: List[str] = []
+
+        def _walk(directory: str, rel: str) -> None:
+            try:
+                entries = sorted(os.scandir(directory), key=lambda item: item.name)
+            except OSError as exc:
+                raise OSError("cannot read directory %s: %s" % (rel, exc))
+            for entry in entries:
+                child_rel = rel + "/" + entry.name
+                if entry.is_symlink():
+                    files.append(child_rel)
+                elif entry.is_dir(follow_symlinks=False):
+                    dirs.append(child_rel)
+                    _walk(entry.path, child_rel)
+                elif entry.is_file(follow_symlinks=False):
+                    files.append(child_rel)
+                else:
+                    raise GuardError("refusing to delete unsupported entry: %s" % child_rel)
+
+        _walk(target, key)
+        removed_files: List[str] = []
+        for child_rel in files:
+            self.delete(child_rel)
+            removed_files.append(child_rel)
+        for dir_rel in reversed(dirs):
+            full = self._target(dir_rel)
+            self.snapshot(dir_rel)
+            try:
+                os.rmdir(full)
+            except OSError as exc:
+                raise OSError("cannot remove directory %s: %s" % (dir_rel, exc))
+            _fsync_dir(os.path.dirname(full) or ".")
+        return removed_files
+
     def _restore(self, key: str, state: Dict[str, Any]) -> None:
         target = self._target(key)
         kind = state.get("kind")
@@ -779,6 +826,12 @@ class ApplyTransaction:
             _restore_file_atomic(target, content, mode)
             return
         if kind == "directory":
+            if os.path.isdir(target) and not os.path.islink(target):
+                return
+            self.ensure_parent(key)
+            if os.path.lexists(target):
+                raise OSError("cannot restore directory over non-directory: %s" % key)
+            os.mkdir(target)
             return
         raise OSError("unsupported snapshot state for %s" % key)
 
@@ -812,19 +865,20 @@ class ApplyTransaction:
         if not self._journal_active:
             self._reset()
             return
-        committed = False
+        data = self._journal_data()
+        data["state"] = "committed"
         try:
-            data = self._journal_data()
-            data["state"] = "committed"
             self._write_manifest(data)
-            committed = True
         except OSError:
-            committed = False
+            # Keep the active journal intact so recovery can restore the
+            # transaction; never report success or delete the journal.
+            raise
         try:
             _remove_journal_dir(self._journal_dir)
         except OSError:
-            if not committed:
-                raise
+            # The committed manifest is durable; a leftover journal can be
+            # cleaned by recover --write on the next explicit run.
+            pass
         self._reset()
 
     def _reset(self) -> None:

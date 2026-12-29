@@ -44,6 +44,38 @@ class FrontmatterTest(unittest.TestCase):
         self.assertEqual(meta["notes"], "line one\nline two")
         self.assertFalse(meta["read_only"])
 
+    def test_bom_closing_delimiters_and_quotings(self):
+        text = (
+            "\ufeff---\n"
+            "name: \"true\"\n"
+            "title: 'It''s'\n"
+            "description: \"Say \\\"hi\\\"\"\n"
+            "flag: true\n"
+            "word: yes\n"
+            "number: 007\n"
+            "paths: [\"a,b\", 'c, d']\n"
+            "meta: {\"a:b\": \"c:d\", k: v}\n"
+            "---   \n"
+            "Body\n"
+        )
+        meta, body = parse_frontmatter(text)
+        self.assertEqual(meta["name"], "true")
+        self.assertEqual(meta["title"], "It's")
+        self.assertEqual(meta["description"], 'Say "hi"')
+        self.assertIs(meta["flag"], True)
+        self.assertEqual(meta["word"], "yes")
+        self.assertEqual(meta["number"], "007")
+        self.assertEqual(meta["paths"], ["a,b", "c, d"])
+        self.assertEqual(meta["meta"], {"a:b": "c:d", "k": "v"})
+        self.assertEqual(body, "Body")
+
+        meta, body = parse_frontmatter("---\nname: x\n...\nBody\n")
+        self.assertEqual(meta, {"name": "x"})
+        self.assertEqual(body, "Body")
+        meta, body = parse_frontmatter("\ufeffNo frontmatter\n")
+        self.assertIsNone(meta)
+        self.assertEqual(body, "No frontmatter\n")
+
 
 if __name__ == "__main__":
     unittest.main()

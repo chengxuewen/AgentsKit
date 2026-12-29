@@ -17,22 +17,12 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 from agents_kit.memory import memory_mcp_entry, parse_memory_config  # noqa: E402
+from tests._support import run_cli as _shared_run_cli  # noqa: E402
 
 
 class MemoryIntegrationTest(unittest.TestCase):
     def run_cli(self, args):
-        env = dict(os.environ)
-        env["PYTHONPATH"] = ROOT + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
-        env.pop("AGENTS_KIT_DEV", None)
-        env.pop("AGENTS_KIT_BIN", None)
-        env.pop("AGENTS_KIT_FORBID_DEV", None)
-        return subprocess.run(
-            [sys.executable, "-m", "agents_kit"] + list(args),
-            cwd=ROOT,
-            env=env,
-            capture_output=True,
-            text=True,
-        )
+        return _shared_run_cli(args)
 
     def read_json(self, path):
         with open(path, encoding="utf-8") as handle:

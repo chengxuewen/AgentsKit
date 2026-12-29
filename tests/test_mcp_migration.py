@@ -14,23 +14,12 @@ if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
 
+from tests._support import run_cli as _shared_run_cli  # noqa: E402
+
+
 class CliMixin:
     def run_cli(self, args, env_extra=None):
-        import subprocess
-
-        env = dict(os.environ)
-        env["PYTHONPATH"] = ROOT + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
-        for key in ("AGENTS_KIT_DEV", "AGENTS_KIT_BIN", "AGENTS_KIT_FORBID_DEV"):
-            env.pop(key, None)
-        if env_extra:
-            env.update(env_extra)
-        return subprocess.run(
-            [sys.executable, "-m", "agents_kit"] + list(args),
-            cwd=ROOT,
-            env=env,
-            capture_output=True,
-            text=True,
-        )
+        return _shared_run_cli(args, env_extra=env_extra)
 
     def read_json(self, path):
         with open(path, encoding="utf-8") as handle:

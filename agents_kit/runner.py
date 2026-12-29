@@ -35,6 +35,8 @@ def _git_state(checkout: str):
             ["git", "-C", checkout, "rev-parse", "--short", "HEAD"],
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="surrogateescape",
             timeout=3,
         )
         if rev.returncode != 0:
@@ -43,6 +45,8 @@ def _git_state(checkout: str):
             ["git", "-C", checkout, "status", "--porcelain"],
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="surrogateescape",
             timeout=3,
         )
         dirty = bool(status.stdout.strip()) if status.returncode == 0 else None

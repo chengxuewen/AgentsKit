@@ -37,6 +37,7 @@ from ..services.sync import run_sync
 from ..transaction import recover_transaction
 
 from .emit import (
+    configure_stdio,
     _print_json,
     _write_diff,
     _human_server_line,
@@ -56,6 +57,7 @@ from .parser import build_parser
 
 
 def main(argv: Optional[List[str]] = None) -> int:
+    configure_stdio()
     raw_argv = list(sys.argv[1:] if argv is None else argv)
     pre_locale, pre_warning = resolve_locale(pre_scan_locale(raw_argv))
     tr = Translator(pre_locale)

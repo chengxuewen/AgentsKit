@@ -134,12 +134,31 @@ def run_packs_install(
                     existing_bytes = handle.read()
             except OSError as exc:
                 raise ConfigError("cannot read existing file %s: %s" % (dest_rel, exc))
+            prev = previous_pack_files.get(dest_rel) or {}
+            prev_same_pack = prev.get("pack") == info["pack"]
+            if prev.get("pack") and not prev_same_pack:
+                conflicts.append({
+                    "path": dest_rel,
+                    "source": info["source"],
+                    "reason": "target is managed by another pack (%s)" % prev.get("pack"),
+                })
+                continue
             if existing_bytes == info["content"]:
-                action = "skip"
+                expected_mode = info.get("mode")
+                try:
+                    mode_ok = (
+                        expected_mode is None
+                        or os.name == "nt"
+                        or (os.stat(target_abs).st_mode & 0o777) == (int(expected_mode) & 0o777)
+                    )
+                except OSError:
+                    mode_ok = True
+                if mode_ok:
+                    action = "skip"
+                else:
+                    action = "write"
             else:
                 current_hash = sha256_bytes(existing_bytes)
-                prev = previous_pack_files.get(dest_rel) or {}
-                prev_same_pack = prev.get("pack") == info["pack"]
                 if prev_same_pack and prev.get("overridden") is True and not force:
                     overrides.append(dest_rel)
                     if show_diff and prev.get("sha256") != info["sha256"]:
@@ -159,15 +178,6 @@ def run_packs_install(
                     and prev_same_pack
                     and not prev.get("overridden")
                 )
-                if prev.get("pack") and not prev_same_pack and (
-                    prev.get("sha256") == current_hash or prev.get("overridden")
-                ):
-                    conflicts.append({
-                        "path": dest_rel,
-                        "source": info["source"],
-                        "reason": "target is managed by another pack (%s)" % prev.get("pack"),
-                    })
-                    continue
                 if managed_unmodified or force:
                     action = "write"
                     if force and not managed_unmodified:

@@ -16,6 +16,11 @@ import time
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+
+from tests._support import run_cli as _shared_run_cli, scrub_env  # noqa: E402
+
 SCRIPT = os.path.join(ROOT, "scripts", "agents", "mcp-usage-report.py")
 TEMPLATE = os.path.join(ROOT, "templates", "mcp-usage-report.py.tmpl")
 PROVENANCE = os.path.join(ROOT, "tests", "fixtures", "opencode_schema_provenance.md")
@@ -40,27 +45,10 @@ def _ms(delta_seconds=0):
 
 class McpUsageReportTest(unittest.TestCase):
     def run_cli(self, args, env_extra=None):
-        env = dict(os.environ)
-        env["PYTHONPATH"] = ROOT + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
-        env.pop("AGENTS_KIT_DEV", None)
-        env.pop("AGENTS_KIT_BIN", None)
-        env.pop("AGENTS_KIT_FORBID_DEV", None)
-        for key in ("OPENCODE_DB", "XDG_DATA_HOME", "AGENTS_KIT_LANG"):
-            env.pop(key, None)
-        if env_extra:
-            env.update(env_extra)
-        return subprocess.run(
-            [sys.executable, "-m", "agents_kit"] + list(args),
-            cwd=ROOT,
-            env=env,
-            capture_output=True,
-            text=True,
-        )
+        return _shared_run_cli(args, env_extra=env_extra)
 
     def run_report(self, args, env_extra=None):
-        env = dict(os.environ)
-        for key in ("OPENCODE_DB", "XDG_DATA_HOME", "AGENTS_KIT_LANG"):
-            env.pop(key, None)
+        env = scrub_env(dict(os.environ))
         if env_extra:
             env.update(env_extra)
         return subprocess.run(

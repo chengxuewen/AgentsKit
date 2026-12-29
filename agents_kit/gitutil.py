@@ -18,8 +18,24 @@ def run_git(repo: str, args: List[str], timeout: int = 10):
         ["git", "-C", repo] + list(args),
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="surrogateescape",
         timeout=timeout,
     )
+
+
+def _parse_worktree_paths(output: str) -> List[str]:
+    """Parse worktree paths from porcelain -z output (legacy newline fallback)."""
+    paths: List[str] = []
+    if "\x00" in output:
+        for token in output.split("\x00"):
+            if token.startswith("worktree "):
+                paths.append(token[len("worktree "):])
+        return paths
+    for line in output.splitlines():
+        if line.startswith("worktree "):
+            paths.append(line[len("worktree "):])
+    return paths
 
 
 def is_git_repo(repo: str) -> bool:
@@ -39,16 +55,12 @@ def head_sha(repo: str) -> Optional[str]:
 
 def worktrees(repo: str) -> List[str]:
     try:
-        proc = run_git(repo, ["worktree", "list", "--porcelain"])
+        proc = run_git(repo, ["worktree", "list", "--porcelain", "-z"])
     except (OSError, subprocess.SubprocessError):
         return []
     if proc.returncode != 0:
         return []
-    paths: List[str] = []
-    for line in proc.stdout.splitlines():
-        if line.startswith("worktree "):
-            paths.append(line[len("worktree "):])
-    return paths
+    return _parse_worktree_paths(proc.stdout or "")
 
 
 @contextmanager
@@ -90,7 +102,7 @@ def worktree_project_roots(repo: str) -> List[str]:
         raise GitError("not a git repository: %s" % repo_abs)
     try:
         top_proc = run_git(repo_abs, ["rev-parse", "--show-toplevel"], timeout=15)
-        wt_proc = run_git(repo_abs, ["worktree", "list", "--porcelain"], timeout=15)
+        wt_proc = run_git(repo_abs, ["worktree", "list", "--porcelain", "-z"], timeout=15)
     except (OSError, subprocess.SubprocessError) as exc:
         raise GitError("cannot read git worktrees: %s" % exc)
     if top_proc.returncode != 0 or not top_proc.stdout.strip():
@@ -103,10 +115,7 @@ def worktree_project_roots(repo: str) -> List[str]:
     if rel == ".." or rel.startswith(".." + os.sep):
         raise GitError("repository is outside the git worktree: %s" % repo_abs)
     roots: List[str] = []
-    for line in wt_proc.stdout.splitlines():
-        if not line.startswith("worktree "):
-            continue
-        wt_path = line[len("worktree "):].strip()
+    for wt_path in _parse_worktree_paths(wt_proc.stdout or ""):
         if not wt_path:
             continue
         candidate = wt_path if rel == "." else os.path.join(wt_path, rel)

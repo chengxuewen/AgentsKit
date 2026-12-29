@@ -13,6 +13,11 @@ import tempfile
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+
+from tests._support import cli_env  # noqa: E402
+
 E2E = os.path.join(ROOT, "scripts", "verify-mcp-e2e.py")
 HOST = os.path.join(ROOT, "scripts", "verify-mcp-host-e2e.py")
 
@@ -233,16 +238,10 @@ sys.exit(0)
 
 class HelperContractTest(unittest.TestCase):
     def run_script(self, script, args, env_extra=None):
-        env = dict(os.environ)
-        env.pop("AGENTS_KIT_MCP_E2E", None)
-        env.pop("AGENTS_KIT_MCP_HOST_E2E", None)
-        env.pop("AGENTS_KIT_MCP_HOST_CONFIG", None)
-        if env_extra:
-            env.update(env_extra)
         return subprocess.run(
             [sys.executable, script] + list(args),
             cwd=ROOT,
-            env=env,
+            env=cli_env(env_extra=env_extra),
             capture_output=True,
             text=True,
         )

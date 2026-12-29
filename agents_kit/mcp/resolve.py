@@ -135,7 +135,7 @@ def probe_dependency(name: str, repo: str, raw: Optional[Dict[str, Any]] = None,
     if name == "provider":
         if explicit_command:
             return {"ok": True, "detail": "explicit command override"}
-        provider, detail, found = _provider()
+        provider, detail, found = find_provider_path(raw, base, repo)
         return {"ok": found, "detail": provider if found and provider else detail}
     path = shutil.which(name)
     return {"ok": bool(path), "detail": path or ("%s not found in PATH" % name)}

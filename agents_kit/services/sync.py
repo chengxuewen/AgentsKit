@@ -9,7 +9,7 @@ from ..adapters.render import expected_adapter_plan
 from ..config import ConfigError, find_targets_path, load_targets_from_path
 from ..desired import apply_desired_state, build_desired_state
 from ..gitutil import GitError, worktree_project_roots
-from ..guard import GuardError
+from ..guard import GuardError, is_canonical_agents_path
 from ..i18n import Translator
 from ..layout import resolve_path_context
 from ..mcp import (
@@ -115,7 +115,7 @@ def _run_sync_at(
     opencode_rel = mcp_ready["opencode_rel"]
     mcp_format = mcp_ready["mcp_format"]
     def _ensure_target(normalized: str) -> None:
-        if normalized == ".agents" or normalized.startswith(".agents/"):
+        if is_canonical_agents_path(normalized):
             raise GuardError("sync must not write canonical source: %s" % normalized)
 
     adapter_files, adapter_warnings = expected_adapter_plan(
@@ -142,16 +142,8 @@ def _run_sync_at(
         ensure_path=_ensure_target,
     )
     forbidden_paths = list(targets_cfg.forbidden_paths)
-    applied = apply_desired_state(
-        target_root_abs,
-        state,
-        memory_spec=targets_cfg.memory,
-        forbidden_paths=forbidden_paths,
-        dry_run=bool(dry_run),
-        show_diff=bool(show_diff),
-        prune=bool(prune),
-    )
-    if not dry_run:
+
+    def _write_stamp(txn):
         mcp_text = ""
         for item in state.plan.files:
             if item.path == ".mcp.json":
@@ -165,8 +157,32 @@ def _run_sync_at(
             mcp_config.launcher,
             mcp_text,
         )
-        write_sync_stamp(target_root_abs, stamp)
-        materialize_usage_report(target_root_abs, enabled_count)
+        write_sync_stamp(
+            target_root_abs,
+            stamp,
+            forbidden_paths=forbidden_paths,
+            transaction=txn,
+        )
+
+    def _write_report(txn):
+        materialize_usage_report(
+            target_root_abs,
+            enabled_count,
+            forbidden_paths=forbidden_paths,
+            transaction=txn,
+        )
+
+    applied = apply_desired_state(
+        target_root_abs,
+        state,
+        memory_spec=targets_cfg.memory,
+        forbidden_paths=forbidden_paths,
+        dry_run=bool(dry_run),
+        show_diff=bool(show_diff),
+        prune=bool(prune),
+        stamp_callback=None if dry_run else _write_stamp,
+        report_callback=None if dry_run else _write_report,
+    )
     return {
         "repo": repo_abs,
         "target_root": target_root_abs,

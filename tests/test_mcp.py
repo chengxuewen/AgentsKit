@@ -20,24 +20,12 @@ from agents_kit.mcp import (  # noqa: E402
     resolve_servers,
 )
 from agents_kit.layout import resolve_path_context  # noqa: E402
+from tests._support import cli_env, run_cli as _shared_run_cli, scrub_env  # noqa: E402
 
 
 class CliMixin:
     def run_cli(self, args, env_extra=None, cwd=None):
-        env = dict(os.environ)
-        env["PYTHONPATH"] = ROOT + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
-        env.pop("AGENTS_KIT_DEV", None)
-        env.pop("AGENTS_KIT_BIN", None)
-        env.pop("AGENTS_KIT_FORBID_DEV", None)
-        if env_extra:
-            env.update(env_extra)
-        return subprocess.run(
-            [sys.executable, "-m", "agents_kit"] + list(args),
-            cwd=cwd or ROOT,
-            env=env,
-            capture_output=True,
-            text=True,
-        )
+        return _shared_run_cli(args, env_extra=env_extra, cwd=cwd)
 
     def init_repo(self, tmp, extra=None):
         args = ["--repo", tmp, "init"]
@@ -70,10 +58,7 @@ class CliMixin:
             cmd = ["cmd", "/c", launcher] + list(args)
         else:
             cmd = [launcher] + list(args)
-        env = dict(os.environ)
-        env.pop("AGENTS_KIT_MCP_OFFLINE", None)
-        if env_extra:
-            env.update(env_extra)
+        env = cli_env(env_extra=env_extra)
         return subprocess.run(cmd, capture_output=True, text=True, env=env)
 
 
@@ -195,6 +180,29 @@ class CatalogAndConfigTest(unittest.TestCase):
             self.assertTrue(migrated["servers"]["legacy-custom"]["enabled"])
             self.assertFalse(migrated["servers"]["local-serena"]["enabled"])
             self.assertFalse(migrated["servers"]["local-mcap"]["enabled"])
+
+    def test_probe_provider_and_schema1_validation(self):
+        from agents_kit.mcp.resolve import probe_dependency
+
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, "scripts", "agents"))
+            provider = os.path.join(tmp, "scripts", "agents", "mcp-mcap.py")
+            with open(provider, "w", encoding="utf-8") as handle:
+                handle.write("# provider\n")
+            probed = probe_dependency(
+                "provider",
+                tmp,
+                {},
+                {"provider_paths": ["scripts/agents/mcp-mcap.py"]},
+            )
+            self.assertTrue(probed["ok"], probed)
+            for bad in (
+                {"mcpServers": {"bad": {"command": "x", "args": "abc"}}},
+                {"mcpServers": {"bad": {"command": "x", "env": {"A": 1}}}},
+                {"mcpServers": {"bad": {"url": "   "}}},
+            ):
+                with self.assertRaises(ConfigError):
+                    migrate_schema1_to_schema2(bad)
 
     def test_invalid_mcp_config_raises(self):
         with tempfile.TemporaryDirectory() as tmp:

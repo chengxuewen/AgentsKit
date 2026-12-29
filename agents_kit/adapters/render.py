@@ -195,6 +195,21 @@ def stale_adapter_outputs(
     return findings, sorted(stale)
 
 
+def _validate_tree_entry(root: str, rel: str, full: str, forbidden: List[str]) -> None:
+    if os.path.islink(full):
+        check_link_target(root, rel, forbidden)
+        return
+    check_write_target(root, rel, forbidden)
+    if not os.path.isdir(full):
+        return
+    try:
+        entries = sorted(os.scandir(full), key=lambda item: item.name)
+    except OSError:
+        return
+    for entry in entries:
+        _validate_tree_entry(root, rel + "/" + entry.name, entry.path, forbidden)
+
+
 def validate_stale_entries(
     target_root: str,
     stale: List[Tuple[str, str]],
@@ -206,13 +221,16 @@ def validate_stale_entries(
         if kind == "symlink":
             check_link_target(target_root, rel, forbidden)
         else:
-            check_write_target(target_root, rel, forbidden)
+            target = check_write_target(target_root, rel, forbidden)
+            if kind == "dir" and os.path.isdir(target) and not os.path.islink(target):
+                _validate_tree_entry(target_root, rel, target, forbidden)
 
 
 def prune_stale_entries(
     target_root: str,
     stale: List[Tuple[str, str]],
     forbidden_paths: Optional[List[str]] = None,
+    transaction: Optional[object] = None,
 ) -> List[str]:
     validate_stale_entries(target_root, stale, forbidden_paths)
     pruned: List[str] = []
@@ -223,14 +241,23 @@ def prune_stale_entries(
             continue
         if kind == "symlink":
             if os.path.islink(full):
-                os.unlink(full)
+                if transaction is not None:
+                    transaction.delete(rel)
+                else:
+                    os.unlink(full)
                 pruned.append(rel)
         elif kind == "dir":
             if os.path.isdir(full) and not os.path.islink(full):
-                shutil.rmtree(full)
+                if transaction is not None:
+                    transaction.delete_tree(rel)
+                else:
+                    shutil.rmtree(full)
                 pruned.append(rel)
         else:
             if os.path.isfile(full) or os.path.islink(full):
-                os.unlink(full)
+                if transaction is not None:
+                    transaction.delete(rel)
+                else:
+                    os.unlink(full)
                 pruned.append(rel)
     return sorted(pruned)

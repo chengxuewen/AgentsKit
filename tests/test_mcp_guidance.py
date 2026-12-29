@@ -21,22 +21,12 @@ from agents_kit.render_docs import (  # noqa: E402
 )
 
 
+from tests._support import run_cli as _shared_run_cli  # noqa: E402
+
+
 class McpGuidanceTest(unittest.TestCase):
     def run_cli(self, args, env_extra=None):
-        env = dict(os.environ)
-        env["PYTHONPATH"] = ROOT + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
-        env.pop("AGENTS_KIT_DEV", None)
-        env.pop("AGENTS_KIT_BIN", None)
-        env.pop("AGENTS_KIT_FORBID_DEV", None)
-        if env_extra:
-            env.update(env_extra)
-        return subprocess.run(
-            [sys.executable, "-m", "agents_kit"] + list(args),
-            cwd=ROOT,
-            env=env,
-            capture_output=True,
-            text=True,
-        )
+        return _shared_run_cli(args, env_extra=env_extra)
 
     def read(self, path):
         with open(path, encoding="utf-8") as handle:

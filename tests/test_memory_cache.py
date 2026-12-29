@@ -12,17 +12,20 @@ import tempfile
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+
+from tests._support import cli_env  # noqa: E402
+
 SIDECAR = os.path.join(ROOT, "scripts", "agents", "memory-cache.py")
 
 
 class MemoryCacheSidecarTest(unittest.TestCase):
     def run_sidecar(self, root, *args):
-        env = dict(os.environ)
-        env.pop("AGENTS_KIT_MEMORY_CACHE", None)
         return subprocess.run(
             [sys.executable, SIDECAR, "--root", root] + list(args),
             cwd=ROOT,
-            env=env,
+            env=cli_env(),
             capture_output=True,
             text=True,
         )

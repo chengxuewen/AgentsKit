@@ -13,27 +13,15 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = ROOT
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+
+from tests._support import run_cli as _shared_run_cli  # noqa: E402
 
 
 class UpgradePlanTest(unittest.TestCase):
     def run_cli(self, args, env_extra=None):
-        env = dict(os.environ)
-        env["PYTHONPATH"] = SRC + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
-        env.pop("AGENTS_KIT_DEV", None)
-        env.pop("AGENTS_KIT_BIN", None)
-        env.pop("AGENTS_KIT_FORBID_DEV", None)
-        for key in list(env.keys()):
-            if key.startswith("GIT_"):
-                env.pop(key, None)
-        if env_extra:
-            env.update(env_extra)
-        return subprocess.run(
-            [sys.executable, "-m", "agents_kit"] + list(args),
-            cwd=ROOT,
-            env=env,
-            capture_output=True,
-            text=True,
-        )
+        return _shared_run_cli(args, env_extra=env_extra)
 
     def read_json(self, path):
         with open(path, encoding="utf-8") as handle:
@@ -676,6 +664,52 @@ class UpgradePlanTest(unittest.TestCase):
                 for name in names:
                     self.assertNotIn(".agents-kit-", name)
                     self.assertFalse(name.endswith(".tmp"))
+
+    def test_upgrade_repairs_mode_only_drift(self):
+        if os.name == "nt":
+            self.skipTest("POSIX mode semantics")
+        with tempfile.TemporaryDirectory() as tmp:
+            lock_path, _targets_path = self.setup_project(tmp)
+            pack_rel = ".agents/rules/common/security.md"
+            pack_path = os.path.join(tmp, *pack_rel.split("/"))
+            os.chmod(pack_path, 0o600)
+            proc = self.run_cli(["--repo", tmp, "upgrade", "--dry-run", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            data = json.loads(proc.stdout)
+            self.assertTrue(data["ok"])
+            action = [item for item in data["actions"] if item["path"] == pack_rel][0]
+            self.assertEqual(action["action"], "update")
+            self.assertIn("mode", action["reason"])
+            self.assertEqual(action["local_mode"], 0o600)
+            self.assertEqual(action["new_mode"], 0o644)
+            proc = self.run_cli(["--repo", tmp, "upgrade", "--to", "0.1.0", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            data = json.loads(proc.stdout)
+            self.assertIn(pack_rel, data["written"])
+            self.assertEqual(os.stat(pack_path).st_mode & 0o777, 0o644)
+
+            lock = self.read_json(lock_path)
+            template_rel = next(
+                rel for rel in sorted(lock.get("files") or {}) if rel.endswith("mcp-launch.sh")
+            )
+            template_path = os.path.join(tmp, *template_rel.split("/"))
+            self.assertEqual(os.stat(template_path).st_mode & 0o777, 0o755)
+            with open(template_path, "rb") as handle:
+                before = handle.read()
+            os.chmod(template_path, 0o600)
+            proc = self.run_cli(["--repo", tmp, "upgrade", "--dry-run", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            data = json.loads(proc.stdout)
+            action = [item for item in data["actions"] if item["path"] == template_rel][0]
+            self.assertEqual(action["action"], "update")
+            self.assertEqual(action["source"], "template")
+            self.assertIn("mode", action["reason"])
+            proc = self.run_cli(["--repo", tmp, "upgrade", "--to", "0.1.0", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertIn(template_rel, json.loads(proc.stdout)["written"])
+            self.assertEqual(os.stat(template_path).st_mode & 0o777, 0o755)
+            with open(template_path, "rb") as handle:
+                self.assertEqual(handle.read(), before)
 
     def test_apply_dev_mode_flags_and_forbidden_path_guard(self):
         with tempfile.TemporaryDirectory() as tmp:

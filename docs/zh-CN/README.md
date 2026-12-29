@@ -50,6 +50,8 @@
 | [MCP 使用保障 host e2e 证据](../plans/2026-12-28-mcp-usage-assurance-host-e2e-evidence.json) | Accepted | 脱敏的 exit-0 host e2e 签核证据 |
 | [MCP 使用保障 rollout 基线](../plans/2026-12-28-mcp-usage-assurance-rollout-baseline.json) | 已记录 | 上线前 usage report 证据 |
 | [Memory switch CLI 计划](plans/2026-12-28-memory-switch-cli.md) | 计划中（未实现） | 兄弟计划中的交互式 `memory switch`；当前尚无 `memory` 子命令树 |
+| [专家团审查修复计划](plans/2026-12-29-expert-panel-remediation.md) | 进行中（2026-12-29 已开工） | 9 项 owner 裁决已完成；覆盖正确性/安全、发布/证据、架构/标准批次 |
+| [长程任务计划](plans/2026-12-29-long-range-plan.md) | 计划中（2026-12-29 已裁决） | 私人使用 0.2 -> 0.3 -> 1.0 地平线；契约冻结、hooks 分层、文档对齐与 1.0 就绪门槛 |
 
 ## 治理与风格
 

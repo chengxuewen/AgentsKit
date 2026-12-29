@@ -7,17 +7,20 @@ import tempfile
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+
+from tests._support import cli_env  # noqa: E402
+
 SCRIPT = os.path.join(ROOT, "scripts", "release_notes.py")
 
 
 class ReleaseNotesTest(unittest.TestCase):
     def _run(self, args):
-        env = dict(os.environ)
-        env["PYTHONPATH"] = ROOT + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
         return subprocess.run(
             [sys.executable, SCRIPT] + list(args),
             cwd=ROOT,
-            env=env,
+            env=cli_env(),
             capture_output=True,
             text=True,
         )

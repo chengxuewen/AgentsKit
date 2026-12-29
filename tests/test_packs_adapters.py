@@ -13,24 +13,15 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = ROOT
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+
+from tests._support import run_cli as _shared_run_cli  # noqa: E402
 
 
 class PacksAndAdaptersTest(unittest.TestCase):
     def run_cli(self, args, env_extra=None, cwd=None):
-        env = dict(os.environ)
-        env["PYTHONPATH"] = SRC + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
-        env.pop("AGENTS_KIT_DEV", None)
-        env.pop("AGENTS_KIT_BIN", None)
-        env.pop("AGENTS_KIT_FORBID_DEV", None)
-        if env_extra:
-            env.update(env_extra)
-        return subprocess.run(
-            [sys.executable, "-m", "agents_kit"] + list(args),
-            cwd=cwd or ROOT,
-            env=env,
-            capture_output=True,
-            text=True,
-        )
+        return _shared_run_cli(args, env_extra=env_extra, cwd=cwd)
 
     def init(self, tmp, hosts=None):
         args = ["--repo", tmp, "init"]
@@ -661,6 +652,21 @@ class PacksAndAdaptersTest(unittest.TestCase):
             self.assertEqual(proc.returncode, 2)
             self.assertIn("symlink", proc.stderr)
             self.assertFalse(os.path.exists(os.path.join(tmp, ".codebuddy", "skills", "demo-skill", "reference.md")))
+
+    def test_packs_install_repairs_mode_only_drift(self):
+        if os.name == "nt":
+            self.skipTest("POSIX mode semantics")
+        with tempfile.TemporaryDirectory() as tmp:
+            self.init(tmp)
+            proc = self.run_cli(["--repo", tmp, "packs", "install", "rules/common"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            rel = ".agents/rules/common/security.md"
+            path = os.path.join(tmp, *rel.split("/"))
+            os.chmod(path, 0o600)
+            proc = self.run_cli(["--repo", tmp, "packs", "install", "rules/common"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertEqual(os.stat(path).st_mode & 0o777, 0o644)
+            self.assertIn("wrote %s" % rel, proc.stdout)
 
     def test_packs_force_nonforceable_conflict_and_pack_ledger_drift(self):
         with tempfile.TemporaryDirectory() as tmp:

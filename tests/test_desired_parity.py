@@ -10,24 +10,15 @@ import tempfile
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+
+from tests._support import run_cli as _shared_run_cli  # noqa: E402
 
 
 class DesiredStateParityTest(unittest.TestCase):
     def _run(self, args, cwd=None):
-        env = dict(os.environ)
-        env["PYTHONPATH"] = ROOT + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
-        for key in ("AGENTS_KIT_DEV", "AGENTS_KIT_BIN", "AGENTS_KIT_FORBID_DEV"):
-            env.pop(key, None)
-        for key in list(env.keys()):
-            if key.startswith("GIT_"):
-                env.pop(key, None)
-        return subprocess.run(
-            [sys.executable, "-m", "agents_kit"] + list(args),
-            cwd=cwd or ROOT,
-            env=env,
-            capture_output=True,
-            text=True,
-        )
+        return _shared_run_cli(args, cwd=cwd)
 
     @staticmethod
     def _generated_files(repo):

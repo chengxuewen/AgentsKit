@@ -70,6 +70,8 @@ def normalize_imported_server(name: str, item: Any) -> Dict[str, Any]:
 
 
 def mcp_entry_from_schema1(item: Dict[str, Any]) -> Dict[str, Any]:
+    if not isinstance(item, dict):
+        raise ConfigError("legacy MCP server entry must be an object")
     converted: Dict[str, Any] = OrderedDict()
     converted["enabled"] = bool(item.get("enabled", True))
     if "type" in item and item.get("type"):
@@ -77,13 +79,24 @@ def mcp_entry_from_schema1(item: Dict[str, Any]) -> Dict[str, Any]:
     if "command" in item:
         converted["command"] = item.get("command")
     if "args" in item:
-        converted["args"] = list(item.get("args") or [])
-    if "env" in item:
-        converted["env"] = dict(item.get("env") or {})
-    if "environment" in item and "env" not in item:
-        converted["env"] = dict(item.get("environment") or {})
+        args_raw = item.get("args")
+        if args_raw is None:
+            args_raw = []
+        if not isinstance(args_raw, list) or not all(isinstance(value, str) for value in args_raw):
+            raise ConfigError("legacy MCP server args must be a list of strings")
+        converted["args"] = list(args_raw)
+    env_raw = item.get("env") if "env" in item else item.get("environment")
+    if env_raw is not None:
+        if not isinstance(env_raw, dict) or not all(
+            isinstance(key, str) and isinstance(value, str) for key, value in env_raw.items()
+        ):
+            raise ConfigError("legacy MCP server env must map strings to strings")
+        converted["env"] = dict(env_raw)
     if "url" in item:
-        converted["url"] = item.get("url")
+        url_raw = item.get("url")
+        if url_raw is not None and (not isinstance(url_raw, str) or not url_raw.strip()):
+            raise ConfigError("legacy MCP server url must be a non-empty string")
+        converted["url"] = url_raw
     for key, value in item.items():
         if key not in ("enabled", "type", "command", "args", "env", "environment", "url"):
             converted[key] = copy.deepcopy(value)
@@ -103,7 +116,9 @@ def migrate_schema1_to_schema2(data: Dict[str, Any], catalog: Optional[Dict[str,
     for name, item in raw_servers.items():
         if not isinstance(item, dict):
             raise ConfigError("legacy MCP server %r must be an object" % (name,))
-        servers[str(name)] = mcp_entry_from_schema1(item)
+        entry = mcp_entry_from_schema1(item)
+        _validate_server_entry(str(name), entry)
+        servers[str(name)] = entry
     if catalog:
         for name in (catalog.get("servers") or {}):
             if name not in servers:
