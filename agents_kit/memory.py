@@ -40,6 +40,31 @@ MIRROR_SECRET_PATTERNS = (
     re.compile(r"(?i)(?:api[_-]?key|secret|token|password)\s*[:=]\s*['\"]?[A-Za-z0-9_\-]{16,}"),
 )
 SERVER_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+BASIC_MEMORY_VERSION = "1.1.0"
+BASIC_MEMORY_READ_ONLY_TOOLS = (
+    "bm_search",
+    "bm_read",
+    "bm_list",
+    "bm_find",
+    "bm_context",
+    "bm_recent",
+    "bm_man",
+    "bm_project_list",
+    "bm_schema_validate",
+    "bm_schema_infer",
+    "bm_schema_diff",
+)
+SUPPORTED_MEMORY_TOOLS = {BASIC_MEMORY_VERSION: BASIC_MEMORY_READ_ONLY_TOOLS}
+QUIET_BASIC_MEMORY_ENV = (
+    ("BASIC_MEMORY_READ_ONLY", "true"),
+    ("BASIC_MEMORY_INDEX_CHANGES", "false"),
+    ("BASIC_MEMORY_AUTO_UPDATE", "false"),
+    ("BASIC_MEMORY_NO_PROMOS", "1"),
+    ("BASIC_MEMORY_CLOUD_PROMO_OPT_OUT", "true"),
+    ("BASIC_MEMORY_FORCE_LOCAL", "true"),
+    ("BASIC_MEMORY_EXPLICIT_ROUTING", "true"),
+    ("FASTMCP_CHECK_FOR_UPDATES", "off"),
+)
 
 
 class MemoryAssetError(RuntimeError):
@@ -251,9 +276,8 @@ def memory_mcp_entry(spec: Optional[MemorySpec]) -> Optional[Dict[str, Any]]:
                             ("BASIC_MEMORY_HOME", workspace + "/notes"),
                             ("BASIC_MEMORY_DEFAULT_PROJECT", "main"),
                             ("BASIC_MEMORY_MCP_PROJECT", "main"),
-                            ("BASIC_MEMORY_READ_ONLY", "true"),
-                            ("FASTMCP_CHECK_FOR_UPDATES", "off"),
                         ]
+                        + list(QUIET_BASIC_MEMORY_ENV)
                     ),
                 ),
             ]
@@ -293,6 +317,76 @@ def memory_mcp_entry(spec: Optional[MemorySpec]) -> Optional[Dict[str, Any]]:
     return None
 
 
+def memory_descriptor(spec: Optional[MemorySpec]) -> Dict[str, Any]:
+    """Return pure backend/resolver metadata for descriptors, gates, and probes.
+
+    No process, cache, database, or network access is performed. Unsupported
+    backend/version combinations fail closed via ``supported: false``.
+    """
+    if spec is None:
+        spec = MemorySpec()
+    backend = spec.backend or "none"
+    mcp_enabled = bool(spec.mcp_enabled)
+    tier = "supported"
+    reason = ""
+    if backend == "basic-memory":
+        tier = "supported"
+        refresh_command = "pixi run --manifest-path .agents/pixi.toml -e default memory-index"
+        index_task = "memory-index"
+        server_name = spec.mcp_server or default_mcp_server("basic-memory")
+        registry_alias = default_mcp_server("basic-memory")
+        version = BASIC_MEMORY_VERSION
+    elif backend in ("markdown", "none"):
+        refresh_command = ""
+        index_task = ""
+        server_name = ""
+        registry_alias = ""
+        version = ""
+    elif backend in ("reme", "sqlite-fts5"):
+        tier = "unsupported"
+        reason = "backend is outside the current PolyOrch basic-memory workflow (separate ruling required)"
+        refresh_command = ""
+        index_task = ""
+        server_name = spec.mcp_server or default_mcp_server(backend)
+        registry_alias = default_mcp_server(backend)
+        version = ""
+    else:
+        tier = "unsupported"
+        reason = "unknown memory backend"
+        refresh_command = ""
+        index_task = ""
+        server_name = ""
+        registry_alias = ""
+        version = ""
+    tools = list(SUPPORTED_MEMORY_TOOLS.get(version, ())) if backend == "basic-memory" else []
+    return {
+        "backends": {
+            "basic-memory": {
+                "version": BASIC_MEMORY_VERSION,
+                "read_only_tools": list(BASIC_MEMORY_READ_ONLY_TOOLS),
+            }
+        },
+        "backend": backend,
+        "configured": bool(spec.configured),
+        "mcp_enabled": mcp_enabled,
+        "server_name": server_name,
+        "registry_alias": registry_alias,
+        "supported": tier == "supported",
+        "tier": tier,
+        "reason": reason,
+        "version": version,
+        "read_only_tools": tools,
+        "refresh_command": refresh_command,
+        "index_task": index_task,
+    }
+
+
+def memory_descriptor_json(spec: Optional[MemorySpec]) -> str:
+    import json
+
+    return json.dumps(memory_descriptor(spec), sort_keys=True, indent=2)
+
+
 def _mirror_file_problem(content: bytes) -> Optional[str]:
     if len(content) > MAX_MIRROR_BYTES:
         return "oversized"
@@ -306,6 +400,30 @@ def _mirror_file_problem(content: bytes) -> Optional[str]:
         if pattern.search(text):
             return "secret-like"
     return None
+
+
+def _iter_memory_markdown(root: str) -> List[str]:
+    """Return sorted relative POSIX paths of .md files, never following symlinks."""
+    out: List[str] = []
+    if not os.path.isdir(root) or os.path.islink(root):
+        return out
+
+    def walk(current: str, prefix: str) -> None:
+        try:
+            entries = sorted(os.scandir(current), key=lambda item: item.name)
+        except OSError:
+            return
+        for entry in entries:
+            if entry.is_symlink():
+                continue
+            rel = entry.name if not prefix else prefix + "/" + entry.name
+            if entry.is_dir(follow_symlinks=False):
+                walk(entry.path, rel)
+            elif entry.is_file(follow_symlinks=False) and entry.name.endswith(".md"):
+                out.append(rel)
+
+    walk(root, "")
+    return out
 
 
 def memory_generated_files(
@@ -323,17 +441,13 @@ def memory_generated_files(
         memory_dir = os.path.join(source_dir, "memorys")
         if not os.path.isdir(memory_dir) or os.path.islink(memory_dir):
             return files
-        try:
-            mirror_names = sorted(os.listdir(memory_dir))
-        except OSError:
-            return files
-        for name in mirror_names:
-            if not name.endswith(".md"):
-                continue
-            source = os.path.join(memory_dir, name)
-            if os.path.islink(source) or not os.path.isfile(source):
+        for rel_source in _iter_memory_markdown(memory_dir):
+            source = os.path.join(memory_dir, *rel_source.split("/"))
+            if has_symlink_component(memory_dir, rel_source):
                 continue
             try:
+                if os.path.islink(source) or not os.path.isfile(source):
+                    continue
                 with open(source, "rb") as handle:
                     content = handle.read()
             except OSError:
@@ -345,12 +459,12 @@ def memory_generated_files(
                         {
                             "code": "MEMORY_MIRROR_SKIPPED",
                             "severity": "warning",
-                            "path": ".agents/memorys/" + name,
+                            "path": ".agents/memorys/" + rel_source,
                             "message": "skipped Basic Memory mirror file (%s)" % problem,
                         }
                     )
                 continue
-            rel = workspace.rstrip("/") + "/notes/" + name
+            rel = workspace.rstrip("/") + "/notes/" + rel_source
             files.append(PlannedFile(rel, content, source="memory", mode=0o644))
     elif spec.backend == "sqlite-fts5":
         try:
@@ -385,22 +499,20 @@ def prune_memory_cache(
     if not os.path.isdir(notes_abs):
         return []
     keep = set(
-        os.path.basename(path)
+        path.replace(os.sep, "/")[len(notes_rel) + 1:]
         for path in planned_rel_paths
         if path.replace(os.sep, "/").startswith(notes_rel + "/") and path.endswith(".md")
     )
     removed: List[str] = []
-    try:
-        names = sorted(os.listdir(notes_abs))
-    except OSError:
-        return removed
-    for name in names:
-        if not name.endswith(".md") or name in keep:
+    for rel_note in _iter_memory_markdown(notes_abs):
+        if rel_note in keep:
             continue
-        full = os.path.join(notes_abs, name)
+        if has_symlink_component(notes_abs, rel_note):
+            continue
+        full = os.path.join(notes_abs, *rel_note.split("/"))
         if os.path.islink(full) or not os.path.isfile(full):
             continue
-        rel = notes_rel + "/" + name
+        rel = notes_rel + "/" + rel_note
         if forbidden_paths and is_forbidden(rel, forbidden_paths):
             raise GuardError("path is forbidden by targets.forbidden_paths: %s" % rel)
         removed.append(rel)

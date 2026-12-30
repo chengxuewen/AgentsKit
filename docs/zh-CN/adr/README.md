@@ -58,4 +58,5 @@
 | [0055](0055-optional-governance-lint-and-templates.md) | Accepted（2026-12-29；实现进行中） | 可选 `governance_lint` strict 检查（角色/团队结构、验收、生成文件跟踪）与可复制治理模板 |
 | [0056](0056-optional-memory-mcp-command-override.md) | Accepted（2026-12-30；实现进行中） | 生成 memory MCP 条目的可选 `memory.command` argv 覆盖（支持项目级 pixi/launcher；默认不变） |
 | [0057](0057-mcp-usage-cli-and-cache-integrity.md) | Accepted（2026-12-30；实现进行中） | `mcp usage` 只读一次性/watch CLI（基于缓存使用报告），缓存/stamp 完整性、私有校验副本、子进程/环境/watch 加固与源码同步错误/警告码；Windows watch fail-closed |
+| [0058](0058-proactive-memory-mcp-guidance-and-descriptor.md) | Accepted（2026-12-30；计划裁决） | 主动只读记忆 MCP 指引 + 直接写规范文件（basic-memory 范围）、递归 `.agents/memorys/**/*.md` 镜像、安静/仅本地 basic-memory 环境开关、纯描述符 API 与精确 `basic-memory == 1.1.0` 11 工具白名单、`sync` 后显式 `memory-index` 刷新、FastEmbed 缓存/离线说明 |
 新增 ADR 使用 `NNNN-title.md`，包含：状态、背景、决策、后果。

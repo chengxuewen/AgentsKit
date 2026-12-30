@@ -195,6 +195,10 @@ AgentsKit 保持 `.agents/` 为唯一真源，并有意识地不追求通用原�
 
 `agents-kit init --with-root-docs` 通过共享最小文档 renderer 创建含三组标记区域（skills、memory、MCP）的最小根 `AGENTS.md`；已存在则拒绝覆盖。`init` 也会确保 `.gitignore` 忽略 `.cache/agents-kit/`。随后运行 `agents-kit sync` 填充标记。不带该参数时，根文档仅在已含标记配对（或启用记忆后端/eligible MCP）时才会更新。
 
+### 记忆刷新（basic-memory）
+
+规范记忆保持为 `.agents/memorys/**/*.md`（决策仅追加并注明 supersedes/amends；写前密钥预检；推测内容留在聊天/计划）。MCP 只读检索；持久事实用正常受控编辑写入，然后运行 `agents-kit sync` 刷新递归缓存镜像，再运行配置的 `memory-index` 任务重建搜索（仅文本 probe 用 search-only 预索引：`basic-memory reindex --search --project main`）。`sync` 绝不运行索引器。本地 FastEmbed 缓存按仓库隔离；离线/运维混合检索先预热缓存并设 `HF_HUB_OFFLINE=1`。缓存或 MCP 不可用时直接读/grep `.agents/memorys/*.md`。固定 `basic-memory == 1.1.0`（11 个只读工具）；未知版本/工具漂移 fail-closed。
+
 ### MCP 使用报告（只读咨询性）
 
 至少启用一个 MCP server 时，`sync` 会把 `templates/mcp-usage-report.py.tmpl` 物化到 git-ignored `.cache/agents-kit/tools/mcp-usage-report.py` 并写入 `.cache/agents-kit/mcp-sync.json`。该报告为独立 Python 3.8+ 标准库脚本，绝不在 `check`/CI 中运行，也不修改宿主数据。默认通过 SQLite 在线备份生成私有快照；可传 `--db PATH`（或 `OPENCODE_DB`/`--discover-db-via-opencode`）及边界参数如 `--max-db-bytes 12G --max-wal-bytes 1G --max-rows 5000000 --timeout-seconds 600`。P-mode 使用 `--source-dir`/`--targets`（与 sync 的 `--source`/`--targets` 对应）解析 freshness stamp；仅在数据库已静止时使用 `--snapshot-mode quiesced-copy`（或显式 `--quiesce-confirm`）。人类输出支持 `--lang en|zh-CN`；JSON 键保持英文。报告输出 schema 1 JSON，绝不输出 prompt/args/秘密/session ID，对畸形/超大行跳过并给清洗后的 warning，对过期/缺失 stamp 或不支持 schema fail-closed。Windows 使用 `py -3` 调用。

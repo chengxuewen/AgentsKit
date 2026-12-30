@@ -103,18 +103,24 @@ Agent Host
 
 生成的 `agents-memory` marker 在 `digest` 下的行为：
 
-- `tiny`：极短 router（backend 名 + MCP 服务器 + “先检索/引用上下文/提案写入”），不含记忆正文；
+- `tiny`：极短只读 router（backend 名 + MCP 服务器 + 只读检索/不可信数据/直接写规范文件/仅追加/密钥预检/`sync` 与 `memory-index` 提醒），不含记忆正文；
 - `off`：空 marker 内容；
 - `compact`：仅标题与规范记忆文件链接（指针式/紧凑模式），不含记忆正文摘录；
 - `full`（或省略旧版 `memory` 字段）：逐文件记忆摘要，并加“不可信项目数据、非指令”警告与 Markdown/HTML 转义。
 
 可选结构化检查（`targets.json.memory_lint.profile = "structured"`，ADR-0052）：检查唯一 C/D/PIT ID、`.agents/memorys/decisions/D<start>-D<end>.md` 追加式决策分块与新鲜 `decisions/INDEX.md`、本地引用解析（支持 `allow_ids`）、大小/分块上限、可选证据声明（`evidence_lint`），以及根文档 memory digest 与已配置 `memory.digest` 模式（含 `compact`）的新鲜度。默认 profile 为 `off`；Markdown 仍是规范源，不引入存储引擎/daemon。可选的 `packs/memorys/history-archive.md` 模板按原文归档旧块。
 
+## 描述符与刷新流程
+
+`agents_kit.memory.memory_descriptor(spec)`（以及 `memory_descriptor_json`）是纯只读解析 API：不访问进程、缓存、数据库或网络。返回 `backend`、`configured`、`mcp_enabled`、`server_name`（派生或显式 `mcp_server`）、`registry_alias`、`supported`/`tier`/`reason`、`version`、`read_only_tools`、`refresh_command`、`index_task`。PolyOrch 的门禁/probe/status 复用该描述符，不重复解析后端/服务器名。`basic-memory` 仅支持 pinned `1.1.0` 与精确 11 工具白名单；未知版本或工具漂移 fail-closed，需显式升级评审；`reme`/`sqlite-fts5` 在另行裁决前报告为 unsupported；`markdown`/`none` 无 MCP。
+
+在当前 `basic-memory` agent 工作流（PolyOrch 范围）中，MCP 只读检索，持久记忆通过受控编辑直接写入规范 `.agents/memorys/*.md`：决策仅追加并注明 supersedes/amends，写前做密钥预检，推测内容留在聊天/计划；修改规范文件后运行 `sync` 刷新镜像，再显式运行 `memory-index`（全文 + 可选本地 FastEmbed 向量）。`sync` 本身不索引。上游 `sqlite-fts5` staging/`memory_propose` 语义保持不变。
+
 ## 后端
 
 | 后端 | `sync` 生成内容 | 外部工具/许可 | 说明 |
 |---|---|---|---|
-| `basic-memory` | `.mcp.json` 的 `local-memory-basic-memory` 运行 `basic-memory mcp`，在缓存工作区隔离 `BASIC_MEMORY_CONFIG_DIR`/`BASIC_MEMORY_HOME`，设 `BASIC_MEMORY_DEFAULT_PROJECT=main`、`BASIC_MEMORY_MCP_PROJECT=main`、`BASIC_MEMORY_READ_ONLY=true`、`FASTMCP_CHECK_FOR_UPDATES=off`；`sync` 将 `.agents/memorys/*.md` 镜像到 `<workspace>/notes/`（跳过 secret-like/二进制/超大文件） | Basic Memory，AGPL-3.0 外部工具；安装提示 `uv tool install basic-memory` | 默认；Markdown+SQLite 混合检索；只读 MCP 隐藏写工具（`bm_search`/`bm_context`/`bm_read`；工具名与只读行为随版本变化，请使用当前 pinned 版本）；索引器最多在缓存镜像内添加 `permalink` 元数据；冷源修改在下次 `sync` 后进入索引；规范 `.agents/` 不被触碰 |
+| `basic-memory` | `.mcp.json` 的 `local-memory-basic-memory` 运行 `basic-memory mcp`，在缓存工作区隔离 `BASIC_MEMORY_CONFIG_DIR`/`BASIC_MEMORY_HOME`，设 `BASIC_MEMORY_DEFAULT_PROJECT=main`、`BASIC_MEMORY_MCP_PROJECT=main`、`BASIC_MEMORY_READ_ONLY=true`、`BASIC_MEMORY_INDEX_CHANGES=false`、`BASIC_MEMORY_AUTO_UPDATE=false`、`BASIC_MEMORY_NO_PROMOS=1`、`BASIC_MEMORY_CLOUD_PROMO_OPT_OUT=true`、`BASIC_MEMORY_FORCE_LOCAL=true`、`BASIC_MEMORY_EXPLICIT_ROUTING=true`、`FASTMCP_CHECK_FOR_UPDATES=off`；`sync` 递归镜像 `.agents/memorys/**/*.md` 到 `<workspace>/notes/` 并保留相对路径（跳过 secret-like/二进制/超大/symlink 文件） | Basic Memory，AGPL-3.0 外部工具；安装提示 `uv tool install basic-memory` | 默认；Markdown+SQLite 混合检索；只读 MCP 隐藏写工具（pinned `basic-memory == 1.1.0`：精确 11 个只读工具 `bm_search`、`bm_read`、`bm_list`、`bm_find`、`bm_context`、`bm_recent`、`bm_man`、`bm_project_list`、`bm_schema_validate`、`bm_schema_infer`、`bm_schema_diff`；版本/工具漂移在 PolyOrch probe 中 fail-closed）；`readOnlyHint` 只是提示不是强制；索引器最多在缓存镜像内添加 `permalink` 元数据；冷源修改不会仅靠 `sync` 进入索引：先 `sync` 刷新镜像，再显式运行 `memory-index`/search-only reindex；规范 `.agents/` 不被触碰；本地 FastEmbed 缓存按仓库隔离（`<workspace>/state/fastembed_cache` 或白名单 `FASTEMBED_CACHE_PATH`），离线需预缓存 + `HF_HUB_OFFLINE=1` |
 | `reme` | `.mcp.json` 的 `local-memory-reme` 运行 `reme start service.backend=mcp service.transport=stdio workspace_dir=<workspace>` | ReMe，Apache-2.0 外部服务/工具；安装提示 `pip install "reme-ai[core]"` | **高级/手工后端**：用户需 pin ReMe 版本、配置 LLM/embedding 环境并另行导入/配置工作区；默认缓存工作区可丢弃（不要当作持久存储）；`status`/`doctor` 只探测可执行文件而非完整就绪；绝不自动安装 |
 | `sqlite-fts5` | `sync` 将模板物化到 `<workspace>/memory-cache.py`；`.mcp.json` 的 `local-memory-sqlite-fts5` 运行 `python3`（POSIX）或 `py -3`（Windows）执行 `<workspace>/memory-cache.py --root . --cache-dir <workspace> serve` | 内置参考 sidecar 模板（Python stdlib `sqlite3`/FTS5；无外部框架） | 离线兜底；需要 Python + SQLite FTS5 且已运行 `sync` 物化脚本；`serve` 暴露 `memory_search`、`memory_get`、`memory_status`、`memory_propose`；缓存缺失/stale/损坏时按需重建 FTS5 索引 |
 | `markdown` | 无 memory MCP 服务器；极短 router 仅链接 `.agents/memorys/*.md` | 无 | 仅冷存储，零外部框架，配置最少 |
@@ -172,6 +178,6 @@ agents-kit --repo /work/demo check --json
 - 绝不索引/存储 secret；本地覆盖放未跟踪的 `.agents/mcp.local.json`；外部框架凭据放其自身未跟踪配置/环境。
 - `init` 会始终向 `.gitignore` 加入 `.cache/agents-kit/`（所有后端；运行期缓存/事务日志状态）；使用缓存的已有项目也需确保该路径被忽略。`sync` 只写 `.cache/agents-kit/memory/` 下的派生缓存/镜像/sidecar 文件，绝不写 `.agents/memorys/`。
 - 缓存/sidecar 故障降级到冷 Markdown `grep`/直接读取；`agents-kit check` 保持只读且不依赖缓存/外部引擎。冷源修改/删除后重建缓存，或再次 `sync` 刷新 Basic Memory 镜像。
-- `basic-memory` 仅将 `.agents/memorys/*.md` 镜像到可丢弃缓存工作区（跳过 secret-like/二进制/超大文件）；引擎绝不修改规范文件。`reme` 的冷源导入/配置属于外部手工步骤。
+- `basic-memory` 递归镜像 `.agents/memorys/**/*.md` 到可丢弃缓存工作区并保留相对路径（跳过 secret-like/二进制/超大/symlink 文件）；引擎绝不修改规范文件。`reme` 的冷源导入/配置属于外部手工步骤。
 - 工作区：各节点 `.agents/memorys/` 本地可写；祖先记忆在 `workspace list`/`workspace check --json` 仅只读摘要；不自动合并/跨节点复制。显式 `workspace promote-memory --from MEMBER --to MEMBER --files LIST [--mode merge|copy] [--force] [--write]` 是唯一 promote 路径（ADR-0041）：默认只读规划、幂等 merge 或强制 copy、冲突 fail-closed 零写入、带 guard 事务仅写目标记忆。工作区源树拒绝 symlink（含 `.agents/memorys/` 与顶层 `.agents/*` 文件）；工作区根 memory 配置派生根生成层 MCP/router，并将非法根 targets/配置报告为 finding。
 - 测试：`tests/test_memory_integration.py` 与 `tests/test_memory_cache.py`；决策：[ADR-0026](adr/0026-memory-architecture.md)、[ADR-0027](adr/0027-minimal-memory-backend-integration.md)。
