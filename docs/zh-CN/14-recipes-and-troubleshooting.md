@@ -199,6 +199,8 @@ AgentsKit 保持 `.agents/` 为唯一真源，并有意识地不追求通用原�
 
 至少启用一个 MCP server 时，`sync` 会把 `templates/mcp-usage-report.py.tmpl` 物化到 git-ignored `.cache/agents-kit/tools/mcp-usage-report.py` 并写入 `.cache/agents-kit/mcp-sync.json`。该报告为独立 Python 3.8+ 标准库脚本，绝不在 `check`/CI 中运行，也不修改宿主数据。默认通过 SQLite 在线备份生成私有快照；可传 `--db PATH`（或 `OPENCODE_DB`/`--discover-db-via-opencode`）及边界参数如 `--max-db-bytes 12G --max-wal-bytes 1G --max-rows 5000000 --timeout-seconds 600`。P-mode 使用 `--source-dir`/`--targets`（与 sync 的 `--source`/`--targets` 对应）解析 freshness stamp；仅在数据库已静止时使用 `--snapshot-mode quiesced-copy`（或显式 `--quiesce-confirm`）。人类输出支持 `--lang en|zh-CN`；JSON 键保持英文。报告输出 schema 1 JSON，绝不输出 prompt/args/秘密/session ID，对畸形/超大行跳过并给清洗后的 warning，对过期/缺失 stamp 或不支持 schema fail-closed。Windows 使用 `py -3` 调用。
 
+需要受支持的缓存 CLI 视图时，运行 `agents-kit mcp usage [--since 7d] [--json]`（一次性）或 `agents-kit mcp usage --watch --interval 30`（仅 POSIX TTY）。CLI 会用不可变内置模板校验缓存，并以隔离的子进程/环境参数执行私有校验副本；`--db`、`--server`、`--all-projects`、`--now`（仅一次性）、P-mode 参数与严格 `--lang en|zh-CN` 映射到报告。缓存缺失/篡改会以 exit 2 和 `agents-kit sync` 提示 fail-closed。watch 对瞬时报告错误保留最后一帧并显示 `STALE`，所有退出路径恢复光标（Ctrl-C 130、SIGTERM 143、SIGHUP 129），并在 Windows watch 上 fail-closed；参见 CLI 参考与 ADR-0057。
+
 ### MCP 使用 Rollout Runbook
 
 1. 在同步触发词/router 前采集 pre-rollout 基线：在 `docs/plans/2026-12-28-mcp-usage-assurance-rollout-record.md` 固定 `rollout_start`，并对历史窗口运行 `--now <rollout_start-UTC-ISO>`（`--since 14d`）；不要把 rollout 后会话当基线。

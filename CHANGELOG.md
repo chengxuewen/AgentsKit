@@ -5,6 +5,7 @@
 ## [Unreleased]
 
 ### Added
+- `mcp usage` 只读 CLI 与缓存完整性（2026-12-30，ADR-0057）：在现有 `mcp` 动作下新增 `agents-kit mcp usage`（默认 `--since 7d` 一次性视图与仅 POSIX `--watch` 快照轮询，30s 默认/5..86400 整数间隔，原地 ANSI 重绘、光标恢复、瞬时 `STALE` 保留、Ctrl-C 130/SIGTERM 143/SIGHUP 129）；支持 `--json`、`--db`、P-mode、`--server`/`--all-projects`/`--now`、严格 `--lang en|zh-CN` 与 raw-argv `-h` 优先；每次调用前缓存/stamp 路径限制 + `O_NOFOLLOW` 同 fd 哈希对比不可变内置模板（忽略 `AGENTS_KIT_ASSETS`）+ 私有 0700 校验副本；隔离子进程（`-I`、`shell=False`、精确 env allowlist、stdout 16 MiB 上限、stderr DEVNULL、超时 + 15s 宽限归一化 `TIMEOUT`、进程组/临时目录清理）；错误/警告码源码同步（含 `AMBIGUOUS_TOOL_NAME`）；EN/zh-CN 文档与 CLI 参考同步。
 - 可选记忆 MCP 命令覆盖（2026-12-30，ADR-0056）：`targets.json.memory.command`（非空、单行、非空字符串 argv 列表）覆盖生成的记忆 MCP 启动命令并保留后端环境变量（如 `BASIC_MEMORY_*`，并固定 `FASTMCP_CHECK_FOR_UPDATES=off` 避免启动期联网检查）；省略时保持各后端默认命令；`status --json.config.memory.command` 暴露解析值；`status`/`doctor` 按覆盖命令首项探测可用性并隐藏默认安装提示；支持项目级 pixi/launcher 启动外部记忆工具而无需全局安装，默认行为与既有项目不变。
 - 可选治理检查与可复用模板（2026-12-29，ADR-0055）：新增 `governance` gate 与 `targets.json.governance_lint`（默认 `off`，`strict` 开启）检查角色必填字段/名称一致/可选 `My acceptance:` 行、团队必填字段/lead/member 角色存在，以及可选 `generated_tracked` 本地只读 git 跟踪/忽略/缺失/不可用诊断；新增 `templates/governance-patterns.md` 三态门禁/可执行约束/负向证明/证据/配额模板；不在 `check` 内执行项目门禁框架。
 - 可选规则引用完整性与挂载/MCP 锁（2026-12-29，ADR-0054）：`targets.json.rule_lint`（默认 `off`，`strict` 开启）检查规则中的 C/D/PIT 本地引用（`allow_ids`）、反引号仓库路径（`allow_paths`/跳过围栏与占位符），以及可选 `mcp_router_rule` 与已启用有效 MCP 服务器的双向点名锁、OpenCode `instructions[]` 路径存在性/路由规则挂载检查。

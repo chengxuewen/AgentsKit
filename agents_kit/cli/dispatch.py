@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
 import os
 import sys
 from typing import List, Optional
@@ -15,6 +17,7 @@ from ..services.check import run_check
 from ..services.doctor import collect_doctor
 from ..services.init import run_init
 from ..services.mcp import collect_mcp_list, collect_mcp_status, set_mcp_enabled
+from ..services.mcp_usage import emit_usage_failure, run_usage
 from ..services.cache import install_cache
 from ..pack_catalog import collect_pack_info, collect_packs_list
 from ..services.packs import run_packs_install
@@ -56,9 +59,74 @@ from .emit import (
 from .parser import build_parser
 
 
+def _is_mcp_usage_argv(raw_argv: List[str]) -> bool:
+    positionals: List[str] = []
+    index = 0
+    while index < len(raw_argv):
+        token = raw_argv[index]
+        if token in ("-h", "--help", "-v", "--verbose", "-V", "--version"):
+            index += 1
+            continue
+        if token in ("--repo", "--kit-bin", "--lang"):
+            index += 2
+            continue
+        if token.startswith("--") and "=" in token:
+            index += 1
+            continue
+        if token.startswith("-"):
+            index += 1
+            continue
+        positionals.append(token)
+        index += 1
+    return len(positionals) >= 2 and positionals[0] == "mcp" and positionals[1] == "usage"
+
+
+def _main_mcp_usage(raw_argv: List[str]) -> int:
+    configure_stdio()
+    help_requested = any(token in ("-h", "--help") for token in raw_argv)
+    raw_lang = pre_scan_locale(raw_argv) or os.environ.get("AGENTS_KIT_LANG") or "en"
+    base_locale = raw_lang if raw_lang in ("en", "zh-CN") else "en"
+    tr = Translator(base_locale)
+    parser = build_parser(tr)
+    if help_requested:
+        try:
+            parser.parse_args(["mcp", "usage", "-h"])
+        except SystemExit as exc:
+            code = exc.code if isinstance(exc.code, int) else 0
+            return code
+        return 0
+    stderr_buffer = io.StringIO()
+    try:
+        with contextlib.redirect_stderr(stderr_buffer):
+            args = parser.parse_args(raw_argv)
+    except SystemExit as exc:
+        code = exc.code if isinstance(exc.code, int) else 2
+        if code == 0:
+            return 0
+        as_json = any(token == "--json" for token in raw_argv)
+        return emit_usage_failure("USAGE_INVALID", tr, as_json, message_key="mcp.usage.invalid_args")
+    effective_lang = getattr(args, "lang", None) or os.environ.get("AGENTS_KIT_LANG") or "en"
+    as_json = bool(getattr(args, "as_json", False)) or any(token == "--json" for token in raw_argv)
+    if effective_lang not in ("en", "zh-CN"):
+        return emit_usage_failure(
+            "USAGE_INVALID",
+            tr,
+            as_json,
+            message_key="mcp.usage.err.invalid_lang",
+            params={"value": effective_lang},
+        )
+    tr = Translator(effective_lang)
+    try:
+        return run_usage(args, raw_argv, tr, effective_lang)
+    except KeyboardInterrupt:
+        return 130
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     configure_stdio()
     raw_argv = list(sys.argv[1:] if argv is None else argv)
+    if _is_mcp_usage_argv(raw_argv):
+        return _main_mcp_usage(raw_argv)
     pre_locale, pre_warning = resolve_locale(pre_scan_locale(raw_argv))
     tr = Translator(pre_locale)
     if pre_warning:

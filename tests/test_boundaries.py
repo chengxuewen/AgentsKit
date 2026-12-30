@@ -218,6 +218,47 @@ class AssetAndAdapterConformanceTest(unittest.TestCase):
         for target, _names in _iter_imports(path, "mcp_usage_report"):
             self.assertFalse(target == "agents_kit" or target.startswith("agents_kit."), target)
 
+    def test_core_commands_never_execute_cached_usage_report(self):
+        """Execution-boundary sentinel: check/sync/init must never run the cache."""
+        import subprocess
+
+        from tests._support import cli_env
+
+        sentinel = os.path.join(tempfile.mkdtemp(prefix="usage-boundary-"), "executed")
+        evil = "import pathlib\npathlib.Path(%r).write_text('executed')\n" % sentinel
+        env = cli_env()
+
+        def run(args):
+            return subprocess.run(
+                [sys.executable, "-m", "agents_kit"] + args,
+                cwd=ROOT,
+                env=env,
+                capture_output=True,
+                text=True,
+            )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = os.path.join(tmp, "repo")
+            os.makedirs(repo)
+            self.assertEqual(run(["--repo", repo, "init"]).returncode, 0)
+            # A planted cache before init must not be executed by check/sync/init.
+            cache = os.path.join(repo, ".cache", "agents-kit", "tools", "mcp-usage-report.py")
+            os.makedirs(os.path.dirname(cache), exist_ok=True)
+            with open(cache, "w", encoding="utf-8") as handle:
+                handle.write(evil)
+            run(["--repo", repo, "check", "--json"])
+            self.assertFalse(os.path.exists(sentinel))
+            run(["--repo", repo, "sync"])
+            self.assertFalse(os.path.exists(sentinel))
+            with open(cache, "w", encoding="utf-8") as handle:
+                handle.write(evil)
+            other = os.path.join(tmp, "other")
+            os.makedirs(os.path.join(other, ".cache", "agents-kit", "tools"))
+            with open(os.path.join(other, ".cache", "agents-kit", "tools", "mcp-usage-report.py"), "w", encoding="utf-8") as handle:
+                handle.write(evil)
+            run(["--repo", other, "init"])
+            self.assertFalse(os.path.exists(sentinel))
+
     def test_memory_cache_script_and_template_are_identical(self):
         script = os.path.join(ROOT, "scripts", "agents", "memory-cache.py")
         template = os.path.join(ROOT, "templates", "memory-cache.py.tmpl")

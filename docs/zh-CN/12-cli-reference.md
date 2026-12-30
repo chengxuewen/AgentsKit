@@ -208,6 +208,10 @@ agents-kit status [--json] [--repo PATH]
 ```text
 agents-kit mcp list    [--json] [--source PATH] [--target-root PATH] [--targets PATH] [--repo PATH]
 agents-kit mcp status  [--json] [--source PATH] [--target-root PATH] [--targets PATH] [--repo PATH]
+agents-kit mcp usage   [--since 7d] [--now ISO8601] [--server NAME]... [--all-projects]
+                       [--db PATH] [--json] [--watch] [--interval 5..86400]
+                       [--source PATH] [--target-root PATH] [--targets PATH]
+                       [--lang en|zh-CN] [--repo PATH]
 agents-kit mcp enable  <name> [--repo PATH]
 agents-kit mcp disable <name> [--repo PATH]
 ```
@@ -216,6 +220,8 @@ agents-kit mcp disable <name> [--repo PATH]
 - `mcp status`：增加已初始化标志、配置摘要、生成层 `.mcp.json` 与 `.opencode/opencode.json` 的存在/一致性、`findings`、`consistent`/`ok`。`--json` 输出完整结构；人类输出打印服务器行、生成层状态与 findings。
 - `mcp enable <name>` / `mcp disable <name>`：**只修改** `<repo>/.agents/mcp.json`，绝不修改生成文件。支持内置项（缺省时显式补写）与已声明的自定义条目。未知名称、未初始化仓库（缺 targets 或 mcp 配置）或旧 schema 1 退出 2；成功后提示 `sync`/`check` 下一步。
 - 旧 schema 1 不能直接 `enable`/`disable`，请先运行 `adopt --write`。
+- `mcp usage`：基于 `sync` 物化报告缓存的只读用量视图。默认窗口 `7d`；`--now` 仅一次性可用。只校验 `<target_root>/.cache/agents-kit/tools/mcp-usage-report.py`（无 symlink 组件、canonical containment、`O_NOFOLLOW` 同 fd 哈希对比忽略 `AGENTS_KIT_ASSETS` 的不可变内置模板字节、校验副本写入私有 0700 临时目录），以隔离子进程执行报告（`-I`、`shell=False`、精确环境 allowlist、stdout 16 MiB 上限、stderr 丢弃），并传入解析后的 `--repo`、`--target-root`、映射后的 `--source-dir`/`--targets`、`--db`、`--lang` 与 `--server`；P-mode 与相对路径相对解析后的仓库根解析。缓存缺失/篡改/stamp 越界退出 2 并提示 sync。`--json` 一次性输出 schema 1 JSON/错误信封（argparse/校验失败同样；人类错误 EN/zh-CN 本地化）。`--watch` 需要 POSIX TTY 与可用 `TERM`，拒绝非空 `CI` 与 `--json`/`--now`，使用原地 ANSI 清屏与光标隐藏/恢复，瞬时报告码保留最后一帧并显示 `STALE`，致命/未知/协议错误退出 2，Ctrl-C 退出 130、SIGTERM 143、SIGHUP 129，interval 为完成后休眠。Windows watch 以 `USAGE_WATCH_UNSUPPORTED_PLATFORM` 失败；Windows 一次性查询仍可用。有效超时为 `AGENTS_KIT_MCP_REPORT_TIMEOUT_SECONDS`（默认 60s）+ 15s 硬宽限；无效超时在启动前失败。
+- `mcp usage -h` 等帮助入口使用 raw-argv `-h/--help` 预扫描（在非法/互斥参数、非 TTY、缺少缓存/TERM 时仍可用）。该命令 `--lang` 严格仅接受 `en|zh-CN`；未知值退出 2 `USAGE_INVALID`。报告错误/警告码集从源码同步（`ReportError` AST 提取；警告码含 `AMBIGUOUS_TOOL_NAME`）；未知错误致命，未知警告安全透传。
 
 ## doctor
 

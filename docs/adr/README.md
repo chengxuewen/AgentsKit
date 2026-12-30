@@ -57,4 +57,5 @@ English | [简体中文](../zh-CN/adr/README.md)
 | [0054](0054-optional-rule-reference-and-mcp-lock.md) | Accepted (2026-12-29; implementation in progress) | Optional `rule_lint` strict profile: citation/path checks and host-aware mounted-rule/MCP-router lock |
 | [0055](0055-optional-governance-lint-and-templates.md) | Accepted (2026-12-29; implementation in progress) | Optional `governance_lint` strict checks (role/team structure, acceptance, generated tracked) and copyable governance templates |
 | [0056](0056-optional-memory-mcp-command-override.md) | Accepted (2026-12-30; implementation in progress) | Optional `memory.command` argv override for generated memory MCP entry (project-local pixi/launcher support; defaults unchanged) |
+| [0057](0057-mcp-usage-cli-and-cache-integrity.md) | Accepted (2026-12-30; implementation in progress) | `mcp usage` read-only one-shot/watch CLI over cached usage report, cache/stamp integrity + private verified copy + subprocess/env/watch hardening, source-synced error/warning sets; Windows watch fail-closed |
 New ADRs use `NNNN-title.md` with: Status, Context, Decision, Consequences.

@@ -209,6 +209,10 @@ agents-kit status [--json] [--repo PATH]
 ```text
 agents-kit mcp list    [--json] [--source PATH] [--target-root PATH] [--targets PATH] [--repo PATH]
 agents-kit mcp status  [--json] [--source PATH] [--target-root PATH] [--targets PATH] [--repo PATH]
+agents-kit mcp usage   [--since 7d] [--now ISO8601] [--server NAME]... [--all-projects]
+                       [--db PATH] [--json] [--watch] [--interval 5..86400]
+                       [--source PATH] [--target-root PATH] [--targets PATH]
+                       [--lang en|zh-CN] [--repo PATH]
 agents-kit mcp enable  <name> [--repo PATH]
 agents-kit mcp disable <name> [--repo PATH]
 ```
@@ -217,6 +221,8 @@ agents-kit mcp disable <name> [--repo PATH]
 - `mcp status`: adds initialized flag, config summary, generated-layer existence/consistency for `.mcp.json` and `.opencode/opencode.json`, `findings`, `consistent`/`ok`. `--json` exposes the full structure; human output prints server lines, generated status and findings.
 - `mcp enable <name>` / `mcp disable <name>`: modify **only** `<repo>/.agents/mcp.json`; never touch generated files. Works for built-ins (added explicitly if omitted) and custom entries already declared in the file. Unknown name, uninitialized repo (missing targets or mcp config), or legacy schema 1 exits 2. On success prints `sync`/`check` next steps.
 - Schema 1 cannot be edited directly by `enable`/`disable`; run `adopt --write` first.
+- `mcp usage`: read-only usage view from the `sync`-materialized report cache. Default window is `7d`; `--now` is one-shot only. It validates only `<target_root>/.cache/agents-kit/tools/mcp-usage-report.py` (no symlink components, canonical containment, `O_NOFOLLOW` fd hash against immutable bundled template bytes ignoring `AGENTS_KIT_ASSETS`, verified copy in a private 0700 temp dir), executes the report as an isolated subprocess (`-I`, `shell=False`, exact env allowlist, stdout 16 MiB cap, stderr discarded) with the resolved `--repo`, `--target-root`, mapped `--source-dir`/`--targets`, `--db`, `--lang`, and `--server` values; P-mode and relative paths resolve against the resolved repo. Missing/tampered/stamp-escape failures exit 2 with sync hint. `--json` one-shot returns schema-1 JSON/error envelopes (argparse/validation failures too; human errors are localized EN/zh-CN). `--watch` requires POSIX TTY with usable `TERM`, rejects non-empty `CI` and `--json`/`--now`, uses in-place ANSI clear + cursor hide/restore, `STALE` last-frame retention for transient report codes, fatal/unknown/protocol errors exit 2, Ctrl-C exits 130, SIGTERM 143, SIGHUP 129, and interval is sleep-after-completion. Windows watch fails with `USAGE_WATCH_UNSUPPORTED_PLATFORM`; Windows one-shot remains supported. Effective timeout is `AGENTS_KIT_MCP_REPORT_TIMEOUT_SECONDS` (default 60s) + 15s hard grace; invalid timeout fails before spawn.
+- `mcp usage -h` and other help surfaces use a raw-argv `-h/--help` pre-scan (works with invalid/mutually-exclusive flags, non-TTY, missing cache/TERM). `--lang` is strictly `en|zh-CN` for this command; unknown values exit 2 `USAGE_INVALID`. Report error/warning code sets are source-synced (`ReportError` AST extraction; warning codes include `AMBIGUOUS_TOOL_NAME`); unknown errors fatal, unknown warnings pass through.
 
 ## doctor
 

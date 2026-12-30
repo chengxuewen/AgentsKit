@@ -217,6 +217,25 @@ def read_bytes(rel_path: str) -> bytes:
     raise last_error or OSError("resource not found: %s" % rel)
 
 
+def read_bytes_immutable(rel_path: str) -> bytes:
+    """Read a bundled resource without honoring AGENTS_KIT_ASSETS overrides."""
+    rel = _normalize(rel_path)
+    try:
+        data = pkgutil.get_data(PACKAGE_NAME, ASSETS_DIR + "/" + rel)
+    except (OSError, ImportError, AttributeError, ValueError):
+        data = None
+    if data is not None:
+        return data
+    last_error: Optional[OSError] = None
+    for checkout in _checkout_candidates(rel):
+        try:
+            with open(checkout, "rb") as handle:
+                return handle.read()
+        except OSError as exc:
+            last_error = exc
+    raise last_error or OSError("resource not found: %s" % rel)
+
+
 def read_text(rel_path: str, encoding: str = "utf-8") -> str:
     return read_bytes(rel_path).decode(encoding)
 
