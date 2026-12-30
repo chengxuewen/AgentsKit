@@ -10,7 +10,7 @@ Projects that manage external memory tools through a project-local environment (
 ## Decision
 
 1. Add an optional `command` field to the `targets.json` `memory` object: a non-empty list of non-empty, single-line strings (`[executable, arg...]`). The string shorthand and omitted `command` preserve existing behavior.
-2. When `command` is set, `memory_mcp_entry` uses it as the full argv for the generated memory MCP server; backend-specific environment variables are preserved (for example `BASIC_MEMORY_*`), and `requires` is empty because availability is owned by the explicit command.
+2. When `command` is set, `memory_mcp_entry` uses it as the full argv for the generated memory MCP server; backend-specific environment variables are preserved (for example `BASIC_MEMORY_*`), and `requires` is empty because availability is owned by the explicit command. The `basic-memory` environment also sets `FASTMCP_CHECK_FOR_UPDATES=off` so offline/restricted proxy hosts do not fail on startup update checks.
 3. `status --json` exposes `config.memory.command`; `memory_mcp_entry` keeps the same server name and read-only mirror behavior. Validation rejects non-list, empty, non-string, blank, or multi-line args with exit 2.
 
 ## Consequences

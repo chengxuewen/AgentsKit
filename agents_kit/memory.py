@@ -252,6 +252,7 @@ def memory_mcp_entry(spec: Optional[MemorySpec]) -> Optional[Dict[str, Any]]:
                             ("BASIC_MEMORY_DEFAULT_PROJECT", "main"),
                             ("BASIC_MEMORY_MCP_PROJECT", "main"),
                             ("BASIC_MEMORY_READ_ONLY", "true"),
+                            ("FASTMCP_CHECK_FOR_UPDATES", "off"),
                         ]
                     ),
                 ),

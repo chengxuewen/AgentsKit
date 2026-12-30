@@ -99,6 +99,7 @@ class MemoryCommandTest(unittest.TestCase):
             self.assertEqual(entry["command"], "bash")
             self.assertEqual(entry["args"], ["scripts/agents/mcp-launch.sh", "local-memory-basic-memory"])
             self.assertEqual(entry["env"]["BASIC_MEMORY_READ_ONLY"], "true")
+            self.assertEqual(entry["env"]["FASTMCP_CHECK_FOR_UPDATES"], "off")
             opencode = self.read_json(os.path.join(tmp, ".opencode", "opencode.json"))
             entry = opencode["mcp"]["servers"]["local-memory-basic-memory"]
             self.assertEqual(entry["command"], ["bash", "scripts/agents/mcp-launch.sh", "local-memory-basic-memory"])

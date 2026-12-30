@@ -10,7 +10,7 @@
 ## 决策
 
 1. 在 `targets.json` 的 `memory` 对象增加可选 `command` 字段：非空、单行、非空字符串列表（`[executable, arg...]`）。字符串简写与省略 `command` 保持既有行为。
-2. 设置 `command` 时，`memory_mcp_entry` 将其作为生成 memory MCP 服务器的完整 argv；后端环境变量保持不变（如 `BASIC_MEMORY_*`），`requires` 为空（可用性由显式命令自行负责）。
+2. 设置 `command` 时，`memory_mcp_entry` 将其作为生成 memory MCP 服务器的完整 argv；后端环境变量保持不变（如 `BASIC_MEMORY_*`），`requires` 为空（可用性由显式命令自行负责）。`basic-memory` 环境还设置 `FASTMCP_CHECK_FOR_UPDATES=off`，避免离线/受限代理宿主在启动更新检查时失败。
 3. `status --json` 暴露 `config.memory.command`；`memory_mcp_entry` 保持相同服务器名与只读镜像行为。校验拒绝非列表、空列表、非字符串、空白或多行参数（退出 2）。
 
 ## 后果
