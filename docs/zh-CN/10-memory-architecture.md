@@ -99,7 +99,7 @@ Agent Host
 | `mcp_server` | MCP 服务器名（MCP 后端默认 `local-memory-<backend>`：`local-memory-basic-memory`、`local-memory-reme`、`local-memory-sqlite-fts5`；不得与 `.agents/mcp.json` 或内置 catalog 服务器冲突） |
 | `command` | 可选非空 argv 列表，覆盖生成的 memory MCP 服务器命令（如项目级 pixi launcher）；省略则保持后端默认；后端环境变量保留 |
 
-`command` 让项目本地工具链自行管理可执行文件而无需全局安装。它是纯 argv 列表（无 shell 解释），因此 launcher 必须是可执行文件或包装命令（如 `["bash", "scripts/launch-memory.sh"]`）。
+`command` 让项目本地工具链自行管理可执行文件而无需全局安装。它是纯 argv 列表（无 shell 解释），因此 launcher 必须是可执行文件或包装命令（如 `["bash", "scripts/launch-memory.sh"]`）。设置 `command` 时，`status`/`doctor` 探测其首个 argv 元素并隐藏默认安装提示。
 
 生成的 `agents-memory` marker 在 `digest` 下的行为：
 

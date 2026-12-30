@@ -421,6 +421,8 @@ def memory_status_summary(repo_abs: str, spec: Optional[MemorySpec]) -> Dict[str
     """Read-only summary used by status/doctor; probes installed executables only."""
     if spec is None:
         spec = MemorySpec()
+    override = list(spec.command) if spec.command else []
+    override_command = " ".join(override)
     data: Dict[str, Any] = {
         "backend": spec.backend,
         "configured": bool(spec.configured),
@@ -428,8 +430,9 @@ def memory_status_summary(repo_abs: str, spec: Optional[MemorySpec]) -> Dict[str
         "mcp_server": spec.mcp_server,
         "digest": spec.digest,
         "workspace": spec.workspace,
+        "command": override_command or None,
         "available": None,
-        "install_hint": memory_install_hint(spec),
+        "install_hint": "" if override else memory_install_hint(spec),
         "description": memory_backend_description(spec),
     }
     if spec.backend == "markdown":
@@ -438,13 +441,13 @@ def memory_status_summary(repo_abs: str, spec: Optional[MemorySpec]) -> Dict[str
     elif spec.backend == "none":
         data["available"] = True
     elif spec.backend == "basic-memory":
-        command = "basic-memory"
+        command = override_command or "basic-memory"
         data["command"] = command
-        data["available"] = bool(shutil.which(command))
+        data["available"] = bool(_command_available(override[0] if override else command))
     elif spec.backend == "reme":
-        command = "reme"
+        command = override_command or "reme"
         data["command"] = command
-        data["available"] = bool(shutil.which(command))
+        data["available"] = bool(_command_available(override[0] if override else command))
         data["ready"] = False
         data["note"] = (
             "advanced external backend: configure ReMe LLM/embedding/import separately; "
@@ -452,12 +455,15 @@ def memory_status_summary(repo_abs: str, spec: Optional[MemorySpec]) -> Dict[str
         )
     elif spec.backend == "sqlite-fts5":
         prefix = _python_command_prefix()
-        command = " ".join(prefix)
+        command = override_command or " ".join(prefix)
         script_rel = spec.workspace.rstrip("/") + "/memory-cache.py"
         script_abs = os.path.join(repo_abs, *script_rel.split("/"))
         data["command"] = command
         data["script"] = script_rel
         data["script_present"] = os.path.isfile(script_abs)
-        data["available"] = bool(_python_available() and os.path.isfile(script_abs))
+        executable_ok = (
+            _command_available(override[0]) if override else _python_available()
+        )
+        data["available"] = bool(executable_ok and os.path.isfile(script_abs))
         data["cache_path"] = os.path.join(repo_abs, *spec.workspace.split("/"), "memory.sqlite")
     return data

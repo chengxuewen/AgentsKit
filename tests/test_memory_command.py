@@ -87,26 +87,36 @@ class MemoryCommandTest(unittest.TestCase):
             self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
             targets_path = os.path.join(tmp, ".agents", "targets.json")
             targets = self.read_json(targets_path)
-            targets["memory"] = {
-                "backend": "basic-memory",
-                "command": ["bash", "scripts/agents/mcp-launch.sh", "local-memory-basic-memory"],
-            }
+            command = [sys.executable, "scripts/agents/launch-memory.py", "local-memory-basic-memory"]
+            targets["memory"] = {"backend": "basic-memory", "command": command}
             self.write_json(targets_path, targets)
             proc = self.run_cli(["--repo", tmp, "sync"])
             self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
             generated = self.read_json(os.path.join(tmp, ".mcp.json"))
             entry = generated["mcpServers"]["local-memory-basic-memory"]
-            self.assertEqual(entry["command"], "bash")
-            self.assertEqual(entry["args"], ["scripts/agents/mcp-launch.sh", "local-memory-basic-memory"])
+            self.assertEqual(entry["command"], sys.executable)
+            self.assertEqual(entry["args"], command[1:])
             self.assertEqual(entry["env"]["BASIC_MEMORY_READ_ONLY"], "true")
             self.assertEqual(entry["env"]["FASTMCP_CHECK_FOR_UPDATES"], "off")
             opencode = self.read_json(os.path.join(tmp, ".opencode", "opencode.json"))
             entry = opencode["mcp"]["servers"]["local-memory-basic-memory"]
-            self.assertEqual(entry["command"], ["bash", "scripts/agents/mcp-launch.sh", "local-memory-basic-memory"])
+            self.assertEqual(entry["command"], command)
             self.assertEqual(entry["environment"]["BASIC_MEMORY_READ_ONLY"], "true")
             proc = self.run_cli(["--repo", tmp, "check", "--json"])
             self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
             self.assertTrue(json.loads(proc.stdout)["ok"])
+
+            proc = self.run_cli(["--repo", tmp, "status", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            status_memory = json.loads(proc.stdout)["memory"]
+            self.assertTrue(status_memory["available"])
+            self.assertEqual(status_memory["command"], " ".join(command))
+            self.assertEqual(status_memory["install_hint"], "")
+            proc = self.run_cli(["--repo", tmp, "doctor", "--json"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            checks = {c["name"]: c for c in json.loads(proc.stdout)["checks"]}
+            self.assertTrue(checks["memory"]["ok"])
+            self.assertIn("available=yes", checks["memory"]["detail"])
 
 
 if __name__ == "__main__":

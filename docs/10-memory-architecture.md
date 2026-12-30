@@ -99,7 +99,7 @@ Advanced object (all fields optional except `backend`):
 | `mcp_server` | MCP server name (default `local-memory-<backend>` for MCP backends: `local-memory-basic-memory`, `local-memory-reme`, `local-memory-sqlite-fts5`; must not collide with `.agents/mcp.json` or built-in catalog servers) |
 | `command` | optional non-empty argv list overriding the generated memory MCP server command (for example a project-local pixi launcher); omitted keeps backend defaults; backend environment variables are preserved |
 
-`command` allows project-local toolchains to own the executable without global installs. It is a plain argv list (no shell), so a launcher must be an executable or a wrapper such as `["bash", "scripts/launch-memory.sh"]`.
+`command` allows project-local toolchains to own the executable without global installs. It is a plain argv list (no shell), so a launcher must be an executable or a wrapper such as `["bash", "scripts/launch-memory.sh"]`. `status` and `doctor` probe the first argv element and omit the default install hint when `command` is set.
 
 `digest` behavior for the generated `agents-memory` marker:
 
