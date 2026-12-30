@@ -56,4 +56,5 @@
 | [0053](0053-optional-skill-trigger-and-reference-lint.md) | Accepted（2026-12-29；实现进行中） | 可选 `skill_lint` strict profile 与触发矩阵检查（frontmatter 转义、`@file`/`/skill`/本地链接路径、owner/unrouted 级别） |
 | [0054](0054-optional-rule-reference-and-mcp-lock.md) | Accepted（2026-12-29；实现进行中） | 可选 `rule_lint` strict profile：引用/路径检查与宿主感知挂载规则/MCP 路由锁 |
 | [0055](0055-optional-governance-lint-and-templates.md) | Accepted（2026-12-29；实现进行中） | 可选 `governance_lint` strict 检查（角色/团队结构、验收、生成文件跟踪）与可复制治理模板 |
+| [0056](0056-optional-memory-mcp-command-override.md) | Accepted（2026-12-30；实现进行中） | 生成 memory MCP 条目的可选 `memory.command` argv 覆盖（支持项目级 pixi/launcher；默认不变） |
 新增 ADR 使用 `NNNN-title.md`，包含：状态、背景、决策、后果。

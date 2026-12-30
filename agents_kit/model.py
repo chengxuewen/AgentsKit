@@ -165,6 +165,7 @@ class MemorySpec:
     digest: str = "full"
     workspace: str = ""
     mcp_server: str = "memory"
+    command: List[str] = field(default_factory=list)
     configured: bool = False
 
     @property
@@ -177,6 +178,7 @@ class MemorySpec:
             "digest": self.digest,
             "workspace": self.workspace,
             "mcp_server": self.mcp_server,
+            "command": list(self.command),
             "configured": bool(self.configured),
             "mcp_enabled": bool(self.mcp_enabled),
         }

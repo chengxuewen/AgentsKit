@@ -134,7 +134,7 @@ def parse_memory_config(raw: Any, present: bool = False) -> MemorySpec:
         )
     if not isinstance(raw, dict):
         raise ValueError("targets memory must be a backend string or an object")
-    allowed = {"backend", "digest", "workspace", "mcp_server"}
+    allowed = {"backend", "digest", "workspace", "mcp_server", "command"}
     unknown = sorted(set(raw.keys()) - allowed)
     if unknown:
         raise ValueError("targets memory has unknown field(s): %s" % ", ".join(unknown))
@@ -163,11 +163,24 @@ def parse_memory_config(raw: Any, present: bool = False) -> MemorySpec:
         mcp_server = server_raw.strip()
     else:
         raise ValueError("targets memory mcp_server must be a simple server name")
+    command: List[str] = []
+    if "command" in raw:
+        value = raw.get("command")
+        if (
+            not isinstance(value, list)
+            or not value
+            or not all(isinstance(item, str) and item.strip() for item in value)
+        ):
+            raise ValueError("targets memory command must be a non-empty list of non-empty strings")
+        if any(any(ord(ch) < 32 for ch in item) for item in value):
+            raise ValueError("targets memory command arguments must be single-line strings")
+        command = [item.strip() for item in value]
     return MemorySpec(
         backend=backend,
         digest=digest,
         workspace=workspace,
         mcp_server=mcp_server,
+        command=command,
         configured=True,
     )
 
@@ -220,14 +233,16 @@ def memory_mcp_entry(spec: Optional[MemorySpec]) -> Optional[Dict[str, Any]]:
     if spec is None or not spec.mcp_enabled:
         return None
     workspace = spec.workspace or default_workspace(spec.backend)
+    override = list(spec.command) if spec.command else []
     if spec.backend == "basic-memory":
+        command = override or ["basic-memory", "mcp"]
         return OrderedDict(
             [
                 ("enabled", True),
                 ("type", "stdio"),
-                ("command", "basic-memory"),
-                ("args", ["mcp"]),
-                ("requires", ["basic-memory"]),
+                ("command", command[0]),
+                ("args", command[1:]),
+                ("requires", [] if override else ["basic-memory"]),
                 (
                     "env",
                     OrderedDict(
@@ -243,33 +258,35 @@ def memory_mcp_entry(spec: Optional[MemorySpec]) -> Optional[Dict[str, Any]]:
             ]
         )
     if spec.backend == "reme":
+        command = override or [
+            "reme",
+            "start",
+            "service.backend=mcp",
+            "service.transport=stdio",
+            "workspace_dir=" + workspace,
+        ]
         return OrderedDict(
             [
                 ("enabled", True),
                 ("type", "stdio"),
-                ("command", "reme"),
-                (
-                    "args",
-                    [
-                        "start",
-                        "service.backend=mcp",
-                        "service.transport=stdio",
-                        "workspace_dir=" + workspace,
-                    ],
-                ),
-                ("requires", ["reme"]),
+                ("command", command[0]),
+                ("args", command[1:]),
+                ("requires", [] if override else ["reme"]),
             ]
         )
     if spec.backend == "sqlite-fts5":
         script = workspace.rstrip("/") + "/memory-cache.py"
         prefix = _python_command_prefix()
+        command = override or (
+            prefix + [script, "--root", ".", "--cache-dir", workspace, "serve"]
+        )
         return OrderedDict(
             [
                 ("enabled", True),
                 ("type", "stdio"),
-                ("command", prefix[0]),
-                ("args", prefix[1:] + [script, "--root", ".", "--cache-dir", workspace, "serve"]),
-                ("requires", _python_requires(prefix)),
+                ("command", command[0]),
+                ("args", command[1:]),
+                ("requires", [] if override else _python_requires(prefix)),
             ]
         )
     return None

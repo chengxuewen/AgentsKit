@@ -86,7 +86,8 @@ Advanced object (all fields optional except `backend`):
   "backend": "basic-memory",
   "digest": "tiny",
   "workspace": ".cache/agents-kit/memory/basic-memory",
-  "mcp_server": "local-memory-basic-memory"
+  "mcp_server": "local-memory-basic-memory",
+  "command": ["basic-memory", "mcp"]
 }
 ```
 
@@ -96,6 +97,9 @@ Advanced object (all fields optional except `backend`):
 | `digest` | `tiny` (default for active backends), `off` (default for explicit `none`), `compact`, `full`; omitted `memory` keeps legacy `full` |
 | `workspace` | relative path under `.cache/agents-kit/memory/<subdir>/` (disposable cache only; default `.cache/agents-kit/memory/<backend>`) |
 | `mcp_server` | MCP server name (default `local-memory-<backend>` for MCP backends: `local-memory-basic-memory`, `local-memory-reme`, `local-memory-sqlite-fts5`; must not collide with `.agents/mcp.json` or built-in catalog servers) |
+| `command` | optional non-empty argv list overriding the generated memory MCP server command (for example a project-local pixi launcher); omitted keeps backend defaults; backend environment variables are preserved |
+
+`command` allows project-local toolchains to own the executable without global installs. It is a plain argv list (no shell), so a launcher must be an executable or a wrapper such as `["bash", "scripts/launch-memory.sh"]`.
 
 `digest` behavior for the generated `agents-memory` marker:
 
