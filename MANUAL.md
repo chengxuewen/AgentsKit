@@ -45,7 +45,7 @@ after packs:  .agents/kit.lock `packs` ledger + matching template `files` baseli
 
 **Cross-platform:** the CLI runs on Linux, macOS and Windows with Python 3.8+. On Windows use `py -3 -m agents_kit` (or `python -m agents_kit`) and `scripts\agents-kit.cmd`; the generated MCP launcher includes a shared Python core (`mcp-launch.py`) plus POSIX `.sh` and Windows `.cmd` wrappers, and a Windows shim template is available at `templates/agents-kit.shim.cmd.tmpl`.
 
-`init` defaults to explicit schema 2 `.agents/mcp.json` for the four built-ins (codegraph/serena enabled, playwright/mcap disabled) and generates the executable launcher. Pinned npm/pixi launchers fetch/install on launch by default for out-of-box use; set `allow_fetch: false` (global/per-server in `.agents/mcp.json`/`.agents/mcp.local.json`) or `AGENTS_KIT_MCP_OFFLINE=1` for strict offline mode (`npx --offline` preflight / `pixi --as-is`). Select servers at init with `--mcp`:
+`init` defaults to explicit schema 2 `.agents/mcp.json` for the four built-ins (codegraph/serena enabled, playwright/mcap disabled) and generates the executable launcher. Launchers are offline by default (`npx --offline`/`pixi --as-is` or project-local `agents-kit mcp setup` installs); explicit `allow_fetch: true` (global/per-server in `.agents/mcp.json`/`.agents/mcp.local.json`) opts into network, and `AGENTS_KIT_MCP_OFFLINE=1` forces offline. Select servers at init with `--mcp`:
 
 ```bash
 agents-kit init --mcp all                       # enable all four built-ins
@@ -116,7 +116,7 @@ agents-kit sync && agents-kit check         # apply selection to generated layer
 agents-kit mcp enable local-mcap            # next check reports error until provider/explicit command exists
 ```
 
-`mcp enable`/`disable` never touch generated files and exit 2 for unknown names or uninitialized repos. `local-mcap` requires a project-owned provider implementation (`scripts/agents/mcp-mcap.py`, MediaServo path) or an explicit `command` override; AgentsKit does not copy MediaServo code. The launcher core `scripts/agents/mcp-launch.py` (invoked via `.sh` on POSIX or `.cmd` on Windows) resolves catalog/project/local config and execs/spawns the target (clear error if a dependency/provider is missing); built-in npm/pixi fetch policy defaults to allowed with explicit offline opt-out (ADR-0031).
+`mcp enable`/`disable` never touch generated files and exit 2 for unknown names or uninitialized repos. `local-mcap` requires a project-owned provider implementation (`scripts/agents/mcp-mcap.py`, MediaServo path) or an explicit `command` override; AgentsKit does not copy MediaServo code. The launcher core `scripts/agents/mcp-launch.py` (invoked via `.sh` on POSIX or `.cmd` on Windows) resolves catalog/project/local config and execs/spawns the target (clear error if a dependency/provider is missing); built-in npm/pixi fetch policy defaults to offline with explicit `allow_fetch: true` network opt-in and `AGENTS_KIT_MCP_OFFLINE=1` force-offline.
 
 ### 1.3 Upgrading skills / rule templates
 

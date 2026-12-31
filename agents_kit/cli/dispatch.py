@@ -352,6 +352,7 @@ def _cmd_sync(args, repo, tr) -> int:
         prune=bool(args.prune),
         worktrees=bool(getattr(args, "worktrees", False)),
         force=bool(getattr(args, "force", False)),
+        launchers=bool(getattr(args, "launchers", False)),
     )
     if data.get("worktrees") is not None:
         for item in data["worktrees"]:

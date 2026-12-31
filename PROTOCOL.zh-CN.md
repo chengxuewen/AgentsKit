@@ -197,7 +197,7 @@ Kit 目录：**`packs/mcp/servers.json`** schema 2（4 个内置项、固定版�
 {
   "schema": 2,
   "launcher": "scripts/agents/mcp-launch.sh",
-  "allow_fetch": true,
+  "allow_fetch": false,
   "servers": {
     "local-codegraph": {"enabled": true},
     "local-playwright": {"enabled": false},
@@ -211,14 +211,14 @@ Kit 目录：**`packs/mcp/servers.json`** schema 2（4 个内置项、固定版�
 
 规则：
 
-- 内置项可缺省（按 catalog `default_enabled`）也可显式写；自定义 `stdio`/`remote` 条目需 `command`/`url` 与 `enabled`。顶层与每服务器支持可选布尔 `allow_fetch`（默认 `true`）；非布尔值校验失败（退出 2）。
+- 内置项可缺省（按 catalog `default_enabled`）也可显式写；自定义 `stdio`/`remote` 条目需 `command`/`url` 与 `enabled`。顶层与每服务器支持可选布尔 `allow_fetch`（默认 `false`/离线）；非布尔值校验失败（退出 2）。
 - `command`/`args`/`version`/`env` 等字段覆盖优先级：catalog 默认 < 项目 `.agents/mcp.json` < 父仓 P-mode 覆盖（`--source`/`--target-root`/`--targets`，如适用）。`env` 按 key 合并，其余字段覆盖替换。Fetch 策略优先级：`AGENTS_KIT_MCP_OFFLINE` 强制离线 > 运行期本地服务器 > 运行期本地全局 > 项目服务器 > 项目全局 > 默认 `true`（ADR-0031）。
 - 兼容读取旧 schema 1（`mcpServers` 完整命令形式），由 `status`/`adopt --check` 报告，`adopt --write` 迁移为规范 schema 2。`adopt --from-opencode` / `adopt --from-mcp` 可将现有生成配置中的未登记 MCP 条目导入 schema 2 的 `.agents/mcp.json`（默认只读规划，`--write` 写入）；catalog 内置项、已管理条目与 `.agents/mcp.local.json` 绝不导入。
 - `.agents/mcp.local.json` 由 launcher 在运行期读取（本地覆盖/密钥，含可选全局/每服务器 `allow_fetch`），也允许 `check` **只读**读取，仅用于检测生成文件是否泄漏其值（绝不回显值）；`sync`/渲染器/`mcp list`/`status`/`doctor` 从不读取它，且绝不渲染进跟踪或生成文件。
 - 禁用项不出现在 `.mcp.json` 与 `.opencode/opencode.json`。OpenCode 同时支持 V1（`mcp.<name>`，使用 `enabled` 与 `type: local|stdio`）与 V2（`mcp.servers.<name>`，使用 `disabled` 而非 `enabled`）；host 级策略 `mcp_format: auto|v1|v2`（默认 `auto`）保留已有 V1 结构，无配置新项目默认 V2，并保留非 `mcp` 键。可读取 JSONC 注释/尾逗号；但 `.jsonc` 目标含注释/尾逗号时拒绝重写（fail-closed），纯 JSON 内容的 `.jsonc` 可写。
 - 写入前，`sync` / `workspace sync` 比对现有 `.mcp.json` `mcpServers` 与 OpenCode `mcp`/`mcp.servers` 名称和有效选择的差异；存在未登记名称时 exit 2 fail-closed 并提示导入或 `--force`。只有显式 `--force` 才能覆盖未登记条目。
 - 当 `targets.json` 启用 MCP 记忆后端（`basic-memory`、`reme`、`sqlite-fts5`）时，`sync`/`check` 会在生成的 MCP 输出中额外派生记忆服务器条目（名称取 `memory.mcp_server`，MCP 后端默认 `local-memory-<backend>`），无需也不会改写 `.agents/mcp.json`。若 `.agents/mcp.json` 存在同名服务器则 fail-closed（退出 2）。
-- 启用的内置项通过生成的薄 launcher 分发。`init` 生成跨平台 Python 核心（`scripts/agents/mcp-launch.py`）以及 POSIX（`scripts/agents/mcp-launch.sh`）与 Windows（`scripts/agents/mcp-launch.cmd`）包装脚本；POSIX 渲染 `.sh <server-name>`，Windows 渲染 `cmd /c ...\mcp-launch.cmd <server-name>`（显式 command 覆盖可直接渲染）。launcher 解析 catalog/项目/本地配置，不做网关；`local-mcap` 无 provider 且无显式 command 时明确报错。内置固定版本 npm/pixi 服务器在启动时默认允许拉取/安装（`npx --yes <pkg>@<version>`、`pixi run ...`）；设置 `allow_fetch: false` 或 `AGENTS_KIT_MCP_OFFLINE=1` 时，npm 先离线预检本地缓存（`npm exec --offline ...`）再 `npx --offline --yes`，pixi 使用 `pixi run --as-is`，缺失缓存/环境退出 2 并给出提示且不发起网络请求（ADR-0031）。`check`/`status`/`doctor` 保持离线只读；`init`/`sync` 不联网、不执行项目脚本，只写受 guard 保护的本地配置/生成输出。`mcp list`/`status` 条目暴露 `allow_fetch`，doctor 以信息性 `mcp_fetch` 检查报告模式。kit 不复制 MediaServo provider 代码。
+- 启用的内置项通过生成的薄 launcher 分发。`init` 生成跨平台 Python 核心（`scripts/agents/mcp-launch.py`）以及 POSIX（`scripts/agents/mcp-launch.sh`）与 Windows（`scripts/agents/mcp-launch.cmd`）包装脚本；POSIX 渲染 `.sh <server-name>`，Windows 渲染 `cmd /c ...\mcp-launch.cmd <server-name>`（显式 command 覆盖可直接渲染）。launcher 解析 catalog/项目/本地配置，不做网关；`local-mcap` 无 provider 且无显式 command 时明确报错。launcher 默认离线：npm 使用项目本地安装或先离线预检本地缓存（`npm exec --offline ...`）再 `npx --offline --yes`，pixi 使用 `pixi run --as-is`，缺失缓存/环境退出 2 并给出提示且不发起网络请求；联网拉取/安装需显式 `allow_fetch: true`（`npx --yes`、`pixi run ...`），且 `AGENTS_KIT_MCP_OFFLINE=1` 强制离线。launcher 前置仓库 pixi-env bin（发现 node/npm/npx/pixi），设置 `POLYORCH_AGENT_ROOT`/`AGENTS_KIT_AGENT_ROOT`，且仅对 memory 服务器接受 `--probe-mode --probe-root <dir>` 并校验私有临时根目录。`check`/`status`/`doctor` 保持离线只读；`init`/`sync` 不联网、不执行项目脚本，只写受 guard 保护的本地配置/生成输出。`mcp list`/`status` 条目暴露 `allow_fetch`，doctor 以信息性 `mcp_fetch` 检查报告模式。kit 不复制 MediaServo provider 代码。
 - 支持平台为 Linux、macOS 与 Windows（Python 3.8+）；所有 CLI 契约/JSON/退出码与平台无关。项目 shim 模板提供 POSIX（`templates/agents-kit.shim.tmpl`）与 Windows（`templates/agents-kit.shim.cmd.tmpl`）版本。
 - `check` 运行 `mcp` 门禁（配置合法、内置项与 launcher 存在、生成层 `.mcp.json`/opencode 与选择一致、禁用项无残留、`local-mcap` provider 可用、生成层无本地 secret）以及轻量 `skills`/`rules`/`memory`/`drift` 门禁；`--nested` 额外运行只读嵌套项目报告。`check --staged` 临时导出 Git 索引快照校验且不触碰工作树（只读；非 Git 或索引不可读退出 2；P-mode 覆盖必须为仓库相对路径且不得越出快照；JSON 增加 `"staged": true`）。`check --worktrees` 校验所有已注册 Git worktree（非 Git 或 worktree 列表不可读退出 2；不能与 `--staged` 同时使用；JSON 返回 `worktrees[]` 逐 worktree 结果以及带 `worktree` 的扁平 `findings`）。`sync --worktrees` 逐个同步已注册 Git worktree，并为每个结果打印 `worktree:` 标题。`sync --force` 覆盖现有未登记 MCP 条目；默认 fail-closed 并提示 `adopt --from-opencode`/`--from-mcp --write`。`init --with-hooks` 写入可执行 `.githooks/pre-commit`（运行 `agents-kit --repo "$ROOT" check --staged`，支持 `AGENTS_KIT_DEV` 回退），已存在 hook 时在任何写入前拒绝并打印 `core.hooksPath` 提示。`-v/--verbose` 向 stderr 输出工具/仓库/命令诊断且不破坏 JSON stdout。`mcp enable/disable` 只修改 `<repo>/.agents/mcp.json`。
 

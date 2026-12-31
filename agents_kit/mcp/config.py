@@ -20,7 +20,7 @@ class McpConfig:
     path: Optional[str] = None
     schema: int = 2
     launcher: str = DEFAULT_LAUNCHER
-    allow_fetch: bool = True
+    allow_fetch: bool = False
     servers: Dict[str, Dict[str, Any]] = field(default_factory=dict)
     sources: Dict[str, str] = field(default_factory=dict)
     legacy: bool = False
@@ -120,7 +120,7 @@ def load_mcp_config(path: str) -> McpConfig:
     launcher = data.get("launcher", DEFAULT_LAUNCHER) or DEFAULT_LAUNCHER
     if not isinstance(launcher, str):
         raise ConfigError("MCP config launcher must be a string in %s" % sanitize_path(path))
-    allow_fetch = data.get("allow_fetch", True)
+    allow_fetch = data.get("allow_fetch", False)
     if not isinstance(allow_fetch, bool):
         raise ConfigError("MCP config allow_fetch must be a boolean in %s" % sanitize_path(path))
     return McpConfig(

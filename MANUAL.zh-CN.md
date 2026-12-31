@@ -45,7 +45,7 @@ packs 后:  .agents/kit.lock 的 `packs` 账本 + 匹配模板的 `files` 基线
 
 **跨平台**：CLI 支持 Linux、macOS 与 Windows（Python 3.8+）。Windows 上使用 `py -3 -m agents_kit`（或 `python -m agents_kit`）与 `scripts\agents-kit.cmd`；生成的 MCP launcher 包含共享 Python 核心（`mcp-launch.py`）及 POSIX `.sh` / Windows `.cmd` 包装脚本，Windows shim 模板见 `templates/agents-kit.shim.cmd.tmpl`。
 
-`init` 默认生成显式 4 项的 schema 2 `.agents/mcp.json`（codegraph/serena 启用，playwright/mcap 禁用）并生成可执行 launcher。固定版本 npm/pixi launcher 启动时默认允许拉取/安装以实现开箱可用；设置 `allow_fetch: false`（`.agents/mcp.json`/`.agents/mcp.local.json` 全局/每服务器）或 `AGENTS_KIT_MCP_OFFLINE=1` 可启用严格离线模式（`npx --offline` 预检 / `pixi --as-is`）。可在初始化时用 `--mcp` 选择：
+`init` 默认生成显式 4 项的 schema 2 `.agents/mcp.json`（codegraph/serena 启用，playwright/mcap 禁用）并生成可执行 launcher。launcher 默认离线（`npx --offline`/`pixi --as-is` 或项目本地 `agents-kit mcp setup` 安装）；显式 `allow_fetch: true`（`.agents/mcp.json`/`.agents/mcp.local.json` 全局/每服务器）才允许联网，且 `AGENTS_KIT_MCP_OFFLINE=1` 强制离线。可在初始化时用 `--mcp` 选择：
 
 ```bash
 agents-kit init --mcp all                       # 启用全部 4 个内置项
@@ -116,7 +116,7 @@ agents-kit sync && agents-kit check         # 应用选择到生成层并校验
 agents-kit mcp enable local-mcap            # 在补充 provider 或显式 command 前，check 会报错
 ```
 
-`mcp enable`/`disable` 不直接修改生成文件；未知名称或未初始化仓库退出 2。`local-mcap` 需要项目自有 provider 实现（`scripts/agents/mcp-mcap.py`、MediaServo 路径）或显式 `command` 覆盖；AgentsKit 不复制 MediaServo 代码。launcher 核心 `scripts/agents/mcp-launch.py`（POSIX 经 `.sh`、Windows 经 `.cmd` 调用）解析 catalog/项目/本地配置并 exec/spawn 目标（依赖/provider 缺失时明确报错）；内置 npm/pixi fetch 策略默认允许并提供离线关闭（ADR-0031）。
+`mcp enable`/`disable` 不直接修改生成文件；未知名称或未初始化仓库退出 2。`local-mcap` 需要项目自有 provider 实现（`scripts/agents/mcp-mcap.py`、MediaServo 路径）或显式 `command` 覆盖；AgentsKit 不复制 MediaServo 代码。launcher 核心 `scripts/agents/mcp-launch.py`（POSIX 经 `.sh`、Windows 经 `.cmd` 调用）解析 catalog/项目/本地配置并 exec/spawn 目标（依赖/provider 缺失时明确报错）；内置 npm/pixi fetch 策略默认离线，需显式 `allow_fetch: true` 允许联网并提供 `AGENTS_KIT_MCP_OFFLINE=1` 强制离线。
 
 ### 1.3 升级技能 / 规则模板
 

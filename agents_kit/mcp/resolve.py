@@ -164,7 +164,7 @@ def _resolve_entry(
     raw: Optional[Dict[str, Any]],
     source: str,
     repo: str,
-    default_allow_fetch: bool = True,
+    default_allow_fetch: bool = False,
 ) -> Dict[str, Any]:
     is_builtin = bool(base)
     merged: Dict[str, Any] = {}

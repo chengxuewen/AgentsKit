@@ -98,7 +98,7 @@ def collect_doctor(repo: str) -> Dict[str, Any]:
         mcp_fetch_ok = False
     elif mcp_cfg is not None:
         mcp_fetch_detail = (
-            "allowed (.agents/mcp.json)" if mcp_cfg.allow_fetch else "disabled (.agents/mcp.json allow_fetch=false)"
+            "allowed (.agents/mcp.json allow_fetch=true)" if mcp_cfg.allow_fetch else "disabled (offline default; set .agents/mcp.json allow_fetch=true to enable)"
         )
         mcp_fetch_ok = True
     else:

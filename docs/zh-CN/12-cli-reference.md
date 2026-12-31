@@ -135,11 +135,12 @@ agents-kit workspace sync     [--node ID] [--dry-run] [--prune] [--diff] [--forc
 ## sync
 
 ```text
-agents-kit sync [--dry-run] [--prune] [--diff] [--worktrees] [--force]
+agents-kit sync [--dry-run] [--prune] [--diff] [--worktrees] [--force] [--launchers]
                 [--source PATH] [--target-root PATH] [--targets PATH] [--repo PATH]
 ```
 
 - 需要已初始化仓库（`.agents/targets.json` 与有效 `.agents/mcp.json`）；否则退出 2。
+- `--launchers` 额外从内嵌模板把 kit 管理的 MCP launcher 文件（`scripts/agents/mcp-launch.py`/`.sh`/`.cmd`）物化到已初始化仓库而无需运行 `init`；`--dry-run`/`--diff` 可预览。已有 kit 生成 launcher 会更新；遇到既有非 kit 文件（如宿主自定义 launcher）以冲突错误 fail-closed（退出 2）且零写入，因此需先移除/迁移宿主 launcher。普通 `sync` 保持 launcher 中立。
 - 为所有启用宿主渲染生成层：
   - `.mcp.json` 顶层 `$comment` + `mcpServers`；OpenCode 输出对无配置/新项目默认 V2 `mcp.servers`，`mcp_format: auto` 保留已有 V1，显式 `mcp_format: v1|v2` 生效；保留非 `mcp` 键、现有风格与宿主 `instructions[]`；可读 JSONC 注释/尾逗号，但 `.jsonc` 目标含注释/尾逗号时重写 fail-closed。`.mcp.json`/OpenCode 存在未登记 MCP 名称时 exit 2 fail-closed 并提示导入/`--force`；`--force` 显式覆盖。
   - OpenCode agents：`.agents/agents/*.md` → `.opencode/agents/*.md`，输出 v2 原生 frontmatter（只读角色用 `permissions` 数组；省略 `model: inherit`；不透传 v1 `permission`/`tools`）；skills 保持 `.agents/skills` 原生读取（不复制）。可选 `role_fields.policy` 控制源字段丢失诊断/保留（`ROLE_FIELD_DROPPED`；默认 `warn`/`preserve`/`strict`/`off`）。可选 `skill_lint` strict profile 增加 frontmatter/引用/路径与触发矩阵检查（ADR-0053）。
@@ -225,7 +226,7 @@ agents-kit mcp disable <name> [--repo PATH]
 - `mcp pins`：只读逐字打印宿主维护的固定版本注册表（`--pins PATH`，默认 `<repo>/scripts/agents/mcp-servers.json`）；注册表缺失退出 1。注册表 schema 为扁平 JSON 对象（服务器名→固定规格）：`kind`（`npm` 需要 `pkg`/`bin`/精确 `version`，`pixi` 需要 `pixi_env`/`task`/精确 `version`），可选 `args`、`browser`、`probe_mode`、`headless`、`probe`、`index_task`、`description`；未知字段、`latest`/空版本、非法类型以及非 token 值（服务器名/`pkg`/`bin`/`version`/`pixi_env`/`task` 含空白、控制字符或以 `-` 开头）fail-closed（退出 2）。
 - `mcp setup [--force]` / `mcp sync [--force]`（别名）：针对固定版本注册表的显式写入/联网准备命令。npm 服务器只安装到项目本地前缀 `<repo>/.cache/agents-kit/mcp/npm`（绝不 `-g`）；pixi 服务器按仓库 manifest 安装其 `pixi_env`；固定版本的 Playwright 浏览器通过本地 Playwright CLI 安装。子进程只接收最小 allowlist 环境（仅 PATH/HOME/TMPDIR/区域设置/XDG/pixi/Playwright 平台/Windows 系统变量；环境秘密被丢弃，`npm install` 在包规格前显式加 `--`）。安装状态为 JSON schema 1 `{"schema":1,"servers":{"<name>":{"kind":"npm","pkg":...,"version":...,"bin":...}}}`，原子写入 git-ignored 缓存 `<repo>/.cache/agents-kit/mcp/install-state.json`；损坏状态会被忽略并重新准备。已固定服务器幂等显示 present；`--force` 强制重装；缺少工具链为可见 SKIP（退出 3，含部分就绪的混合运行），失败非零退出。只有这些显式命令可联网；`list`/`status`/`usage`/`pins`/`check`/`sync` 绝不调用 npm/pixi 或隐式准备。
 - `mcp index`：使用项目本地固定 `codegraph` 二进制（回退 `PATH`）构建项目索引；仅当 `<repo>/.codegraph` 不存在时运行 `codegraph init`，随后运行 `codegraph index`；缺少二进制为可见 SKIP（退出 3）。
-- 宿主暴露：CLI 动作为 `list`、`status`、`usage`、`pins`、`setup`、`sync`、`index`、`enable`、`disable`；`enable`/`disable` 仅写 `.agents/mcp.json`（随后运行 `sync`），`setup`/`sync`/`index` 为显式准备/构建写入。`probe` 与 `launch` 属于辅助协议/门禁，不是 `mcp` CLI 动作。
+- 宿主暴露：CLI 动作为 `list`、`status`、`usage`、`pins`、`setup`、`sync`、`index`、`enable`、`disable`；`enable`/`disable` 仅写 `.agents/mcp.json`（随后运行 `sync`），`setup`/`sync`/`index` 为显式准备/构建写入。`probe` 与 `launch` 属于辅助协议/门禁，不是 `mcp` CLI 动作。 离线探测辅助以模块 CLI 提供（`python3 -m agents_kit.mcp.probe --repo PATH [--memory-policy FILE] [--probe-mode --probe-root DIR] [server]`；退出 0/3/1/2 语义同为成功/SKIP/失败/用法），不是 `mcp` 动作。
 - `mcp enable <name>` / `mcp disable <name>`：**只修改** `<repo>/.agents/mcp.json`，绝不修改生成文件。支持内置项（缺省时显式补写）与已声明的自定义条目。未知名称、未初始化仓库（缺 targets 或 mcp 配置）或旧 schema 1 退出 2；成功后提示 `sync`/`check` 下一步。
 - 旧 schema 1 不能直接 `enable`/`disable`，请先运行 `adopt --write`。
 - `mcp usage`：基于 `sync` 物化报告缓存的只读用量视图。默认窗口 `7d`；`--now` 仅一次性可用。只校验 `<target_root>/.cache/agents-kit/tools/mcp-usage-report.py`（无 symlink 组件、canonical containment、`O_NOFOLLOW` 同 fd 哈希对比忽略 `AGENTS_KIT_ASSETS` 的不可变内置模板字节、校验副本写入私有 0700 临时目录），以隔离子进程执行报告（`-I`、`shell=False`、精确环境 allowlist、stdout 16 MiB 上限、stderr 丢弃），并传入解析后的 `--repo`、`--target-root`、映射后的 `--source-dir`/`--targets`、`--db`、`--lang` 与 `--server`；P-mode 与相对路径相对解析后的仓库根解析。缓存缺失/篡改/stamp 越界退出 2 并提示 sync。`--json` 一次性输出 schema 1 JSON/错误信封（argparse/校验失败同样；人类错误 EN/zh-CN 本地化）。`--watch` 需要 POSIX TTY 与可用 `TERM`，拒绝非空 `CI` 与 `--json`/`--now`，使用原地 ANSI 清屏与光标隐藏/恢复，瞬时报告码保留最后一帧并显示 `STALE`，致命/未知/协议错误退出 2，Ctrl-C 退出 130、SIGTERM 143、SIGHUP 129，interval 为完成后休眠。Windows watch 以 `USAGE_WATCH_UNSUPPORTED_PLATFORM` 失败；Windows 一次性查询仍可用。有效超时为 `AGENTS_KIT_MCP_REPORT_TIMEOUT_SECONDS`（默认 60s）+ 15s 硬宽限；无效超时在启动前失败。

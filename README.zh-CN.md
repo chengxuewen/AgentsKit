@@ -81,7 +81,7 @@ AgentsKit 面向已经使用 `.agents/` 存放 Agent 治理内容（规则、技
 ## 2. 环境要求与安装
 
 - **运行时**：仅需 Python 3.8+；无第三方运行时依赖；支持 Linux、macOS 与 Windows。
-- **可选 MCP 依赖**（仅在启用并启动对应服务器时需要）：npm 服务器需要 `node`/`npx`，Serena 需要 `pixi`，`local-playwright` 需要 Chromium/Playwright，`local-mcap` 需要 Python 3 与项目自有 provider。固定版本服务器默认允许拉取，可通过 `allow_fetch: false` 或 `AGENTS_KIT_MCP_OFFLINE=1` 关闭。
+- **可选 MCP 依赖**（仅在启用并启动对应服务器时需要）：npm 服务器需要 `node`/`npx`，Serena 需要 `pixi`，`local-playwright` 需要 Chromium/Playwright，`local-mcap` 需要 Python 3 与项目自有 provider。launcher 默认离线；需联网拉取时显式设置 `allow_fetch: true`（或使用 `agents-kit mcp setup`）。
 - **目标仓库**：`--repo` 必须指向已存在目录。
 
 可直接从 checkout 运行（无需全局安装）：

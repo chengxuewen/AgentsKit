@@ -10,15 +10,15 @@
 
 | 名称 | 类型 / pin | 依赖 | 默认（`default_enabled`） | 启动行为 |
 |---|---|---|---|---|
-| `local-codegraph` | npm `@colbymchenry/codegraph` `1.6.7`，args `serve --mcp` | `node`（及 `npx`） | 启用 | launcher 运行 `npx --yes @colbymchenry/codegraph@1.6.7 serve --mcp`（默认允许 fetch；离线：`npm exec --offline` 预检 + `npx --offline --yes`） |
-| `local-playwright` | npm `@playwright/mcp` `0.0.82` | `node`、`chromium`（Playwright 浏览器） | 禁用 | launcher 运行 `npx --yes @playwright/mcp@0.0.82`（如有覆盖再附加 args；默认允许 fetch/离线 `--offline`） |
-| `local-serena` | pixi env `serena`、task `mcp-serena` `2.1.0` | `pixi` + 项目 pixi manifest（`serena` 环境与 `mcp-serena` task） | 启用 | launcher 运行 `pixi run -e serena mcp-serena`（默认允许 fetch；离线：`pixi run --as-is`）；目标仓库必须提供 pixi manifest（例如 `pixi.toml`），包含 `serena` 环境与 task |
+| `local-codegraph` | npm `@colbymchenry/codegraph` `1.6.7`，args `serve --mcp` | `node`（及 `npx`） | 启用 | launcher 优先运行项目本地 `.cache/agents-kit/mcp/npm/node_modules/.bin/codegraph`，否则离线预检（`npm exec --offline` + `npx --offline --yes`）；联网拉取需显式 `allow_fetch: true` |
+| `local-playwright` | npm `@playwright/mcp` `0.0.82` | `node`、`chromium`（Playwright 浏览器） | 禁用 | launcher 优先运行项目本地已安装 bin，否则离线预检（`npm exec --offline` + `npx --offline --yes`）；联网拉取需显式 `allow_fetch: true` |
+| `local-serena` | pixi env `serena`、task `mcp-serena` `2.1.0` | `pixi` + 项目 pixi manifest（`serena` 环境与 `mcp-serena` task） | 启用 | launcher 默认离线运行 `pixi run --as-is -e serena [--manifest-path <repo>/.agents/pixi.toml] mcp-serena`（联网需显式 `allow_fetch: true`）；目标仓库必须提供 pixi manifest（例如 `.agents/pixi.toml` 或 `pixi.toml`），包含 `serena` 环境与 task |
 | `local-mcap` | kind `project`，provider `MediaServo` | `python3` + 项目 provider（或显式 `command`） | 禁用 | launcher 运行 `python3 <provider>`；默认候选 `scripts/agents/mcp-mcap.py` 与 `3rdparty/MediaServo/scripts/agents/mcp-mcap.py` |
 
 说明：
 
-- launcher 是薄分发器（不做网关）。固定版本 npm/pixi 内置项默认允许在启动时拉取/安装以实现开箱可用；可通过 `.agents/mcp.json`/`.agents/mcp.local.json` 顶层或每服务器 `allow_fetch: false` 或 `AGENTS_KIT_MCP_OFFLINE=1` 关闭，离线模式先离线预检 npm 缓存并使用 `npx --offline --yes`/`pixi run --as-is`，缺失时明确失败且不联网。`mcp list`/`mcp status`/doctor 显示 fetch 模式（`fetch=allowed|disabled`/`mcp_fetch`）但不下载；显式 `command`/`args` 覆盖仍归用户所有。
-- launcher 使用跨平台 Python 核心（`mcp-launch.py`）加薄 POSIX `.sh` 与 Windows `.cmd` 包装脚本。POSIX 使用 `exec`（继承 stdio）；Windows 使用 `subprocess` 继承 stdio，并对 `.cmd`/`.bat` 命令走 `cmd /c`。`mcp list`/`doctor` 在 Windows 上接受本地 Python 可执行文件。
+- launcher 是薄分发器（不做网关）且**默认离线**：npm 服务器优先运行 `agents-kit mcp setup` 的项目本地安装（`.cache/agents-kit/mcp/npm/node_modules/.bin/<bin>`），否则离线预检本地 npm 缓存（`npm exec --offline` + `npx --offline --yes`）；pixi 服务器使用 `pixi run --as-is`；缺失包时明确失败且不发起网络请求。联网拉取/安装需在 `.agents/mcp.json`/`.agents/mcp.local.json` 顶层或每服务器显式 `allow_fetch: true`，且 `AGENTS_KIT_MCP_OFFLINE=1` 始终强制离线。`mcp list`/`mcp status`/doctor 显示 fetch 模式（`fetch=allowed|disabled`/`mcp_fetch`）但不下载；显式 `command`/`args` 覆盖仍归用户所有。launcher 会前置仓库 pixi-env 的 `bin` 目录（发现 node/npm/npx/pixi），设置 `POLYORCH_AGENT_ROOT`/`AGENTS_KIT_AGENT_ROOT`，且仅对派生 memory 服务器接受 `--probe-mode --probe-root <dir>` 并校验私有临时根目录。
+- launcher 使用跨平台 Python 核心（`mcp-launch.py`）加薄 POSIX `.sh` 与 Windows `.cmd` 包装脚本。POSIX 使用 `exec`（继承 stdio）；Windows 使用 `subprocess` 继承 stdio，并对 `.cmd`/`.bat` 命令走 `cmd /c`。`mcp list`/`doctor` 在 Windows 上接受本地 Python 可执行文件。已初始化仓库可通过 `agents-kit sync --launchers` 显式物化 kit 管理的 launcher 文件而无需运行 `init`；遇到既有非 kit 文件冲突时 fail-closed（退出 2），绝不覆盖。
 - `local-mcap` provider 代码归项目所有；AgentsKit 不内置/复制 MediaServo 代码。若启用了 `local-mcap` 但既无 provider 文件又无显式 `command`，`check` 报 `MCP_PROVIDER_MISSING`（退出 1），launcher 会明确报错并退出 2。
 - `mcp list`/`doctor` 只探测不安装/不下载：node 可执行文件、`pixi`、Chromium/Playwright 浏览器位置、`python3`、provider 文件；输出包含 fetch 模式（`allow_fetch`/`mcp_fetch`）。当前探测只检查工具可执行文件与浏览器缓存，不检查项目 pixi manifest/env/task 就绪状态；缺少 pixi manifest 的项目启动 `local-serena` 时仍会失败，直至补齐 manifest（见 [14-recipes-and-troubleshooting.md](14-recipes-and-troubleshooting.md) 排障）。
 

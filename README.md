@@ -81,7 +81,7 @@ Memory backend quick start: `agents-kit init --memory` (default `basic-memory`) 
 ## 2. Requirements and Installation
 
 - **Runtime**: Python 3.8+ only; no third-party runtime dependencies; Linux, macOS and Windows.
-- **Optional MCP dependencies** (only when enabled/launched): `node`/`npx` for npm servers, `pixi` for Serena, Chromium/Playwright for `local-playwright`, Python 3 plus a project provider for `local-mcap`. Pinned servers fetch by default; disable with `allow_fetch: false` or `AGENTS_KIT_MCP_OFFLINE=1`.
+- **Optional MCP dependencies** (only when enabled/launched): `node`/`npx` for npm servers, `pixi` for Serena, Chromium/Playwright for `local-playwright`, Python 3 plus a project provider for `local-mcap`. Launchers are offline by default; enable network fetch explicitly with `allow_fetch: true` (or use `agents-kit mcp setup`).
 - **Target repo**: `--repo` must point to an existing directory.
 
 Run directly from a checkout (no global install needed):

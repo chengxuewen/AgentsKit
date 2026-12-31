@@ -4,9 +4,9 @@
   "artifact": null,
   "sha256": null,
   "files": {
-    ".agents/mcp.local.json.example": "390da50cdb833157e30b02ad95cf7a568827cbd220b2b256328d636dee09ccc6",
+    ".agents/mcp.local.json.example": "58fe40de0911b8310281decf3114f3f0eec4a52d6b0b2150aa23b7f7f4d739a1",
     "scripts/agents/mcp-launch.cmd": "e945aa675640209d75890a4cda561109cb83cdb2828c2a9979f9df7e2e8baa35",
-    "scripts/agents/mcp-launch.py": "d4e73f453e2ca5423378296dcfd007ac984438ee1ef48051195e899d07b4f36f",
+    "scripts/agents/mcp-launch.py": "dc3dbe52788a23f35fb70cc7f9d1e9a6ede82568704eca11475b7b4a5a8ed435",
     "scripts/agents/mcp-launch.sh": "2d16cd71d37bcc3bde83d2f45b00fff22ebd7b4b637cac18f607fdff2ef4eb36"
   },
   "packs": {

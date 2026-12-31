@@ -102,6 +102,7 @@ def build_parser(tr: Translator) -> argparse.ArgumentParser:
     p_sync.add_argument("--diff", action="store_true", help=tr.t("arg.diff"))
     p_sync.add_argument("--worktrees", action="store_true", help=tr.t("arg.worktrees"))
     p_sync.add_argument("--force", action="store_true", help=tr.t("arg.sync_force"))
+    p_sync.add_argument("--launchers", action="store_true", help=tr.t("arg.sync_launchers"))
     _add_pmode(p_sync, tr)
 
     p_check = add("check", "cmd.check", "epilog.check")
