@@ -205,6 +205,9 @@ class LauncherParityTest(unittest.TestCase):
             with open(path, encoding="utf-8") as handle:
                 self.assertEqual(handle.read(), content)
         self.assertTrue(os.stat(launcher_files[1]).st_mode & stat.S_IXUSR)
+        with open(os.path.join(self.repo, "AGENTS.md"), encoding="utf-8") as handle:
+            agents_md = handle.read()
+        self.assertIn("local-codegraph", agents_md)
         before = {p: os.stat(p).st_mtime_ns for p in launcher_files}
         proc = self._run_cli(["--repo", self.repo, "sync", "--launchers"])
         self.assertEqual(proc.returncode, 0, proc.stderr)

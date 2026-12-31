@@ -52,12 +52,15 @@ def prepare_sync_mcp(
     tr: Translator,
     mcp_config,
     force: bool = False,
+    planned_paths: Optional[set] = None,
 ) -> Dict[str, Any]:
     """Resolve MCP entries and guard unmanaged generated entries for sync."""
     catalog = load_catalog()
     mcp_config = apply_memory_config(mcp_config, targets_cfg.memory)
     resolved = resolve_servers(catalog, mcp_config, target_root_abs)
-    resolved = annotate_eligibility(resolved, target_root_abs, mcp_config.launcher)
+    resolved = annotate_eligibility(
+        resolved, target_root_abs, mcp_config.launcher, planned_paths=planned_paths
+    )
     invalid = [entry for entry in resolved if entry.get("error")]
     if invalid:
         details = "; ".join(sorted(set(sanitize_text(entry.get("error")) for entry in invalid)))
@@ -113,7 +116,11 @@ def _run_sync_at(
     mcp_config = load_effective_mcp(pathctx)
     if not mcp_config.found:
         raise ConfigError(tr.t("err.mcp_config_missing", path=sanitize_path(pathctx.primary_config_path)))
-    mcp_ready = prepare_sync_mcp(target_root_abs, targets_cfg, tr, mcp_config, force=force)
+    launcher_files = render_launchers(load_catalog()) if launchers else {}
+    mcp_ready = prepare_sync_mcp(
+        target_root_abs, targets_cfg, tr, mcp_config, force=force,
+        planned_paths=set(launcher_files) if launchers else None,
+    )
     mcp_config = mcp_ready["mcp_config"]
     resolved = mcp_ready["resolved"]
     opencode_rel = mcp_ready["opencode_rel"]
@@ -146,7 +153,7 @@ def _run_sync_at(
         ensure_path=_ensure_target,
     )
     if launchers:
-        for rel_path, content in render_launchers(load_catalog()).items():
+        for rel_path, content in launcher_files.items():
             normalized = rel_path.replace(os.sep, "/")
             _ensure_target(normalized)
             existing = os.path.join(target_root_abs, *normalized.split("/"))
