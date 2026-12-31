@@ -17,6 +17,7 @@ from ..services.check import run_check
 from ..services.doctor import collect_doctor
 from ..services.init import run_init
 from ..services.mcp import collect_mcp_list, collect_mcp_status, set_mcp_enabled
+from ..mcp.lifecycle import pin_registry_path, run_index, run_setup
 from ..services.mcp_usage import emit_usage_failure, run_usage
 from ..services.cache import install_cache
 from ..pack_catalog import collect_pack_info, collect_packs_list
@@ -810,6 +811,55 @@ def _cmd_mcp(args, repo, tr) -> int:
             for line in _human_findings(data.get("findings") or [], tr):
                 sys.stdout.write(line + "\n")
         return 0
+    if action == "pins":
+        path = pin_registry_path(repo, getattr(args, "pins", None))
+        try:
+            with open(path, encoding="utf-8") as handle:
+                raw = handle.read()
+        except OSError:
+            sys.stderr.write(tr.t("mcp.pins_missing", path=path) + "\n")
+            return 1
+        sys.stdout.write(raw)
+        return 0
+    if action in ("setup", "sync"):
+        data = run_setup(
+            repo,
+            pins_path=getattr(args, "pins", None),
+            force=bool(getattr(args, "force", False)),
+        )
+        sys.stdout.write(tr.t("mcp.setup_title", pins=data["pins"], mode=data["mode"]) + "\n")
+        for item in data.get("servers") or []:
+            sys.stdout.write(
+                tr.t(
+                    "mcp.setup_server",
+                    name=item.get("name", "-"),
+                    status=item.get("status", "-"),
+                    detail=item.get("detail", ""),
+                )
+                + "\n"
+            )
+        sys.stdout.write(
+            tr.t(
+                "mcp.setup_done",
+                ready=data.get("ready", 0),
+                total=data.get("total", 0),
+                changed=data.get("changed", 0),
+                present=data.get("present", 0),
+                failed=data.get("failed", 0),
+                unavailable=data.get("unavailable", 0),
+            )
+            + "\n"
+        )
+        return int(data.get("rc", 0))
+    if action == "index":
+        data = run_index(repo, pins_path=getattr(args, "pins", None))
+        if data.get("status") == "ok":
+            sys.stdout.write(tr.t("mcp.index_done", server=data.get("server", "-")) + "\n")
+        elif data.get("status") == "unavailable":
+            sys.stderr.write(tr.t("mcp.index_skip", detail=data.get("detail", "")) + "\n")
+        else:
+            sys.stderr.write(tr.t("mcp.index_failed", detail=data.get("detail", "")) + "\n")
+        return int(data.get("rc", 1))
     if action in ("enable", "disable"):
         enabled = action == "enable"
         data = set_mcp_enabled(repo, args.name, enabled, tr)

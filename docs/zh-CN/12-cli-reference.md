@@ -212,12 +212,20 @@ agents-kit mcp usage   [--since 7d] [--now ISO8601] [--server NAME]... [--all-pr
                        [--db PATH] [--json] [--watch] [--interval 5..86400]
                        [--source PATH] [--target-root PATH] [--targets PATH]
                        [--lang en|zh-CN] [--repo PATH]
+agents-kit mcp pins    [--pins PATH] [--repo PATH]
+agents-kit mcp setup   [--force] [--pins PATH] [--repo PATH]
+agents-kit mcp sync    [--force] [--pins PATH] [--repo PATH]
+agents-kit mcp index   [--pins PATH] [--repo PATH]
 agents-kit mcp enable  <name> [--repo PATH]
 agents-kit mcp disable <name> [--repo PATH]
 ```
 
 - `mcp list`：显示内置 catalog + 自定义条目、当前选择、来源（`default`/`project`/`parent`/`custom`/`legacy`）、依赖、可用性与解析后的命令。即使 `.agents/mcp.json` 不存在也可运行（显示 catalog 默认）。`--json` 返回 `repo`、`catalog_schema`、`config_path`、`config_present`、`legacy_schema`、`launcher`、`servers[]`（name/builtin/kind/enabled/default_enabled/source/type/requires/dependencies/available/explicit_command/command/url/version/provider/env_keys/valid/error）。
 - `mcp status`：增加已初始化标志、配置摘要、生成层 `.mcp.json` 与 `.opencode/opencode.json` 的存在/一致性、`findings`、`consistent`/`ok`。`--json` 输出完整结构；人类输出打印服务器行、生成层状态与 findings。
+- `mcp pins`：只读逐字打印宿主维护的固定版本注册表（`--pins PATH`，默认 `<repo>/scripts/agents/mcp-servers.json`）；注册表缺失退出 1。注册表 schema 为扁平 JSON 对象（服务器名→固定规格）：`kind`（`npm` 需要 `pkg`/`bin`/精确 `version`，`pixi` 需要 `pixi_env`/`task`/精确 `version`），可选 `args`、`browser`、`probe_mode`、`headless`、`probe`、`index_task`、`description`；未知字段、`latest`/空版本与非法类型 fail-closed（退出 2）。
+- `mcp setup [--force]` / `mcp sync [--force]`（别名）：针对固定版本注册表的显式写入/联网准备命令。npm 服务器只安装到项目本地前缀 `<repo>/.cache/agents-kit/mcp/npm`（绝不 `-g`）；pixi 服务器按仓库 manifest 安装其 `pixi_env`；固定版本的 Playwright 浏览器通过本地 Playwright CLI 安装。子进程只接收最小 allowlist 环境（无环境秘密）；安装状态记录在 `<repo>/.cache/agents-kit/mcp/install-state.json`。已固定服务器幂等显示 present；`--force` 强制重装；缺少工具链为可见 SKIP（退出 3），失败非零退出。绝不由 `list`/`status`/`usage`/`check`/`sync` 隐式触发。
+- `mcp index`：使用项目本地固定 `codegraph` 二进制（回退 `PATH`）构建项目索引；仅当 `<repo>/.codegraph` 不存在时运行 `codegraph init`，随后运行 `codegraph index`；缺少二进制为可见 SKIP（退出 3）。
+- 宿主暴露：CLI 动作为 `list`、`status`、`usage`、`pins`、`setup`、`sync`、`index`、`enable`、`disable`；`enable`/`disable` 仅写 `.agents/mcp.json`（随后运行 `sync`），`setup`/`sync`/`index` 为显式准备/构建写入。`probe` 与 `launch` 属于辅助协议/门禁，不是 `mcp` CLI 动作。
 - `mcp enable <name>` / `mcp disable <name>`：**只修改** `<repo>/.agents/mcp.json`，绝不修改生成文件。支持内置项（缺省时显式补写）与已声明的自定义条目。未知名称、未初始化仓库（缺 targets 或 mcp 配置）或旧 schema 1 退出 2；成功后提示 `sync`/`check` 下一步。
 - 旧 schema 1 不能直接 `enable`/`disable`，请先运行 `adopt --write`。
 - `mcp usage`：基于 `sync` 物化报告缓存的只读用量视图。默认窗口 `7d`；`--now` 仅一次性可用。只校验 `<target_root>/.cache/agents-kit/tools/mcp-usage-report.py`（无 symlink 组件、canonical containment、`O_NOFOLLOW` 同 fd 哈希对比忽略 `AGENTS_KIT_ASSETS` 的不可变内置模板字节、校验副本写入私有 0700 临时目录），以隔离子进程执行报告（`-I`、`shell=False`、精确环境 allowlist、stdout 16 MiB 上限、stderr 丢弃），并传入解析后的 `--repo`、`--target-root`、映射后的 `--source-dir`/`--targets`、`--db`、`--lang` 与 `--server`；P-mode 与相对路径相对解析后的仓库根解析。缓存缺失/篡改/stamp 越界退出 2 并提示 sync。`--json` 一次性输出 schema 1 JSON/错误信封（argparse/校验失败同样；人类错误 EN/zh-CN 本地化）。`--watch` 需要 POSIX TTY 与可用 `TERM`，拒绝非空 `CI` 与 `--json`/`--now`，使用原地 ANSI 清屏与光标隐藏/恢复，瞬时报告码保留最后一帧并显示 `STALE`，致命/未知/协议错误退出 2，Ctrl-C 退出 130、SIGTERM 143、SIGHUP 129，interval 为完成后休眠。Windows watch 以 `USAGE_WATCH_UNSUPPORTED_PLATFORM` 失败；Windows 一次性查询仍可用。有效超时为 `AGENTS_KIT_MCP_REPORT_TIMEOUT_SECONDS`（默认 60s）+ 15s 硬宽限；无效超时在启动前失败。
