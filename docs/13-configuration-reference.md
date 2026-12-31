@@ -217,6 +217,21 @@ Canonical project declarations. `init` creates a file based on [`packs/targets/d
   - `max_status_bytes` (default 8000), `max_file_bytes` (default 262144), `max_chunk_entries` (default 64): positive integer size/chunk limits.
 - Optional `role_fields` object controls source role-field loss policy (ADR-0051; omitted defaults to `warn`):
   - `policy`: `warn` (report `ROLE_FIELD_DROPPED` warning without changing output), `preserve` (append deterministically preserved dropped fields to generated role body), `strict` (report as error so `check` fails), or `off` (no diagnostic/preservation).
+- Optional `repo_templates` object maps safe relative destination paths to template-driven documents
+  (default `{}`; needs `template` or `markers`):
+  - `template`: optional safe relative template source path (copied/rendered to the destination;
+    omitted means an existing destination file is marker-updated in place).
+  - `markers`: object of marker names to renderers inserted between `<!-- BEGIN:<name> -->` and
+    `<!-- END:<name> -->`:
+    - `kind: "lines"`: `file` safe relative line source, optional `join` (default `", "`) and
+      positive `width` for word wrapping.
+    - `kind: "skills"`: rows rendered from `.agents/skills/*/SKILL.md` with optional `template`
+      (`{{rows}}`, `{{count}}` placeholders), `limit`, `links`, `first_sentence`, `strip_cjk`.
+    - `kind: "decisions"`: active ledger `active` + chunk archive `archive` paths and required
+      `template` (`{{latest}}`, `{{count}}`, `{{first}}`, `{{last}}`, `{{chunks_label}}`,
+      `{{active_label}}`, `{{active_link}}`, `{{index_link}}` placeholders).
+  - `check` reports `TEMPLATE_DOC_DRIFT`/`TEMPLATE_DOC_MISSING`/`TEMPLATE_DOC_INVALID` read-only;
+    `sync` plans/writes the rendered documents through the normal guard/transaction.
 - Optional `root_docs` object controls root-document ownership and size (ADR-0050; omitted keeps current behavior):
   - `markers`: logical roles `skills`/`memory`/`mcp` mapped to marker names (defaults `agents-skills`/`agents-memory`/`agents-mcp`); names match `[A-Za-z0-9][A-Za-z0-9_.-]*` and must be unique across roles.
   - `managed`: ordered unique subset of `["skills","memory","mcp"]` (default all); unmanaged markers are not rendered, appended, replaced, paired-checked, or drift-checked; `[]` disables root-document management.

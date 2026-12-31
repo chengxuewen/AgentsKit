@@ -21,6 +21,7 @@ from .plan import apply_plan, plan_diff
 from .transaction import ApplyTransaction
 from .mcp.eligibility import router_warnings
 from .render_docs import RootMarkerError, render_root_docs
+from .repo_templates import TemplateDocError, render_repo_templates
 
 
 @dataclass
@@ -115,12 +116,35 @@ def build_desired_state(
         )
     except RootMarkerError as exc:
         raise ConfigError(str(exc))
+    doc_contents: Dict[str, str] = {}
     for filename, (content, _) in docs.items():
         normalized = filename.replace(os.sep, "/")
         ensure_path(normalized)
         if normalized in planned_paths:
             raise ConfigError("root document collides with generated output: %s" % normalized)
         plan.files.append(PlannedFile(normalized, content, source="docs"))
+        planned_paths.add(normalized)
+        doc_contents[normalized] = content
+    try:
+        template_docs = render_repo_templates(
+            target_root,
+            memory_source_dir,
+            targets_cfg.repo_templates,
+            base_texts=doc_contents,
+        )
+    except TemplateDocError as exc:
+        raise ConfigError(str(exc))
+    for rel_path, content in template_docs.items():
+        normalized = rel_path.replace(os.sep, "/")
+        ensure_path(normalized)
+        existing = next((i for i in plan.files if i.path == normalized), None)
+        if existing is not None:
+            if existing.source != "docs":
+                raise ConfigError("template document collides with generated output: %s" % normalized)
+            existing.content = content
+            existing.source = "template"
+            continue
+        plan.files.append(PlannedFile(normalized, content, source="template"))
         planned_paths.add(normalized)
     return DesiredState(
         plan=plan,

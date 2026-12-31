@@ -217,6 +217,13 @@ OpenCode 对应条目：stdio/local 使用 `command` 数组，环境变量键名
   - `max_status_bytes`（默认 8000）、`max_file_bytes`（默认 262144）、`max_chunk_entries`（默认 64）：正整数值/分块上限。
 - 可选 `role_fields` 对象控制源角色字段丢失策略（ADR-0051；省略默认 `warn`）：
   - `policy`：`warn`（报告 `ROLE_FIELD_DROPPED` warning，不改变输出）、`preserve`（把保留的丢弃字段确定性追加到生成角色正文）、`strict`（提升为 error 使 `check` 失败）或 `off`（不诊断不保留）。
+- 可选 `repo_templates` 对象将安全相对目标路径映射到模板驱动文档（默认 `{}`；需 `template` 或 `markers`）：
+  - `template`：可选安全相对模板路径（渲染到目标；省略时对现有目标文件原地更新 marker）。
+  - `markers`：marker 名到渲染器的映射，写入 `<!-- BEGIN:<name> -->` 与 `<!-- END:<name> -->` 之间：
+    - `kind: "lines"`：`file` 安全相对行来源，可选 `join`（默认 `", "`）与正整数 `width` 换行。
+    - `kind: "skills"`：从 `.agents/skills/*/SKILL.md` 渲染行，可选 `template`（`{{rows}}`、`{{count}}` 占位符）、`limit`、`links`、`first_sentence`、`strip_cjk`。
+    - `kind: "decisions"`：活动账本 `active` + 分块归档 `archive` 路径与必需 `template`（`{{latest}}`、`{{count}}`、`{{first}}`、`{{last}}`、`{{chunks_label}}`、`{{active_label}}`、`{{active_link}}`、`{{index_link}}` 占位符）。
+  - `check` 只读报告 `TEMPLATE_DOC_DRIFT`/`TEMPLATE_DOC_MISSING`/`TEMPLATE_DOC_INVALID`；`sync` 通过正常 guard/transaction 计划并写入渲染结果。
 - 可选 `root_docs` 对象控制根文档所有权与大小（ADR-0050；省略保持当前行为）：
   - `markers`：把逻辑角色 `skills`/`memory`/`mcp` 映射到 marker 名称（默认 `agents-skills`/`agents-memory`/`agents-mcp`）；名称匹配 `[A-Za-z0-9][A-Za-z0-9_.-]*` 且跨角色唯一。
   - `managed`：`["skills","memory","mcp"]` 的有序唯一子集（默认全部）；未管理的 marker 不渲染、不追加、不替换、不做配对检查或漂移检查；`[]` 关闭根文档管理。

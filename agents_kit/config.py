@@ -434,6 +434,122 @@ def _parse_governance_lint(raw: Any, present: bool = False) -> GovernanceLintSpe
     )
 
 
+def _parse_repo_templates(raw: Any, present: bool = False) -> Dict[str, Any]:
+    if not present:
+        return {}
+    if not isinstance(raw, dict):
+        raise ConfigError("targets repo_templates must be an object")
+
+    def safe_rel(value: Any, label: str) -> str:
+        if not isinstance(value, str):
+            raise ConfigError("%s must be a relative path string" % label)
+        normalized = value.strip().replace("\\", "/")
+        parts = normalized.split("/") if normalized else []
+        if (
+            not normalized
+            or normalized.startswith("/")
+            or ":" in parts[0]
+            or any(part in ("", ".", "..") for part in parts)
+        ):
+            raise ConfigError("%s must be a safe relative path" % label)
+        return normalized
+
+    out: Dict[str, Any] = {}
+    for dest, spec in raw.items():
+        if not isinstance(dest, str):
+            raise ConfigError("targets repo_templates keys must be relative path strings")
+        dest_rel = safe_rel(dest, "targets repo_templates destination")
+        if dest_rel == ".agents" or dest_rel.startswith(".agents/"):
+            raise ConfigError("targets repo_templates destination must not be under .agents/")
+        if not isinstance(spec, dict):
+            raise ConfigError("targets repo_templates.%s must be an object" % dest_rel)
+        allowed = {"template", "markers"}
+        unknown = sorted(set(spec.keys()) - allowed)
+        if unknown:
+            raise ConfigError(
+                "targets repo_templates.%s has unknown field(s): %s" % (dest_rel, ", ".join(unknown))
+            )
+        entry: Dict[str, Any] = {}
+        if spec.get("template") not in (None, ""):
+            entry["template"] = safe_rel(spec.get("template"), "targets repo_templates.%s template" % dest_rel)
+        markers_raw = spec.get("markers") or {}
+        if not isinstance(markers_raw, dict):
+            raise ConfigError("targets repo_templates.%s.markers must be an object" % dest_rel)
+        markers: Dict[str, Any] = {}
+        for marker_name, marker in markers_raw.items():
+            if not isinstance(marker_name, str) or not re.match(
+                r"^[A-Za-z0-9][A-Za-z0-9_.-]*$", marker_name
+            ):
+                raise ConfigError(
+                    "targets repo_templates.%s marker name is invalid: %r" % (dest_rel, marker_name)
+                )
+            label = "targets repo_templates.%s.markers.%s" % (dest_rel, marker_name)
+            if not isinstance(marker, dict):
+                raise ConfigError("%s must be an object" % label)
+            kind = marker.get("kind")
+            if kind == "lines":
+                m_allowed = {"kind", "file", "join", "width"}
+                unknown = sorted(set(marker.keys()) - m_allowed)
+                if unknown:
+                    raise ConfigError("%s has unknown field(s): %s" % (label, ", ".join(unknown)))
+                if marker.get("file") in (None, ""):
+                    raise ConfigError("%s.file is required" % label)
+                normalized = {
+                    "kind": "lines",
+                    "file": safe_rel(marker.get("file"), label + ".file"),
+                }
+                if "join" in marker:
+                    if not isinstance(marker.get("join"), str):
+                        raise ConfigError("%s.join must be a string" % label)
+                    normalized["join"] = marker["join"]
+                if "width" in marker:
+                    width = marker.get("width")
+                    if not isinstance(width, int) or isinstance(width, bool) or width <= 0:
+                        raise ConfigError("%s.width must be a positive integer" % label)
+                    normalized["width"] = width
+            elif kind == "skills":
+                m_allowed = {"kind", "template", "limit", "links", "first_sentence", "strip_cjk"}
+                unknown = sorted(set(marker.keys()) - m_allowed)
+                if unknown:
+                    raise ConfigError("%s has unknown field(s): %s" % (label, ", ".join(unknown)))
+                normalized = {"kind": "skills"}
+                if marker.get("template") not in (None, ""):
+                    normalized["template"] = safe_rel(marker.get("template"), label + ".template")
+                if "limit" in marker:
+                    limit = marker.get("limit")
+                    if not isinstance(limit, int) or isinstance(limit, bool) or limit <= 0:
+                        raise ConfigError("%s.limit must be a positive integer" % label)
+                    normalized["limit"] = limit
+                for flag in ("links", "first_sentence", "strip_cjk"):
+                    if flag in marker:
+                        if not isinstance(marker.get(flag), bool):
+                            raise ConfigError("%s.%s must be a boolean" % (label, flag))
+                        normalized[flag] = marker[flag]
+            elif kind == "decisions":
+                m_allowed = {"kind", "template", "active", "archive"}
+                unknown = sorted(set(marker.keys()) - m_allowed)
+                if unknown:
+                    raise ConfigError("%s has unknown field(s): %s" % (label, ", ".join(unknown)))
+                if marker.get("active") in (None, "") or marker.get("archive") in (None, ""):
+                    raise ConfigError("%s active and archive are required" % label)
+                if marker.get("template") in (None, ""):
+                    raise ConfigError("%s.template is required" % label)
+                normalized = {
+                    "kind": "decisions",
+                    "template": safe_rel(marker.get("template"), label + ".template"),
+                    "active": safe_rel(marker.get("active"), label + ".active"),
+                    "archive": safe_rel(marker.get("archive"), label + ".archive"),
+                }
+            else:
+                raise ConfigError("%s.kind must be one of: lines, skills, decisions" % label)
+            markers[marker_name] = normalized
+        entry["markers"] = markers
+        if "template" not in entry and not markers:
+            raise ConfigError("targets repo_templates.%s needs template or markers" % dest_rel)
+        out[dest_rel] = entry
+    return out
+
+
 def find_targets_path(repo: str) -> Optional[str]:
     """Return the first existing targets file, preferring the canonical path."""
     for rel in LEGACY_TARGETS_RELS:
@@ -477,6 +593,9 @@ def load_targets_from_path(path: str) -> Tuple[ProjectConfig, str, bool]:
     governance_lint = _parse_governance_lint(
         data.get("governance_lint"), present="governance_lint" in data
     )
+    repo_templates = _parse_repo_templates(
+        data.get("repo_templates"), present="repo_templates" in data
+    )
     config = ProjectConfig(
         schema=schema,
         kit_version=str(data.get("kit_version", "")),
@@ -492,6 +611,7 @@ def load_targets_from_path(path: str) -> Tuple[ProjectConfig, str, bool]:
         skill_lint=skill_lint,
         rule_lint=rule_lint,
         governance_lint=governance_lint,
+        repo_templates=repo_templates,
         raw=data,
     )
     return config, path, legacy

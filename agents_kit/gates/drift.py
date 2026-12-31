@@ -21,6 +21,7 @@ from ..render_docs import (
     render_root_docs,
     skill_entries_from_source,
 )
+from ..repo_templates import repo_template_findings
 from .base import Gate, GateContext
 
 BEGIN_RE = re.compile(r"<!--\s*BEGIN:([A-Za-z0-9_.-]+)\s*-->")
@@ -399,4 +400,7 @@ class DriftGate(Gate):
         findings.extend(adapter_warnings)
         findings.extend(stale_findings)
         findings.extend(adapter_output_findings(target_root, adapter_files))
+        findings.extend(
+            repo_template_findings(target_root, source_dir, ctx.config.repo_templates)
+        )
         return findings
