@@ -33,7 +33,7 @@ REQUIRED_KEYS = (
     "allow_env",
     "path_defaults",
 )
-OPTIONAL_KEYS = ("fastembed", "probe")
+OPTIONAL_KEYS = ("fastembed", "probe", "agent_root_env", "binary_candidates")
 ALLOWED_KEYS = set(REQUIRED_KEYS) | set(OPTIONAL_KEYS)
 
 
@@ -107,6 +107,16 @@ def validate_memory_env_policy(data: Any) -> Dict[str, Any]:
         for key in ("required_owner", "max_mode", "temp_base"):
             if key in probe and not isinstance(probe[key], str):
                 raise MemoryPolicyError("memory env policy probe.%s must be a string" % key)
+    if "agent_root_env" in data:
+        root_env = data.get("agent_root_env")
+        if not isinstance(root_env, str) or not root_env.strip():
+            raise MemoryPolicyError("memory env policy agent_root_env must be a non-empty string")
+    if "binary_candidates" in data:
+        candidates = data.get("binary_candidates")
+        if not isinstance(candidates, list) or not all(
+            isinstance(item, str) and item for item in candidates
+        ):
+            raise MemoryPolicyError("memory env policy binary_candidates must be a string list")
     return data
 
 

@@ -81,6 +81,9 @@ class MemoryPolicyTest(unittest.TestCase):
             lambda d: d.update(path_defaults={"workspace": 1}),
             lambda d: d.update(fastembed=[]),
             lambda d: d.update(probe={"max_mode": 700}),
+            lambda d: d.update(agent_root_env=""),
+            lambda d: d.update(binary_candidates="bin/basic-memory"),
+            lambda d: d.update(binary_candidates=[1]),
             lambda d: d.update(extra=1),
         ):
             bad = base_policy()
