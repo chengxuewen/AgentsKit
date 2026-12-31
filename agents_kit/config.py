@@ -550,6 +550,129 @@ def _parse_repo_templates(raw: Any, present: bool = False) -> Dict[str, Any]:
     return out
 
 
+def _safe_lint_rel(value: Any, label: str) -> str:
+    if not isinstance(value, str):
+        raise ConfigError("%s must be a relative path string" % label)
+    normalized = value.strip().replace("\\", "/")
+    parts = normalized.split("/") if normalized else []
+    if (
+        not normalized
+        or normalized.startswith("/")
+        or ":" in parts[0]
+        or any(part in ("", ".", "..") for part in parts)
+    ):
+        raise ConfigError("%s must be a safe relative path" % label)
+    return normalized
+
+
+def _parse_inventory_lint(raw: Any, present: bool = False) -> Dict[str, Any]:
+    if not present:
+        return {}
+    if not isinstance(raw, dict):
+        raise ConfigError("targets inventory_lint must be an object")
+    allowed = {"profile", "structure", "directories"}
+    unknown = sorted(set(raw.keys()) - allowed)
+    if unknown:
+        raise ConfigError("targets inventory_lint has unknown field(s): %s" % ", ".join(unknown))
+    profile = raw.get("profile", "off")
+    if profile not in ("off", "strict"):
+        raise ConfigError("targets inventory_lint profile must be off or strict")
+    if profile == "off":
+        return {"profile": "off"}
+    out: Dict[str, Any] = {"profile": "strict"}
+    if "structure" in raw and raw.get("structure") is not None:
+        structure = raw.get("structure")
+        if not isinstance(structure, dict):
+            raise ConfigError("targets inventory_lint.structure must be an object")
+        unknown = sorted(set(structure.keys()) - {"file", "section"})
+        if unknown:
+            raise ConfigError(
+                "targets inventory_lint.structure has unknown field(s): %s" % ", ".join(unknown)
+            )
+        if structure.get("file") in (None, "") or structure.get("section") in (None, ""):
+            raise ConfigError("targets inventory_lint.structure requires file and section")
+        section = structure.get("section")
+        if not isinstance(section, str) or not re.match(r"^[A-Za-z0-9 _.-]+$", section):
+            raise ConfigError("targets inventory_lint.structure.section is invalid")
+        out["structure"] = {
+            "file": _safe_lint_rel(structure.get("file"), "targets inventory_lint.structure.file"),
+            "section": section.strip(),
+        }
+    directories = []
+    if "directories" in raw:
+        raw_dirs = raw.get("directories")
+        if not isinstance(raw_dirs, list):
+            raise ConfigError("targets inventory_lint.directories must be a list")
+        for index, item in enumerate(raw_dirs):
+            label = "targets inventory_lint.directories[%d]" % index
+            if not isinstance(item, dict):
+                raise ConfigError("%s must be an object" % label)
+            unknown = sorted(set(item.keys()) - {"readme", "root", "flat_sections", "placeholders"})
+            if unknown:
+                raise ConfigError("%s has unknown field(s): %s" % (label, ", ".join(unknown)))
+            if item.get("readme") in (None, "") or item.get("root") in (None, ""):
+                raise ConfigError("%s requires readme and root" % label)
+            sections = item.get("flat_sections", [])
+            if not isinstance(sections, list) or not all(
+                isinstance(s, str) and s.strip() and "/" not in s and s.strip() not in (".", "..")
+                for s in sections
+            ):
+                raise ConfigError("%s.flat_sections must be a list of directory names" % label)
+            placeholders = item.get("placeholders", [])
+            if not isinstance(placeholders, list) or not all(
+                isinstance(p, str) and p.strip() and "/" not in p for p in placeholders
+            ):
+                raise ConfigError("%s.placeholders must be a list of file names" % label)
+            directories.append(
+                {
+                    "readme": _safe_lint_rel(item.get("readme"), label + ".readme"),
+                    "root": _safe_lint_rel(item.get("root"), label + ".root"),
+                    "flat_sections": [s.strip() for s in sections],
+                    "placeholders": [p.strip() for p in placeholders],
+                }
+            )
+    if directories:
+        out["directories"] = directories
+    if not out.get("structure") and not out.get("directories"):
+        raise ConfigError("targets inventory_lint strict requires structure or directories")
+    return out
+
+
+def _parse_quota_lint(raw: Any, present: bool = False) -> Dict[str, Any]:
+    if not present:
+        return {}
+    if not isinstance(raw, dict):
+        raise ConfigError("targets quota_lint must be an object")
+    allowed = {
+        "profile", "caps_file", "caps_section", "roles_dir", "mcp_file",
+        "teams_dir", "teams_ignore",
+    }
+    unknown = sorted(set(raw.keys()) - allowed)
+    if unknown:
+        raise ConfigError("targets quota_lint has unknown field(s): %s" % ", ".join(unknown))
+    profile = raw.get("profile", "off")
+    if profile not in ("off", "strict"):
+        raise ConfigError("targets quota_lint profile must be off or strict")
+    if profile == "off":
+        return {"profile": "off"}
+    out: Dict[str, Any] = {"profile": "strict"}
+    for field in ("caps_file", "roles_dir", "mcp_file", "teams_dir"):
+        if raw.get(field) in (None, ""):
+            raise ConfigError("targets quota_lint.%s is required" % field)
+        out[field] = _safe_lint_rel(raw.get(field), "targets quota_lint." + field)
+    section = raw.get("caps_section")
+    if not isinstance(section, str) or not section.strip():
+        raise ConfigError("targets quota_lint.caps_section is required")
+    out["caps_section"] = section.strip()
+    ignore = raw.get("teams_ignore", [])
+    if not isinstance(ignore, list) or not all(
+        isinstance(item, str) and item.strip() and "/" not in item for item in ignore
+    ):
+        raise ConfigError("targets quota_lint.teams_ignore must be a list of file names")
+    out["teams_ignore"] = [item.strip() for item in ignore]
+    return out
+
+
 def find_targets_path(repo: str) -> Optional[str]:
     """Return the first existing targets file, preferring the canonical path."""
     for rel in LEGACY_TARGETS_RELS:
@@ -596,6 +719,10 @@ def load_targets_from_path(path: str) -> Tuple[ProjectConfig, str, bool]:
     repo_templates = _parse_repo_templates(
         data.get("repo_templates"), present="repo_templates" in data
     )
+    inventory_lint = _parse_inventory_lint(
+        data.get("inventory_lint"), present="inventory_lint" in data
+    )
+    quota_lint = _parse_quota_lint(data.get("quota_lint"), present="quota_lint" in data)
     config = ProjectConfig(
         schema=schema,
         kit_version=str(data.get("kit_version", "")),
@@ -612,6 +739,8 @@ def load_targets_from_path(path: str) -> Tuple[ProjectConfig, str, bool]:
         rule_lint=rule_lint,
         governance_lint=governance_lint,
         repo_templates=repo_templates,
+        inventory_lint=inventory_lint,
+        quota_lint=quota_lint,
         raw=data,
     )
     return config, path, legacy

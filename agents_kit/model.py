@@ -203,6 +203,8 @@ class ProjectConfig:
     rule_lint: RuleLintSpec = field(default_factory=RuleLintSpec)
     governance_lint: GovernanceLintSpec = field(default_factory=GovernanceLintSpec)
     repo_templates: Dict[str, Any] = field(default_factory=dict)
+    inventory_lint: Dict[str, Any] = field(default_factory=dict)
+    quota_lint: Dict[str, Any] = field(default_factory=dict)
     raw: Dict[str, Any] = field(default_factory=dict)
 
     def enabled_hosts(self) -> List[TargetSpec]:

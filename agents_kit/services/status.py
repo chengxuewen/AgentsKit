@@ -83,6 +83,8 @@ def collect_status(repo: str, info: KitInfo) -> Dict[str, Any]:
             "rule_lint": config.rule_lint.to_dict(),
             "governance_lint": config.governance_lint.to_dict(),
             "repo_templates": dict(config.repo_templates),
+            "inventory_lint": dict(config.inventory_lint),
+            "quota_lint": dict(config.quota_lint),
         }
         result["memory"] = memory_status_summary(repo_abs, config.memory)
     result["mcp"] = _collect_mcp_summary(

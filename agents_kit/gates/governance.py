@@ -9,6 +9,7 @@ from typing import List
 
 from ..frontmatter import as_list, parse_frontmatter, rel_path
 from ..gitutil import run_git
+from ..inventory import inventory_quota_findings
 from ..layout import resolve_path_context
 from ..model import Finding
 from .base import Gate, GateContext
@@ -193,19 +194,26 @@ class GovernanceGate(Gate):
             targets=options.get("targets"),
         )
         lint = getattr(ctx.config, "governance_lint", None)
-        if getattr(lint, "profile", "off") != "strict" or lint is None:
-            return []
         findings: List[Finding] = []
-        role_findings, role_names = _role_lint(
-            pathctx.source_dir, pathctx.target_root, bool(lint.require_acceptance)
-        )
-        findings.extend(role_findings)
-        findings.extend(_team_lint(pathctx.source_dir, pathctx.target_root, role_names))
-        if lint.generated_tracked:
-            git_repo = options.get("git_repo") or pathctx.repo_abs
-            findings.extend(
-                _generated_tracked_findings(
-                    pathctx.target_root, str(git_repo), list(lint.generated_paths)
-                )
+        git_repo = options.get("git_repo") or pathctx.repo_abs
+        if lint is not None and getattr(lint, "profile", "off") == "strict":
+            role_findings, role_names = _role_lint(
+                pathctx.source_dir, pathctx.target_root, bool(lint.require_acceptance)
             )
+            findings.extend(role_findings)
+            findings.extend(_team_lint(pathctx.source_dir, pathctx.target_root, role_names))
+            if lint.generated_tracked:
+                findings.extend(
+                    _generated_tracked_findings(
+                        pathctx.target_root, str(git_repo), list(lint.generated_paths)
+                    )
+                )
+        findings.extend(
+            inventory_quota_findings(
+                pathctx.target_root,
+                str(git_repo),
+                getattr(ctx.config, "inventory_lint", {}) or {},
+                getattr(ctx.config, "quota_lint", {}) or {},
+            )
+        )
         return findings

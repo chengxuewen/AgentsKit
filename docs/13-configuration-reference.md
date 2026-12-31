@@ -232,6 +232,14 @@ Canonical project declarations. `init` creates a file based on [`packs/targets/d
       `{{active_label}}`, `{{active_link}}`, `{{index_link}}` placeholders).
   - `check` reports `TEMPLATE_DOC_DRIFT`/`TEMPLATE_DOC_MISSING`/`TEMPLATE_DOC_INVALID` read-only;
     `sync` plans/writes the rendered documents through the normal guard/transaction.
+- Optional `inventory_lint` object enables strict hand-maintained doc inventory checks (default `profile: "off"`):
+  - `structure`: `{file, section}` — tracked top-level paths from `git ls-files` must be named in the fenced tree under the section heading (`INVENTORY_STRUCTURE_MISSING`/`INVENTORY_STRUCTURE_OMITS`).
+  - `directories`: list of `{readme, root, flat_sections, placeholders}` — README must list every rule file in `flat_sections` and every other child directory, and list no absent files in its fenced tree (`INVENTORY_README_MISSING`/`INVENTORY_OMITS_FILE`/`INVENTORY_OMITS_DIR`/`INVENTORY_ABSENT_FILE`).
+  - Non-git/unreadable worktree reports `INVENTORY_UNAVAILABLE`.
+- Optional `quota_lint` object enables strict quota caps parsed from a Markdown table (default `profile: "off"`):
+  - `caps_file`/`caps_section` identify the Markdown table; row labels containing `role`, `mcp`, or `team` set caps.
+  - `roles_dir`, `mcp_file` (schema 2), `teams_dir` + `teams_ignore` identify counted sources.
+  - Findings: `QUOTA_CONFIG_MISSING`/`QUOTA_CONFIG_INVALID`/`QUOTA_ROLES_EXCEEDED`/`QUOTA_MCP_EXCEEDED`/`QUOTA_TEAM_MEMBERS_EXCEEDED`.
 - Optional `root_docs` object controls root-document ownership and size (ADR-0050; omitted keeps current behavior):
   - `markers`: logical roles `skills`/`memory`/`mcp` mapped to marker names (defaults `agents-skills`/`agents-memory`/`agents-mcp`); names match `[A-Za-z0-9][A-Za-z0-9_.-]*` and must be unique across roles.
   - `managed`: ordered unique subset of `["skills","memory","mcp"]` (default all); unmanaged markers are not rendered, appended, replaced, paired-checked, or drift-checked; `[]` disables root-document management.
