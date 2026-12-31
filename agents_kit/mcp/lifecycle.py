@@ -53,7 +53,19 @@ def _string_list(value: Any, label: str, allow_empty: bool = True) -> List[str]:
     return [item.strip() for item in value]
 
 
+def _safe_token(value: Any, label: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ConfigError("MCP pin registry %s must be a non-empty string" % label)
+    text = value.strip()
+    if text.startswith("-") or any(ch.isspace() or ord(ch) < 32 for ch in text):
+        raise ConfigError("MCP pin registry %s must be a plain token without whitespace or leading '-'" % label)
+    return text
+
+
 def _validate_pin(name: str, spec: Any) -> Dict[str, Any]:
+    if not isinstance(name, str) or not name.strip():
+        raise ConfigError("MCP pin registry server names must be non-empty strings")
+    _safe_token(name, "server name")
     if not isinstance(spec, dict):
         raise ConfigError("MCP pin registry server %r must be an object" % name)
     unknown = sorted(set(spec) - ALLOWED_FIELDS)
@@ -62,8 +74,8 @@ def _validate_pin(name: str, spec: Any) -> Dict[str, Any]:
     kind = spec.get("kind")
     if not isinstance(kind, str) or kind not in ALLOWED_KINDS:
         raise ConfigError("MCP pin registry server %r has unsupported kind %r" % (name, kind))
-    version = spec.get("version")
-    if not isinstance(version, str) or not version.strip() or version.strip().lower() == "latest":
+    version = _safe_token(spec.get("version"), "%s.version" % name)
+    if version.lower() == "latest":
         raise ConfigError("MCP pin registry server %r requires an exact non-empty version" % name)
     if "args" in spec:
         _string_list(spec.get("args"), "%s.args" % name)
@@ -76,12 +88,10 @@ def _validate_pin(name: str, spec: Any) -> Dict[str, Any]:
             raise ConfigError("MCP pin registry %s.%s must be a non-empty string" % (name, key))
     if kind == "npm":
         for key in ("pkg", "bin"):
-            if not isinstance(spec.get(key), str) or not spec.get(key).strip():
-                raise ConfigError("MCP pin registry npm server %r requires %s" % (name, key))
+            _safe_token(spec.get(key), "%s.%s" % (name, key))
     else:
         for key in ("pixi_env", "task"):
-            if not isinstance(spec.get(key), str) or not spec.get(key).strip():
-                raise ConfigError("MCP pin registry pixi server %r requires %s" % (name, key))
+            _safe_token(spec.get(key), "%s.%s" % (name, key))
     return spec
 
 
@@ -99,8 +109,6 @@ def load_pin_registry(repo: str, pins_path: Optional[str] = None) -> Tuple[str, 
     if not isinstance(data, dict):
         raise ConfigError("MCP pin registry %s must contain a JSON object" % path)
     for name, spec in data.items():
-        if not isinstance(name, str) or not name.strip():
-            raise ConfigError("MCP pin registry server names must be non-empty strings")
         _validate_pin(name, spec)
     return path, data
 
@@ -139,6 +147,12 @@ def _clean_env(*dirs: str, extra: Optional[Dict[str, str]] = None) -> Dict[str, 
         "PIXI_HOME",
         "PIXI_BIN",
         "PLAYWRIGHT_BROWSERS_PATH",
+        "TEMP",
+        "TMP",
+        "SYSTEMROOT",
+        "WINDIR",
+        "COMSPEC",
+        "PATHEXT",
     )
     env = {key: os.environ[key] for key in allow if os.environ.get(key) is not None}
     path_parts = [item for item in dirs if item]
@@ -229,7 +243,7 @@ def _save_state(repo: str, state: Dict[str, Any]) -> None:
 def _npm_install(repo: str, npm: str, spec: Dict[str, Any]) -> None:
     prefix = _npm_prefix(repo)
     os.makedirs(prefix, exist_ok=True)
-    cmd = [npm, "install", "--prefix", prefix, "%s@%s" % (spec["pkg"], spec["version"])]
+    cmd = [npm, "install", "--prefix", prefix, "--", "%s@%s" % (spec["pkg"], spec["version"])]
     proc = subprocess.run(
         cmd, cwd=repo, env=_clean_env(os.path.dirname(npm)), capture_output=True, text=True
     )

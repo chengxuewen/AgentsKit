@@ -88,6 +88,12 @@ class PinRegistrySchemaTest(unittest.TestCase):
             lambda d: d.update({"bad": {"kind": "npm", "pkg": "x", "bin": "x", "version": "1", "probe": []}}),
             lambda d: d.update({"bad": {"kind": "npm", "pkg": "x", "bin": "x", "version": "1", "headless": "yes"}}),
             lambda d: d.update({"bad": {"kind": "npm", "pkg": "x", "bin": "x", "version": "1", "extra": True}}),
+            lambda d: d.update({"bad": {"kind": "npm", "pkg": "-g", "bin": "x", "version": "1"}}),
+            lambda d: d.update({"bad": {"kind": "npm", "pkg": "x", "bin": "x", "version": "1 .0"}}),
+            lambda d: d.update({"bad": {"kind": "npm", "pkg": "x", "bin": "x", "version": "-1"}}),
+            lambda d: d.update({"bad": {"kind": "pixi", "pixi_env": "-e", "task": "t", "version": "1"}}),
+            lambda d: d.update({"bad": {"kind": "pixi", "pixi_env": "e", "task": "a b", "version": "1"}}),
+            lambda d: d.update({"bad name": {"kind": "npm", "pkg": "x", "bin": "x", "version": "1"}}),
         ):
             data = sample_registry()
             mutate(data)
@@ -137,9 +143,9 @@ class LifecycleCliTest(unittest.TestCase):
     def install_fakes(self, with_npm=True, with_pixi=True):
         if with_npm:
             bin_template = "#!__PY__\nimport json, os, sys\nlog = __LOG__\nwith open(log, 'a', encoding='utf-8') as h:\n    h.write(json.dumps({'bin': '__NAME__', 'argv': sys.argv[1:]}) + '\\n')\nif sys.argv[1:2] == ['init']:\n    os.makedirs('.codegraph', exist_ok=True)\n"
-            pw_template = "#!__PY__\nimport os, sys\nif sys.argv[1:2] == ['install']:\n    base = os.environ.get('PLAYWRIGHT_BROWSERS_PATH') or os.path.join(os.path.expanduser('~'), '.cache', 'ms-playwright')\n    os.makedirs(os.path.join(base, 'chromium-123'), exist_ok=True)\n"
+            pw_template = "#!__PY__\nimport json, os, sys\nlog = __LOG__\nwith open(log, 'a', encoding='utf-8') as h:\n    h.write(json.dumps({'tool': 'playwright', 'argv': sys.argv[1:], 'env': dict(os.environ)}) + '\\n')\nif sys.argv[1:2] == ['install']:\n    base = os.environ.get('PLAYWRIGHT_BROWSERS_PATH') or os.path.join(os.path.expanduser('~'), '.cache', 'ms-playwright')\n    os.makedirs(os.path.join(base, 'chromium-123'), exist_ok=True)\n"
             bin_src = bin_template.replace("__PY__", sys.executable).replace("__LOG__", repr(self.log))
-            pw_src = pw_template.replace("__PY__", sys.executable)
+            pw_src = pw_template.replace("__PY__", sys.executable).replace("__LOG__", repr(self.log))
             npm_script = "import json, os, sys\nlog = __LOG__\nwith open(log, 'a', encoding='utf-8') as h:\n    h.write(json.dumps({'argv': sys.argv[1:], 'env': dict(os.environ)}) + '\\n')\nBIN_SRC = __BIN_SRC__\nPW_SRC = __PW_SRC__\nif sys.argv[1] == 'install':\n    prefix = sys.argv[sys.argv.index('--prefix') + 1]\n    spec = sys.argv[-1]\n    pkg, ver = spec.rsplit('@', 1)\n    b = os.path.join(prefix, 'node_modules', '.bin')\n    os.makedirs(b, exist_ok=True)\n    name = 'codegraph' if 'codegraph' in pkg else ('playwright-mcp' if 'playwright' in pkg else pkg.split('/')[-1])\n    p = os.path.join(b, name)\n    src = BIN_SRC.replace('__NAME__', name)\n    with open(p, 'w', encoding='utf-8') as bh:\n        bh.write(src)\n    os.chmod(p, 0o755)\n    if name == 'playwright-mcp':\n        pw = os.path.join(b, 'playwright')\n        with open(pw, 'w', encoding='utf-8') as bh:\n            bh.write(PW_SRC)\n        os.chmod(pw, 0o755)\n"
             npm_script = npm_script.replace("__LOG__", repr(self.log))
             npm_script = npm_script.replace("__BIN_SRC__", repr(bin_src))
@@ -164,6 +170,7 @@ class LifecycleCliTest(unittest.TestCase):
         browsers = os.path.join(self.root, "browsers")
         env = {"PATH": self.bin + os.pathsep + os.environ.get("PATH", ""),
                "OPENAI_API_KEY": "secret-canary",
+               "AWS_SECRET_ACCESS_KEY": "secret-canary-2",
                "PLAYWRIGHT_BROWSERS_PATH": browsers}
         proc = self.run_cli(["--repo", self.repo, "mcp", "setup"], env_extra=env)
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
@@ -175,11 +182,32 @@ class LifecycleCliTest(unittest.TestCase):
             calls = [json.loads(line) for line in handle.read().splitlines()]
         npm_calls = [c for c in calls if "argv" in c and c["argv"] and c["argv"][0] == "install" and "--prefix" in c["argv"]]
         self.assertTrue(npm_calls)
+        allowed_env = {
+            "PATH", "HOME", "TMPDIR", "LANG", "LC_ALL", "LC_CTYPE",
+            "XDG_CACHE_HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME",
+            "PIXI_HOME", "PIXI_BIN", "PLAYWRIGHT_BROWSERS_PATH",
+            "TEMP", "TMP", "SYSTEMROOT", "WINDIR", "COMSPEC", "PATHEXT",
+        }
         for call in npm_calls:
             self.assertIn("--prefix", call["argv"])
+            self.assertIn("--", call["argv"])
             self.assertNotIn("-g", call["argv"])
+            self.assertNotIn("--global", call["argv"])
             self.assertIn(os.path.join(self.repo, ".cache", "agents-kit", "mcp", "npm"), call["argv"])
             self.assertNotIn("OPENAI_API_KEY", call["env"])
+            self.assertNotIn("AWS_SECRET_ACCESS_KEY", call["env"])
+            self.assertLessEqual(set(call["env"]), allowed_env)
+        pixi_calls = [c for c in calls if c.get("tool") == "pixi"]
+        self.assertTrue(pixi_calls)
+        for call in pixi_calls:
+            self.assertNotIn("OPENAI_API_KEY", call["env"])
+            self.assertLessEqual(set(call["env"]), allowed_env)
+        pw_calls = [c for c in calls if c.get("tool") == "playwright"]
+        self.assertTrue(pw_calls)
+        for call in pw_calls:
+            self.assertEqual(call["argv"], ["install", "chromium"])
+            self.assertNotIn("OPENAI_API_KEY", call["env"])
+            self.assertEqual(call["env"].get("PLAYWRIGHT_BROWSERS_PATH"), browsers)
         proc = self.run_cli(["--repo", self.repo, "mcp", "sync"], env_extra=env)
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertIn("0 installed/updated, 3 present", proc.stdout)
@@ -204,7 +232,7 @@ class LifecycleCliTest(unittest.TestCase):
 
     def test_setup_requires_toolchain_skip_and_invalid_registry(self):
         self.install_fakes(with_npm=False, with_pixi=False)
-        env = {"PATH": self.bin}
+        env = {"PATH": self.bin, "HOME": os.path.join(self.root, "empty-home")}
         proc = self.run_cli(["--repo", self.repo, "mcp", "setup"], env_extra=env)
         self.assertEqual(proc.returncode, 3, proc.stdout + proc.stderr)
         self.assertIn("unavailable", proc.stdout)
@@ -214,7 +242,7 @@ class LifecycleCliTest(unittest.TestCase):
             json.dump(bad, handle)
         proc = self.run_cli(["--repo", self.repo, "mcp", "setup"], env_extra=env)
         self.assertEqual(proc.returncode, 2)
-        self.assertIn("requires pkg", proc.stderr)
+        self.assertIn("broken.pkg", proc.stderr)
 
     def test_index_init_then_index_and_skip(self):
         self.install_fakes()
@@ -242,6 +270,49 @@ class LifecycleCliTest(unittest.TestCase):
         env_nobin = {"PATH": os.path.dirname(sys.executable)}
         proc = self.run_cli(["--repo", self.repo, "mcp", "index"], env_extra=env_nobin)
         self.assertEqual(proc.returncode, 3, proc.stdout + proc.stderr)
+
+    def test_setup_mixed_skip_exit_3_and_install_state_path(self):
+        self.install_fakes(with_npm=True, with_pixi=False)
+        registry = sample_registry()
+        registry.pop("local-playwright")
+        with open(self.pins, "w", encoding="utf-8") as handle:
+            json.dump(registry, handle)
+        env = {"PATH": self.bin + os.pathsep + os.path.dirname(sys.executable),
+               "HOME": os.path.join(self.root, "empty-home")}
+        proc = self.run_cli(["--repo", self.repo, "mcp", "setup"], env_extra=env)
+        self.assertEqual(proc.returncode, 3, proc.stdout + proc.stderr)
+        self.assertIn("local-codegraph [installed]", proc.stdout)
+        self.assertIn("local-serena [unavailable]", proc.stdout)
+        self.assertIn("0 failed, 1 unavailable", proc.stdout)
+        state_path = os.path.join(self.repo, ".cache", "agents-kit", "mcp", "install-state.json")
+        self.assertTrue(os.path.isfile(state_path))
+        with open(state_path, encoding="utf-8") as handle:
+            state = json.load(handle)
+        self.assertEqual(state.get("schema"), 1)
+        self.assertEqual(set(state["servers"]), {"local-codegraph"})
+        # Corrupt state falls back to empty and re-provisions cleanly.
+        with open(state_path, "w", encoding="utf-8") as handle:
+            handle.write("{broken")
+        proc = self.run_cli(["--repo", self.repo, "mcp", "setup"], env_extra=env)
+        self.assertEqual(proc.returncode, 3, proc.stdout + proc.stderr)
+        with open(state_path, encoding="utf-8") as handle:
+            state = json.load(handle)
+        self.assertEqual(state["schema"], 1)
+        self.assertIn("local-codegraph", state["servers"])
+
+    def test_read_only_commands_never_provision_or_touch_toolchains(self):
+        self.install_fakes()
+        env = {"PATH": self.bin + os.pathsep + os.environ.get("PATH", "")}
+        for args in (
+            ["--repo", self.repo, "mcp", "pins"],
+            ["--repo", self.repo, "mcp", "list"],
+            ["--repo", self.repo, "mcp", "status"],
+        ):
+            proc = self.run_cli(args, env_extra=env)
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        proc = self.run_cli(["--repo", self.repo, "mcp", "index"], env_extra=env)
+        self.assertEqual(proc.returncode, 3, proc.stdout + proc.stderr)
+        self.assertFalse(os.path.exists(self.log), "read-only/index commands must not run npm/pixi")
 
     def test_help_and_error_contract(self):
         for args in (
