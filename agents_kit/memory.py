@@ -9,6 +9,7 @@ the git-ignored cache directory when selected.
 
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 import shutil
@@ -528,6 +529,87 @@ def prune_memory_cache(
             removed.pop()
             continue
     return removed
+
+
+def _memory_file_hashes(base: str) -> Dict[str, Any]:
+    out: Dict[str, Any] = {}
+    for rel in _iter_memory_markdown(base):
+        full = os.path.join(base, *rel.split("/"))
+        try:
+            with open(full, "rb") as handle:
+                data = handle.read()
+        except OSError:
+            continue
+        out[rel] = (hashlib.sha256(data).hexdigest(), len(data))
+    return out
+
+
+def memory_freshness(
+    canonical_dir: str,
+    mirror_dir: str,
+    index_file: str,
+    decisions_warn_bytes: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Read-only canonical/mirror freshness comparison.
+
+    No engine/database/network access and no writes; markdown symlinks are ignored.
+    Returns state ``fresh``/``stale``/``missing``/``index-behind``, sorted relative
+    paths, counts/bytes, index presence, and optional decisions-size warnings.
+    """
+    canon = _memory_file_hashes(canonical_dir)
+    mirror = _memory_file_hashes(mirror_dir)
+    missing = sorted(set(canon) - set(mirror))
+    extra = sorted(set(mirror) - set(canon))
+    changed = sorted(
+        rel for rel in set(canon) & set(mirror) if canon[rel][0] != mirror[rel][0]
+    )
+    state = "fresh"
+    if not canon:
+        state = "missing"
+    elif missing or extra or changed:
+        state = "stale"
+    index_stat = None
+    try:
+        index_stat = os.stat(index_file)
+    except OSError:
+        index_stat = None
+    if state == "fresh":
+        if index_stat is None:
+            state = "index-behind"
+        else:
+            newest_mirror = 0.0
+            for rel in mirror:
+                try:
+                    newest_mirror = max(
+                        newest_mirror,
+                        os.stat(os.path.join(mirror_dir, *rel.split("/"))).st_mtime,
+                    )
+                except OSError:
+                    pass
+            if newest_mirror > index_stat.st_mtime:
+                state = "index-behind"
+    canonical_bytes = sum(size for _digest, size in canon.values())
+    decisions_bytes = sum(
+        size for rel, (_digest, size) in canon.items() if rel.startswith("decisions/")
+    )
+    warnings: List[str] = []
+    if decisions_warn_bytes is not None and decisions_bytes > decisions_warn_bytes:
+        warnings.append(
+            "decisions/ exceeds %d bytes; consider archiving" % decisions_warn_bytes
+        )
+    return {
+        "state": state,
+        "canonical": sorted(canon),
+        "missing": missing,
+        "extra": extra,
+        "changed": changed,
+        "canonical_files": len(canon),
+        "mirror_files": len(mirror),
+        "canonical_bytes": canonical_bytes,
+        "decisions_bytes": decisions_bytes,
+        "index_present": index_stat is not None,
+        "warnings": warnings,
+    }
 
 
 def memory_status_summary(repo_abs: str, spec: Optional[MemorySpec]) -> Dict[str, Any]:

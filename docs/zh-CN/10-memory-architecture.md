@@ -112,7 +112,7 @@ Agent Host
 
 ## 描述符与刷新流程
 
-`agents_kit.memory.memory_descriptor(spec)`（以及 `memory_descriptor_json`）是纯只读解析 API：不访问进程、缓存、数据库或网络。返回 `backend`、`configured`、`mcp_enabled`、`server_name`（派生或显式 `mcp_server`）、`registry_alias`、`supported`/`tier`/`reason`、`version`、`read_only_tools`、`refresh_command`、`index_task`。PolyOrch 的门禁/probe/status 复用该描述符，不重复解析后端/服务器名。`basic-memory` 仅支持 pinned `1.1.0` 与精确 11 工具白名单；未知版本或工具漂移 fail-closed，需显式升级评审；`reme`/`sqlite-fts5` 在另行裁决前报告为 unsupported；`markdown`/`none` 无 MCP。
+`agents_kit.memory.memory_descriptor(spec)`（以及 `memory_descriptor_json`）是纯只读解析 API：不访问进程、缓存、数据库或网络。返回 `backend`、`configured`、`mcp_enabled`、`server_name`（派生或显式 `mcp_server`）、`registry_alias`、`supported`/`tier`/`reason`、`version`、`read_only_tools`、`refresh_command`、`index_task`。PolyOrch 的门禁/probe/status 复用该描述符，不重复解析后端/服务器名。 `agents_kit.memory.memory_freshness(canonical_dir, mirror_dir, index_file, decisions_warn_bytes=None)` 提供只读新鲜度比较：返回 `state`（`fresh`/`stale`/`missing`/`index-behind`）、排序后的规范/缺失/多余/变更相对路径、文件与字节计数、索引存在性，以及可选的决策目录大小告警；忽略符号链接 Markdown，不写入，也不访问引擎、数据库或网络。`basic-memory` 仅支持 pinned `1.1.0` 与精确 11 工具白名单；未知版本或工具漂移 fail-closed，需显式升级评审；`reme`/`sqlite-fts5` 在另行裁决前报告为 unsupported；`markdown`/`none` 无 MCP。
 
 在当前 `basic-memory` agent 工作流（PolyOrch 范围）中，MCP 只读检索，持久记忆通过受控编辑直接写入规范 `.agents/memorys/*.md`：决策仅追加并注明 supersedes/amends，写前做密钥预检，推测内容留在聊天/计划；修改规范文件后运行 `sync` 刷新镜像，再显式运行 `memory-index`（全文 + 可选本地 FastEmbed 向量）。`sync` 本身不索引。上游 `sqlite-fts5` staging/`memory_propose` 语义保持不变。
 

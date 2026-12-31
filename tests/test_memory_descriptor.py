@@ -18,6 +18,7 @@ from agents_kit.memory import (  # noqa: E402
     BASIC_MEMORY_VERSION,
     memory_descriptor,
     memory_descriptor_json,
+    memory_freshness,
     memory_generated_files,
     parse_memory_config,
     prune_memory_cache,
@@ -177,6 +178,98 @@ class RecursiveMirrorTest(unittest.TestCase):
                 import shutil
 
                 shutil.rmtree(outside_dir)
+
+
+class MemoryFreshnessTest(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = self._tmp.name
+        self.canon = os.path.join(self.root, "canon")
+        self.mirror = os.path.join(self.root, "mirror")
+        self.idx = os.path.join(self.root, "memory.db")
+        os.makedirs(os.path.join(self.canon, "decisions"))
+        os.makedirs(os.path.join(self.mirror, "decisions"))
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def write(self, base, rel, text):
+        path = os.path.join(base, *rel.split("/"))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(text)
+
+    def test_freshness_states_relative_paths_and_warning(self):
+        empty = os.path.join(self.root, "empty")
+        os.makedirs(empty)
+        info = memory_freshness(empty, self.mirror, self.idx)
+        self.assertEqual(info["state"], "missing")
+        self.assertEqual(info["canonical"], [])
+        self.assertFalse(info["index_present"])
+
+        self.write(self.canon, "status.md", "# Status\n")
+        self.write(self.canon, "decisions/D1.md", "# D1\n")
+        info = memory_freshness(self.canon, self.mirror, self.idx)
+        self.assertEqual(info["state"], "stale")
+        self.assertEqual(info["missing"], ["decisions/D1.md", "status.md"])
+        self.assertEqual(info["canonical_files"], 2)
+        self.assertEqual(info["mirror_files"], 0)
+        self.assertGreater(info["canonical_bytes"], 0)
+        self.assertGreater(info["decisions_bytes"], 0)
+
+        for rel in ("status.md", "decisions/D1.md"):
+            self.write(self.mirror, rel, "# copy\n")
+            os.utime(os.path.join(self.mirror, *rel.split("/")), (100, 100))
+        self.write(self.canon, "status.md", "# copy\n")
+        self.write(self.canon, "decisions/D1.md", "# copy\n")
+        info = memory_freshness(self.canon, self.mirror, self.idx)
+        self.assertEqual(info["state"], "index-behind")
+        self.assertFalse(info["index_present"])
+
+        open(self.idx, "w").close()
+        os.utime(self.idx, (200, 200))
+        info = memory_freshness(self.canon, self.mirror, self.idx)
+        self.assertEqual(info["state"], "fresh")
+        self.assertTrue(info["index_present"])
+        self.assertEqual(info["canonical"], ["decisions/D1.md", "status.md"])
+        self.assertEqual(info["warnings"], [])
+
+        os.utime(self.idx, (50, 50))
+        info = memory_freshness(self.canon, self.mirror, self.idx)
+        self.assertEqual(info["state"], "index-behind")
+
+        os.utime(self.idx, (200, 200))
+        self.write(self.mirror, "status.md", "# Changed\n")
+        info = memory_freshness(self.canon, self.mirror, self.idx)
+        self.assertEqual(info["state"], "stale")
+        self.assertEqual(info["changed"], ["status.md"])
+
+        self.write(self.mirror, "extra.md", "# Extra\n")
+        info = memory_freshness(self.canon, self.mirror, self.idx)
+        self.assertEqual(info["extra"], ["extra.md"])
+
+        self.write(self.canon, "decisions/D2.md", "x" * 20)
+        info = memory_freshness(
+            self.canon, self.mirror, self.idx, decisions_warn_bytes=10
+        )
+        self.assertTrue(
+            any("decisions/ exceeds 10 bytes" in item for item in info["warnings"])
+        )
+        no_warn = memory_freshness(self.canon, self.mirror, self.idx)
+        self.assertEqual(no_warn["warnings"], [])
+
+    def test_freshness_ignores_symlinks_and_missing_dirs(self):
+        self.write(self.canon, "status.md", "# Status\n")
+        if os.name != "nt":
+            outside = os.path.join(self.root, "outside.md")
+            with open(outside, "w", encoding="utf-8") as handle:
+                handle.write("# Outside\n")
+            os.symlink(outside, os.path.join(self.canon, "link.md"))
+            os.symlink(self.root, os.path.join(self.canon, "escape"))
+        info = memory_freshness(self.canon, os.path.join(self.root, "absent"), self.idx)
+        self.assertEqual(info["canonical"], ["status.md"])
+        self.assertEqual(info["missing"], ["status.md"])
+        self.assertEqual(info["state"], "stale")
 
 
 if __name__ == "__main__":
