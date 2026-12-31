@@ -137,6 +137,7 @@ def build_parser(tr: Translator) -> argparse.ArgumentParser:
     _add_pmode(p_mcp_list, tr)
     p_mcp_status = add_mcp_action("status", "mcp.action.status")
     p_mcp_status.add_argument("--json", dest="as_json", action="store_true", help=tr.t("arg.json"))
+    p_mcp_status.add_argument("--pins", default=None, help=tr.t("arg.mcp_pins"))
     _add_pmode(p_mcp_status, tr)
     p_mcp_usage = add_mcp_action("usage", "mcp.action.usage")
     p_mcp_usage.add_argument("--since", default="7d", help=tr.t("arg.usage_since"))

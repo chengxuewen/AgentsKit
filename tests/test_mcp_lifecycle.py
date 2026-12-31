@@ -314,6 +314,50 @@ class LifecycleCliTest(unittest.TestCase):
         self.assertEqual(proc.returncode, 3, proc.stdout + proc.stderr)
         self.assertFalse(os.path.exists(self.log), "read-only/index commands must not run npm/pixi")
 
+    def test_status_includes_pin_registry_and_canonical_state(self):
+        self.install_fakes()
+        env = {"PATH": self.bin + os.pathsep + os.environ.get("PATH", ""),
+               "HOME": os.path.join(self.root, "home")}
+        os.makedirs(os.path.join(self.repo, ".agents"), exist_ok=True)
+        with open(os.path.join(self.repo, ".agents", "mcp.json"), "w", encoding="utf-8") as handle:
+            json.dump({"schema": 2, "servers": {
+                "local-codegraph": {"enabled": True},
+                "local-serena": {"enabled": True},
+            }}, handle)
+        proc = self.run_cli(["--repo", self.repo, "mcp", "status", "--json"], env_extra=env)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        data = json.loads(proc.stdout)
+        pins = data["pins"]
+        self.assertEqual(pins["registry"], "scripts/agents/mcp-servers.json")
+        self.assertEqual(len(pins["servers"]), 3)
+        names = [item["name"] for item in pins["servers"]]
+        self.assertEqual(names, ["local-codegraph", "local-playwright", "local-serena"])
+        self.assertEqual(pins["canonical"]["enabled"], ["local-codegraph", "local-serena"])
+        self.assertIn("toolchain", pins)
+        # After setup the npm/pixi pin state becomes ready.
+        proc = self.run_cli(["--repo", self.repo, "mcp", "setup"], env_extra=env)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        proc = self.run_cli(["--repo", self.repo, "mcp", "status", "--json"], env_extra=env)
+        data = json.loads(proc.stdout)
+        statuses = {item["name"]: item["status"] for item in data["pins"]["servers"]}
+        self.assertEqual(statuses["local-codegraph"], "ready")
+        self.assertEqual(statuses["local-serena"], "ready")
+        proc = self.run_cli(["--repo", self.repo, "mcp", "status"], env_extra=env)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("[mcp] registry: scripts/agents/mcp-servers.json (3 server(s))", proc.stdout)
+        self.assertIn("[mcp] toolchain:", proc.stdout)
+        self.assertIn("canonical .agents/mcp.json: 2 server(s)", proc.stdout)
+        # Explicit missing registry fails closed; absence of default registry omits pins.
+        proc = self.run_cli(["--repo", self.repo, "mcp", "status", "--json", "--pins", "missing.json"], env_extra=env)
+        self.assertEqual(proc.returncode, 2)
+        other = os.path.join(self.root, "other")
+        os.makedirs(os.path.join(other, ".agents"), exist_ok=True)
+        with open(os.path.join(other, ".agents", "mcp.json"), "w", encoding="utf-8") as handle:
+            json.dump({"schema": 2, "servers": {}}, handle)
+        proc = self.run_cli(["--repo", other, "mcp", "status", "--json"], env_extra=env)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertNotIn("pins", json.loads(proc.stdout))
+
     def test_help_and_error_contract(self):
         for args in (
             ["mcp", "--help"],

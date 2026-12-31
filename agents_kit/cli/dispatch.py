@@ -17,7 +17,7 @@ from ..services.check import run_check
 from ..services.doctor import collect_doctor
 from ..services.init import run_init
 from ..services.mcp import collect_mcp_list, collect_mcp_status, set_mcp_enabled
-from ..mcp.lifecycle import pin_registry_path, run_index, run_setup
+from ..mcp.lifecycle import collect_pin_status, pin_registry_path, run_index, run_setup
 from ..services.mcp_usage import emit_usage_failure, run_usage
 from ..services.cache import install_cache
 from ..pack_catalog import collect_pack_info, collect_packs_list
@@ -791,6 +791,12 @@ def _cmd_mcp(args, repo, tr) -> int:
             target_root=getattr(args, "target_root", None),
             targets=getattr(args, "targets", None),
         )
+        explicit_pins = getattr(args, "pins", None)
+        default_pins = os.path.join(repo, "scripts", "agents", "mcp-servers.json")
+        pins_status = None
+        if explicit_pins or os.path.isfile(default_pins):
+            pins_status = collect_pin_status(repo, explicit_pins)
+            data["pins"] = pins_status
         if args.as_json:
             _print_json(data)
         else:
@@ -809,6 +815,45 @@ def _cmd_mcp(args, repo, tr) -> int:
                     )
                     + "\n"
                 )
+            if pins_status:
+                sys.stdout.write(
+                    tr.t(
+                        "mcp.pins_registry",
+                        path=pins_status.get("registry", ""),
+                        count=len(pins_status.get("servers") or []),
+                    )
+                    + "\n"
+                )
+                toolchain = pins_status.get("toolchain") or {}
+                sys.stdout.write(
+                    tr.t(
+                        "mcp.pins_toolchain",
+                        npm=toolchain.get("npm") or "absent",
+                        pixi=toolchain.get("pixi") or "absent",
+                    )
+                    + "\n"
+                )
+                for item in pins_status.get("servers") or []:
+                    sys.stdout.write(
+                        tr.t(
+                            "mcp.pins_server",
+                            name=item.get("name", "-"),
+                            detail=item.get("detail", ""),
+                        )
+                        + "\n"
+                    )
+                canonical = pins_status.get("canonical")
+                if canonical and canonical.get("enabled") is not None:
+                    sys.stdout.write(
+                        tr.t(
+                            "mcp.pins_canonical",
+                            count=len(canonical.get("enabled") or []),
+                            servers=", ".join(canonical.get("enabled") or []),
+                        )
+                        + "\n"
+                    )
+                elif canonical and canonical.get("error"):
+                    sys.stdout.write(tr.t("mcp.pins_canonical_error", error=canonical.get("error")) + "\n")
             for line in _human_findings(data.get("findings") or [], tr):
                 sys.stdout.write(line + "\n")
         return 0

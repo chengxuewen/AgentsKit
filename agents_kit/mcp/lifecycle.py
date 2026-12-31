@@ -457,6 +457,120 @@ def _index_bin(repo: str, spec: Dict[str, Any]) -> str:
     return shutil.which(bin_name) or ""
 
 
+def _rel(repo: str, path: str) -> str:
+    if not path:
+        return "absent"
+    try:
+        abs_path = os.path.abspath(path)
+        if abs_path == repo or abs_path.startswith(repo + os.sep):
+            return os.path.relpath(abs_path, repo).replace(os.sep, "/")
+    except Exception:
+        pass
+    return path
+
+
+def collect_pin_status(repo: str, pins_path: Optional[str] = None) -> Dict[str, Any]:
+    repo_abs = os.path.abspath(repo)
+    path, registry = load_pin_registry(repo_abs, pins_path)
+    state = _load_state(repo_abs)
+    npm = _find_tool(repo_abs, "npm")
+    pixi = _find_tool(repo_abs, "pixi")
+    servers: List[Dict[str, Any]] = []
+    for name, spec in registry.items():
+        kind = spec.get("kind")
+        if kind == "npm":
+            bin_name = str(spec.get("bin", ""))
+            local = os.path.join(_npm_prefix(repo_abs), "node_modules", ".bin", bin_name)
+            resolved = local if os.access(local, os.X_OK) else (shutil.which(bin_name) or "")
+            record = (state.get("servers") or {}).get(name) or {}
+            at_pin = bool(resolved) and record.get("version") == spec.get("version")
+            browser = spec.get("browser")
+            browser_ok = _browser_present(browser) if browser else None
+            if at_pin and (not browser or browser_ok):
+                status = "ready"
+            elif not resolved:
+                status = "not ready: bin absent"
+            elif record.get("version") != spec.get("version"):
+                status = "not ready: version not installed by setup"
+            else:
+                status = "not ready: browser %s absent" % browser
+            detail = "pin npm %s@%s -> installed %s; bin %s" % (
+                spec.get("pkg", "?"),
+                spec.get("version", "?"),
+                record.get("version") or "not installed",
+                _rel(repo_abs, resolved) if resolved else "not resolved (run: agents-kit mcp setup)",
+            )
+            if browser:
+                detail += "; browser %s" % ("present" if browser_ok else "absent")
+            servers.append({
+                "name": name,
+                "kind": "npm",
+                "pkg": spec.get("pkg"),
+                "version": spec.get("version"),
+                "bin": bin_name,
+                "resolved_bin": _rel(repo_abs, resolved) if resolved else None,
+                "installed_version": record.get("version") or None,
+                "browser": browser,
+                "browser_present": browser_ok,
+                "status": status,
+                "detail": detail,
+            })
+        else:
+            try:
+                manifest = _pixi_manifest(repo_abs)
+                env_dir = _pixi_env_dir(repo_abs, spec, manifest)
+            except ConfigError:
+                env_dir = ""
+            ready = bool(env_dir)
+            detail = "pin pixi env %s task %s -> %s (version %s)" % (
+                spec.get("pixi_env", "-"),
+                spec.get("task", "-"),
+                ("installed at %s" % _rel(repo_abs, env_dir)) if ready
+                else "not ready: env absent (run: agents-kit mcp setup)",
+                spec.get("version", "?"),
+            )
+            servers.append({
+                "name": name,
+                "kind": "pixi",
+                "pixi_env": spec.get("pixi_env"),
+                "task": spec.get("task"),
+                "version": spec.get("version"),
+                "env_dir": _rel(repo_abs, env_dir) if env_dir else None,
+                "status": "ready" if ready else "not ready: env absent",
+                "detail": detail,
+            })
+    canonical = None
+    mcp_path = os.path.join(repo_abs, ".agents", "mcp.json")
+    if os.path.isfile(mcp_path):
+        try:
+            with open(mcp_path, encoding="utf-8") as handle:
+                config = json.load(handle)
+            if config.get("schema") != 2:
+                canonical = {"path": ".agents/mcp.json", "error": ".agents/mcp.json must be schema 2"}
+            else:
+                enabled = sorted(
+                    name for name, item in (config.get("servers") or {}).items()
+                    if isinstance(item, dict) and item.get("enabled")
+                )
+                canonical = {
+                    "path": ".agents/mcp.json",
+                    "schema": 2,
+                    "enabled": enabled,
+                }
+        except (OSError, ValueError) as exc:
+            canonical = {"path": ".agents/mcp.json", "error": str(exc)}
+    return {
+        "repo": repo_abs,
+        "registry": _rel(repo_abs, path),
+        "toolchain": {
+            "npm": _rel(repo_abs, npm) if npm else "",
+            "pixi": _rel(repo_abs, pixi) if pixi else "",
+        },
+        "servers": servers,
+        "canonical": canonical,
+    }
+
+
 def run_index(repo: str, pins_path: Optional[str] = None) -> Dict[str, Any]:
     repo_abs = os.path.abspath(repo)
     path, registry = load_pin_registry(repo_abs, pins_path)
