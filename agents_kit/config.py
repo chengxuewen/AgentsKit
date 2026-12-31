@@ -673,6 +673,130 @@ def _parse_quota_lint(raw: Any, present: bool = False) -> Dict[str, Any]:
     return out
 
 
+def _positive_int(value: Any, label: str) -> int:
+    if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
+        raise ConfigError("%s must be a positive integer" % label)
+    return value
+
+
+def _parse_budget_lint(raw: Any, present: bool = False) -> Dict[str, Any]:
+    if not present:
+        return {}
+    if not isinstance(raw, dict):
+        raise ConfigError("targets budget_lint must be an object")
+    allowed = {"profile", "instructions", "files", "docs", "decisions", "inventory"}
+    unknown = sorted(set(raw.keys()) - allowed)
+    if unknown:
+        raise ConfigError("targets budget_lint has unknown field(s): %s" % ", ".join(unknown))
+    profile = raw.get("profile", "off")
+    if profile not in ("off", "strict"):
+        raise ConfigError("targets budget_lint profile must be off or strict")
+    if profile == "off":
+        return {"profile": "off"}
+    out: Dict[str, Any] = {"profile": "strict"}
+    if "instructions" in raw:
+        item = raw.get("instructions")
+        if not isinstance(item, dict) or set(item.keys()) - {"file", "max_total_bytes"}:
+            raise ConfigError("targets budget_lint.instructions must be {file, max_total_bytes}")
+        if item.get("file") in (None, ""):
+            raise ConfigError("targets budget_lint.instructions.file is required")
+        out["instructions"] = {
+            "file": _safe_lint_rel(item.get("file"), "targets budget_lint.instructions.file"),
+            "max_total_bytes": _positive_int(
+                item.get("max_total_bytes"), "targets budget_lint.instructions.max_total_bytes"
+            ),
+        }
+    if "files" in raw:
+        raw_files = raw.get("files")
+        if not isinstance(raw_files, list):
+            raise ConfigError("targets budget_lint.files must be a list")
+        files = []
+        for index, item in enumerate(raw_files):
+            label = "targets budget_lint.files[%d]" % index
+            if not isinstance(item, dict) or set(item.keys()) != {"path", "max_bytes"}:
+                raise ConfigError("%s must be {path, max_bytes}" % label)
+            files.append({
+                "path": _safe_lint_rel(item.get("path"), label + ".path"),
+                "max_bytes": _positive_int(item.get("max_bytes"), label + ".max_bytes"),
+            })
+        out["files"] = files
+    if "docs" in raw:
+        item = raw.get("docs")
+        if not isinstance(item, dict):
+            raise ConfigError("targets budget_lint.docs must be an object")
+        unknown = sorted(set(item.keys()) - {"root", "default_max_bytes", "file_caps", "prefix_caps"})
+        if unknown:
+            raise ConfigError("targets budget_lint.docs has unknown field(s): %s" % ", ".join(unknown))
+        if item.get("root") in (None, ""):
+            raise ConfigError("targets budget_lint.docs.root is required")
+        docs = {
+            "root": _safe_lint_rel(item.get("root"), "targets budget_lint.docs.root"),
+            "default_max_bytes": _positive_int(
+                item.get("default_max_bytes"), "targets budget_lint.docs.default_max_bytes"
+            ),
+            "file_caps": [],
+            "prefix_caps": [],
+        }
+        for index, cap in enumerate(item.get("file_caps") or []):
+            label = "targets budget_lint.docs.file_caps[%d]" % index
+            if not isinstance(cap, dict) or set(cap.keys()) != {"path", "max_bytes"}:
+                raise ConfigError("%s must be {path, max_bytes}" % label)
+            docs["file_caps"].append({
+                "path": _safe_lint_rel(cap.get("path"), label + ".path"),
+                "max_bytes": _positive_int(cap.get("max_bytes"), label + ".max_bytes"),
+            })
+        for index, cap in enumerate(item.get("prefix_caps") or []):
+            label = "targets budget_lint.docs.prefix_caps[%d]" % index
+            if not isinstance(cap, dict) or set(cap.keys()) != {"prefix", "max_bytes"}:
+                raise ConfigError("%s must be {prefix, max_bytes}" % label)
+            raw_prefix = cap.get("prefix")
+            if isinstance(raw_prefix, str):
+                raw_prefix = raw_prefix.rstrip("/")
+            prefix = _safe_lint_rel(raw_prefix, label + ".prefix").rstrip("/") + "/"
+            docs["prefix_caps"].append({
+                "prefix": prefix,
+                "max_bytes": _positive_int(cap.get("max_bytes"), label + ".max_bytes"),
+            })
+        out["docs"] = docs
+    if "decisions" in raw:
+        item = raw.get("decisions")
+        allowed_d = {"active_max_bytes", "chunk_max_bytes", "chunk_max_entries"}
+        if not isinstance(item, dict) or set(item.keys()) != allowed_d:
+            raise ConfigError(
+                "targets budget_lint.decisions must be {active_max_bytes, chunk_max_bytes, chunk_max_entries}"
+            )
+        out["decisions"] = {
+            "active_max_bytes": _positive_int(
+                item.get("active_max_bytes"), "targets budget_lint.decisions.active_max_bytes"
+            ),
+            "chunk_max_bytes": _positive_int(
+                item.get("chunk_max_bytes"), "targets budget_lint.decisions.chunk_max_bytes"
+            ),
+            "chunk_max_entries": _positive_int(
+                item.get("chunk_max_entries"), "targets budget_lint.decisions.chunk_max_entries"
+            ),
+        }
+    if "inventory" in raw:
+        item = raw.get("inventory")
+        expected = {"path", "template", "rules_dir", "skills_dir"}
+        if not isinstance(item, dict) or set(item.keys()) != expected:
+            raise ConfigError(
+                "targets budget_lint.inventory must be {path, template, rules_dir, skills_dir}"
+            )
+        inv_path = _safe_lint_rel(item.get("path"), "targets budget_lint.inventory.path")
+        if inv_path == ".agents" or inv_path.startswith(".agents/"):
+            raise ConfigError("targets budget_lint.inventory.path must not be under .agents/")
+        out["inventory"] = {
+            "path": inv_path,
+            "template": _safe_lint_rel(item.get("template"), "targets budget_lint.inventory.template"),
+            "rules_dir": _safe_lint_rel(item.get("rules_dir"), "targets budget_lint.inventory.rules_dir"),
+            "skills_dir": _safe_lint_rel(item.get("skills_dir"), "targets budget_lint.inventory.skills_dir"),
+        }
+    if not any(key in out for key in ("instructions", "files", "docs", "decisions", "inventory")):
+        raise ConfigError("targets budget_lint strict requires at least one configured section")
+    return out
+
+
 def find_targets_path(repo: str) -> Optional[str]:
     """Return the first existing targets file, preferring the canonical path."""
     for rel in LEGACY_TARGETS_RELS:
@@ -723,6 +847,7 @@ def load_targets_from_path(path: str) -> Tuple[ProjectConfig, str, bool]:
         data.get("inventory_lint"), present="inventory_lint" in data
     )
     quota_lint = _parse_quota_lint(data.get("quota_lint"), present="quota_lint" in data)
+    budget_lint = _parse_budget_lint(data.get("budget_lint"), present="budget_lint" in data)
     config = ProjectConfig(
         schema=schema,
         kit_version=str(data.get("kit_version", "")),
@@ -741,6 +866,7 @@ def load_targets_from_path(path: str) -> Tuple[ProjectConfig, str, bool]:
         repo_templates=repo_templates,
         inventory_lint=inventory_lint,
         quota_lint=quota_lint,
+        budget_lint=budget_lint,
         raw=data,
     )
     return config, path, legacy

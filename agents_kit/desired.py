@@ -21,6 +21,7 @@ from .plan import apply_plan, plan_diff
 from .transaction import ApplyTransaction
 from .mcp.eligibility import router_warnings
 from .render_docs import RootMarkerError, render_root_docs
+from .budget import BudgetError, render_budget_inventory
 from .repo_templates import TemplateDocError, render_repo_templates
 
 
@@ -146,6 +147,27 @@ def build_desired_state(
             continue
         plan.files.append(PlannedFile(normalized, content, source="template"))
         planned_paths.add(normalized)
+    if targets_cfg.budget_lint.get("inventory"):
+        overrides = {
+            item.path: item.content if isinstance(item.content, str) else ""
+            for item in plan.files
+            if isinstance(item.content, str)
+        }
+        try:
+            inventory = render_budget_inventory(
+                target_root, targets_cfg.budget_lint, overrides=overrides
+            )
+        except BudgetError as exc:
+            raise ConfigError(str(exc))
+        normalized = targets_cfg.budget_lint["inventory"]["path"]
+        ensure_path(normalized)
+        existing = next((i for i in plan.files if i.path == normalized), None)
+        if existing is not None:
+            existing.content = inventory
+            existing.source = "budget"
+        else:
+            plan.files.append(PlannedFile(normalized, inventory, source="budget"))
+            planned_paths.add(normalized)
     return DesiredState(
         plan=plan,
         stale_findings=stale_findings,

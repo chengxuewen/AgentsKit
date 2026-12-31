@@ -205,6 +205,7 @@ class ProjectConfig:
     repo_templates: Dict[str, Any] = field(default_factory=dict)
     inventory_lint: Dict[str, Any] = field(default_factory=dict)
     quota_lint: Dict[str, Any] = field(default_factory=dict)
+    budget_lint: Dict[str, Any] = field(default_factory=dict)
     raw: Dict[str, Any] = field(default_factory=dict)
 
     def enabled_hosts(self) -> List[TargetSpec]:

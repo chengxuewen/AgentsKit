@@ -9,6 +9,7 @@ from typing import List
 
 from ..frontmatter import as_list, parse_frontmatter, rel_path
 from ..gitutil import run_git
+from ..budget import budget_findings
 from ..inventory import inventory_quota_findings
 from ..layout import resolve_path_context
 from ..model import Finding
@@ -214,6 +215,12 @@ class GovernanceGate(Gate):
                 str(git_repo),
                 getattr(ctx.config, "inventory_lint", {}) or {},
                 getattr(ctx.config, "quota_lint", {}) or {},
+            )
+        )
+        findings.extend(
+            budget_findings(
+                pathctx.target_root,
+                getattr(ctx.config, "budget_lint", {}) or {},
             )
         )
         return findings

@@ -240,6 +240,12 @@ Canonical project declarations. `init` creates a file based on [`packs/targets/d
   - `caps_file`/`caps_section` identify the Markdown table; row labels containing `role`, `mcp`, or `team` set caps.
   - `roles_dir`, `mcp_file` (schema 2), `teams_dir` + `teams_ignore` identify counted sources.
   - Findings: `QUOTA_CONFIG_MISSING`/`QUOTA_CONFIG_INVALID`/`QUOTA_ROLES_EXCEEDED`/`QUOTA_MCP_EXCEEDED`/`QUOTA_TEAM_MEMBERS_EXCEEDED`.
+- Optional `budget_lint` object enables strict resident-context/document budgets and generated inventory (default `profile: "off"`):
+  - `instructions`: `{file, max_total_bytes}` — validates JSON `instructions[]` entries exist and total bytes fit the cap (`BUDGET_INSTRUCTIONS_INVALID`/`MISSING`/`EXCEEDED`).
+  - `files`: list of `{path, max_bytes}` file caps (`BUDGET_FILE_MISSING`/`EXCEEDED`).
+  - `docs`: `{root, default_max_bytes, file_caps, prefix_caps}` Markdown caps (`BUDGET_DOC_EXCEEDED`).
+  - `decisions`: `{active_max_bytes, chunk_max_bytes, chunk_max_entries}` canonical decision ledger/chunk archive caps, contiguity, index freshness and active-tail order (`BUDGET_ACTIVE_DECISIONS_EXCEEDED`/`BUDGET_CHUNK_*`/`BUDGET_DECISIONS_INDEX_*`/`BUDGET_ACTIVE_TAIL_ORDER`).
+  - `inventory`: `{path, template, rules_dir, skills_dir}` renders the generated inventory from the template placeholders (`{{instructions_total}}`, `{{instruction_rows}}`, `{{rule_rows}}`, `{{skill_rows}}`, size/cap fields) during `sync` and reports `BUDGET_INVENTORY_MISSING`/`STALE`/`INVALID` on `check`.
 - Optional `root_docs` object controls root-document ownership and size (ADR-0050; omitted keeps current behavior):
   - `markers`: logical roles `skills`/`memory`/`mcp` mapped to marker names (defaults `agents-skills`/`agents-memory`/`agents-mcp`); names match `[A-Za-z0-9][A-Za-z0-9_.-]*` and must be unique across roles.
   - `managed`: ordered unique subset of `["skills","memory","mcp"]` (default all); unmanaged markers are not rendered, appended, replaced, paired-checked, or drift-checked; `[]` disables root-document management.
